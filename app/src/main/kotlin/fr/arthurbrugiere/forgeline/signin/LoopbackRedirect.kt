@@ -4,6 +4,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.Closeable
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.net.SocketTimeoutException
 import java.net.URLDecoder
 import javax.inject.Inject
 import kotlin.concurrent.thread
@@ -48,7 +49,14 @@ class LoopbackRedirects @Inject constructor() : BrowserRedirects {
  * A one-request web server on 127.0.0.1, on a free port, for the native-app redirect of RFC 8252 §7.3. Forgejo only
  * accepts http(s) redirect URIs, and for public clients it matches a loopback IP's redirect whatever its port.
  */
-class LoopbackRedirect(private val path: String) : BrowserRedirect {
+class LoopbackRedirect(
+    private val path: String,
+    /**
+     * How long a connection may take to say what it asks. Any app on the phone can connect to the port: one that says
+     * nothing would otherwise hold it until the sign-in timed out, the browser's redirect waiting behind it.
+     */
+    private val readTimeoutMillis: Int = 5_000,
+) : BrowserRedirect {
     private val server = ServerSocket(0, 1, InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)))
 
     override val redirectUri: String = "http://127.0.0.1:${server.localPort}$path"
@@ -63,7 +71,13 @@ class LoopbackRedirect(private val path: String) : BrowserRedirect {
             try {
                 while (true) {
                     server.accept().use { socket ->
-                        val target = socket.getInputStream().bufferedReader().readLine()?.split(' ')?.getOrNull(1).orEmpty()
+                        socket.soTimeout = readTimeoutMillis
+                        val target = try {
+                            socket.getInputStream().bufferedReader().readLine()?.split(' ')?.getOrNull(1).orEmpty()
+                        } catch (e: SocketTimeoutException) {
+                            // Silent: not the browser, which asks at once. Keep waiting for it.
+                            return@use
+                        }
                         val output = socket.getOutputStream()
                         if (!target.startsWith(path)) {
                             // A favicon or a stray request: not the redirect, keep waiting.

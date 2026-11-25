@@ -9,6 +9,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import org.junit.Test
 import java.net.HttpURLConnection
+import java.net.Socket
 import java.net.URI
 
 class LoopbackRedirectTest {
@@ -44,6 +45,22 @@ class LoopbackRedirectTest {
             get("${redirect.redirectUri}?code=c&state=s")
 
             assertThat(withTimeout(5_000) { params.await() }["code"]).isEqualTo("c")
+        }
+    }
+
+    @Test
+    fun a_connection_that_says_nothing_does_not_hold_up_the_redirect() = runBlocking<Unit> {
+        // Any app on the phone can connect to the port. Regression: one that sent nothing held it, and the browser's
+        // redirect waited behind it until the sign-in timed out.
+        LoopbackRedirect("/oauth/codeberg", readTimeoutMillis = 200).use { redirect ->
+            val params = async { redirect.await("ok") }
+            val port = URI(redirect.redirectUri).port
+
+            Socket("127.0.0.1", port).use {
+                get("${redirect.redirectUri}?code=c&state=s")
+
+                assertThat(withTimeout(5_000) { params.await() }["code"]).isEqualTo("c")
+            }
         }
     }
 
