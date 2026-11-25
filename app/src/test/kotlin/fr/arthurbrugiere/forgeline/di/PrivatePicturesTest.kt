@@ -113,6 +113,33 @@ class PrivatePicturesTest {
     }
 
     @Test
+    fun a_private_picture_comes_with_the_disk_cache_on_as_the_app_has_it() = runBlocking<Unit> {
+        // Regression: Coil kept the first answer, a 404, on disk under the picture's address, and the retry with the
+        // token, kept under the same address, read that 404 back instead of asking: no private picture ever showed.
+        val url = "https://raw.githubusercontent.com/me/secret/main/cached.svg"
+        // Drawn by Coil itself: Robolectric can't decode a PNG read from a file.
+        val picture = """<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4"/></svg>"""
+        val asked = CopyOnWriteArrayList<String>()
+        val engine = MockEngine { request ->
+            val authorization = request.headers[HttpHeaders.Authorization]
+            asked += "${request.url}${authorization?.let { " ($it)" }.orEmpty()}"
+            if (authorization != null) respond(picture, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "image/svg+xml")) else respond("", HttpStatusCode.NotFound)
+        }
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val loader = forgeImageLoader(context, engine) { access }
+        // The disk cache outlives a test run: start from none of this picture.
+        loader.diskCache?.remove(url)
+
+        val shown = loader.execute(ImageRequest.Builder(context).data(url).size(Size.ORIGINAL).build())
+
+        assertThat(shown).isInstanceOf(SuccessResult::class.java)
+        assertThat(asked).containsExactly(url, "$url (token gh)").inOrder()
+        // Kept under the address asked, so the next time it comes from the disk at once.
+        loader.diskCache!!.openSnapshot(url).use { assertThat(it).isNotNull() }
+        loader.diskCache?.remove(url)
+    }
+
+    @Test
     fun a_public_picture_is_asked_once_without_any_token() {
         val (shown, asked) = load("https://raw.githubusercontent.com/me/open/main/shot.png", access) { true }
 

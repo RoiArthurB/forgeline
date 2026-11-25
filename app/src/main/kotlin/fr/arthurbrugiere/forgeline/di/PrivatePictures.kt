@@ -3,6 +3,7 @@ package fr.arthurbrugiere.forgeline.di
 import coil3.intercept.Interceptor
 import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
+import coil3.request.CachePolicy
 import coil3.request.ErrorResult
 import coil3.request.ImageResult
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
@@ -87,6 +88,9 @@ class PrivatePictureInterceptor(private val access: suspend () -> List<PictureAc
             .httpHeaders(NetworkHeaders.Builder().set(private.header, private.value).build())
             .memoryCacheKey(url)
             .diskCacheKey(url)
+            // Not read from the disk: the refusal just asked is kept there, under that address. Regression: the
+            // retry read it back instead of asking, and no private picture ever showed.
+            .diskCachePolicy(if (chain.request.diskCachePolicy.writeEnabled) CachePolicy.WRITE_ONLY else CachePolicy.DISABLED)
             .build()
         return chain.withRequest(retry).proceed()
     }
