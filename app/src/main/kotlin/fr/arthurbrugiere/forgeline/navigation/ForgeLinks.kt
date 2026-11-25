@@ -79,6 +79,9 @@ object ForgeLinks {
     fun routeFor(url: String): NavKey? {
         val asked = runCatching { URI(url) }.getOrNull() ?: return null
         if (asked.scheme !in setOf("http", "https")) return null
+        // "." and ".." name no page: taken for an owner or a name, they went into the API's address, where the HTTP
+        // client resolves them, and the request reached another endpoint with the token. The browser can have it.
+        if (asked.path.orEmpty().split('/').any { it == "." || it == ".." }) return null
         ticketRoute(asked)?.let { return it }
         val (forge, path) = forgeAt(asked) ?: return null
         // From here on the page is read as if the forge stood at its server's root.

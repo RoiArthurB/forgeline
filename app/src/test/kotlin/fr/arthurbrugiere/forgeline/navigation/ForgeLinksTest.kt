@@ -18,6 +18,25 @@ class ForgeLinksTest {
     }
 
     @Test
+    fun a_link_with_dot_segments_names_no_page_of_the_app() {
+        // Regression: ".." became a repository's owner or name, which went into the API's address with the token,
+        // and the HTTP client resolved it: /repos/../user asked for the account itself, another endpoint than meant.
+        listOf(
+            "https://github.com/../user",
+            "https://github.com/%2E%2E/user",
+            "https://github.com/x/%2e%2e",
+            "https://github.com/./x",
+            "https://github.com/x%2F..%2F..%2Fuser/y",
+            "https://github.com/a/b/blob/main/../../../user",
+            "https://codeberg.org/%2E%2E/x",
+            "https://gitlab.com/g/%2E%2E/p",
+            "https://todo.sr.ht/~me/../x/1",
+        ).forEach { assertThat(ForgeLinks.routeFor(it)).isNull() }
+        // A name with dots in it is a name like any other.
+        assertThat(ForgeLinks.routeFor("https://github.com/x/..dots..")).isEqualTo(RepoRoute("github.com", "x", "..dots.."))
+    }
+
+    @Test
     fun deeper_repository_pages_open_the_repo_for_now() {
         assertThat(ForgeLinks.routeFor("https://github.com/square/okhttp/tree/master/docs"))
             .isEqualTo(RepoRoute("github.com", "square", "okhttp"))
