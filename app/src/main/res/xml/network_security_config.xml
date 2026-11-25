@@ -3,6 +3,10 @@
     Self-hosted forges often sit behind a private certificate authority (a homelab's step-ca or Caddy, a company's
     own root). Android ignores the authorities a person installs unless the app opts in, so such a server failed as if
     it were offline. The phone's own authorities still come first; cleartext stays off.
+
+    The public forges, and the servers behind them, are never behind such an authority: there, an authority someone
+    installed (a device-management profile, or one a person was talked into adding) could only read the tokens sent to
+    them. They trust the phone's own authorities alone. NetworkSecurityConfigTest keeps this list whole.
 -->
 <network-security-config xmlns:tools="http://schemas.android.com/tools">
     <base-config cleartextTrafficPermitted="false">
@@ -11,4 +15,23 @@
             <certificates src="user" tools:ignore="AcceptsUserCertificates" />
         </trust-anchors>
     </base-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <!-- GitHub: github.com and api.github.com, then its files, avatars and pictures. -->
+        <domain includeSubdomains="true">github.com</domain>
+        <domain includeSubdomains="true">githubusercontent.com</domain>
+        <domain includeSubdomains="true">codeberg.org</domain>
+        <domain includeSubdomains="true">gitlab.com</domain>
+        <domain includeSubdomains="true">gitea.com</domain>
+        <!-- Tangled, and the AT Protocol servers its accounts live on. -->
+        <domain includeSubdomains="true">tangled.org</domain>
+        <domain includeSubdomains="true">bsky.social</domain>
+        <domain includeSubdomains="true">bsky.network</domain>
+        <domain includeSubdomains="true">bsky.app</domain>
+        <domain includeSubdomains="true">plc.directory</domain>
+        <!-- SourceHut: git.sr.ht, todo.sr.ht, meta.sr.ht, builds.sr.ht. -->
+        <domain includeSubdomains="true">sr.ht</domain>
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </domain-config>
 </network-security-config>
