@@ -39,10 +39,10 @@ suspend fun InboxRepository.actOnNotification(action: InboxAction, accountId: St
 
 /**
  * The thread an unread notification or widget row opened, as its account and id: opening it reads it, as opening it
- * from the Inbox does. Null for any other link, or a thread already read.
+ * from the Inbox does. Null for any other link, a thread already read, or an intent Forgeline didn't make.
  */
-fun Intent.unreadThreadOpened(): Pair<String, String>? {
-    if (!getBooleanExtra(EXTRA_UNREAD, false)) return null
+fun Intent.unreadThreadOpened(context: Context): Pair<String, String>? {
+    if (!getBooleanExtra(EXTRA_UNREAD, false) || !isForgelines(context)) return null
     val accountId = getStringExtra(EXTRA_ACCOUNT_ID)?.takeIf { it.isNotEmpty() } ?: return null
     val threadId = getStringExtra(EXTRA_THREAD_ID)?.takeIf { it.isNotEmpty() } ?: return null
     return accountId to threadId

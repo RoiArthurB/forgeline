@@ -91,6 +91,8 @@ class SystemInboxNotifier @Inject constructor(@param:ApplicationContext private 
             // Which thread: opening it reads it, as opening it from the Inbox does.
             .putExtra(EXTRA_THREAD_ID, thread.id)
             .apply { thread.lastReadAt?.let { putExtra(EXTRA_LAST_READ_AT, it.toEpochMilli()) } }
+            // Without it, the app opens the link and nothing more: any app can send it one like this.
+            .withProof(context)
         val tap = PendingIntent.getActivity(
             context,
             thread.key.hashCode(),

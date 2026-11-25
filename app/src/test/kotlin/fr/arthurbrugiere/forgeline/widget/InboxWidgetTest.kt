@@ -2,6 +2,7 @@ package fr.arthurbrugiere.forgeline.widget
 
 import android.app.Application
 import android.appwidget.AppWidgetManager
+import android.content.Intent
 import android.view.View
 import android.widget.ListView
 import android.widget.TextView
@@ -15,7 +16,9 @@ import fr.arthurbrugiere.forgeline.core.testing.FakeAccountRepository
 import fr.arthurbrugiere.forgeline.core.testing.FakeInboxRepository
 import fr.arthurbrugiere.forgeline.core.testing.notificationThread
 import fr.arthurbrugiere.forgeline.notifications.EXTRA_LAST_READ_AT
+import fr.arthurbrugiere.forgeline.notifications.EXTRA_PROOF
 import fr.arthurbrugiere.forgeline.notifications.EXTRA_UNREAD
+import fr.arthurbrugiere.forgeline.notifications.threadAccount
 import fr.arthurbrugiere.forgeline.notifications.unreadThreadOpened
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -86,8 +89,8 @@ class InboxWidgetTest {
     fun a_row_leads_to_its_conversation_opened_at_what_is_new() {
         val read = Instant.parse("2026-09-26T09:30:30Z")
 
-        val issue = openThread(crash.copy(lastReadAt = read))
-        val pull = openThread(review)
+        val issue = openThread(context, crash.copy(lastReadAt = read))
+        val pull = openThread(context, review)
 
         assertThat(issue.dataString).isEqualTo("https://github.com/octo/tools/issues/42")
         assertThat(issue.getBooleanExtra(EXTRA_UNREAD, false)).isTrue()
@@ -102,7 +105,21 @@ class InboxWidgetTest {
         // Regression: a thread opened from the widget stayed unread in the Inbox.
         val mine = crash.copy(accountId = "github:github.com:me")
 
-        assertThat(openThread(mine).unreadThreadOpened()).isEqualTo("github:github.com:me" to "42")
+        assertThat(openThread(context, mine).unreadThreadOpened(context)).isEqualTo("github:github.com:me" to "42")
+        assertThat(openThread(context, mine).threadAccount(context)).isEqualTo("github:github.com:me")
+    }
+
+    @Test
+    fun another_app_s_look_alike_of_a_row_opens_its_page_and_nothing_more() {
+        // Any app can send Forgeline a link with the same extras: it must not read the thread or switch accounts.
+        val mine = crash.copy(accountId = "github:github.com:me")
+        val lookAlike = Intent(openThread(context, mine)).apply { removeExtra(EXTRA_PROOF) }
+        val forged = Intent(lookAlike).putExtra(EXTRA_PROOF, "guessed")
+
+        for (intent in listOf(lookAlike, forged)) {
+            assertThat(intent.unreadThreadOpened(context)).isNull()
+            assertThat(intent.threadAccount(context)).isNull()
+        }
     }
 
     @Test
@@ -185,7 +202,7 @@ class InboxWidgetTest {
         fr.arthurbrugiere.forgeline.core.model.KnownForges.remember(lab)
         try {
             fun opened(forge: ForgeInstance, owner: String, pull: Boolean) =
-                fr.arthurbrugiere.forgeline.navigation.linkRoute(openThread((if (pull) review else crash).let { it.copy(repo = it.repo.copy(owner = owner, forge = forge)) }).dataString!!)
+                fr.arthurbrugiere.forgeline.navigation.linkRoute(openThread(context, (if (pull) review else crash).let { it.copy(repo = it.repo.copy(owner = owner, forge = forge)) }).dataString!!)
 
             assertThat(opened(ForgeInstance.Codeberg, "alice", pull = true)).isEqualTo(fr.arthurbrugiere.forgeline.navigation.IssueRoute("codeberg.org", "alice", "notes", 7))
             // GitLab numbers merge requests apart from issues: the row says which it is.

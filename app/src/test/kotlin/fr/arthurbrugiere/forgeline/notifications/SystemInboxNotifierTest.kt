@@ -3,6 +3,7 @@ package fr.arthurbrugiere.forgeline.notifications
 import android.app.Application
 import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
@@ -167,7 +168,23 @@ class SystemInboxNotifierTest {
 
         val tap = shadowOf(shadowOf(manager).allNotifications.single().contentIntent).savedIntent
 
-        assertThat(tap.unreadThreadOpened()).isEqualTo("github:github.com:me" to "42")
+        assertThat(tap.unreadThreadOpened(context)).isEqualTo("github:github.com:me" to "42")
+        assertThat(tap.threadAccount(context)).isEqualTo("github:github.com:me")
+    }
+
+    @Test
+    fun another_app_s_look_alike_of_a_tap_opens_its_page_and_nothing_more() {
+        notifier.show(listOf(notificationThread("42", repo = "acme/rocket", title = "Launch fails").copy(unread = true, accountId = "github:github.com:me")))
+        val tap = shadowOf(shadowOf(manager).allNotifications.single().contentIntent).savedIntent
+
+        // What another app can send: the same link and extras, without the proof or with one it made up.
+        val lookAlike = Intent(tap).apply { removeExtra(EXTRA_PROOF) }
+        val forged = Intent(lookAlike).putExtra(EXTRA_PROOF, "guessed")
+
+        for (intent in listOf(lookAlike, forged)) {
+            assertThat(intent.unreadThreadOpened(context)).isNull()
+            assertThat(intent.threadAccount(context)).isNull()
+        }
     }
 
     @Test
@@ -176,7 +193,7 @@ class SystemInboxNotifierTest {
 
         val tap = shadowOf(shadowOf(manager).allNotifications.single().contentIntent).savedIntent
 
-        assertThat(tap.unreadThreadOpened()).isNull()
+        assertThat(tap.unreadThreadOpened(context)).isNull()
     }
 
     @Test

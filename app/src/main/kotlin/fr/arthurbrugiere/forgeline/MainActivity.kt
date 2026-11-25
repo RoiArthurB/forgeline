@@ -27,9 +27,9 @@ import fr.arthurbrugiere.forgeline.core.ui.theme.isDark
 import fr.arthurbrugiere.forgeline.core.ui.theme.softColors
 import fr.arthurbrugiere.forgeline.navigation.ForgeLinks
 import fr.arthurbrugiere.forgeline.navigation.linkRoute
-import fr.arthurbrugiere.forgeline.notifications.EXTRA_ACCOUNT_ID
 import fr.arthurbrugiere.forgeline.notifications.EXTRA_LAST_READ_AT
 import fr.arthurbrugiere.forgeline.notifications.EXTRA_UNREAD
+import fr.arthurbrugiere.forgeline.notifications.threadAccount
 import fr.arthurbrugiere.forgeline.notifications.unreadThreadOpened
 import fr.arthurbrugiere.forgeline.session.SessionViewModel
 import fr.arthurbrugiere.forgeline.ui.AppTextSize
@@ -101,9 +101,10 @@ class MainActivity : ComponentActivity() {
         val url = intent.dataString ?: return
         val lastReadAt = intent.getLongExtra(EXTRA_LAST_READ_AT, -1).takeIf { it >= 0 }
         val route = linkRoute(url, intent.getBooleanExtra(EXTRA_UNREAD, false), lastReadAt)
-        // A notification's thread came to one account: with several on its forge, that one answers it.
-        val account = intent.getStringExtra(EXTRA_ACCOUNT_ID)?.takeIf { it.isNotEmpty() }
-        if (route != null) intent.unreadThreadOpened()?.let { (accountId, threadId) -> viewModel.threadOpened(accountId, threadId) }
+        // A notification's thread came to one account: with several on its forge, that one answers it. Taken only from
+        // Forgeline's own notifications and widget: another app's link opens its page and changes nothing.
+        val account = intent.threadAccount(this)
+        if (route != null) intent.unreadThreadOpened(this)?.let { (accountId, threadId) -> viewModel.threadOpened(accountId, threadId) }
         // A github.com page Forgeline can't show (settings, orgs...): hand it to the browser.
         when {
             route == null -> openInCustomTab(this, url)

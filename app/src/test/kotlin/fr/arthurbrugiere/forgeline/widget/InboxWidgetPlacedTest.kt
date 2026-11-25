@@ -16,6 +16,7 @@ import fr.arthurbrugiere.forgeline.core.testing.notificationThread
 import fr.arthurbrugiere.forgeline.navigation.IssueRoute
 import fr.arthurbrugiere.forgeline.navigation.linkRoute
 import fr.arthurbrugiere.forgeline.notifications.EXTRA_UNREAD
+import fr.arthurbrugiere.forgeline.notifications.isForgelines
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -64,10 +65,12 @@ class InboxWidgetPlacedTest {
         val thread = notificationThread("42", repo = "octo/tools", title = "Crash on start")
         // What Android does with the list's template and the row tapped.
         val template = Intent(Intent.ACTION_VIEW, null, context, MainActivity::class.java)
-        template.fillIn(openThread(thread), 0)
+        template.fillIn(openThread(context, thread), 0)
 
         assertThat(template.component?.className).isEqualTo(MainActivity::class.java.name)
         assertThat(linkRoute(template.dataString!!, template.getBooleanExtra(EXTRA_UNREAD, false)))
             .isEqualTo(IssueRoute("github.com", "octo", "tools", 42, unread = true))
+        // Made by Forgeline: opening it reads the thread.
+        assertThat(template.isForgelines(context)).isTrue()
     }
 }

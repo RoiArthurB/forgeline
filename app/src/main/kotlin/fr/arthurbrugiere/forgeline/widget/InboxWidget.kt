@@ -27,6 +27,7 @@ import fr.arthurbrugiere.forgeline.notifications.EXTRA_LAST_READ_AT
 import fr.arthurbrugiere.forgeline.notifications.EXTRA_THREAD_ID
 import fr.arthurbrugiere.forgeline.notifications.EXTRA_UNREAD
 import fr.arthurbrugiere.forgeline.notifications.inboxLink
+import fr.arthurbrugiere.forgeline.notifications.withProof
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
@@ -115,7 +116,7 @@ fun inboxWidgetViews(context: Context, state: InboxWidgetState): RemoteViews {
         val row = RemoteViews(context.packageName, R.layout.widget_inbox_row)
         row.setTextViewText(R.id.widget_row_repo, rowHeading(thread))
         row.setTextViewText(R.id.widget_row_title, thread.title)
-        row.setOnClickFillInIntent(R.id.widget_row, openThread(thread))
+        row.setOnClickFillInIntent(R.id.widget_row, openThread(context, thread))
         rows.addItem(thread.key.hashCode().toLong(), row)
     }
     views.setRemoteAdapter(R.id.widget_list, rows.build())
@@ -130,10 +131,12 @@ internal fun rowHeading(thread: NotificationThread): String =
     if (thread.repo.forge == ForgeInstance.GitHub) thread.repo.fullName else "${thread.repo.fullName} · ${thread.repo.forge.displayName}"
 
 /** What a row adds to the list's template: its page, opened at what is new, like its notification does. */
-internal fun openThread(thread: NotificationThread): Intent =
+internal fun openThread(context: Context, thread: NotificationThread): Intent =
     Intent().setData(inboxLink(thread).toUri())
         .putExtra(EXTRA_UNREAD, thread.unread)
         // Whose thread it is and which: that account answers it, and opening it reads it.
         .putExtra(EXTRA_ACCOUNT_ID, thread.accountId)
         .putExtra(EXTRA_THREAD_ID, thread.id)
         .apply { thread.lastReadAt?.let { putExtra(EXTRA_LAST_READ_AT, it.toEpochMilli()) } }
+        // Without it, the app opens the link and nothing more: any app can send it one like this.
+        .withProof(context)
