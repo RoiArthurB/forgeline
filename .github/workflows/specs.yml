@@ -29,9 +29,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Fetch
-        run: python3 tools/specs/fetch.py ${{ inputs.sources }}
+        # Through the environment, never pasted into the script: whatever is typed in is then only words.
+        env:
+          SOURCES: ${{ inputs.sources }}
+        run: |
+          read -r -a sources <<< "$SOURCES"
+          python3 tools/specs/fetch.py "${sources[@]}"
       - name: Commit
         run: |
           git add -A forge
