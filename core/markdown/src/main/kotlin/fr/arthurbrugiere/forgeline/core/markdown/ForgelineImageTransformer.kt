@@ -20,7 +20,7 @@ internal object ForgelineImageTransformer : ImageTransformer {
     const val UNKNOWN_SIZE_DP = 20f
 
     @Composable
-    override fun transform(link: String): ImageData? = Coil3ImageTransformerImpl.transform(link)
+    override fun transform(link: String): ImageData? = if (LocalPictureAllowed.current(link)) Coil3ImageTransformerImpl.transform(link) else null
 
     @Composable
     override fun intrinsicSize(painter: Painter): Size = Coil3ImageTransformerImpl.intrinsicSize(painter)

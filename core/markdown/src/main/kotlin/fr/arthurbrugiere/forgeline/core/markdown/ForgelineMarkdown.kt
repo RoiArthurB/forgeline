@@ -72,6 +72,13 @@ import org.intellij.markdown.ast.ASTNode
  */
 val LocalOpenPicture = compositionLocalOf<((url: String, description: String?) -> Unit)?> { null }
 
+/**
+ * Whether the picture at an address may be loaded. Asking for one tells its site who reads the text, and when: a
+ * README's badges, a comment's pictures, anyone's to point at their own server. The app can keep to the forges' own;
+ * every picture loads where nothing says.
+ */
+val LocalPictureAllowed = staticCompositionLocalOf<(url: String) -> Boolean> { { true } }
+
 /** What a tap on a picture is said to do, to screen readers. */
 val LocalOpenPictureLabel = compositionLocalOf<String?> { null }
 
@@ -111,8 +118,11 @@ private fun TappablePicture(url: String?, description: String?, picture: @Compos
 @Composable
 private fun BlockPicture(model: MarkdownComponentModel) {
     val handler = LocalReferenceLinkHandler.current
-    val url = remember(model.node, model.content) { if (model.node.isInLink()) null else model.node.resolveImageLink(model.content, handler) }
-    TappablePicture(url, remember(model.node, model.content) { model.node.resolveImageAlt(model.content) }) { MarkdownImage(model.content, model.node) }
+    val link = remember(model.node, model.content) { model.node.resolveImageLink(model.content, handler) }
+    val description = remember(model.node, model.content) { model.node.resolveImageAlt(model.content) }
+    // Not loaded, and left out as a picture that fails to load is.
+    if (link != null && !LocalPictureAllowed.current(link)) return
+    TappablePicture(link.takeUnless { model.node.isInLink() }, description) { MarkdownImage(model.content, model.node) }
 }
 
 /**
@@ -123,6 +133,8 @@ private fun BlockPicture(model: MarkdownComponentModel) {
  */
 @Composable
 private fun InlinePicture(model: MarkdownComponentModel) {
+    // Not loaded: a picture in a line of text (most are, alone in their paragraph too) keeps only its badge-high place.
+    if (!LocalPictureAllowed.current(model.content)) return
     val source = LocalMarkdownSource.current
     val handler = LocalReferenceLinkHandler.current
     val free = remember(model.node, model.content, source) {

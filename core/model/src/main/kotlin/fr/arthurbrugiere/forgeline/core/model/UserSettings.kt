@@ -83,6 +83,11 @@ data class UserSettings(
     val openAtUnread: Boolean = true,
     /** Trending and the Feed mark where the last visit's reading stopped. */
     val readingMarks: Boolean = true,
+    /**
+     * A README's or a comment's pictures load from wherever they are, telling each site who reads them; off, only the
+     * forges' own load.
+     */
+    val otherSitesPictures: Boolean = true,
     /** Feed releases show their project's picture; off, they're text only and load no images. */
     val feedPictures: Boolean = true,
     /** How often the Feed is loaded in the background, so it opens on what is new. */

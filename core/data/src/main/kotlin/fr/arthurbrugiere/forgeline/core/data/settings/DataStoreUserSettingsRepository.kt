@@ -49,6 +49,7 @@ class DataStoreUserSettingsRepository @Inject constructor(
             swipeToReply = prefs[SWIPE_REPLY] ?: defaults.swipeToReply,
             openAtUnread = prefs[OPEN_AT_UNREAD] ?: defaults.openAtUnread,
             readingMarks = prefs[READING_MARKS] ?: defaults.readingMarks,
+            otherSitesPictures = prefs[OTHER_SITES_PICTURES] ?: defaults.otherSitesPictures,
             feedPictures = prefs[FEED_PICTURES] ?: defaults.feedPictures,
             feedHideSettled = prefs[FEED_HIDE_SETTLED] ?: defaults.feedHideSettled,
             feedLoadInterval = choice(FEED_LOAD, defaults.feedLoadInterval),
@@ -100,6 +101,7 @@ class DataStoreUserSettingsRepository @Inject constructor(
             prefs[SWIPE_REPLY] = wanted.swipeToReply
             prefs[OPEN_AT_UNREAD] = wanted.openAtUnread
             prefs[READING_MARKS] = wanted.readingMarks
+            prefs[OTHER_SITES_PICTURES] = wanted.otherSitesPictures
             prefs[FEED_PICTURES] = wanted.feedPictures
             prefs[FEED_HIDE_SETTLED] = wanted.feedHideSettled
             prefs[FEED_LOAD] = wanted.feedLoadInterval.name
@@ -168,6 +170,7 @@ class DataStoreUserSettingsRepository @Inject constructor(
         val SWIPE_REPLY = booleanPreferencesKey("swipe_to_reply")
         val OPEN_AT_UNREAD = booleanPreferencesKey("open_at_unread")
         val READING_MARKS = booleanPreferencesKey("reading_marks")
+        val OTHER_SITES_PICTURES = booleanPreferencesKey("other_sites_pictures")
         val FEED_PICTURES = booleanPreferencesKey("feed_pictures")
         val FEED_HIDE_SETTLED = booleanPreferencesKey("feed_hide_settled")
         val FEED_LOAD = stringPreferencesKey("feed_load_interval")

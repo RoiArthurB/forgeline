@@ -14,12 +14,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import dagger.hilt.android.AndroidEntryPoint
 import fr.arthurbrugiere.forgeline.core.markdown.LocalCodeDarkTheme
+import fr.arthurbrugiere.forgeline.core.markdown.LocalPictureAllowed
 import fr.arthurbrugiere.forgeline.core.model.UserSettings
 import fr.arthurbrugiere.forgeline.core.ui.soft.bandIsDark
 import fr.arthurbrugiere.forgeline.core.ui.theme.ForgelineTheme
@@ -35,6 +37,7 @@ import fr.arthurbrugiere.forgeline.session.SessionViewModel
 import fr.arthurbrugiere.forgeline.ui.AppTextSize
 import fr.arthurbrugiere.forgeline.ui.ForgelineApp
 import fr.arthurbrugiere.forgeline.ui.LocalUserSettings
+import fr.arthurbrugiere.forgeline.ui.isForgePicture
 import fr.arthurbrugiere.forgeline.ui.openInCustomTab
 
 @AndroidEntryPoint
@@ -72,7 +75,13 @@ class MainActivity : ComponentActivity() {
                 systemFont = settings.systemFont,
             ) {
                 val session by sessionViewModel.session.collectAsStateWithLifecycle()
-                CompositionLocalProvider(LocalUserSettings provides settings, LocalCodeDarkTheme provides settings.codeTheme.dark) {
+                // Off, a README's or comment's pictures load from the forges alone.
+                val pictureAllowed = remember(settings.otherSitesPictures) { if (settings.otherSitesPictures) { _: String -> true } else ::isForgePicture }
+                CompositionLocalProvider(
+                    LocalUserSettings provides settings,
+                    LocalCodeDarkTheme provides settings.codeTheme.dark,
+                    LocalPictureAllowed provides pictureAllowed,
+                ) {
                     AppTextSize(settings.textSize) {
                         ForgelineApp(
                             session = session,

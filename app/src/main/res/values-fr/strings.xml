@@ -1029,6 +1029,8 @@
     <string name="settings_open_at_unread_summary">Une conversation non lue s’ouvre là où vous vous étiez arrêté, pas à son titre</string>
     <string name="settings_reading_marks">Marquer là où vous en étiez</string>
     <string name="settings_reading_marks_summary">Le fil montre où votre dernière visite s’est arrêtée</string>
+    <string name="settings_other_sites_pictures">Images d’autres sites</string>
+    <string name="settings_other_sites_pictures_summary">Les README et les commentaires chargent les images hébergées hors de la forge, ce qui dit à ces sites que vous les lisez</string>
     <string name="settings_trending_period">Ouvrir les tendances sur</string>
     <string name="settings_section_about">À propos</string>
     <string name="settings_section_accessibility">Accessibilité</string>

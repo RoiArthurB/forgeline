@@ -80,6 +80,39 @@ class ForgelineMarkdownTest {
         }
     }
 
+    @OptIn(coil3.annotation.DelicateCoilApi::class)
+    @Test
+    fun pictures_from_other_sites_are_not_asked_for_when_kept_to_the_forges() {
+        // Asking for a picture tells its site who reads the text: off the forges, a README's badges and pictures can
+        // be left unasked.
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val asked = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val record = coil3.intercept.Interceptor { chain ->
+            asked += chain.request.data.toString()
+            coil3.request.ErrorResult(null, chain.request, IllegalStateException("not loaded in tests"))
+        }
+        coil3.SingletonImageLoader.setUnsafe(coil3.ImageLoader.Builder(context).components { add(record) }.build())
+        try {
+            val text = "# Title\n\n![Build status](https://tracker.example/badge.svg)\n\n" +
+                "Built with ![logo](https://tracker.example/logo.png) and more.\n\n" +
+                "![Screenshot](https://raw.githubusercontent.com/me/app/main/shot.png)\n\nBody"
+            composeRule.setContent {
+                ForgelineTheme {
+                    CompositionLocalProvider(LocalPictureAllowed provides { url -> "tracker.example" !in url }) {
+                        ForgelineMarkdown(parseForgeMarkdown(text), onLinkClick = {})
+                    }
+                }
+            }
+            composeRule.waitForIdle()
+
+            composeRule.onNodeWithText("Body").assertIsDisplayed()
+            assertThat(asked.none { "tracker.example" in it }).isTrue()
+            assertThat(asked).contains("https://raw.githubusercontent.com/me/app/main/shot.png")
+        } finally {
+            coil3.SingletonImageLoader.reset()
+        }
+    }
+
     @Test
     fun a_code_block_copies_whole_from_its_button() {
         var clipboard: androidx.compose.ui.platform.Clipboard? = null

@@ -371,6 +371,14 @@ fun SettingsScreen(
                 }
                 item {
                     SwitchItem(
+                        title = stringResource(R.string.settings_other_sites_pictures),
+                        summary = stringResource(R.string.settings_other_sites_pictures_summary),
+                        checked = settings.otherSitesPictures,
+                        onCheckedChange = { on -> onChange { it.copy(otherSitesPictures = on) } },
+                    )
+                }
+                item {
+                    SwitchItem(
                         title = stringResource(R.string.settings_open_failed_step),
                         summary = stringResource(R.string.settings_open_failed_step_summary),
                         checked = settings.openFailedStep,

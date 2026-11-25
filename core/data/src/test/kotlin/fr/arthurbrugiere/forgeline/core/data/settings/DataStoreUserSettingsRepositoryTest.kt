@@ -112,6 +112,7 @@ class DataStoreUserSettingsRepositoryTest {
         shareTap = fr.arthurbrugiere.forgeline.core.model.ShareTap.COPY,
         openAtUnread = false,
         readingMarks = false,
+        otherSitesPictures = false,
         feedPictures = false,
         feedHideSettled = false,
         feedLoadInterval = InboxCheckInterval.HOUR_3,
@@ -149,6 +150,7 @@ class DataStoreUserSettingsRepositoryTest {
         assertThat(changed.shareTap).isNotEqualTo(defaults.shareTap)
         assertThat(changed.openAtUnread).isNotEqualTo(defaults.openAtUnread)
         assertThat(changed.readingMarks).isNotEqualTo(defaults.readingMarks)
+        assertThat(changed.otherSitesPictures).isNotEqualTo(defaults.otherSitesPictures)
         assertThat(changed.feedPictures).isNotEqualTo(defaults.feedPictures)
         assertThat(changed.feedHideSettled).isNotEqualTo(defaults.feedHideSettled)
         assertThat(changed.feedLoadInterval).isNotEqualTo(defaults.feedLoadInterval)
@@ -189,7 +191,7 @@ class DataStoreUserSettingsRepositoryTest {
         assertThat(defaults.headerStyle).isEqualTo(fr.arthurbrugiere.forgeline.core.model.HeaderStyle.INK)
         // Code followed the app's theme before it could be chosen.
         assertThat(defaults.codeTheme).isEqualTo(fr.arthurbrugiere.forgeline.core.model.CodeTheme.APP)
-        assertThat(listOf(defaults.loadConversationsAhead, defaults.readElsewhereIsDone, defaults.doubleTapReaction, defaults.swipeToReply, defaults.openAtUnread, defaults.readingMarks, defaults.feedPictures)).doesNotContain(false)
+        assertThat(listOf(defaults.loadConversationsAhead, defaults.readElsewhereIsDone, defaults.doubleTapReaction, defaults.swipeToReply, defaults.openAtUnread, defaults.readingMarks, defaults.feedPictures, defaults.otherSitesPictures)).doesNotContain(false)
         // Asked for with the setting (2026-11-23): a pull request merged since shows once.
         assertThat(defaults.feedHideSettled).isTrue()
         // Offered later: a failed job still opens on its folded steps.

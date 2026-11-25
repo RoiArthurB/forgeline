@@ -1051,6 +1051,8 @@
     <string name="settings_open_at_unread_summary">An unread conversation opens where you stopped reading, not at its title</string>
     <string name="settings_reading_marks">Mark where you left off</string>
     <string name="settings_reading_marks_summary">The Feed shows where your last visit stopped</string>
+    <string name="settings_other_sites_pictures">Pictures from other sites</string>
+    <string name="settings_other_sites_pictures_summary">READMEs and comments load pictures kept off the forge, which tells those sites you read them</string>
     <string name="settings_trending_period">Open Trending on</string>
     <string name="settings_section_about">About</string>
     <string name="settings_section_accessibility">Accessibility</string>

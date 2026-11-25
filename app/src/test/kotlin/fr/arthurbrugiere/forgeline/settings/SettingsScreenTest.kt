@@ -429,8 +429,9 @@ class SettingsScreenTest {
 
         composeRule.onNodeWithText("Open at what is new").performClick()
         composeRule.onNodeWithText("Mark where you left off").performClick()
+        composeRule.onNodeWithText("Pictures from other sites").performClick()
 
-        assertThat(changed).isEqualTo(UserSettings(openAtUnread = false, readingMarks = false))
+        assertThat(changed).isEqualTo(UserSettings(openAtUnread = false, readingMarks = false, otherSitesPictures = false))
     }
 
     @Test
