@@ -22,7 +22,14 @@ fun rememberLinkOpener(): (String) -> Unit {
 }
 
 fun openLink(context: Context, url: String) {
-    if (url.startsWith("https://") || url.startsWith("http://")) return openInCustomTab(context, url)
+    if (isWebPage(url)) return openInCustomTab(context, url)
+    // A README's or a profile's link is anyone's to write: one into the phone's files, another app's data, or code to
+    // run opens nothing. Regression: a file:// link crashed the app (Android refuses to hand one to another app).
+    val scheme = url.toUri().scheme?.lowercase()
+    if (scheme == null || scheme in UNSAFE_SCHEMES) {
+        Toast.makeText(context, R.string.no_app_for_link, Toast.LENGTH_SHORT).show()
+        return
+    }
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).apply { if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
     } catch (e: ActivityNotFoundException) {
@@ -38,6 +45,8 @@ fun rememberCustomTabOpener(): (String) -> Unit {
 }
 
 fun openInCustomTab(context: Context, url: String) {
+    // An email address, or anything else that isn't a page, goes to the app that handles it, never a browser.
+    if (!isWebPage(url)) return openLink(context, url)
     val intent = browserIntent(context, url)
     if (intent == null) {
         Toast.makeText(context, R.string.no_browser, Toast.LENGTH_SHORT).show()
@@ -69,3 +78,8 @@ fun browserIntent(context: Context, url: String): Intent? {
         if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 }
+
+private fun isWebPage(url: String): Boolean = url.toUri().scheme?.lowercase() in setOf("http", "https")
+
+/** Schemes that reach into the phone, another app's data or a browser's insides, or run code, rather than name a place. */
+private val UNSAFE_SCHEMES = setOf("file", "content", "javascript", "vbscript", "data", "blob", "intent", "android-app", "about", "chrome", "jar")
