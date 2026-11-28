@@ -3,6 +3,14 @@ package fr.arthurbrugiere.forgeline.forge.forgejo
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpRequestRetry
+import okhttp3.Interceptor
+import okhttp3.Response
+import org.junit.AssumptionViolatedException
+import org.junit.rules.TestRule
+import org.junit.runner.Description
+import org.junit.runners.model.Statement
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /**
@@ -24,6 +32,7 @@ internal fun liveForgejoClient(): HttpClient = forgejoHttpClient(
             connectTimeout(30, TimeUnit.SECONDS)
             readTimeout(30, TimeUnit.SECONDS)
         }
+        addInterceptor(Unavailable)
     },
 ).config { retrySlowAnswers() }
 
@@ -31,4 +40,60 @@ internal fun liveForgejoClient(): HttpClient = forgejoHttpClient(
 internal fun io.ktor.client.HttpClientConfig<*>.retrySlowAnswers() = install(HttpRequestRetry) {
     retryOnExceptionOrServerErrors(maxRetries = 3)
     exponentialDelay()
+}
+
+/**
+ * The calls whose last try found the forge not there to ask: a 5xx, a 429, or a connection that broke off. From
+ * GitHub's runners, around midday UTC, Codeberg's front answered every call "503 No server is available to handle
+ * this request" for minutes on end, the retries included (each night from 2026-11-23 to 2026-11-27, while the same
+ * checks passed from a desk and from a runner at 10:52 UTC), and gitea.com now and then answers 429: the job read
+ * that as the API having changed. A later try that answers takes its call off the list.
+ */
+internal object Unavailable : Interceptor {
+    private val calls = ConcurrentHashMap<String, String>()
+
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        // Host and path only: a query may carry what a log shouldn't.
+        val call = "${request.method} ${request.url.host}${request.url.encodedPath}"
+        val response = try {
+            chain.proceed(request)
+        } catch (e: IOException) {
+            calls[call] = "$call broke off (${e.javaClass.simpleName})"
+            throw e
+        }
+        if (response.code >= 500 || response.code == 429) calls[call] = "$call answered ${response.code}" else calls.remove(call)
+        return response
+    }
+
+    fun clear() = calls.clear()
+
+    /** What found the forge away, or null when everything asked was answered. */
+    fun reason(): String? = calls.values.sorted().takeIf { it.isNotEmpty() }?.joinToString("; ")
+}
+
+/**
+ * Reports a check that failed while its forge was away as skipped, with why, instead of as a changed API: only a
+ * forge that answers can say its API moved. The live workflow lists these skips as warnings. A check that fails with
+ * every call answered still fails.
+ */
+class SkipWhenUnavailable : TestRule {
+    override fun apply(base: Statement, description: Description): Statement = object : Statement() {
+        override fun evaluate() {
+            Unavailable.clear()
+            try {
+                base.evaluate()
+            } catch (e: AssumptionViolatedException) {
+                throw e
+            } catch (e: Throwable) {
+                val reason = Unavailable.reason() ?: throw e
+                throw AssumptionViolatedException("$UNAVAILABLE$reason", e)
+            }
+        }
+    }
+
+    companion object {
+        /** How the skip's message starts: what the workflow looks for. */
+        const val UNAVAILABLE = "Forge unavailable, not checked: "
+    }
 }

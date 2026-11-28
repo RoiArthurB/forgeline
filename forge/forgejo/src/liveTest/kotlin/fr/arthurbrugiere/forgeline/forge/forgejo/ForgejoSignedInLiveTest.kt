@@ -5,9 +5,9 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.IssueState
 import fr.arthurbrugiere.forgeline.core.model.WorkKind
-import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
+import org.junit.Rule
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
@@ -18,8 +18,10 @@ import java.time.Instant
  * and public repository names.
  */
 class ForgejoSignedInLiveTest {
+    @get:Rule val unavailable = SkipWhenUnavailable()
+
     private val token = System.getenv("CODEBERG_LIVE_TOKEN").orEmpty()
-    private val http = forgejoHttpClient(OkHttp.create())
+    private val http = liveForgejoClient()
 
     private fun <T> ForgeResult<T>.value(): T = (this as? ForgeResult.Success)?.value ?: error("$this")
 

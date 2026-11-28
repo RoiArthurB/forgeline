@@ -4,10 +4,10 @@ import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.RepoId
-import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.runBlocking
+import org.junit.Rule
 import org.junit.Test
 
 /**
@@ -15,7 +15,9 @@ import org.junit.Test
  * (v1.24 to v1.27): if these fail, Gitea answers differently from Forgejo where Forgeline assumed it doesn't.
  */
 class GiteaLiveTest {
-    private val http = forgejoHttpClient(OkHttp.create())
+    @get:Rule val unavailable = SkipWhenUnavailable()
+
+    private val http = liveForgejoClient()
     private val gitea = ForgeInstance.Gitea
 
     // gitea/tea was archived on 2026-10-29 with every issue closed, and continues as gitea/cli.

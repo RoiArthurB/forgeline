@@ -40,6 +40,23 @@ jobs:
           TANGLED_LIVE_HANDLE: ${{ secrets.TANGLED_LIVE_HANDLE }}
           TANGLED_LIVE_APP_PASSWORD: ${{ secrets.TANGLED_LIVE_APP_PASSWORD }}
         run: ./gradlew :forge:github:liveTest :forge:forgejo:liveTest :forge:gitlab:liveTest :forge:tangled:liveTest :forge:sourcehut:liveTest --continue
+      - name: List the checks a forge was away for
+        if: always()
+        # A check that failed while its forge answered 5xx or 429, or broke off, is skipped rather than read as a changed
+        # API (SkipWhenUnavailable, in forge/forgejo's liveTest): each shows here as a warning, so a forge that is away
+        # night after night is still seen.
+        run: |
+          python3 - <<'EOF'
+          import glob, xml.etree.ElementTree as ET
+          prefix = "Forge unavailable, not checked: "
+          for path in sorted(glob.glob("forge/*/build/test-results/liveTest/*.xml")):
+              for case in ET.parse(path).iter("testcase"):
+                  skipped = case.find("skipped")
+                  message = skipped.get("message", "") if skipped is not None else ""
+                  if prefix in message:
+                      test = case.get("classname").rsplit(".", 1)[-1]
+                      print(f"::warning title={test}::{case.get('name')}: {message.split(prefix, 1)[1]}")
+          EOF
       - name: Upload report
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

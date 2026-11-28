@@ -9,6 +9,7 @@ import fr.arthurbrugiere.forgeline.core.model.IssueRef
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.TimelineItem
 import kotlinx.coroutines.runBlocking
+import org.junit.Rule
 import org.junit.Test
 
 /**
@@ -16,6 +17,8 @@ import org.junit.Test
  * Codeberg answers only signed in ([codebergToken]): if these fail, parsing drifted from the API.
  */
 class ForgejoClientLiveTest {
+    @get:Rule val unavailable = SkipWhenUnavailable()
+
     private val http = liveForgejoClient()
     private val forgejo = RepoId("forgejo", "forgejo", ForgeInstance.Codeberg)
 
