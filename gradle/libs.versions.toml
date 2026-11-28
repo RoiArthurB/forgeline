@@ -25,7 +25,7 @@ openapi-generator = "7.27.0"
 # GraphQL operations generated from SourceHut's and GitHub's schemas: https://github.com/apollographql/apollo-kotlin
 apollo = "5.2.0"
 coil = "3.6.3"
-jsoup = "1.23.2"
+jsoup = "1.24.1"
 snakeyaml-engine = "3.2"
 markdownRenderer = "0.46.0"
 # TextMate highlighting (tm4e with joni) for the file viewer and Markdown code blocks; grammars in tools/textmate.
