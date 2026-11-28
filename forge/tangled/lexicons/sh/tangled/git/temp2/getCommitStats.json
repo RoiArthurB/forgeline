@@ -55,8 +55,7 @@
       "required": [
         "start",
         "commits",
-        "repoCount",
-        "repos"
+        "groups"
       ],
       "properties": {
         "start": {
@@ -69,34 +68,33 @@
           "minimum": 0,
           "description": "Commits attributed to the actor during this month."
         },
-        "repoCount": {
-          "type": "integer",
-          "minimum": 0,
-          "description": "Repos the actor committed to during this month."
-        },
-        "repos": {
+        "groups": {
           "type": "array",
-          "maxLength": 10,
-          "description": "The ten repos the actor committed to most this month, busiest first.",
+          "maxLength": 30,
+          "description": "The month's commits grouped by the set of repos they were found in, busiest first.",
           "items": {
             "type": "ref",
-            "ref": "#repoCommits"
+            "ref": "#commitGroup"
           }
         }
       }
     },
-    "repoCommits": {
+    "commitGroup": {
       "type": "object",
       "required": [
-        "repo",
+        "repos",
         "commits",
         "recent"
       ],
       "properties": {
-        "repo": {
-          "type": "string",
-          "format": "did",
-          "description": "DID of the repo the commits were first seen in."
+        "repos": {
+          "type": "array",
+          "minLength": 1,
+          "description": "Every repo these commits were found in.",
+          "items": {
+            "type": "string",
+            "format": "did"
+          }
         },
         "commits": {
           "type": "integer",
@@ -104,7 +102,7 @@
         },
         "recent": {
           "type": "array",
-          "description": "Most recent commits in this repo during the month.",
+          "description": "Most recent of these commits.",
           "items": {
             "type": "ref",
             "ref": "#commit"
@@ -116,7 +114,8 @@
       "type": "object",
       "required": [
         "sha",
-        "subject"
+        "subject",
+        "authoredAt"
       ],
       "properties": {
         "sha": {
@@ -125,6 +124,10 @@
         "subject": {
           "type": "string",
           "maxLength": 1000
+        },
+        "authoredAt": {
+          "type": "string",
+          "format": "datetime"
         }
       }
     }

@@ -22,6 +22,11 @@
           "path": {
             "type": "string",
             "description": "path of the entity"
+          },
+          "includeLastCommit": {
+            "type": "boolean",
+            "description": "Include last-commit metadata",
+            "default": true
           }
         }
       },
