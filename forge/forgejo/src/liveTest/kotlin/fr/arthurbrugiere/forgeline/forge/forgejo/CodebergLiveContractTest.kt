@@ -20,7 +20,6 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.junit.Rule
 import org.junit.Test
 import java.time.OffsetDateTime
 
@@ -31,15 +30,10 @@ import java.time.OffsetDateTime
  * without one.
  */
 class CodebergLiveContractTest {
-    @get:Rule val unavailable = SkipWhenUnavailable()
-
     private val api = "https://codeberg.org/api/v1"
     private val client = HttpClient(OkHttp) {
         expectSuccess = false
-        engine {
-            config { readTimeout(30, java.util.concurrent.TimeUnit.SECONDS) }
-            addInterceptor(Unavailable)
-        }
+        engine { config { readTimeout(30, java.util.concurrent.TimeUnit.SECONDS) } }
         defaultRequest { header(HttpHeaders.UserAgent, "Forgeline (+https://github.com/RoiArthurB/forgeline)") }
         retrySlowAnswers()
     }

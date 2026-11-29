@@ -10,7 +10,7 @@ tasks.test {
     inputs.files(
         fileTree(repoRoot) {
             include(".github/**", "site/index.html", "app/build.gradle.kts", "gradle.properties", "gradle/*.properties", "build-logic/convention/src/**", "tools/release/**", "docs/DISTRIBUTION.md")
-            include("**/src/test/**/*.kt", "forge/forgejo/src/liveTest/**/LiveHttp.kt")
+            include("**/src/test/**/*.kt")
             include("app/src/main/**/*.kt", "core/ui/src/main/**/*.kt")
             exclude("**/build/**", ".gradle/**", "config-checks/**")
         },
