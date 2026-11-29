@@ -126,7 +126,40 @@ data class IssueTemplate(
     val body: String? = null,
     /** The labels an issue opened from it wears, by name. */
     val labels: List<String> = emptyList(),
+    /** A form's fields, to fill one by one ([body] is what they write still unanswered); none for a Markdown template. */
+    val fields: List<FormField> = emptyList(),
 )
+
+/**
+ * One field of an issue form, the YAML templates GitHub and Forgejo read from a repository: what it asks ([label],
+ * [description], [placeholder]), what it starts with ([value], or a dropdown's [default] choice), what can be picked in
+ * it ([options]), whether it must be answered ([required]; checkboxes say it per box, [requiredOptions]), and where
+ * it shows: in the form ([inForm]) and in the issue it writes ([inIssue]; a form's own words are shown beside the form
+ * only, unless it says otherwise). [type] is `markdown`, `input`, `textarea`, `dropdown` or `checkboxes`.
+ */
+data class FormField(
+    val type: String,
+    val label: String? = null,
+    val description: String? = null,
+    val value: String? = null,
+    val options: List<String> = emptyList(),
+    val inIssue: Boolean = type != "markdown",
+    val id: String? = null,
+    val placeholder: String? = null,
+    val required: Boolean = false,
+    /** A dropdown that takes more than one choice. */
+    val multiple: Boolean = false,
+    /** The language a text area's answer is code in: it goes in the issue as a code block. */
+    val render: String? = null,
+    /** The dropdown's choice to start with, by its place in [options]. */
+    val default: Int? = null,
+    /** The checkboxes that must be ticked, by their place in [options]. */
+    val requiredOptions: Set<Int> = emptySet(),
+    val inForm: Boolean = true,
+)
+
+/** What a form's field was answered: its [text], or the places in its options that were [picked]. */
+data class FormAnswer(val text: String = "", val picked: Set<Int> = emptySet())
 
 /**
  * What a repository says beside its templates about opening an issue: whether one may start blank ([blankIssues]),

@@ -843,6 +843,9 @@
     <string name="new_issue_labels">Labels</string>
     <string name="new_issue_labels_drop">Remove</string>
     <string name="new_issue_title_placeholder">Title</string>
+    <string name="issue_form_required">%1$s (required)</string>
+    <string name="issue_form_incomplete">Fill in what is required to open the issue.</string>
+    <string name="issue_form_as_text">Edit as text</string>
     <string name="new_issue_body_placeholder">Describe it. Markdown works.</string>
     <string name="new_issue_send">Open issue</string>
     <string name="new_issue_sign_in">Sign in to %1$s to open an issue.</string>

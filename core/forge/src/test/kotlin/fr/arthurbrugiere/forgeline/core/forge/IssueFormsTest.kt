@@ -2,6 +2,8 @@ package fr.arthurbrugiere.forgeline.core.forge
 
 import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.core.model.ContactLink
+import fr.arthurbrugiere.forgeline.core.model.FormAnswer
+import fr.arthurbrugiere.forgeline.core.model.FormField
 import fr.arthurbrugiere.forgeline.core.model.IssueChooser
 import fr.arthurbrugiere.forgeline.core.model.IssueTemplate
 import org.junit.Test
@@ -75,8 +77,149 @@ class IssueFormsTest {
 
                 """.trimIndent(),
                 labels = listOf("Component: Optimizing Compiler", "Type: Bug", "Status: Unconfirmed"),
+                fields = compilerFields,
             ),
         )
+    }
+
+    private val compilerFields = listOf(
+        FormField("markdown", value = "Thanks for taking the time to fill out this form."),
+        FormField("checkboxes", "What kind of issue is this?", "Please indicate if this issue affects the following tools.\n", options = listOf("React Compiler core", "babel-plugin-react-compiler")),
+        FormField("input", "Link to repro", placeholder = "e.g. public GitHub repo, or Playground link\n", required = true),
+        FormField("dropdown", "How often does this bug happen?", options = listOf("Every time", "Only once")),
+        FormField("textarea", "Anything else?", value = "Nothing yet.\n"),
+    )
+
+    @Test
+    fun a_form_says_what_each_field_requires_offers_and_starts_with() {
+        val form = parseIssueForm(
+            "bug.yml",
+            """
+                name: Bug
+                body:
+                - type: dropdown
+                  id: platforms
+                  attributes:
+                    label: Platforms
+                    multiple: true
+                    default: 1
+                    options: [Android, iOS, Web]
+                  validations:
+                    required: true
+                - type: textarea
+                  id: logs
+                  attributes:
+                    label: Logs
+                    render: shell
+                - type: checkboxes
+                  attributes:
+                    label: Before you send
+                    options:
+                      - label: I searched the existing issues
+                        required: true
+                      - label: I'd like to fix it
+                - type: dropdown
+                  attributes:
+                    label: Out of range
+                    default: 9
+                    options: [One]
+            """.trimIndent(),
+        )!!
+
+        assertThat(form.fields[0]).isEqualTo(FormField("dropdown", "Platforms", options = listOf("Android", "iOS", "Web"), id = "platforms", required = true, multiple = true, default = 1))
+        assertThat(form.fields[1].render).isEqualTo("shell")
+        assertThat(form.fields[2].requiredOptions).containsExactly(0)
+        // A default that isn't one of the options picks nothing.
+        assertThat(form.fields[3].default).isNull()
+    }
+
+    @Test
+    fun a_form_starts_with_its_values_and_its_dropdowns_defaults() {
+        val fields = listOf(
+            FormField("markdown", value = "Hello"),
+            FormField("input", "Version", value = "1.0"),
+            FormField("dropdown", "Often", options = listOf("Always", "Once"), default = 1),
+            FormField("checkboxes", "Checks", options = listOf("A")),
+        )
+
+        assertThat(startingAnswers(fields)).containsExactly(FormAnswer(), FormAnswer(text = "1.0"), FormAnswer(picked = setOf(1)), FormAnswer()).inOrder()
+    }
+
+    @Test
+    fun a_form_is_answered_once_what_it_requires_is_given() {
+        val fields = listOf(
+            FormField("input", "Version", required = true),
+            FormField("dropdown", "Often", options = listOf("Always", "Once"), required = true),
+            FormField("checkboxes", "Checks", options = listOf("Searched", "Will fix"), requiredOptions = setOf(0)),
+            FormField("textarea", "More"),
+            FormField("markdown", value = "Words"),
+        )
+        val answered = listOf(FormAnswer(text = "2.1"), FormAnswer(picked = setOf(0)), FormAnswer(picked = setOf(0)), FormAnswer(), FormAnswer())
+
+        assertThat(formIsAnswered(fields, answered)).isTrue()
+        assertThat(formIsAnswered(fields, answered.toMutableList().also { it[0] = FormAnswer(text = "  ") })).isFalse()
+        assertThat(formIsAnswered(fields, answered.toMutableList().also { it[1] = FormAnswer() })).isFalse()
+        // Ticking only the box that isn't required doesn't do.
+        assertThat(formIsAnswered(fields, answered.toMutableList().also { it[2] = FormAnswer(picked = setOf(1)) })).isFalse()
+    }
+
+    @Test
+    fun a_filled_form_writes_the_issue_as_github_does() {
+        val fields = listOf(
+            FormField("markdown", value = "Thanks for filling this in."),
+            FormField("input", "Version"),
+            FormField("textarea", "Logs", render = "shell"),
+            FormField("textarea", "Steps"),
+            FormField("dropdown", "Platforms", options = listOf("Android", "iOS", "Web"), multiple = true),
+            FormField("checkboxes", "Checks", options = listOf("Searched", "Will fix")),
+            FormField("input", "Left empty"),
+            FormField("markdown", value = "Sent from the app.", inIssue = true),
+        )
+        val answers = listOf(
+            FormAnswer(), FormAnswer(text = " 2.1 "), FormAnswer(text = "./gradlew build\nFAILED"), FormAnswer(text = "1. Open it"),
+            FormAnswer(picked = setOf(2, 0)), FormAnswer(picked = setOf(0)), FormAnswer(), FormAnswer(),
+        )
+
+        assertThat(issueFormBody(fields, answers)).isEqualTo(
+            """
+                ### Version
+
+                2.1
+
+                ### Logs
+
+                ```shell
+                ./gradlew build
+                FAILED
+                ```
+
+                ### Steps
+
+                1. Open it
+
+                ### Platforms
+
+                Android, Web
+
+                ### Checks
+
+                - [X] Searched
+                - [ ] Will fix
+
+                ### Left empty
+
+                _No response_
+
+                Sent from the app.
+            """.trimIndent(),
+        )
+    }
+
+    @Test
+    fun an_unanswered_code_field_says_no_response_not_an_empty_block() {
+        val body = issueFormBody(listOf(FormField("textarea", "Logs", render = "shell")), listOf(FormAnswer()))
+
+        assertThat(body).isEqualTo("### Logs\n\n_No response_")
     }
 
     @Test

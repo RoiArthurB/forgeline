@@ -14,6 +14,11 @@ import fr.arthurbrugiere.forgeline.core.data.draft.issueDraftKey
 import fr.arthurbrugiere.forgeline.core.data.issue.IssueRepository
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
+import fr.arthurbrugiere.forgeline.core.forge.formIsAnswered
+import fr.arthurbrugiere.forgeline.core.forge.issueFormBody
+import fr.arthurbrugiere.forgeline.core.forge.startingAnswers
+import fr.arthurbrugiere.forgeline.core.model.FormAnswer
+import fr.arthurbrugiere.forgeline.core.model.FormField
 import fr.arthurbrugiere.forgeline.core.model.IssueChooser
 import fr.arthurbrugiere.forgeline.core.model.IssueRef
 import fr.arthurbrugiere.forgeline.core.model.IssueState
@@ -86,7 +91,17 @@ data class NewIssueUiState(
     val baseWas: String? = null,
     /** The repository's branches, once listed: what [base] can be. */
     val branches: List<String> = emptyList(),
+    /** The form being filled, field by field, when the template picked is one; the description is what it writes. */
+    val form: List<FormField> = emptyList(),
+    /** What each of [form]'s fields was answered, in order. */
+    val answers: List<FormAnswer> = emptyList(),
 ) {
+    /** Whether the description is being written by filling a form rather than as text. */
+    val fillsForm: Boolean get() = form.isNotEmpty()
+
+    /** Whether the form being filled has what it requires; true when there is none. */
+    val formAnswered: Boolean get() = !fillsForm || formIsAnswered(form, answers)
+
     /** The branch a pull request goes into can be changed with its title, where there is another to go into. */
     val offersBase: Boolean get() = base != null && branches.size > 1
 
@@ -96,8 +111,8 @@ data class NewIssueUiState(
     /** Where else the repository sends people, offered before anything is written, like the templates. */
     val offersLinks: Boolean get() = editing == null && chooser.links.isNotEmpty() && title.isEmpty() && body.isEmpty() && !isSending
 
-    /** An issue needs a title; its description can stay empty. */
-    val canSend: Boolean get() = title.isNotBlank() && !isSending
+    /** An issue needs a title, and a form what it requires; a description written as text can stay empty. */
+    val canSend: Boolean get() = title.isNotBlank() && formAnswered && !isSending
 }
 
 @HiltViewModel(assistedFactory = NewIssueViewModel.Factory::class)
@@ -162,6 +177,16 @@ class NewIssueViewModel @AssistedInject constructor(
     /** Fills the form from [template], its text asked for first where the forge listed it without. */
     fun useTemplate(template: IssueTemplate) {
         if (_state.value.pickingTemplate != null) return
+        if (template.fields.isNotEmpty()) {
+            val answers = startingAnswers(template.fields)
+            write {
+                it.copy(
+                    title = template.title, body = issueFormBody(template.fields, answers), templateError = null, labels = template.labels,
+                    form = template.fields, answers = answers,
+                )
+            }
+            return
+        }
         val body = template.body
         if (body != null) {
             write { it.copy(title = template.title, body = body, templateError = null, labels = template.labels) }
@@ -184,6 +209,19 @@ class NewIssueViewModel @AssistedInject constructor(
     fun titleChanged(text: String) = write { it.copy(title = text) }
 
     fun bodyChanged(text: String) = write { it.copy(body = text) }
+
+    /** Answers the form's field [index]: the description becomes what the form then writes. */
+    fun answer(index: Int, answer: FormAnswer) {
+        val state = _state.value
+        if (!state.fillsForm || index !in state.form.indices || state.isSending) return
+        write { before ->
+            val answers = before.answers.toMutableList().also { it[index] = answer }
+            before.copy(answers = answers, body = issueFormBody(before.form, answers))
+        }
+    }
+
+    /** Leaves the form for the description it has written so far, to go on with as text. */
+    fun writeAsText() = _state.update { it.copy(form = emptyList(), answers = emptyList()) }
 
     /** Opens the issue without the labels its template puts on it. */
     fun dropLabels() = _state.update { it.copy(labels = emptyList()) }

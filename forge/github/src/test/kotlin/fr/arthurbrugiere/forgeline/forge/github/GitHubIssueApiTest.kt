@@ -1129,6 +1129,12 @@ class GitHubIssueApiTest {
         assertThat(compiler.body).contains("- [ ] React Compiler core (the JS output is incorrect, or your app works incorrectly after optimization)\n")
         assertThat(compiler.body).contains("### How often does this bug happen?\n\n<!-- Following the repro steps above, how easily are you able to reproduce this bug? -->\n- Every time\n")
         assertThat(templates[2].labels).contains("Component: Developer Tools")
+        // A form keeps its fields, to fill one by one; a Markdown template has none.
+        assertThat(templates[0].fields).isEmpty()
+        assertThat(compiler.fields.map { it.type }).containsAtLeast("checkboxes", "input", "textarea", "dropdown").inOrder()
+        val repro = compiler.fields.first { it.label == "Link to repro" }
+        assertThat(repro.required).isTrue()
+        assertThat(repro.placeholder).startsWith("e.g. public GitHub repo")
         // config.yml isn't asked for: it is no form.
         assertThat(requests.map { it.url.encodedPath }).doesNotContain("/repos/paperclipai/paperclip/contents/.github/ISSUE_TEMPLATE/config.yml")
     }

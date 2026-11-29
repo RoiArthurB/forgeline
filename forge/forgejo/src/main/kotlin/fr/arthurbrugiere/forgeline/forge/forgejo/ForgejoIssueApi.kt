@@ -1,7 +1,6 @@
 package fr.arthurbrugiere.forgeline.forge.forgejo
 
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
-import fr.arthurbrugiere.forgeline.core.forge.FormField
 import fr.arthurbrugiere.forgeline.core.forge.IssueApi
 import fr.arthurbrugiere.forgeline.core.forge.issueFormText
 import fr.arthurbrugiere.forgeline.core.model.AttachmentRule
@@ -12,6 +11,7 @@ import fr.arthurbrugiere.forgeline.core.model.ConversationAction
 import fr.arthurbrugiere.forgeline.core.model.ConversationEvent
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.ForgeUser
+import fr.arthurbrugiere.forgeline.core.model.FormField
 import fr.arthurbrugiere.forgeline.core.model.IssueChooser
 import fr.arthurbrugiere.forgeline.core.model.IssueDetails
 import fr.arthurbrugiere.forgeline.core.model.IssueRef
@@ -72,6 +72,7 @@ import kotlinx.serialization.json.add
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -254,6 +255,8 @@ class ForgejoIssueApi(private val httpClient: HttpClient, private val forge: For
                     title = template.title.orEmpty(),
                     body = template.content?.ifBlank { null } ?: formToMarkdown(template.body.orEmpty()),
                     labels = template.labels.orEmpty(),
+                    // A Markdown template has content; a form has fields.
+                    fields = if (template.content.isNullOrBlank()) formFields(template.body.orEmpty()) else emptyList(),
                 )
             }
         }
@@ -722,18 +725,32 @@ private fun IssueConfig.toModel() = IssueChooser(
  * where it is answered, a dropdown's choices as a list to keep one of, checkboxes as boxes to tick. A field's
  * `visible` says whether it shows in the form, in the issue it writes, or both.
  */
-internal fun formToMarkdown(fields: List<IssueFormField>): String = issueFormText(
-    fields.mapNotNull { field ->
-        val type = field.type ?: return@mapNotNull null
-        val attributes = field.attributes.orEmpty()
-        fun text(name: String) = (attributes[name] as? JsonPrimitive)?.contentOrNull
-        // Plain words for a dropdown, a label each for checkboxes.
-        val options = (attributes["options"] as? JsonArray).orEmpty().mapNotNull { option ->
-            (option as? JsonObject)?.get("label")?.jsonPrimitive?.contentOrNull ?: (option as? JsonPrimitive)?.contentOrNull
-        }
-        FormField(type, text("label"), text("description"), text("value"), options, inIssue = field.visible?.contains("content") ?: (type != "markdown"))
-    },
-)
+internal fun formToMarkdown(fields: List<IssueFormField>): String = issueFormText(formFields(fields))
+
+/** An issue form's fields as Forgejo sends them, to fill one by one: what each asks, offers and requires. */
+internal fun formFields(fields: List<IssueFormField>): List<FormField> = fields.mapNotNull { field ->
+    val type = field.type ?: return@mapNotNull null
+    val attributes = field.attributes.orEmpty()
+    fun text(name: String) = (attributes[name] as? JsonPrimitive)?.contentOrNull
+    fun yes(map: Map<String, JsonElement>?, name: String) = (map?.get(name) as? JsonPrimitive)?.booleanOrNull == true
+    // Plain words for a dropdown, a label each for checkboxes, which may have to be ticked.
+    val listed = (attributes["options"] as? JsonArray).orEmpty()
+    val options = listed.mapNotNull { option ->
+        (option as? JsonObject)?.get("label")?.jsonPrimitive?.contentOrNull ?: (option as? JsonPrimitive)?.contentOrNull
+    }
+    FormField(
+        type, text("label"), text("description"), text("value"), options,
+        inIssue = field.visible?.contains("content") ?: (type != "markdown"),
+        inForm = field.visible?.contains("form") ?: true,
+        id = field.id,
+        placeholder = text("placeholder"),
+        required = yes(field.validations, "required"),
+        multiple = yes(attributes, "multiple"),
+        render = text("render")?.trim()?.ifBlank { null },
+        default = (attributes["default"] as? JsonPrimitive)?.intOrNull?.takeIf { it in options.indices },
+        requiredOptions = listed.withIndex().filter { yes((it.value as? JsonObject), "required") }.map { it.index }.toSet(),
+    )
+}
 
 /**
  * What a repository's answer says the token's account may do there. Forgejo has no triage role: whoever can push

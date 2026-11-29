@@ -1,10 +1,18 @@
 package fr.arthurbrugiere.forgeline.issue
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -12,6 +20,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import com.google.common.truth.Truth.assertThat
@@ -19,6 +28,8 @@ import fr.arthurbrugiere.forgeline.PHONE
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.model.ContactLink
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
+import fr.arthurbrugiere.forgeline.core.model.FormAnswer
+import fr.arthurbrugiere.forgeline.core.model.FormField
 import fr.arthurbrugiere.forgeline.core.model.IssueChooser
 import fr.arthurbrugiere.forgeline.core.model.IssueTemplate
 import fr.arthurbrugiere.forgeline.core.model.RepoId
@@ -56,6 +67,8 @@ class NewIssueScreenTest {
                 onUseTemplate = { events += "template:${it.key}" },
                 onDropLabels = { events += "dropLabels" },
                 onOpenLink = { events += "link:$it" },
+                onAnswer = { index, answer -> events += "answer:$index:${answer.text}${answer.picked.sorted()}" },
+                onWriteAsText = { events += "asText" },
             )
         }
     }
@@ -64,6 +77,100 @@ class NewIssueScreenTest {
         IssueTemplate("bug.md", "Bug report", "Something broke", body = "## Steps"),
         IssueTemplate("feature.md", "Feature request", null, body = "## Idea"),
     )
+
+    private val bugForm = listOf(
+        FormField("markdown", value = "Thanks for **reporting**."),
+        FormField("input", "Version", "Which version you run.", placeholder = "e.g. 2.1", required = true),
+        FormField("textarea", "Logs", render = "shell"),
+        FormField("dropdown", "Platform", options = listOf("Android", "Web"), required = true),
+        FormField("dropdown", "Browsers", options = listOf("Firefox", "Chrome"), multiple = true),
+        FormField("checkboxes", "Before you send", options = listOf("I searched", "I'd like to fix it"), requiredOptions = setOf(0)),
+        FormField("markdown", value = "Only in the issue.", inForm = false, inIssue = true),
+    )
+
+    private fun filling(answers: List<FormAnswer> = bugForm.map { FormAnswer() }) =
+        empty.copy(title = "[Bug]: ", body = "### Version", form = bugForm, answers = answers)
+
+    @Test
+    fun a_form_shows_each_field_as_what_it_asks_and_marks_what_is_required() {
+        setContent(filling())
+
+        composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasText("Thanks for reporting.", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithText("Which version you run.").assertExists()
+        composeRule.onNodeWithContentDescription("Version (required)").assertExists()
+        composeRule.onNodeWithText("e.g. 2.1").assertExists()
+        composeRule.onNodeWithContentDescription("Logs").assertExists()
+        composeRule.onNodeWithText("Platform (required)").assertExists()
+        composeRule.onNodeWithText("I searched (required)").assertExists()
+        composeRule.onNodeWithText("I'd like to fix it").assertExists()
+        // What the form keeps for the issue alone, and the description box, aren't shown.
+        composeRule.onNodeWithText("Only in the issue.").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Description").assertDoesNotExist()
+    }
+
+    @Test
+    fun a_field_answered_is_told_by_its_place_in_the_form() {
+        setContent(filling())
+
+        composeRule.onNodeWithContentDescription("Version (required)").performTextInput("2.1")
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Web"))
+        composeRule.onNodeWithText("Web").performClick()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Chrome"))
+        composeRule.onNodeWithText("Chrome").performClick()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("I searched (required)"))
+        composeRule.onNodeWithText("I searched (required)").performClick()
+
+        assertThat(events).containsExactly("answer:1:2.1[]", "answer:3:[1]", "answer:4:[1]", "answer:5:[0]").inOrder()
+    }
+
+    @Test
+    fun one_choice_is_a_radio_and_several_are_boxes_to_tick() {
+        setContent(filling(bugForm.map { FormAnswer() }.toMutableList().also { it[3] = FormAnswer(picked = setOf(0)); it[4] = FormAnswer(picked = setOf(0, 1)) }))
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Chrome"))
+
+        composeRule.onNodeWithText("Android").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)).assertIsSelected()
+        composeRule.onNodeWithText("Web").assertIsNotSelected()
+        composeRule.onNodeWithText("Firefox").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)).assertIsOn()
+        composeRule.onNodeWithText("Chrome").assertIsOn()
+    }
+
+    @Test
+    fun a_form_missing_what_it_requires_can_t_be_sent_and_says_why() {
+        setContent(filling())
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Open issue"))
+
+        composeRule.onNodeWithText("Fill in what is required to open the issue.").assertExists()
+        composeRule.onNodeWithText("Open issue").assertIsNotEnabled()
+
+        shown.value = filling(bugForm.map { FormAnswer() }.toMutableList().also { it[1] = FormAnswer(text = "2.1"); it[3] = FormAnswer(picked = setOf(0)); it[5] = FormAnswer(picked = setOf(0)) })
+        composeRule.onNodeWithText("Fill in what is required to open the issue.").assertDoesNotExist()
+        composeRule.onNodeWithText("Open issue").assertIsEnabled().performClick()
+        assertThat(events).contains("send")
+    }
+
+    @Test
+    fun a_form_can_be_left_for_the_text_it_wrote() {
+        setContent(filling())
+        composeRule.onNode(hasScrollAction()).performScrollToNode(androidx.compose.ui.test.hasContentDescription("Edit as text"))
+
+        composeRule.onNodeWithContentDescription("Edit as text").performClick()
+
+        assertThat(events).containsExactly("asText")
+    }
+
+    @Test
+    fun a_form_s_fields_and_actions_are_large_enough_to_tap() {
+        // Short enough to show whole: one of each control, and the actions under them.
+        val small = listOf(
+            FormField("input", "Version"),
+            FormField("dropdown", "Platform", options = listOf("Android", "Web")),
+            FormField("checkboxes", "Before you send", options = listOf("I searched")),
+        )
+        setContent(empty.copy(title = "[Bug]: ", body = "### Version", form = small, answers = small.map { FormAnswer() }))
+        composeRule.onNodeWithContentDescription("Edit as text").assertIsDisplayed()
+
+        composeRule.assertEveryTargetIsAtLeast48dp()
+    }
 
     @Test
     fun a_blank_form_offers_the_repository_s_templates_to_start_from() {

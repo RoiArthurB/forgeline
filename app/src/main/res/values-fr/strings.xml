@@ -819,6 +819,9 @@
     <string name="new_issue_labels">Étiquettes</string>
     <string name="new_issue_labels_drop">Retirer</string>
     <string name="new_issue_title_placeholder">Titre</string>
+    <string name="issue_form_required">%1$s (obligatoire)</string>
+    <string name="issue_form_incomplete">Remplissez ce qui est obligatoire pour ouvrir le ticket.</string>
+    <string name="issue_form_as_text">Modifier en texte</string>
     <string name="new_issue_body_placeholder">Décrivez-le. Le Markdown fonctionne.</string>
     <string name="new_issue_send">Ouvrir le ticket</string>
     <string name="new_issue_sign_in">Connectez-vous à %1$s pour ouvrir un ticket.</string>

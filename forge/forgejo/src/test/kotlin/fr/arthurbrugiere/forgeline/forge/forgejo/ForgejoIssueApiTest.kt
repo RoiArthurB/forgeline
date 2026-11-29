@@ -741,6 +741,37 @@ class ForgejoIssueApiTest {
     }
 
     @Test
+    fun a_form_template_keeps_its_fields_to_fill_one_by_one() = runTest {
+        val captured = requireNotNull(javaClass.getResource("/codeberg/issue_templates.json")).readText()
+
+        val fields = answering { with(codeberg) { json(captured) } }.issueTemplates("tok", seven.repo).value()[0].fields
+
+        assertThat(fields.map { it.type }).containsExactly(
+            "markdown", "markdown", "markdown", "dropdown", "textarea", "textarea", "textarea", "input", "textarea", "markdown",
+        ).inOrder()
+        val reproduce = fields[3]
+        assertThat(reproduce.id).isEqualTo("can-reproduce")
+        assertThat(reproduce.required).isTrue()
+        assertThat(reproduce.options).hasSize(3)
+        assertThat(fields[6].required).isFalse()
+        // Forgejo says where each shows: the form's own words, or what the issue keeps.
+        assertThat(fields[0].inIssue).isFalse()
+        assertThat(fields[0].inForm).isTrue()
+        assertThat(fields[9].inIssue).isTrue()
+        assertThat(fields[9].inForm).isFalse()
+    }
+
+    @Test
+    fun a_markdown_template_has_no_fields() = runTest {
+        val api = answering { with(codeberg) { json("""[{"name":"Bug","about":"A bug","file_name":"bug.md","content":"**What happened?**"}]""") } }
+
+        val template = api.issueTemplates("tok", seven.repo).value().single()
+
+        assertThat(template.body).isEqualTo("**What happened?**")
+        assertThat(template.fields).isEmpty()
+    }
+
+    @Test
     fun a_repository_s_issue_config_says_blank_issues_are_off_and_where_else_to_go() = runTest {
         // forgejo/forgejo's issue_config, 2026-10-25.
         val captured = requireNotNull(javaClass.getResource("/codeberg/issue_config.json")).readText()

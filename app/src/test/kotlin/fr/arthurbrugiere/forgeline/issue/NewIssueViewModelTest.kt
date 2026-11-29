@@ -6,6 +6,8 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.ForgeUser
+import fr.arthurbrugiere.forgeline.core.model.FormAnswer
+import fr.arthurbrugiere.forgeline.core.model.FormField
 import fr.arthurbrugiere.forgeline.core.model.IssueRef
 import fr.arthurbrugiere.forgeline.core.model.IssueTemplate
 import fr.arthurbrugiere.forgeline.core.model.RepoId
@@ -258,6 +260,109 @@ class NewIssueViewModelTest {
 
         assertThat(viewModel.state.value.labels).isEmpty()
         assertThat(viewModel.state.value.offersTemplates).isTrue()
+    }
+
+    private val form = IssueTemplate(
+        "bug.yml", "Bug report", title = "[Bug]: ", body = "### Version\n\n", labels = listOf("bug"),
+        fields = listOf(
+            FormField("markdown", value = "Thanks!"),
+            FormField("input", "Version", required = true),
+            FormField("dropdown", "Platform", options = listOf("Android", "Web"), default = 0),
+            FormField("checkboxes", "Checks", options = listOf("I searched"), requiredOptions = setOf(0)),
+        ),
+    )
+
+    @Test
+    fun a_form_is_filled_field_by_field_starting_from_its_defaults() = test {
+        api.templates = listOf(form)
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.useTemplate(form)
+
+        val state = viewModel.state.value
+        assertThat(state.fillsForm).isTrue()
+        assertThat(state.form).isEqualTo(form.fields)
+        assertThat(state.answers).containsExactly(FormAnswer(), FormAnswer(), FormAnswer(picked = setOf(0)), FormAnswer()).inOrder()
+        assertThat(state.title).isEqualTo("[Bug]: ")
+        assertThat(state.labels).containsExactly("bug")
+        // The description is what the form writes as it stands.
+        assertThat(state.body).isEqualTo("### Version\n\n_No response_\n\n### Platform\n\nAndroid\n\n### Checks\n\n- [ ] I searched")
+    }
+
+    @Test
+    fun a_form_is_sent_only_once_what_it_requires_is_answered() = test {
+        api.templates = listOf(form)
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        viewModel.useTemplate(form)
+        viewModel.titleChanged("[Bug]: the list is empty")
+
+        assertThat(viewModel.state.value.canSend).isFalse()
+        viewModel.send()
+        advanceUntilIdle()
+        assertThat(api.opened).isEmpty()
+
+        viewModel.answer(1, FormAnswer(text = "2.1"))
+        assertThat(viewModel.state.value.canSend).isFalse()
+        viewModel.answer(3, FormAnswer(picked = setOf(0)))
+        assertThat(viewModel.state.value.canSend).isTrue()
+        viewModel.answer(2, FormAnswer(picked = setOf(1)))
+        viewModel.send()
+        advanceUntilIdle()
+
+        assertThat(api.opened).containsExactly(
+            "octo/repo: [Bug]: the list is empty / ### Version\n\n2.1\n\n### Platform\n\nWeb\n\n### Checks\n\n- [X] I searched [bug]",
+        )
+    }
+
+    @Test
+    fun a_form_left_for_text_keeps_what_it_wrote() = test {
+        api.templates = listOf(form)
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        viewModel.useTemplate(form)
+        viewModel.answer(1, FormAnswer(text = "2.1"))
+
+        viewModel.writeAsText()
+
+        val state = viewModel.state.value
+        assertThat(state.fillsForm).isFalse()
+        assertThat(state.body).startsWith("### Version\n\n2.1\n\n")
+        // Written as text, nothing is required any more: the issue needs its title only.
+        assertThat(state.formAnswered).isTrue()
+        viewModel.bodyChanged(state.body + "\n\nMore words.")
+        assertThat(viewModel.state.value.body).endsWith("More words.")
+        assertThat(drafts[repo].body).endsWith("More words.")
+    }
+
+    @Test
+    fun an_answer_to_a_field_the_form_doesn_t_have_or_with_no_form_changes_nothing() = test {
+        api.templates = listOf(form, bug)
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        viewModel.useTemplate(bug)
+
+        viewModel.answer(1, FormAnswer(text = "2.1"))
+        assertThat(viewModel.state.value.body).isEqualTo("## Steps\n")
+
+        viewModel.titleChanged("")
+        viewModel.bodyChanged("")
+        viewModel.useTemplate(form)
+        viewModel.answer(9, FormAnswer(text = "nowhere"))
+        assertThat(viewModel.state.value.answers).hasSize(4)
+    }
+
+    @Test
+    fun an_answered_form_is_the_draft_kept() = test {
+        api.templates = listOf(form)
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        viewModel.useTemplate(form)
+
+        viewModel.answer(1, FormAnswer(text = "2.1"))
+
+        assertThat(drafts[repo].body).startsWith("### Version\n\n2.1")
     }
 
     @Test

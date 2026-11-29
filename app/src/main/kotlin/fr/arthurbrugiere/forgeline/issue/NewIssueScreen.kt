@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -51,6 +52,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.arthurbrugiere.forgeline.R
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
+import fr.arthurbrugiere.forgeline.core.model.FormAnswer
 import fr.arthurbrugiere.forgeline.core.model.IssueRef
 import fr.arthurbrugiere.forgeline.core.model.IssueSummary
 import fr.arthurbrugiere.forgeline.core.model.IssueTemplate
@@ -96,6 +98,8 @@ fun NewIssueRoute(route: NewIssueRoute, session: SessionState, onBack: () -> Uni
         onOpenLink = rememberLinkOpener(),
         onBaseChange = viewModel::baseChanged,
         onBodyChange = viewModel::bodyChanged,
+        onAnswer = viewModel::answer,
+        onWriteAsText = viewModel::writeAsText,
         onSend = viewModel::send,
         onSignIn = onSignIn,
         onBack = onBack,
@@ -124,6 +128,10 @@ fun NewIssueScreen(
     /** Opens where the repository sends people instead: a page, or a mail to write. */
     onOpenLink: (String) -> Unit = {},
     onBaseChange: (String) -> Unit = {},
+    /** Answers a field of the form being filled, by its place in it. */
+    onAnswer: (Int, FormAnswer) -> Unit = { _, _ -> },
+    /** Leaves the form for the description it has written, to go on with as text. */
+    onWriteAsText: () -> Unit = {},
 ) {
     val colors = Soft.colors
     val forge = state.repo.forge.displayName
@@ -218,7 +226,13 @@ fun NewIssueScreen(
                     LaunchedEffect(state.body) {
                         if (field.text != state.body) field = TextFieldValue(state.body, TextRange(state.body.length))
                     }
-                    if (!showPreview) SoftTextField(
+                    if (!showPreview && state.fillsForm) {
+                        IssueFormFields(state.form, state.answers, state.repo, enabled = !state.isSending, onAnswer = onAnswer, onLinkClick = onOpenLink)
+                        state.error?.let { error ->
+                            Text(issueErrorText(error, forge, edits = false), style = Soft.type.secondary, color = colors.accent, modifier = Modifier.padding(start = 14.dp))
+                        }
+                    }
+                    if (!showPreview && !state.fillsForm) SoftTextField(
                         value = if (field.text == state.body) field else field.copy(text = state.body),
                         onValueChange = { written ->
                             val changed = written.text != state.body
@@ -235,7 +249,7 @@ fun NewIssueScreen(
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    if (!showPreview) {
+                    if (!showPreview && !state.fillsForm) {
                         ReferenceSuggestionList(suggestions) { picked ->
                             val typed = field.typedReference(marks) ?: return@ReferenceSuggestionList
                             field = field.withReference(typed, picked.number)
@@ -243,7 +257,12 @@ fun NewIssueScreen(
                             onReferenceTyped(null)
                         }
                     }
+                    // Send waits for what the form requires: it says so, beside what can't be pressed yet.
+                    if (!state.formAnswered) {
+                        Text(stringResource(R.string.issue_form_incomplete), style = Soft.type.secondary, color = colors.inkMuted, modifier = Modifier.align(Alignment.End))
+                    }
                     Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (state.fillsForm && !state.isSending) WritingAction(Icons.Outlined.EditNote, stringResource(R.string.issue_form_as_text), onClick = onWriteAsText)
                         if (state.body.isNotBlank()) PreviewToggle(showPreview) { previewing = !showPreview }
                         SoftButton(
                             stringResource(
