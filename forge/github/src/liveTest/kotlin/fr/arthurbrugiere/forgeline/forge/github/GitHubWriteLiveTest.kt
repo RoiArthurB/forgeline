@@ -281,4 +281,59 @@ class GitHubWriteLiveTest {
             if (left) System.err.println("GITHUB scratch repository LEFT, delete it by hand: ${repo.fullName}")
         }
     }
+
+    /**
+     * A release in a private scratch repository: given a heart, read back with it, then the heart taken back; a
+     * thumbs down, which GitHub refuses on a release, is never sent.
+     */
+    @Test
+    fun a_release_is_given_a_reaction_and_it_is_taken_back() = runBlocking<Unit> {
+        assumeTrue("LIVE_TEST_PAT not set", token.isNotBlank())
+        assumeTrue("GITHUB_LIVE_WRITES not set", System.getenv("GITHUB_LIVE_WRITES") == "1")
+        val api = "https://api.github.com"
+        val name = "forgeline-scratch-${System.currentTimeMillis()}"
+        suspend fun send(method: HttpMethod, path: String, body: JsonObject? = null): JsonObject {
+            val response = http.request("$api$path") {
+                this.method = method
+                header("Authorization", "Bearer $token")
+                if (body != null) {
+                    contentType(ContentType.Application.Json)
+                    setBody(body)
+                }
+            }
+            check(response.status.isSuccess()) { "$method $path: ${response.status} ${response.bodyAsText().take(300)}" }
+            return response.body()
+        }
+        val created = send(
+            HttpMethod.Post, "/user/repos",
+            buildJsonObject {
+                put("name", name)
+                put("private", true)
+                put("auto_init", true)
+                put("description", "Scratch repository for Forgeline API tests. Safe to delete.")
+            },
+        )
+        val repo = RepoId(created.getValue("owner").jsonObject.getValue("login").jsonPrimitive.content, name)
+        var left = true
+        try {
+            // A tag with a slash, as monorepos name theirs: the tag is read part by part.
+            val tag = "app/v0.0.1"
+            send(HttpMethod.Post, "/repos/${repo.fullName}/releases", buildJsonObject { put("tag_name", tag); put("name", "Scratch") })
+            val repos = GitHubRepoApi(http)
+
+            val given = repos.toggleReleaseReaction(token, repo, tag, Reaction.HEART).value("give")
+            System.err.println("GITHUB release reactions given: $given")
+            check(given == mapOf(Reaction.HEART to 1)) { "given: $given" }
+            check(repos.release(token, repo, tag).value("release").reactions == mapOf(Reaction.HEART to 1)) { "read back" }
+            val taken = repos.toggleReleaseReaction(token, repo, tag, Reaction.HEART).value("take back")
+            check(taken.isEmpty()) { "taken back: $taken" }
+            check(repos.toggleReleaseReaction(token, repo, tag, Reaction.THUMBS_DOWN) == ForgeResult.Failure(ForgeError.Unsupported)) { "thumbs down" }
+
+            val deletion = GitHubRepoSettingsApi(http).delete(token, repo)
+            System.err.println("GITHUB deletion: $deletion")
+            left = deletion is ForgeResult.Failure
+        } finally {
+            if (left) System.err.println("GITHUB scratch repository LEFT, delete it by hand: ${repo.fullName}")
+        }
+    }
 }

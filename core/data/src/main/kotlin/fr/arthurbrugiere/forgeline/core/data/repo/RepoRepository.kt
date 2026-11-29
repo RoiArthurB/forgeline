@@ -77,6 +77,15 @@ interface RepoRepository {
     /** Loads the release under [tag]. What only the list knows of it (whether it is the latest) is kept. */
     suspend fun release(id: RepoId, tag: String): ForgeResult<Release>
 
+    /** The reactions the reader can give a release of [forge]: none signed out there, or where releases take none. */
+    suspend fun releaseReactions(forge: ForgeInstance): List<Reaction> = emptyList()
+
+    /**
+     * Gives [reaction] to the release under [tag], or takes it back; answers the reactions it then has, which the
+     * release kept this session takes too.
+     */
+    suspend fun toggleReleaseReaction(id: RepoId, tag: String, reaction: Reaction): ForgeResult<Map<Reaction, Int>> = ForgeResult.Failure(ForgeError.Unsupported)
+
     suspend fun workflowRuns(id: RepoId): ForgeResult<List<WorkflowRun>>
 
     suspend fun discussions(id: RepoId, after: String? = null): ForgeResult<DiscussionPage> = ForgeResult.Failure(ForgeError.Unsupported)
@@ -274,6 +283,16 @@ class DefaultRepoRepository @Inject constructor(
             is ForgeResult.Failure -> result
             is ForgeResult.Success -> ForgeResult.Success(result.value.copy(isLatest = seenReleases[id to tag]?.isLatest == true).also { seenReleases[id to tag] = it })
         }
+
+    override suspend fun releaseReactions(forge: ForgeInstance): List<Reaction> =
+        if (accounts.tokenOn(forge) == null) emptyList() else clients.repos(forge).releaseReactions
+
+    override suspend fun toggleReleaseReaction(id: RepoId, tag: String, reaction: Reaction): ForgeResult<Map<Reaction, Int>> {
+        val token = accounts.tokenOn(id.forge) ?: return ForgeResult.Failure(ForgeError.Unauthorized)
+        return clients.repos(id.forge).toggleReleaseReaction(token, id, tag, reaction).also { result ->
+            if (result is ForgeResult.Success) seenReleases.computeIfPresent(id to tag) { _, kept -> kept.copy(reactions = result.value) }
+        }
+    }
 
     override suspend fun workflowRuns(id: RepoId) = clients.repos(id.forge).workflowRuns(accounts.tokenOn(id.forge), id)
 

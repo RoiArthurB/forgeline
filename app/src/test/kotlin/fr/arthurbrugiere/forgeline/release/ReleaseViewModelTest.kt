@@ -3,6 +3,7 @@ package fr.arthurbrugiere.forgeline.release
 import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
+import fr.arthurbrugiere.forgeline.core.model.Reaction
 import fr.arthurbrugiere.forgeline.core.model.Release
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.testing.FakeRepoRepository
@@ -71,6 +72,62 @@ class ReleaseViewModelTest {
 
         assertThat(viewModel.state.value.release?.tag).isEqualTo("nope")
         assertThat(viewModel.state.value.error).isNull()
+    }
+
+    @Test
+    fun the_reactions_it_takes_are_the_ones_the_forge_takes_signed_in() = test {
+        repos.seenReleases["v2"] = listed
+        repos.releaseReactions = listOf(Reaction.HEART, Reaction.ROCKET)
+
+        val viewModel = ReleaseViewModel(repo, "v2", repos)
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.reactions).containsExactly(Reaction.HEART, Reaction.ROCKET).inOrder()
+    }
+
+    @Test
+    fun a_reaction_given_shows_the_counts_the_forge_answers() = test {
+        repos.seenReleases["v2"] = listed.copy(reactions = mapOf(Reaction.HEART to 1))
+        repos.releaseReactions = listOf(Reaction.HEART, Reaction.ROCKET)
+        repos.releaseReactionAnswer = ForgeResult.Success(mapOf(Reaction.HEART to 1, Reaction.ROCKET to 1))
+        val viewModel = ReleaseViewModel(repo, "v2", repos)
+        advanceUntilIdle()
+
+        viewModel.react(Reaction.ROCKET)
+        advanceUntilIdle()
+
+        assertThat(repos.calls).contains("react:octo/repo@v2:ROCKET")
+        assertThat(viewModel.state.value.release?.reactions).isEqualTo(mapOf(Reaction.HEART to 1, Reaction.ROCKET to 1))
+        assertThat(viewModel.state.value.reactionError).isNull()
+    }
+
+    @Test
+    fun a_reaction_the_forge_refused_keeps_the_counts_and_says_so() = test {
+        repos.seenReleases["v2"] = listed.copy(reactions = mapOf(Reaction.HEART to 1))
+        repos.releaseReactions = listOf(Reaction.HEART)
+        repos.releaseReactionAnswer = ForgeResult.Failure(ForgeError.Network)
+        val viewModel = ReleaseViewModel(repo, "v2", repos)
+        advanceUntilIdle()
+
+        viewModel.react(Reaction.HEART)
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.release?.reactions).isEqualTo(mapOf(Reaction.HEART to 1))
+        assertThat(viewModel.state.value.reactionError).isEqualTo(ForgeError.Network)
+        viewModel.reactionErrorShown()
+        assertThat(viewModel.state.value.reactionError).isNull()
+    }
+
+    @Test
+    fun a_reaction_it_doesn_t_take_is_never_sent() = test {
+        repos.seenReleases["v2"] = listed
+        val viewModel = ReleaseViewModel(repo, "v2", repos)
+        advanceUntilIdle()
+
+        viewModel.react(Reaction.HEART)
+        advanceUntilIdle()
+
+        assertThat(repos.calls.none { it.startsWith("react:") }).isTrue()
     }
 
     @Test

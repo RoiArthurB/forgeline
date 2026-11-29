@@ -193,6 +193,34 @@ class DefaultRepoRepositoryTest {
     }
 
     @Test
+    fun a_release_takes_reactions_only_signed_in_where_its_forge_has_them() = runTest {
+        api.releaseReactions = listOf(fr.arthurbrugiere.forgeline.core.model.Reaction.HEART)
+
+        assertThat(repository.releaseReactions(ForgeInstance.GitHub)).isEmpty()
+        assertThat(repository.toggleReleaseReaction(id, "v1", fr.arthurbrugiere.forgeline.core.model.Reaction.HEART)).isEqualTo(ForgeResult.Failure(ForgeError.Unauthorized))
+        assertThat(api.calls.none { it.startsWith("react:") }).isTrue()
+
+        accounts.signIn(ForgeInstance.GitHub, ForgeUser("me", null, null), "gh_token")
+        assertThat(repository.releaseReactions(ForgeInstance.GitHub)).containsExactly(fr.arthurbrugiere.forgeline.core.model.Reaction.HEART)
+    }
+
+    @Test
+    fun a_reaction_given_to_a_release_is_kept_with_it_for_when_it_opens_again() = runTest {
+        accounts.signIn(ForgeInstance.GitHub, ForgeUser("me", null, null), "gh_token")
+        api.releases = listOf(release("v2"), release("v1"))
+        repository.releases(id)
+        api.releaseReactionCounts = mapOf(fr.arthurbrugiere.forgeline.core.model.Reaction.HEART to 3)
+
+        val counts = repository.toggleReleaseReaction(id, "v2", fr.arthurbrugiere.forgeline.core.model.Reaction.HEART)
+
+        assertThat(counts).isEqualTo(ForgeResult.Success(mapOf(fr.arthurbrugiere.forgeline.core.model.Reaction.HEART to 3)))
+        assertThat(api.calls).contains("react:octo/repo@v2:HEART")
+        assertThat(api.tokens.last()).isEqualTo("gh_token")
+        assertThat(repository.cachedRelease(id, "v2")?.reactions).isEqualTo(mapOf(fr.arthurbrugiere.forgeline.core.model.Reaction.HEART to 3))
+        assertThat(repository.cachedRelease(id, "v1")?.reactions).isEmpty()
+    }
+
+    @Test
     fun a_release_never_listed_is_asked_of_the_forge_then_kept() = runTest {
         api.releases = listOf(release("v1"))
 

@@ -61,6 +61,16 @@ interface RepoApi {
     /** The release published under [tag]; 404 when there is none, or it is still a draft. */
     suspend fun release(token: String?, id: RepoId, tag: String): ForgeResult<Release>
 
+    /** The reactions a release can be given here, in the order the forge offers them; none where it takes none. */
+    val releaseReactions: List<Reaction> get() = emptyList()
+
+    /**
+     * Gives [reaction] to the release under [tag], or takes it back when the reader had already given it. Answers the
+     * reactions it then has, everyone's.
+     */
+    suspend fun toggleReleaseReaction(token: String, id: RepoId, tag: String, reaction: Reaction): ForgeResult<Map<Reaction, Int>> =
+        ForgeResult.Failure(ForgeError.Unsupported)
+
     suspend fun workflowRuns(token: String?, id: RepoId): ForgeResult<List<WorkflowRun>>
 
     /** A page of the repository's discussions, most recently active first; [after] is what the page before gave as next. */

@@ -62,6 +62,7 @@ import fr.arthurbrugiere.forgeline.core.markdown.ForgelineMarkdown
 import fr.arthurbrugiere.forgeline.core.markdown.ReadmeContext
 import fr.arthurbrugiere.forgeline.core.markdown.rememberReadmeState
 import fr.arthurbrugiere.forgeline.core.model.IssueRef
+import fr.arthurbrugiere.forgeline.core.model.Reaction
 import fr.arthurbrugiere.forgeline.core.model.ReleaseAsset
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.releaseUrl
@@ -80,12 +81,14 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
 import fr.arthurbrugiere.forgeline.core.ui.soft.softPressable
 import fr.arthurbrugiere.forgeline.navigation.ReleaseRoute
 import fr.arthurbrugiere.forgeline.navigation.openForgeLink
+import fr.arthurbrugiere.forgeline.ui.AddReactionButton
 import fr.arthurbrugiere.forgeline.ui.Avatar
 import fr.arthurbrugiere.forgeline.ui.HeaderRepoLink
 import fr.arthurbrugiere.forgeline.ui.Message
+import fr.arthurbrugiere.forgeline.ui.ReactionTags
+import fr.arthurbrugiere.forgeline.ui.SayOnce
 import fr.arthurbrugiere.forgeline.ui.ShareLinkButton
 import fr.arthurbrugiere.forgeline.ui.conversationContext
-import fr.arthurbrugiere.forgeline.ui.emoji
 import fr.arthurbrugiere.forgeline.ui.listBottomPadding
 import fr.arthurbrugiere.forgeline.ui.message
 import fr.arthurbrugiere.forgeline.ui.overBottomBarOrKeyboard
@@ -122,6 +125,8 @@ fun ReleaseRoute(
         onOpenInBrowser = openUrl,
         onLinkClick = { url -> openForgeLink(url, repo.forge, onOpenRepo, onOpenIssue, onOpenUser, openUrl, onOpenRelease = onOpenRelease, onOpenDiscussion = openDiscussion, onOpenWiki = openWiki, onOpenCommit = openCommit, onOpenFile = openFile) },
         onErrorShown = viewModel::errorShown,
+        onReact = viewModel::react,
+        onReactionErrorShown = viewModel::reactionErrorShown,
     )
 }
 
@@ -142,6 +147,9 @@ fun ReleaseScreen(
     onLinkClick: (String) -> Unit,
     onErrorShown: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Gives a reaction to the release, or takes the reader's own back; only those [ReleaseUiState.reactions] offers. */
+    onReact: (Reaction) -> Unit = {},
+    onReactionErrorShown: () -> Unit = {},
     nowMillis: Long = rememberNow(state.release),
 ) {
     val colors = Soft.colors
@@ -154,6 +162,7 @@ fun ReleaseScreen(
             onErrorShown()
         }
     }
+    SayOnce(stringResource(R.string.issue_reaction_failed).takeIf { state.reactionError != null }, snackbar, onReactionErrorShown)
     // Relative links in the notes resolve against the repository at this tag.
     val context = state.repo.conversationContext(state.tag)
     val webUrl = release?.webUrl ?: state.repo.releaseUrl(state.tag)
@@ -214,15 +223,15 @@ fun ReleaseScreen(
                             val notes = release.body
                             if (notes == null) Message(stringResource(R.string.release_no_notes)) else Notes(notes, context, onLinkClick)
                         }
-                        if (release.reactions.isNotEmpty()) {
+                        val reacts = state.reactions.isNotEmpty()
+                        if (release.reactions.isNotEmpty() || reacts) {
                             item(key = "reactions") {
-                                FlowRow(
+                                // A count the reader can't give (none here) stays a plain tag.
+                                ReactionTags(
+                                    release.reactions,
                                     Section.padding(horizontal = 20.dp, vertical = 4.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    release.reactions.forEach { (reaction, count) -> SoftTag("${reaction.emoji} $count") }
-                                }
+                                    onReact = ({ reaction: Reaction -> onReact(reaction) }).takeIf { reacts },
+                                ) { if (reacts) AddReactionButton(state.reactions, onReact) }
                             }
                         }
                         if (release.assets.isNotEmpty()) {

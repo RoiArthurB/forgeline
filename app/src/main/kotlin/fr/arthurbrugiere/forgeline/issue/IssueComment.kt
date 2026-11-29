@@ -67,6 +67,8 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.rowHairline
 import fr.arthurbrugiere.forgeline.ui.Avatar
 import fr.arthurbrugiere.forgeline.ui.LocalUserSettings
 import fr.arthurbrugiere.forgeline.ui.Markdown
+import fr.arthurbrugiere.forgeline.ui.ReactionGrid
+import fr.arthurbrugiere.forgeline.ui.ReactionTags
 import fr.arthurbrugiere.forgeline.ui.emoji
 import fr.arthurbrugiere.forgeline.ui.label
 import fr.arthurbrugiere.forgeline.ui.relative
@@ -183,7 +185,7 @@ internal fun Comment(
                         Markdown(body, context, onLinkClick, selectable = offered.value == null)
                         if (reactions.isNotEmpty()) {
                             // Tappable, each brings its own room: no more is added above.
-                            Reactions(reactions, Modifier.padding(top = if (menu?.onReact == null) 8.dp else 0.dp), onReact = menu?.onReact)
+                            ReactionTags(reactions, Modifier.padding(top = if (menu?.onReact == null) 8.dp else 0.dp), onReact = menu?.onReact)
                         }
                     }
                 }
@@ -302,19 +304,7 @@ private fun CommentDropdown(menu: CommentMenu, expanded: Boolean, onDismiss: () 
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, shape = RoundedCornerShape(8.dp), containerColor = Soft.colors.raised) {
         // Reactions first, as two rows of four: the quickest answer there is.
         menu.onReact?.let { onReact ->
-            FlowRow(Modifier.padding(horizontal = 8.dp), maxItemsInEachRow = 4) {
-                Reaction.entries.forEach { reaction ->
-                    val name = stringResource(reaction.label)
-                    Box(
-                        Modifier
-                            .size(48.dp)
-                            .clip(SoftTokens.TileCorner)
-                            .clickable(role = Role.Button) { onDismiss(); onReact(reaction) }
-                            .semantics { contentDescription = name },
-                        contentAlignment = Alignment.Center,
-                    ) { Text(reaction.emoji, fontSize = 22.sp) }
-                }
-            }
+            ReactionGrid(Reaction.entries, { onDismiss(); onReact(it) }, Modifier.padding(horizontal = 8.dp))
         }
         @Composable
         fun choice(label: Int, action: (() -> Unit)?) {
@@ -326,31 +316,5 @@ private fun CommentDropdown(menu: CommentMenu, expanded: Boolean, onDismiss: () 
         choice(R.string.issue_comment_hide, menu.onHide)
         choice(R.string.issue_comment_unhide, menu.onUnhide)
         choice(R.string.issue_comment_delete, menu.onDelete)
-    }
-}
-
-/**
- * The reactions a text was given, each with its count. With [onReact], tapping one gives it too, or takes back the
- * reader's own: each then has a finger's room around it.
- */
-@Composable
-private fun Reactions(reactions: Map<Reaction, Int>, modifier: Modifier = Modifier, onReact: ((Reaction) -> Unit)? = null) {
-    val gap = if (onReact == null) 6.dp else 0.dp
-    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap)) {
-        reactions.forEach { (reaction, count) ->
-            if (onReact == null) {
-                SoftTag("${reaction.emoji} $count")
-            } else {
-                val said = stringResource(R.string.issue_reaction_count, stringResource(reaction.label), count)
-                Box(
-                    Modifier
-                        .clip(SoftTokens.Pill)
-                        .clickable(role = Role.Button) { onReact(reaction) }
-                        .minimumInteractiveComponentSize()
-                        .clearAndSetSemantics { contentDescription = said },
-                    contentAlignment = Alignment.Center,
-                ) { SoftTag("${reaction.emoji} $count") }
-            }
-        }
     }
 }

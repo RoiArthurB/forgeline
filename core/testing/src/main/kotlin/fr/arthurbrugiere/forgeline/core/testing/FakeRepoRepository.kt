@@ -260,6 +260,20 @@ class FakeRepoRepository : RepoRepository {
         return releaseAnswers[tag] ?: ForgeResult.Failure(fr.arthurbrugiere.forgeline.core.forge.ForgeError.Http(404, "Not Found"))
     }
 
+    /** The reactions a release takes, signed in: none unless a test says. */
+    var releaseReactions: List<fr.arthurbrugiere.forgeline.core.model.Reaction> = emptyList()
+
+    /** What giving a release a reaction answers; it is recorded in [calls] either way. */
+    var releaseReactionAnswer: ForgeResult<Map<fr.arthurbrugiere.forgeline.core.model.Reaction, Int>> = ForgeResult.Success(emptyMap())
+
+    override suspend fun releaseReactions(forge: fr.arthurbrugiere.forgeline.core.model.ForgeInstance) = releaseReactions
+
+    override suspend fun toggleReleaseReaction(id: RepoId, tag: String, reaction: fr.arthurbrugiere.forgeline.core.model.Reaction): ForgeResult<Map<fr.arthurbrugiere.forgeline.core.model.Reaction, Int>> {
+        calls += "react:${id.fullName}@$tag:$reaction"
+        gate?.await()
+        return releaseReactionAnswer
+    }
+
     override suspend fun workflowRuns(id: RepoId) = runs.also { calls += "runs:${id.fullName}" }
 
     override fun rawBaseUrl(id: RepoId, ref: String) = "https://raw.example/${id.fullName}/$ref/"

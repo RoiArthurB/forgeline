@@ -25,13 +25,16 @@ class DesignSystemTest {
     @Test
     fun every_text_takes_its_size_from_the_type_scale() {
         // The Named Style Rule: a size typed into a screen is drift; a new need gets a named style in SoftType.
-        // Soft.kt is where the scale is set. The reaction glyphs are pictures that happen to be emoji, sized like the
-        // reactions under a comment, not text.
+        // Soft.kt is where the scale is set. The reaction glyphs (the thumbs up a double tap gives, and the grid a
+        // reaction is picked from) are pictures that happen to be emoji, sized like the reactions under a comment, not text.
         val handSet = Regex("""fontSize\s*=\s*[0-9.]+f?\.sp""")
         val scale = "core/ui/src/main/kotlin/fr/arthurbrugiere/forgeline/core/ui/soft/Soft.kt"
-        val reactionGlyphs = "app/src/main/kotlin/fr/arthurbrugiere/forgeline/issue/IssueComment.kt"
+        val reactionGlyphs = setOf(
+            "app/src/main/kotlin/fr/arthurbrugiere/forgeline/issue/IssueComment.kt",
+            "app/src/main/kotlin/fr/arthurbrugiere/forgeline/ui/Reactions.kt",
+        )
 
-        assertThat(offenders(handSet, except = setOf(scale, reactionGlyphs))).isEmpty()
+        assertThat(offenders(handSet, except = setOf(scale) + reactionGlyphs)).isEmpty()
     }
 
     @Test

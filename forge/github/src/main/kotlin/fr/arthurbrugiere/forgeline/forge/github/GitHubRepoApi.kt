@@ -350,6 +350,17 @@ class GitHubRepoApi(
         get(token, "repos", id.owner, id.name, "releases", "tags", *tag.segments()).toResult { body<ReleaseResponse>().toModel(id) }
     }
 
+    /** GitHub takes six reactions on a release: neither thumbs down nor confused. */
+    override val releaseReactions: List<Reaction> = listOf(Reaction.THUMBS_UP, Reaction.LAUGH, Reaction.HOORAY, Reaction.HEART, Reaction.ROCKET, Reaction.EYES)
+
+    /** A release takes reactions by its number, which its tag is first read for. */
+    override suspend fun toggleReleaseReaction(token: String, id: RepoId, tag: String, reaction: Reaction): ForgeResult<Map<Reaction, Int>> = forgeCall {
+        if (reaction !in releaseReactions) return@forgeCall ForgeResult.Failure(ForgeError.Unsupported)
+        val found = get(token, "repos", id.owner, id.name, "releases", "tags", *tag.segments())
+        if (!found.status.isSuccess()) return@forgeCall found.failure()
+        httpClient.toggleGitHubReaction(apiBaseUrl, token, id, arrayOf("releases", found.body<ReleaseResponse>().id.toString()), reaction)
+    }
+
     override suspend fun workflowRuns(token: String?, id: RepoId): ForgeResult<List<WorkflowRun>> = forgeCall {
         get(token, "repos", id.owner, id.name, "actions", "runs", query = mapOf("per_page" to "30"))
             .toResult { body<RunsResponse>().workflowRuns.map { it.toModel() } }
@@ -534,6 +545,7 @@ private fun PinnedQuery.Issue.toModel() = IssueSummary(
 
 @Serializable
 private data class ReleaseResponse(
+    val id: Long = 0,
     @SerialName("tag_name") val tag: String,
     val name: String? = null,
     val body: String? = null,

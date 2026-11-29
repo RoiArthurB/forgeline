@@ -838,4 +838,74 @@ class GitHubRepoApiTest {
         assertThat(api.wikiPages("tok", gama)).isEqualTo(ForgeResult.Failure(ForgeError.Unsupported))
         assertThat((api.wikiPage("tok", gama, "Written-in-AsciiDoc") as ForgeResult.Failure).error).isInstanceOf(ForgeError.Http::class.java)
     }
+
+    /** The newest of the recorded releases, alone, as its tag and its number answer it; [heart] hearts on top. */
+    private fun recordedRelease(heart: Int = 0): String {
+        val list = kotlinx.serialization.json.Json.parseToJsonElement(fixture("releases.json")) as kotlinx.serialization.json.JsonArray
+        return list.first().toString().replace("\"heart\":0", "\"heart\":$heart")
+    }
+
+    private fun reactingToARelease(alreadyThere: Boolean) = api { request ->
+        when (request.method.value) {
+            "POST" -> json("""{"id":91,"content":"heart"}""", status = if (alreadyThere) HttpStatusCode.OK else HttpStatusCode.Created)
+            "DELETE" -> respond("", HttpStatusCode.NoContent)
+            else -> json(recordedRelease(heart = if (alreadyThere || request.url.encodedPath.contains("/tags/")) 0 else 1))
+        }
+    }
+
+    private val sent get() = requests.map { "${it.method.value} ${it.url.encodedPath}" }
+
+    @Test
+    fun a_release_is_given_a_reaction_by_its_number_found_from_its_tag_and_its_counts_read_again() = runTest {
+        val counts = reactingToARelease(alreadyThere = false).toggleReleaseReaction("tok", paperclip, "v2026.916.1", Reaction.HEART).value()
+
+        assertThat(counts).containsExactly(Reaction.THUMBS_UP, 6, Reaction.HEART, 1)
+        assertThat(sent).containsExactly(
+            "GET /repos/paperclipai/paperclip/releases/tags/v2026.916.1",
+            "POST /repos/paperclipai/paperclip/releases/393306975/reactions",
+            "GET /repos/paperclipai/paperclip/releases/393306975",
+        ).inOrder()
+        assertThat((requests[1].body as io.ktor.http.content.TextContent).text).isEqualTo("""{"content":"heart"}""")
+        assertThat(requests[1].headers[HttpHeaders.Authorization]).isEqualTo("Bearer tok")
+    }
+
+    @Test
+    fun a_reaction_the_reader_had_given_a_release_is_taken_back() = runTest {
+        val counts = reactingToARelease(alreadyThere = true).toggleReleaseReaction("tok", paperclip, "v2026.916.1", Reaction.HEART).value()
+
+        assertThat(counts).containsExactly(Reaction.THUMBS_UP, 6)
+        assertThat(sent).containsExactly(
+            "GET /repos/paperclipai/paperclip/releases/tags/v2026.916.1",
+            "POST /repos/paperclipai/paperclip/releases/393306975/reactions",
+            "DELETE /repos/paperclipai/paperclip/releases/393306975/reactions/91",
+            "GET /repos/paperclipai/paperclip/releases/393306975",
+        ).inOrder()
+    }
+
+    @Test
+    fun a_tag_with_slashes_is_found_part_by_part() = runTest {
+        reactingToARelease(alreadyThere = false).toggleReleaseReaction("tok", paperclip, "app/v2", Reaction.ROCKET).value()
+
+        assertThat(requests.first().url.encodedPath).isEqualTo("/repos/paperclipai/paperclip/releases/tags/app/v2")
+    }
+
+    @Test
+    fun a_release_takes_the_six_reactions_github_allows_it_and_no_others() = runTest {
+        val api = reactingToARelease(alreadyThere = false)
+
+        assertThat(api.releaseReactions).containsExactly(Reaction.THUMBS_UP, Reaction.LAUGH, Reaction.HOORAY, Reaction.HEART, Reaction.ROCKET, Reaction.EYES).inOrder()
+        // GitHub answers 422 for these on a release: they are never sent.
+        for (refused in listOf(Reaction.THUMBS_DOWN, Reaction.CONFUSED)) {
+            assertThat(api.toggleReleaseReaction("tok", paperclip, "v2026.916.1", refused)).isEqualTo(ForgeResult.Failure(ForgeError.Unsupported))
+        }
+        assertThat(requests).isEmpty()
+    }
+
+    @Test
+    fun a_release_that_isn_t_found_is_a_failure_and_nothing_is_given() = runTest {
+        val result = api { json("""{"message":"Not Found"}""", status = HttpStatusCode.NotFound) }.toggleReleaseReaction("tok", paperclip, "v9", Reaction.HEART)
+
+        assertThat(result).isEqualTo(ForgeResult.Failure(ForgeError.Http(404, "Not Found")))
+        assertThat(requests).hasSize(1)
+    }
 }

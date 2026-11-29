@@ -587,6 +587,7 @@
     <string name="reaction_heart">Cœur</string>
     <string name="reaction_rocket">Fusée</string>
     <string name="reaction_eyes">Yeux</string>
+    <string name="reaction_add">Ajouter une réaction</string>
     <string name="issue_attach">Joindre une image</string>
     <string name="issue_saved_replies">Réponses enregistrées</string>
     <string name="issue_saved_replies_none">Vous n’avez aucune réponse enregistrée sur %1$s.</string>

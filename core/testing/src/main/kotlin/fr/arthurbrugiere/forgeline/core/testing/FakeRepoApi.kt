@@ -86,6 +86,14 @@ class FakeRepoApi : RepoApi {
         return releases.firstOrNull { it.tag == tag }?.let { ForgeResult.Success(it.copy(isLatest = false)) } ?: ForgeResult.Failure(ForgeError.Http(404, "Not Found"))
     }
 
+    override var releaseReactions: List<fr.arthurbrugiere.forgeline.core.model.Reaction> = emptyList()
+
+    /** What a release has once a reaction is given or taken back. */
+    var releaseReactionCounts: Map<fr.arthurbrugiere.forgeline.core.model.Reaction, Int> = emptyMap()
+
+    override suspend fun toggleReleaseReaction(token: String, id: RepoId, tag: String, reaction: fr.arthurbrugiere.forgeline.core.model.Reaction) =
+        answer("react:${id.fullName}@$tag:$reaction", token) { releaseReactionCounts }
+
     override suspend fun workflowRuns(token: String?, id: RepoId) = answer("runs:${id.fullName}", token) { runs }
 
     /** The pages of discussions, by what asks for each (null for the first). */

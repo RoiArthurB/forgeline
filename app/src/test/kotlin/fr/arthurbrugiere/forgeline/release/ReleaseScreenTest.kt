@@ -68,6 +68,8 @@ class ReleaseScreenTest {
                 onOpenInBrowser = { events += "browser:$it" },
                 onLinkClick = { events += "link:$it" },
                 onErrorShown = { events += "error-shown" },
+                onReact = { events += "react:$it" },
+                onReactionErrorShown = { events += "reaction-error-shown" },
                 nowMillis = Instant.parse("2026-10-02T10:00:00Z").toEpochMilli(),
             )
         }
@@ -185,6 +187,60 @@ class ReleaseScreenTest {
 
         reach("🎉 12")
         composeRule.onNodeWithText("🚀 3").assertExists()
+    }
+
+    @Test
+    fun signed_out_or_where_releases_take_none_the_reactions_are_only_counts() {
+        setContent(shown { it.copy(reactions = mapOf(Reaction.HOORAY to 12)) })
+        reach("🎉 12")
+
+        composeRule.onNodeWithText("🎉 12").assert(!hasClickAction())
+        composeRule.onNodeWithContentDescription("Hooray, 12").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Add a reaction").assertDoesNotExist()
+    }
+
+    @Test
+    fun a_reaction_given_is_one_tap_on_its_count_or_picked_from_the_ones_the_forge_takes() {
+        val offered = listOf(Reaction.THUMBS_UP, Reaction.LAUGH, Reaction.HOORAY, Reaction.HEART, Reaction.ROCKET, Reaction.EYES)
+        setContent(shown { it.copy(reactions = mapOf(Reaction.HOORAY to 12)) }.copy(reactions = offered))
+        composeRule.onNode(hasScrollAction()).performScrollToNode(androidx.compose.ui.test.hasContentDescription("Hooray, 12"))
+
+        composeRule.onNodeWithContentDescription("Hooray, 12").performClick()
+        composeRule.onNodeWithContentDescription("Add a reaction").performClick()
+        // GitHub takes neither on a release: they aren't offered.
+        composeRule.onNodeWithContentDescription("Thumbs down").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Confused").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Heart").performClick()
+
+        assertThat(events).containsExactly("react:HOORAY", "react:HEART").inOrder()
+        composeRule.onNodeWithContentDescription("Heart").assertDoesNotExist()
+    }
+
+    @Test
+    fun a_release_nobody_reacted_to_yet_can_be_given_the_first() {
+        setContent(shown().copy(reactions = listOf(Reaction.HEART, Reaction.ROCKET)))
+        composeRule.onNode(hasScrollAction()).performScrollToNode(androidx.compose.ui.test.hasContentDescription("Add a reaction"))
+
+        composeRule.onNodeWithContentDescription("Add a reaction").performClick()
+        composeRule.onNodeWithContentDescription("Rocket").performClick()
+
+        assertThat(events).containsExactly("react:ROCKET")
+    }
+
+    @Test
+    fun a_reaction_that_wasn_t_saved_is_said_once() {
+        setContent(shown().copy(reactions = listOf(Reaction.HEART), reactionError = ForgeError.Network))
+
+        composeRule.onNodeWithText("The reaction wasn't saved. Try again.").assertExists()
+        composeRule.waitUntil(5_000) { "reaction-error-shown" in events }
+    }
+
+    @Test
+    fun the_reactions_to_give_are_large_enough_to_press() {
+        setContent(shown { it.copy(reactions = mapOf(Reaction.HOORAY to 12, Reaction.ROCKET to 3)) }.copy(reactions = listOf(Reaction.HOORAY, Reaction.ROCKET)))
+        composeRule.onNode(hasScrollAction()).performScrollToNode(androidx.compose.ui.test.hasContentDescription("Add a reaction"))
+
+        composeRule.assertEveryTargetIsAtLeast48dp()
     }
 
     @Test
