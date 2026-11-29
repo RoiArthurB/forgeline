@@ -113,7 +113,8 @@ class TangledRepoApiTest {
 
         assertThat(files.map { it.path }).containsExactly("cmd/appview", "cmd/go.mod", "cmd/link", "cmd/run.sh", "cmd/vendor-sub").inOrder()
         assertThat(files.map { it.type }).containsExactly(RepoFileType.DIR, RepoFileType.FILE, RepoFileType.SYMLINK, RepoFileType.FILE, RepoFileType.SUBMODULE).inOrder()
-        assertThat(fake.asked.last()).isEqualTo("org.tangled.temp.git.getTree?path=cmd&ref=master&repo=$REPO_DID")
+        // includeLastCommit came with the lexicon refresh of 2026-11-28, as true, which is the server's own default.
+        assertThat(fake.asked.last()).isEqualTo("org.tangled.temp.git.getTree?includeLastCommit=true&path=cmd&ref=master&repo=$REPO_DID")
     }
 
     @Test
