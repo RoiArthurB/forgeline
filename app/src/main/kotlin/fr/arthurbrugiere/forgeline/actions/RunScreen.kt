@@ -52,12 +52,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import fr.arthurbrugiere.forgeline.R
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
+import fr.arthurbrugiere.forgeline.core.markdown.ReadmeContext
+import fr.arthurbrugiere.forgeline.core.model.IssueRef
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.RunArtifact
 import fr.arthurbrugiere.forgeline.core.model.RunConclusion
 import fr.arthurbrugiere.forgeline.core.model.RunJob
 import fr.arthurbrugiere.forgeline.core.model.RunStatus
 import fr.arthurbrugiere.forgeline.core.model.WorkflowRun
+import fr.arthurbrugiere.forgeline.core.model.blobBaseUrl
+import fr.arthurbrugiere.forgeline.core.model.rawBaseUrl
 import fr.arthurbrugiere.forgeline.core.model.runUrl
 import fr.arthurbrugiere.forgeline.core.ui.format.formatBytes
 import fr.arthurbrugiere.forgeline.core.ui.soft.Soft
@@ -75,8 +79,14 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTonalButton
 import fr.arthurbrugiere.forgeline.core.ui.soft.rowHairline
 import fr.arthurbrugiere.forgeline.core.ui.soft.softPressable
 import fr.arthurbrugiere.forgeline.navigation.RunRoute
+import fr.arthurbrugiere.forgeline.navigation.openForgeLink
 import fr.arthurbrugiere.forgeline.session.SessionState
 import fr.arthurbrugiere.forgeline.session.signedInOn
+import fr.arthurbrugiere.forgeline.ui.LocalOpenCommit
+import fr.arthurbrugiere.forgeline.ui.LocalOpenDiscussion
+import fr.arthurbrugiere.forgeline.ui.LocalOpenRelease
+import fr.arthurbrugiere.forgeline.ui.LocalOpenWiki
+import fr.arthurbrugiere.forgeline.ui.Markdown
 import fr.arthurbrugiere.forgeline.ui.listBottomPadding
 import fr.arthurbrugiere.forgeline.ui.message
 import fr.arthurbrugiere.forgeline.ui.overBottomBarOrKeyboard
@@ -93,12 +103,19 @@ fun RunRoute(
     onBack: () -> Unit,
     onOpenJob: (RepoId, RunJob) -> Unit,
     onOpenArtifact: (RepoId, Long, RunArtifact) -> Unit,
+    onOpenRepo: (RepoId) -> Unit,
+    onOpenIssue: (IssueRef) -> Unit,
     onOpenUser: (String) -> Unit,
 ) {
     val repo = route.repo
     val viewModel = hiltViewModel<RunViewModel, RunViewModel.Factory>(key = "${repo.key}/runs/${route.runId}") { it.create(repo, route.runId) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val openUrl = rememberCustomTabOpener()
+    val openRelease = LocalOpenRelease.current
+    val openDiscussion = LocalOpenDiscussion.current
+    val openWiki = LocalOpenWiki.current
+    val openCommit = LocalOpenCommit.current
+    val openFile = fr.arthurbrugiere.forgeline.ui.LocalOpenFile.current
     // A run that is still going is checked again while it is on screen.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(state.run != null && !state.isFinished) {
@@ -123,6 +140,12 @@ fun RunRoute(
         onOpenInBrowser = { openUrl(state.run?.webUrl ?: repo.runUrl(route.runId)) },
         onResultShown = viewModel::resultShown,
         onErrorShown = viewModel::errorShown,
+        onLinkClick = { url ->
+            openForgeLink(
+                url, repo.forge, onOpenRepo, onOpenIssue, onOpenUser, openUrl,
+                onOpenRelease = openRelease, onOpenDiscussion = openDiscussion, onOpenWiki = openWiki, onOpenCommit = openCommit, onOpenFile = openFile,
+            )
+        },
     )
 }
 
@@ -141,11 +164,13 @@ fun RunScreen(
     onErrorShown: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenArtifact: (RunArtifact) -> Unit = {},
+    onLinkClick: (String) -> Unit = {},
     nowMillis: Long = rememberNow(state.run, state.jobs),
 ) {
     val colors = Soft.colors
     val snackbar = remember { SnackbarHostState() }
     val run = state.run
+    val reportContext = remember(state.repo) { ReadmeContext(state.repo.rawBaseUrl("HEAD"), state.repo.blobBaseUrl("HEAD")) }
     val result = state.result
     val resultText = result?.let { actionResultText(it, state.repo.forge.displayName) }
     LaunchedEffect(result) {
@@ -228,7 +253,18 @@ fun RunScreen(
                         items(jobs, key = { "job-${it.id}" }) { JobRow(it, nowMillis, onClick = { onOpenJob(it) }) }
                     }
                 }
-                // What the run kept: a report it wrote among them, which GitHub's API can't give as the run's summary.
+                // The reports it wrote, as its page shows its summary, which GitHub's API can't give.
+                if (state.reports.isNotEmpty()) {
+                    item(key = "reports-title") {
+                        SoftSectionTitle(pluralStringResource(R.plurals.run_reports, state.reports.size, state.reports.size))
+                    }
+                    items(state.reports, key = { "report-${it.artifact.id}" }) { report ->
+                        Column(Modifier.widthIn(max = SoftTokens.MaxMeasure).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                            Markdown(report.document.markdown, reportContext, onLinkClick)
+                        }
+                    }
+                }
+                // What the run kept, those reports' files among them.
                 val artifacts = state.artifacts.orEmpty()
                 if (artifacts.isNotEmpty()) {
                     item(key = "artifacts-title") {

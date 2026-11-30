@@ -117,6 +117,7 @@ class DataStoreUserSettingsRepositoryTest {
         feedHideSettled = false,
         feedLoadInterval = InboxCheckInterval.HOUR_3,
         openFailedStep = true,
+        showRunReports = false,
         textSize = fr.arthurbrugiere.forgeline.core.model.TextSize.LARGEST,
         systemFont = true,
         roomyTargets = true,
@@ -155,6 +156,7 @@ class DataStoreUserSettingsRepositoryTest {
         assertThat(changed.feedHideSettled).isNotEqualTo(defaults.feedHideSettled)
         assertThat(changed.feedLoadInterval).isNotEqualTo(defaults.feedLoadInterval)
         assertThat(changed.openFailedStep).isNotEqualTo(defaults.openFailedStep)
+        assertThat(changed.showRunReports).isNotEqualTo(defaults.showRunReports)
         assertThat(changed.headerStyle).isNotEqualTo(defaults.headerStyle)
         assertThat(changed.codeTheme).isNotEqualTo(defaults.codeTheme)
         assertThat(changed.hintsSeen).isNotEqualTo(defaults.hintsSeen)
@@ -196,6 +198,8 @@ class DataStoreUserSettingsRepositoryTest {
         assertThat(defaults.feedHideSettled).isTrue()
         // Offered later: a failed job still opens on its folded steps.
         assertThat(defaults.openFailedStep).isFalse()
+        // Asked for with the setting (2026-11-30): a run shows its report, as on GitHub.
+        assertThat(defaults.showRunReports).isTrue()
         // The text as the phone sets it, in Geist; links in their compact lines, as before 2026-11-04.
         assertThat(defaults.textSize.scale).isEqualTo(1f)
         assertThat(defaults.systemFont).isFalse()

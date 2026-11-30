@@ -268,6 +268,8 @@ private fun ForgelineNavDisplay(
                 onOpenArtifact = { repo, runId, artifact ->
                     navigator.navigate(fr.arthurbrugiere.forgeline.navigation.ArtifactRoute(repo.forge.host, repo.owner, repo.name, runId, artifact.id, artifact.name, artifact.sizeBytes))
                 },
+                onOpenRepo = openRepo,
+                onOpenIssue = openIssue,
                 onOpenUser = { openUser(key.repo.forge, it) },
             )
         }

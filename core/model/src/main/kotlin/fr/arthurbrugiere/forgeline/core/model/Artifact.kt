@@ -3,6 +3,29 @@ package fr.arthurbrugiere.forgeline.core.model
 /** A file a run kept, as its forge lists it: [sizeBytes] is its archive's size, and an [expired] one can't be had any more. */
 data class RunArtifact(val id: Long, val name: String, val sizeBytes: Long, val expired: Boolean)
 
+/** A run's report, shown with the run: the one Markdown file [artifact] holds. */
+data class RunReport(val artifact: RunArtifact, val document: ArtifactDocument)
+
+// "report" or "summary", a word of the name: trending-report, emulator-report-34, test_summary.
+private val reportName = Regex("""(^|[-_. ])(report|summary)($|[-_. ])""", RegexOption.IGNORE_CASE)
+
+/** The largest archive read without being asked to: a report in words is a few kilobytes, one with its data is opened. */
+const val MAX_REPORT_BYTES = 128L * 1024
+
+/** The most reports read with a run. */
+const val MAX_REPORTS = 10
+
+/**
+ * The artifacts named as reports and small enough to read with their run. A run started again keeps its earlier
+ * attempts' artifacts: of those that share a name, the latest.
+ */
+fun List<RunArtifact>.namedAsReports(): List<RunArtifact> = filter { reportName.containsMatchIn(it.name) }
+    .sortedByDescending { it.id }
+    .distinctBy { it.name }
+    .filter { !it.expired && it.sizeBytes <= MAX_REPORT_BYTES }
+    .sortedBy { it.name }
+    .take(MAX_REPORTS)
+
 /** A file to read found in an artifact: where it is in it, and its words, in Markdown whichever way it was written. */
 data class ArtifactDocument(val path: String, val markdown: String) {
     val isMarkdown: Boolean get() = path.endsWith(".md", ignoreCase = true) || path.endsWith(".markdown", ignoreCase = true)

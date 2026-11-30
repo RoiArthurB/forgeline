@@ -385,6 +385,14 @@ fun SettingsScreen(
                         onCheckedChange = { on -> onChange { it.copy(openFailedStep = on) } },
                     )
                 }
+                item {
+                    SwitchItem(
+                        title = stringResource(R.string.settings_show_run_reports),
+                        summary = stringResource(R.string.settings_show_run_reports_summary),
+                        checked = settings.showRunReports,
+                        onCheckedChange = { on -> onChange { it.copy(showRunReports = on) } },
+                    )
+                }
             }
             if (section == SettingsSection.ACCESSIBILITY) {
                 item {

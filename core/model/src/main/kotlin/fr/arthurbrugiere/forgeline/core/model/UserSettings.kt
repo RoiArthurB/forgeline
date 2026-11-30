@@ -96,6 +96,8 @@ data class UserSettings(
     val feedHideSettled: Boolean = true,
     /** A failed job opens on the step it failed at, unfolded, instead of on its folded steps. */
     val openFailedStep: Boolean = false,
+    /** A run shows the Markdown reports it kept in its artifacts; off, they are only opened from them. */
+    val showRunReports: Boolean = true,
     /** The app's text next to the phone's own size. */
     val textSize: TextSize = TextSize.PHONE,
     /** The phone's own font for reading and controls instead of Geist; code stays monospace. */

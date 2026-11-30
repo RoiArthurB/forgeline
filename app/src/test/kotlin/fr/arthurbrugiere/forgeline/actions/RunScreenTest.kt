@@ -234,4 +234,20 @@ class RunScreenTest {
 
         composeRule.onNodeWithText("artifacts", substring = true).assertDoesNotExist()
     }
+
+    @Test
+    fun a_run_s_report_reads_between_its_jobs_and_its_artifacts() {
+        val artifact = fr.arthurbrugiere.forgeline.core.model.RunArtifact(2, "trending-report", 700, expired = false)
+        val document = fr.arthurbrugiere.forgeline.core.model.ArtifactDocument("report.md", "# Trending\n\nEvery forge was measured.")
+        setContent(failedRun.copy(artifacts = listOf(artifact), reports = listOf(fr.arthurbrugiere.forgeline.core.model.RunReport(artifact, document))))
+
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("1 report"))
+        composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasText("Every forge was measured.")).fetchSemanticsNodes().isNotEmpty() }
+        val report = composeRule.onNodeWithText("Every forge was measured.").fetchSemanticsNode().positionInRoot.y
+        assertThat(report).isGreaterThan(composeRule.onNodeWithText("lint").fetchSemanticsNode().positionInRoot.y)
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("trending-report"))
+        composeRule.onNodeWithText("trending-report").performClick()
+
+        assertThat(events).containsExactly("artifact:trending-report")
+    }
 }

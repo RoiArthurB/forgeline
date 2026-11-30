@@ -1030,6 +1030,8 @@
     <string name="settings_open_at_unread">Ouvrir à ce qui est nouveau</string>
     <string name="settings_open_failed_step">Ouvrir une tâche échouée à son échec</string>
     <string name="settings_open_failed_step_summary">Une tâche échouée s’ouvre sur l’étape où elle a échoué, dépliée</string>
+    <string name="settings_show_run_reports">Afficher les rapports d’une exécution</string>
+    <string name="settings_show_run_reports_summary">Une exécution terminée montre les courts rapports Markdown gardés dans ses artefacts</string>
     <string name="settings_open_at_unread_summary">Une conversation non lue s’ouvre là où vous vous étiez arrêté, pas à son titre</string>
     <string name="settings_reading_marks">Marquer là où vous en étiez</string>
     <string name="settings_reading_marks_summary">Le fil montre où votre dernière visite s’est arrêtée</string>
@@ -1119,6 +1121,11 @@
         <item quantity="one">%d tâche</item>
         <item quantity="many">%d tâches</item>
         <item quantity="other">%d tâches</item>
+    </plurals>
+    <plurals name="run_reports">
+        <item quantity="one">%d rapport</item>
+        <item quantity="many">%d rapports</item>
+        <item quantity="other">%d rapports</item>
     </plurals>
     <plurals name="run_artifacts">
         <item quantity="one">%d artefact</item>

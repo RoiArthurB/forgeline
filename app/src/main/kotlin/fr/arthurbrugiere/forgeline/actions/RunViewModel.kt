@@ -7,18 +7,25 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.arthurbrugiere.forgeline.core.data.actions.ActionsRepository
+import fr.arthurbrugiere.forgeline.core.data.settings.UserSettingsRepository
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
+import fr.arthurbrugiere.forgeline.core.model.ArtifactDocument
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.RunArtifact
 import fr.arthurbrugiere.forgeline.core.model.RunJob
+import fr.arthurbrugiere.forgeline.core.model.RunReport
 import fr.arthurbrugiere.forgeline.core.model.RunStatus
 import fr.arthurbrugiere.forgeline.core.model.WorkflowRun
+import fr.arthurbrugiere.forgeline.core.model.namedAsReports
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -45,6 +52,8 @@ data class RunUiState(
     val jobsUnlisted: Boolean = false,
     /** The files the run kept; null until asked, empty where there are none or the forge can't list them. */
     val artifacts: List<RunArtifact>? = null,
+    /** The reports it kept, read once it is done. */
+    val reports: List<RunReport> = emptyList(),
 ) {
     val isFinished: Boolean get() = run?.status == RunStatus.COMPLETED
 }
@@ -54,6 +63,7 @@ class RunViewModel @AssistedInject constructor(
     @Assisted private val repo: RepoId,
     @Assisted private val runId: Long,
     private val actions: ActionsRepository,
+    private val settings: UserSettingsRepository,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -118,7 +128,26 @@ class RunViewModel @AssistedInject constructor(
                     error = if (showRefreshing) (runResult as? ForgeResult.Failure)?.error ?: jobsError else state.error,
                 )
             }
+            readReports()
         }
+    }
+
+    /** What each report artifact holds to show, by its id: null where it isn't one Markdown file. */
+    private val read = mutableMapOf<Long, ArtifactDocument?>()
+
+    /**
+     * Reads the reports a finished run kept, once each: GitHub's API doesn't give the run's summary. One that can't be
+     * read (signed out, GitHub hands none over) is only left among the artifacts.
+     */
+    private suspend fun readReports() {
+        val state = _state.value
+        val named = if (state.isFinished && settings.settings.first().showRunReports) state.artifacts.orEmpty().namedAsReports() else emptyList()
+        coroutineScope {
+            named.filter { it.id !in read }.map { artifact -> async { artifact to actions.artifactDocuments(repo, artifact) } }.awaitAll()
+        }.forEach { (artifact, result) ->
+            if (result is ForgeResult.Success) read[artifact.id] = result.value.singleOrNull()?.takeIf { it.isMarkdown }
+        }
+        _state.update { it.copy(reports = named.mapNotNull { artifact -> read[artifact.id]?.let { document -> RunReport(artifact, document) } }) }
     }
 
     companion object {

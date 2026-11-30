@@ -34,12 +34,13 @@ class RunViewModelTest {
 
     private val api = FakeActionsApi()
     private val accounts = FakeAccountRepository()
+    private val settings = fr.arthurbrugiere.forgeline.core.testing.FakeUserSettingsRepository()
     private val repo = RepoId("octo", "repo")
     private val job = RunJob(1, "build", RunStatus.COMPLETED, RunConclusion.FAILURE, null, null, emptyList())
 
     private fun test(block: suspend TestScope.() -> Unit) = runTest(mainDispatcherRule.testDispatcher) { block() }
 
-    private fun viewModel() = RunViewModel(repo, 7, DefaultActionsRepository(FakeForgeClients(actions = api), accounts))
+    private fun viewModel() = RunViewModel(repo, 7, DefaultActionsRepository(FakeForgeClients(actions = api), accounts), settings)
 
     private suspend fun signIn() = accounts.signIn(ForgeInstance.GitHub, ForgeUser("octocat", null, null), "ghp_token")
 
@@ -54,6 +55,80 @@ class RunViewModelTest {
         advanceUntilIdle()
 
         assertThat(viewModel.state.value.artifacts).containsExactly(report)
+    }
+
+    private fun artifact(id: Long, name: String, sizeBytes: Long = 700) = fr.arthurbrugiere.forgeline.core.model.RunArtifact(id, name, sizeBytes, expired = false)
+
+    private fun markdown(words: String) = fr.arthurbrugiere.forgeline.core.model.ArtifactDocument("report.md", words)
+
+    private fun reads() = api.calls.filter { it.startsWith("artifactDocuments") }
+
+    /** As Forgeline's Trending run 46354070255 keeps them: the site, too large to be a report, and the report. */
+    private fun trendingRun() {
+        api.runs[7] = workflowRun(7)
+        api.jobs[7] = listOf(job)
+        api.artifacts[7] = listOf(artifact(1, "github-pages", 1_535_725), artifact(2, "trending-report"))
+        api.documents[2] = listOf(markdown("# Trending"))
+    }
+
+    @Test
+    fun a_finished_run_s_report_is_read_with_it_and_only_once() = test {
+        signIn()
+        trendingRun()
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.reports.map { it.document.markdown }).containsExactly("# Trending")
+        assertThat(reads()).hasSize(1)
+    }
+
+    @Test
+    fun turned_off_or_signed_out_no_report_is_shown() = test {
+        trendingRun()
+        val signedOut = viewModel()
+        advanceUntilIdle()
+        assertThat(signedOut.state.value.reports).isEmpty()
+        assertThat(signedOut.state.value.error).isNull()
+
+        signIn()
+        settings.update { it.copy(showRunReports = false) }
+        val before = reads().size
+        val off = viewModel()
+        advanceUntilIdle()
+        assertThat(off.state.value.reports).isEmpty()
+        assertThat(reads()).hasSize(before)
+    }
+
+    @Test
+    fun an_artifact_named_as_a_report_that_holds_other_than_one_markdown_file_is_left_among_the_artifacts() = test {
+        signIn()
+        api.runs[7] = workflowRun(7)
+        api.jobs[7] = listOf(job)
+        api.artifacts[7] = listOf(artifact(1, "live-test-report"), artifact(2, "html-report"))
+        api.documents[1] = listOf(markdown("a"), markdown("b").copy(path = "b.md"))
+        api.documents[2] = listOf(markdown("c").copy(path = "index.html"))
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.reports).isEmpty()
+        assertThat(viewModel.state.value.artifacts).hasSize(2)
+    }
+
+    @Test
+    fun a_run_still_going_shows_no_report_yet() = test {
+        signIn()
+        trendingRun()
+        api.runs[7] = workflowRun(7, status = RunStatus.IN_PROGRESS, conclusion = null)
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.reports).isEmpty()
+        assertThat(reads()).isEmpty()
     }
 
     @Test
@@ -148,7 +223,7 @@ class RunViewModelTest {
         val codeberg = RepoId("forgejo", "website", ForgeInstance.Codeberg)
         val clients = FakeForgeClients().also { it.put(ForgeInstance.Codeberg, FakeForgeClients(actions = FakeActionsApi(supportsRerun = false))) }
 
-        assertThat(RunViewModel(codeberg, 7, DefaultActionsRepository(clients, accounts)).state.value.canRerun).isFalse()
+        assertThat(RunViewModel(codeberg, 7, DefaultActionsRepository(clients, accounts), settings).state.value.canRerun).isFalse()
         assertThat(viewModel().state.value.canRerun).isTrue()
     }
 
@@ -157,7 +232,7 @@ class RunViewModelTest {
         val gitea = RepoId("gitea", "tea", ForgeInstance.Gitea)
         val clients = FakeForgeClients().also { it.put(ForgeInstance.Gitea, FakeForgeClients(actions = FakeActionsApi(supportsCancel = false))) }
 
-        assertThat(RunViewModel(gitea, 7, DefaultActionsRepository(clients, accounts)).state.value.canCancel).isFalse()
+        assertThat(RunViewModel(gitea, 7, DefaultActionsRepository(clients, accounts), settings).state.value.canCancel).isFalse()
         assertThat(viewModel().state.value.canCancel).isTrue()
     }
 
@@ -171,7 +246,7 @@ class RunViewModelTest {
         }
         val clients = FakeForgeClients().also { it.put(codeberg.forge, FakeForgeClients(actions = forgejo)) }
 
-        val viewModel = RunViewModel(codeberg, 7, DefaultActionsRepository(clients, accounts))
+        val viewModel = RunViewModel(codeberg, 7, DefaultActionsRepository(clients, accounts), settings)
         advanceUntilIdle()
 
         val state = viewModel.state.value

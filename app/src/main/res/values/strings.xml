@@ -1052,6 +1052,8 @@
     <string name="settings_open_at_unread">Open at what is new</string>
     <string name="settings_open_failed_step">Open a failed job at its failure</string>
     <string name="settings_open_failed_step_summary">A failed job opens on the step it failed at, unfolded</string>
+    <string name="settings_show_run_reports">Show a run’s reports</string>
+    <string name="settings_show_run_reports_summary">A finished run shows the short Markdown reports it kept in its artifacts</string>
     <string name="settings_open_at_unread_summary">An unread conversation opens where you stopped reading, not at its title</string>
     <string name="settings_reading_marks">Mark where you left off</string>
     <string name="settings_reading_marks_summary">The Feed shows where your last visit stopped</string>
@@ -1131,6 +1133,10 @@
     <plurals name="run_jobs">
         <item quantity="one">%d job</item>
         <item quantity="other">%d jobs</item>
+    </plurals>
+    <plurals name="run_reports">
+        <item quantity="one">%d report</item>
+        <item quantity="other">%d reports</item>
     </plurals>
     <plurals name="run_artifacts">
         <item quantity="one">%d artifact</item>

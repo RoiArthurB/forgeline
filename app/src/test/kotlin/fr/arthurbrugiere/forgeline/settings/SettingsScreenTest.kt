@@ -435,6 +435,16 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun a_run_s_reports_can_be_left_among_its_artifacts() {
+        setContent(section = SettingsSection.READING)
+
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Show a run’s reports"))
+        composeRule.onNodeWithText("Show a run’s reports").performClick()
+
+        assertThat(changed).isEqualTo(UserSettings(showRunReports = false))
+    }
+
+    @Test
     fun accessibility_has_a_page_of_its_own_on_the_main_list() {
         setContent()
 

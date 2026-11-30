@@ -54,6 +54,7 @@ class DataStoreUserSettingsRepository @Inject constructor(
             feedHideSettled = prefs[FEED_HIDE_SETTLED] ?: defaults.feedHideSettled,
             feedLoadInterval = choice(FEED_LOAD, defaults.feedLoadInterval),
             openFailedStep = prefs[OPEN_FAILED_STEP] ?: defaults.openFailedStep,
+            showRunReports = prefs[SHOW_RUN_REPORTS] ?: defaults.showRunReports,
             textSize = choice(TEXT_SIZE, defaults.textSize),
             systemFont = prefs[SYSTEM_FONT] ?: defaults.systemFont,
             roomyTargets = prefs[ROOMY_TARGETS] ?: defaults.roomyTargets,
@@ -106,6 +107,7 @@ class DataStoreUserSettingsRepository @Inject constructor(
             prefs[FEED_HIDE_SETTLED] = wanted.feedHideSettled
             prefs[FEED_LOAD] = wanted.feedLoadInterval.name
             prefs[OPEN_FAILED_STEP] = wanted.openFailedStep
+            prefs[SHOW_RUN_REPORTS] = wanted.showRunReports
             prefs[TEXT_SIZE] = wanted.textSize.name
             prefs[SYSTEM_FONT] = wanted.systemFont
             prefs[ROOMY_TARGETS] = wanted.roomyTargets
@@ -175,6 +177,7 @@ class DataStoreUserSettingsRepository @Inject constructor(
         val FEED_HIDE_SETTLED = booleanPreferencesKey("feed_hide_settled")
         val FEED_LOAD = stringPreferencesKey("feed_load_interval")
         val OPEN_FAILED_STEP = booleanPreferencesKey("open_failed_step")
+        val SHOW_RUN_REPORTS = booleanPreferencesKey("show_run_reports")
         val TEXT_SIZE = stringPreferencesKey("text_size")
         val SYSTEM_FONT = booleanPreferencesKey("system_font")
         val ROOMY_TARGETS = booleanPreferencesKey("roomy_targets")

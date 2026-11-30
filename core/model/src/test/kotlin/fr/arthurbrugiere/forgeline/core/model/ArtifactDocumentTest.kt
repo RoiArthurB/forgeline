@@ -47,4 +47,25 @@ class ArtifactDocumentTest {
         assertThat(documents.leadingTo("docs/100%.html")).isNull()
         assertThat(documents.leadingTo("docs/lost.html")).isNull()
     }
+
+    private fun artifact(id: Long, name: String, sizeBytes: Long = 700, expired: Boolean = false) = RunArtifact(id, name, sizeBytes, expired)
+
+    @Test
+    fun what_reads_with_its_run_is_named_a_report_and_small() {
+        val named = listOf(artifact(1, "trending-report"), artifact(2, "emulator-report-34"), artifact(3, "Test_Summary"), artifact(4, "report"))
+        val others = listOf(
+            artifact(5, "github-pages"), artifact(6, "check-reports"), artifact(7, "reporter-logs"),
+            artifact(8, "full-report", MAX_REPORT_BYTES + 1), artifact(9, "old-report", expired = true),
+        )
+
+        assertThat((named + others).namedAsReports()).containsExactlyElementsIn(named)
+        assertThat((1L..50L).map { artifact(it, "report-$it") }.namedAsReports()).hasSize(MAX_REPORTS)
+    }
+
+    @Test
+    fun of_a_run_s_attempts_the_latest_report_reads() {
+        assertThat(listOf(artifact(1, "test-report"), artifact(9, "test-report")).namedAsReports().map { it.id }).containsExactly(9L)
+        // A latest one that can't be read doesn't bring an earlier attempt's back.
+        assertThat(listOf(artifact(1, "test-report"), artifact(9, "test-report", expired = true)).namedAsReports()).isEmpty()
+    }
 }

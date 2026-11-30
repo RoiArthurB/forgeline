@@ -2513,6 +2513,38 @@ class ScreenshotTest {
     }
 
     @Composable
+    private fun RunReportShot() {
+        // Forgeline's own Trending run 46354070255 (2026-11-30), its report as the job writes it.
+        val artifact = fr.arthurbrugiere.forgeline.core.model.RunArtifact(2, "trending-report", 1_024, expired = false)
+        val words = """
+            # Trending
+
+            Every forge was measured.
+
+            | Forge | Data | Measured on | Repositories tracked | Days of history |
+            |---|---|---|---|---|
+            | Codeberg | Measured now | 2026-11-30 (today) | 1467 | 31 |
+            | GitLab | Measured now | 2026-11-30 (today) | 5049 | 31 |
+            | Gitea | Measured now | 2026-11-30 (today) | 230 | 9 |
+        """.trimIndent()
+        RunScreen(
+            state = RunUiState(
+                repo = RepoId("RoiArthurB", "forgeline"),
+                runId = 46354070255,
+                run = workflowRun(46354070255, title = "Trending", conclusion = RunConclusion.SUCCESS).copy(workflowName = "Trending", branch = "main", event = "workflow_dispatch"),
+                jobs = listOf(RunJob(1, "measure", RunStatus.COMPLETED, RunConclusion.SUCCESS, runStart, runStart.plusSeconds(610), emptyList())),
+                artifacts = listOf(fr.arthurbrugiere.forgeline.core.model.RunArtifact(1, "github-pages", 1_535_725, expired = false), artifact),
+                reports = listOf(fr.arthurbrugiere.forgeline.core.model.RunReport(artifact, fr.arthurbrugiere.forgeline.core.model.ArtifactDocument("report.md", words))),
+            ),
+            signedIn = true, onBack = {}, onRefresh = {}, onPerform = {}, onOpenJob = {}, onOpenUser = {}, onOpenInBrowser = {},
+            onResultShown = {}, onErrorShown = {}, nowMillis = runStart.plusSeconds(700).toEpochMilli(),
+        )
+    }
+
+    @Test
+    fun run_report_light() = snapshot("run_report_light", darkTheme = false, awaitText = "Every forge was measured.", awaitGoneTag = MARKDOWN_PENDING_TAG, tab = null) { RunReportShot() }
+
+    @Composable
     private fun HtmlReportShot() {
         // Forgeline's own nightly live report, as Gradle writes it (2026-11-29).
         val html = """
