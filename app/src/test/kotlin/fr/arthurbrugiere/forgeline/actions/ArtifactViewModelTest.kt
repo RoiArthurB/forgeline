@@ -59,7 +59,7 @@ class ArtifactViewModelTest {
         viewModel.select("report/report.md")
         assertThat(viewModel.state.value.shown?.markdown).isEqualTo("# Report")
 
-        viewModel.select(null)
+        viewModel.selectBack()
         assertThat(viewModel.state.value.shown).isNull()
     }
 
@@ -72,5 +72,46 @@ class ArtifactViewModelTest {
 
         assertThat(viewModel.state.value.error).isEqualTo(ForgeError.Unauthorized)
         assertThat(viewModel.state.value.documents).isNull()
+    }
+
+    private val index = ArtifactDocument("tests/index.html", "[LiveTest](LiveTest/index.html)")
+    private val suite = ArtifactDocument("tests/LiveTest/index.html", "[all](../index.html) [it reads](it_reads.html)")
+    private val case = ArtifactDocument("tests/LiveTest/it_reads.html", "[all](../index.html) [LiveTest](index.html)")
+
+    @Test
+    fun a_report_of_pages_opens_on_its_index_and_goes_back_page_by_page() = test {
+        signIn()
+        api.documents[report.id] = listOf(index, suite, case)
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.shown).isEqualTo(index)
+
+        viewModel.select(suite.path)
+        viewModel.select(case.path)
+        assertThat(viewModel.state.value.shown).isEqualTo(case)
+
+        viewModel.selectBack()
+        assertThat(viewModel.state.value.shown).isEqualTo(suite)
+        viewModel.selectBack()
+        assertThat(viewModel.state.value.shown).isEqualTo(index)
+        // Nothing left to go back to: the next back leaves.
+        assertThat(viewModel.state.value.trail).isEmpty()
+    }
+
+    @Test
+    fun a_link_back_to_a_page_opened_before_goes_back_to_it() = test {
+        signIn()
+        api.documents[report.id] = listOf(index, suite, case)
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        viewModel.select(suite.path)
+        viewModel.select(case.path)
+
+        viewModel.select(suite.path)
+        assertThat(viewModel.state.value.trail).containsExactly(suite.path)
+
+        viewModel.select(index.path)
+        assertThat(viewModel.state.value.trail).isEmpty()
+        assertThat(viewModel.state.value.shown).isEqualTo(index)
     }
 }

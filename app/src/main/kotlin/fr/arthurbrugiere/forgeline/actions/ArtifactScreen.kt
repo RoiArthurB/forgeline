@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -43,6 +44,7 @@ import fr.arthurbrugiere.forgeline.core.model.IssueRef
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.artifactUrl
 import fr.arthurbrugiere.forgeline.core.model.blobBaseUrl
+import fr.arthurbrugiere.forgeline.core.model.leadingTo
 import fr.arthurbrugiere.forgeline.core.model.rawBaseUrl
 import fr.arthurbrugiere.forgeline.core.ui.format.formatBytes
 import fr.arthurbrugiere.forgeline.core.ui.soft.Soft
@@ -92,6 +94,7 @@ fun ArtifactRoute(
         onBack = onBack,
         onRetry = viewModel::refresh,
         onSelect = viewModel::select,
+        onSelectBack = viewModel::selectBack,
         onSignIn = onSignIn,
         onOpenInBrowser = { openUrl(repo.artifactUrl(route.runId, route.artifactId)) },
         onLinkClick = { url ->
@@ -103,16 +106,21 @@ fun ArtifactRoute(
     )
 }
 
+/** Where a page's own links lead, within its artifact: never an address anything is fetched from. */
+private const val ARTIFACT_BASE = "forgeline-artifact:///"
+
 /**
- * A run's artifact, read for the Markdown files it holds: the report a workflow wrote for people, which the run's page
- * shows as its summary and GitHub's API doesn't give. One file shows at once; several are listed to pick from.
+ * A run's artifact, read for the Markdown and HTML files it holds: the report a workflow wrote for people, which the
+ * run's page shows as its summary and GitHub's API doesn't give. One file shows at once; several are listed to pick
+ * from, a report's pages opening from one another.
  */
 @Composable
 fun ArtifactScreen(
     state: ArtifactUiState,
     onBack: () -> Unit,
     onRetry: () -> Unit,
-    onSelect: (String?) -> Unit,
+    onSelect: (String) -> Unit,
+    onSelectBack: () -> Unit,
     onSignIn: () -> Unit,
     onOpenInBrowser: () -> Unit,
     onLinkClick: (String) -> Unit,
@@ -123,10 +131,22 @@ fun ArtifactScreen(
     val forge = repo.forge.displayName
     val documents = state.documents
     val shown = state.shown
-    // Back from a file picked among several lists them again before leaving.
-    BackHandler(enabled = state.selected != null && (documents?.size ?: 0) > 1) { onSelect(null) }
-    val context = ReadmeContext(rawBaseUrl = repo.rawBaseUrl("HEAD"), blobBaseUrl = repo.blobBaseUrl("HEAD"))
+    // Back from a file picked among several, or reached from another page, goes back to them before leaving.
+    BackHandler(enabled = state.trail.isNotEmpty(), onBack = onSelectBack)
+    val context = remember(repo, shown?.path) {
+        val raw = repo.rawBaseUrl("HEAD")
+        // A page's links are to the pages beside it; a Markdown file's, to the repository's files.
+        if (shown?.isHtml == true) ReadmeContext(raw, ARTIFACT_BASE, shown.directory) else ReadmeContext(raw, repo.blobBaseUrl("HEAD"))
+    }
+    val onDocumentLink: (String) -> Unit = { url ->
+        when {
+            !url.startsWith(ARTIFACT_BASE) -> onLinkClick(url)
+            else -> documents.orEmpty().leadingTo(url.removePrefix(ARTIFACT_BASE))?.let { onSelect(it.path) } ?: onOpenInBrowser()
+        }
+    }
     val listState = rememberLazyListState()
+    // Another page reads from its top.
+    LaunchedEffect(shown?.path) { listState.scrollToItem(0) }
     Box(modifier.fillMaxSize().background(colors.ground)) {
         LazyColumn(
             state = listState,
@@ -186,12 +206,12 @@ fun ArtifactScreen(
                 shown != null -> item(key = "document-${shown.path}") {
                     Column(Modifier.widthIn(max = SoftTokens.MaxMeasure).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp)) {
                         Text(shown.path, style = Soft.type.meta, color = colors.inkMuted, modifier = Modifier.padding(bottom = 8.dp))
-                        Markdown(shown.markdown, context, onLinkClick)
+                        Markdown(shown.markdown, context, onDocumentLink)
                     }
                 }
                 else -> {
-                    item(key = "documents-title") { SoftSectionTitle(pluralStringResource(R.plurals.artifact_documents, documents.size, documents.size)) }
-                    items(documents, key = { "path-${it.path}" }) { document ->
+                    item(key = "documents-title") { SoftSectionTitle(pluralStringResource(R.plurals.artifact_documents, state.listed.size, state.listed.size)) }
+                    items(state.listed, key = { "path-${it.path}" }) { document ->
                         Row(
                             Modifier
                                 .widthIn(max = SoftTokens.MaxReadingWidth)

@@ -170,7 +170,7 @@ class GitHubActionsApi(
             .toResult { body<ArtifactsResponse>().artifacts.map { RunArtifact(it.id, it.name, it.sizeInBytes, it.expired) } }
     }
 
-    /** The archive comes from blob storage the API redirects to, as logs do; only its Markdown files are kept. */
+    /** The archive comes from blob storage the API redirects to, as logs do; only its Markdown and HTML files are kept. */
     override suspend fun artifactDocuments(token: String?, id: RepoId, artifact: RunArtifact): ForgeResult<List<ArtifactDocument>> = forgeCall {
         when {
             token == null -> return@forgeCall ForgeResult.Failure(ForgeError.Unauthorized)
@@ -187,7 +187,7 @@ class GitHubActionsApi(
         }.execute { response ->
             if (!response.status.isSuccess()) return@execute response.failure()
             // Unzipping blocks as it reads: off the caller's thread.
-            ForgeResult.Success(withContext(Dispatchers.IO) { ArtifactArchive.markdownIn(response.bodyAsChannel().toInputStream()) })
+            ForgeResult.Success(withContext(Dispatchers.IO) { ArtifactArchive.documentsIn(response.bodyAsChannel().toInputStream()) })
         }
     }
 

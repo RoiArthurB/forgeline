@@ -30,7 +30,7 @@ interface ActionsRepository {
     /** The files [runId] kept: none where the forge can't list them. */
     suspend fun artifacts(id: RepoId, runId: Long): ForgeResult<List<RunArtifact>>
 
-    /** The Markdown files in [artifact]: the account's to read (Unauthorized signed out, on GitHub). */
+    /** The Markdown and HTML files in [artifact]: the account's to read (Unauthorized signed out, on GitHub). */
     suspend fun artifactDocuments(id: RepoId, artifact: RunArtifact): ForgeResult<List<ArtifactDocument>>
 
     suspend fun workflows(id: RepoId): ForgeResult<List<Workflow>>

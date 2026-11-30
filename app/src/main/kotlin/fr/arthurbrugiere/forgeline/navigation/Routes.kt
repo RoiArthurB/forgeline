@@ -191,7 +191,7 @@ data class RunRoute(val host: String, val owner: String, val name: String, val r
     val repo: RepoId get() = RepoId(owner, name, ForgeInstance.of(host))
 }
 
-/** One artifact of a run, read for the Markdown it holds. */
+/** One artifact of a run, read for the Markdown and HTML it holds. */
 @Serializable
 data class ArtifactRoute(
     val host: String,

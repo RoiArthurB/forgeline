@@ -1132,13 +1132,13 @@
     <string name="artifact_sign_in_body">%1$s ne remet les artefacts qu’aux comptes connectés.</string>
     <string name="artifact_too_large_title">Trop gros pour être lu ici</string>
     <string name="artifact_too_large_body">Cet artefact fait %1$s ; Forgeline lit ceux jusqu’à %2$s.</string>
-    <string name="artifact_empty_title">Aucun Markdown dedans</string>
-    <string name="artifact_empty_body">Forgeline montre les fichiers Markdown d’un artefact, et celui-ci n’en a aucun.</string>
+    <string name="artifact_empty_title">Rien à lire dedans</string>
+    <string name="artifact_empty_body">Forgeline montre les fichiers Markdown et HTML d’un artefact, et celui-ci n’en a aucun.</string>
     <string name="artifact_error_title">Impossible de lire l’artefact</string>
     <plurals name="artifact_documents">
-        <item quantity="one">%d fichier Markdown</item>
-        <item quantity="many">%d fichiers Markdown</item>
-        <item quantity="other">%d fichiers Markdown</item>
+        <item quantity="one">%d fichier à lire</item>
+        <item quantity="many">%d fichiers à lire</item>
+        <item quantity="other">%d fichiers à lire</item>
     </plurals>
     <!-- Only offered when there is an error to go to: "one" is never none here. -->
     <plurals name="log_step_errors">

@@ -48,7 +48,7 @@ interface ActionsApi {
     suspend fun artifacts(token: String?, id: RepoId, runId: Long): ForgeResult<List<RunArtifact>> = ForgeResult.Success(emptyList())
 
     /**
-     * The Markdown files in [artifact]'s archive ([ArtifactArchive]): the report a workflow wrote, where the forge can't
+     * The Markdown and HTML files in [artifact]'s archive ([ArtifactArchive]): the report a workflow wrote, where the forge can't
      * give the run's summary. Unsupported where it can't hand an archive over.
      */
     suspend fun artifactDocuments(token: String?, id: RepoId, artifact: RunArtifact): ForgeResult<List<ArtifactDocument>> =

@@ -2512,6 +2512,28 @@ class ScreenshotTest {
         fr.arthurbrugiere.forgeline.credits.CreditsScreen(libraries = libraries, onOpenLicense = {}, onBack = {})
     }
 
+    @Composable
+    private fun HtmlReportShot() {
+        // Forgeline's own nightly live report, as Gradle writes it (2026-11-29).
+        val html = """
+            <h1>All Results</h1><ul class="tabLinks"><li><a href="#">Failed</a></li></ul><h2>Gradle Test Run :forge:github:liveTest</h2>
+            <table><tr><td><div>37</div><p>tests</p></td><td><div>2</div><p>failures</p></td><td><div>28</div><p>skipped</p></td></tr></table>
+            <h2>Failed</h2><table><thead><tr><th>Child</th><th>Tests</th><th>Failures</th></tr></thead><tbody><tr><td><a href="Contract/index.html">GitHubLiveContractTest</a></td><td>34</td><td>2</td></tr></tbody></table>
+            <pre>java.io.IOException: HTTP 403&#10;    at Foo.&lt;init&gt;(Foo.kt:1)</pre>
+        """.trimIndent()
+        fr.arthurbrugiere.forgeline.actions.ArtifactScreen(
+            state = fr.arthurbrugiere.forgeline.actions.ArtifactUiState(
+                RepoId("RoiArthurB", "forgeline"), 46258688700, fr.arthurbrugiere.forgeline.core.model.RunArtifact(1, "live-test-report", 163_669, expired = false),
+                listOf(fr.arthurbrugiere.forgeline.core.model.ArtifactDocument("github/liveTest/index.html", fr.arthurbrugiere.forgeline.core.forge.HtmlReport.markdownOf(html))),
+                isLoading = false,
+            ),
+            onBack = {}, onRetry = {}, onSelect = {}, onSelectBack = {}, onSignIn = {}, onOpenInBrowser = {}, onLinkClick = {},
+        )
+    }
+
+    @Test
+    fun artifact_html_report_light() = snapshot("artifact_html_report_light", darkTheme = false, awaitText = "All Results", awaitGoneTag = MARKDOWN_PENDING_TAG, tab = null) { HtmlReportShot() }
+
     @Test
     fun picture_light() = snapshot("picture_light", darkTheme = false, awaitText = "Couldn't load the picture") { PictureShot() }
 
