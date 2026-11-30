@@ -38,6 +38,8 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
+    outputs:
+      unmeasured: ${{ steps.measure.outputs.unmeasured }}
     env:
       REPUBLISH: ${{ github.event_name == 'push' || inputs.republish == true }}
     steps:
@@ -52,16 +54,17 @@ jobs:
       - id: pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - name: Measure
+        id: measure
         # Every forge and the landing page in site/ go out in one Pages deployment, which replaces the
         # whole site. So each forge's history is read first: only a 404 (that forge's very first run)
         # starts afresh, and any other failure stops here, since publishing without it would throw away a
         # month of measurements. On a push to site/ or a release, yesterday's files are kept as-is without
         # crawling the forges again. On a scheduled or manual run, a forge that can't be measured today publishes
-        # yesterday's files again, so the other forges' day isn't lost; with nothing measured at all,
-        # nothing is published. Codeberg is read signed in, with the live checks' read-only token: from 2026-11-10
+        # yesterday's files again, so the other forges' day isn't lost, and the run fails once all is published (the
+        # last job); with nothing measured at all, nothing is published. Codeberg is read signed in, with the live checks' read-only token: from 2026-11-10
         # it refuses repository search to anyone signed out (HTTP 429 "high influx of requests"). gitlab.com is
-        # read with its own live token too, in case it does the same. gitea.com is read anonymously (as of
-        # 2026-11-17 it answers signed out); a GITEA_TOKEN secret would be picked up the same way if it ever stops.
+        # read with its own live token too, in case it does the same. gitea.com is
+        # read with a token too: signed out, it answered 429 on 2026-11-29.
         env:
           CODEBERG_TOKEN: ${{ secrets.CODEBERG_LIVE_TOKEN }}
           GITLAB_TOKEN: ${{ secrets.GITLAB_LIVE_TOKEN }}
@@ -116,6 +119,7 @@ jobs:
             fi
             echo "::endgroup::"
           done
+          echo "unmeasured=$(sed -nE 's/ (old|missing)$//p' "$outcomes" | paste -sd ' ')" >> "$GITHUB_OUTPUT"
           [ "$measured" -gt 0 ]
       - name: Name the latest release
         # The page says which version the download buttons fetch: the latest release, pre-releases aside,
@@ -143,3 +147,20 @@ jobs:
           name: trending-report
           path: report.md
           retention-days: 30
+
+  # A job of its own, so the deployment above, which did go out, isn't marked as failed.
+  fresh:
+    name: Every forge was measured
+    needs: measure
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Fail when a forge shows old data
+        env:
+          UNMEASURED: ${{ needs.measure.outputs.unmeasured }}
+        run: |
+          if [ -n "$UNMEASURED" ]; then
+            echo "::error::Couldn't measure: $UNMEASURED. The last measured files are published again; trending-report says how old they are."
+            exit 1
+          fi

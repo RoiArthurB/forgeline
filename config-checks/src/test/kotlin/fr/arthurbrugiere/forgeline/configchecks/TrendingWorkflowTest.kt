@@ -65,4 +65,15 @@ class TrendingWorkflowTest {
         assertThat(stamp).isLessThan(workflow.indexOf("upload-pages-artifact"))
         assertThat(workflow).contains("data-version")
     }
+
+    @Test
+    fun a_forge_left_unmeasured_fails_the_run_after_the_others_are_published() {
+        // Regression: gitea.com's old data was published again for days in green runs (2026-11-29).
+        val fresh = workflow.substringAfter("\n  fresh:")
+        assertThat(fresh).contains("needs: measure")
+        assertThat(fresh).contains("UNMEASURED: ${'$'}{{ needs.measure.outputs.unmeasured }}")
+        assertThat(fresh).contains("exit 1")
+        assertThat(workflow).contains("unmeasured: ${'$'}{{ steps.measure.outputs.unmeasured }}")
+        assertThat(workflow.substringBefore("\n  fresh:")).contains("deploy-pages")
+    }
 }
