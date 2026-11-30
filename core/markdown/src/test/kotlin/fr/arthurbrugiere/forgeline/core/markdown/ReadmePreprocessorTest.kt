@@ -168,9 +168,11 @@ class ReadmePreprocessorTest {
     }
 
     @Test
-    fun typographic_entities_are_decoded_but_escaping_entities_kept() {
+    fun entities_are_decoded_and_those_that_could_form_a_tag_read_as_words() {
+        // Regression: the renderer shows an entity as written, so a README's &lt; and &amp; showed as that.
+        assertThat(prepare("R&amp;D &#60;b&#62; &amp;lt; `&lt;`")).isEqualTo("R&D \\<b\\> &lt; `&lt;`")
         assertThat(prepare("A &middot; B &mdash; C&nbsp;D &#169; &#x2192; &lt;tag&gt;"))
-            .isEqualTo("A · B — C\u00A0D © → &lt;tag&gt;")
+            .isEqualTo("A · B — C\u00A0D © → \\<tag\\>")
     }
 
     @Test

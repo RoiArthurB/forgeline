@@ -131,11 +131,13 @@ object ReadmePreprocessor {
     private val blankLine = Regex("""(?m)^[ \t]+$""")
     private val entity = Regex("""&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z]+);""")
 
-    // Escaping entities (&lt; &gt; &amp;) stay encoded so decoded text can never form a tag.
+    // The renderer shows entities as they are written, so all are decoded here, once no tag is looked for any more: the
+    // ones that could form a tag (&lt; &gt;) as escaped characters, which Markdown reads as words.
     private val namedEntities = mapOf(
         "nbsp" to "\u00A0", "middot" to "·", "mdash" to "—", "ndash" to "–", "hellip" to "…",
         "copy" to "©", "reg" to "®", "trade" to "™", "laquo" to "«", "raquo" to "»",
         "rarr" to "→", "larr" to "←", "uarr" to "↑", "darr" to "↓", "bull" to "•", "quot" to "\"", "apos" to "'",
+        "lt" to "\\<", "gt" to "\\>", "amp" to "&",
     )
     private val extraBlankLines = Regex("""\n{3,}""")
 
@@ -203,9 +205,10 @@ object ReadmePreprocessor {
             name.startsWith("#") -> name.drop(1).toIntOrNull()
             else -> return namedEntities[name] ?: match.value
         }
-        // Numeric forms of <, > and & stay encoded, like their named forms.
-        if (codePoint == null || codePoint in setOf(0x3C, 0x3E, 0x26) || !Character.isValidCodePoint(codePoint)) return match.value
-        return String(Character.toChars(codePoint))
+        if (codePoint == null || !Character.isValidCodePoint(codePoint)) return match.value
+        val decoded = String(Character.toChars(codePoint))
+        // Numeric forms of < and >, like their named forms.
+        return if (decoded == "<" || decoded == ">") "\\$decoded" else decoded
     }
 
     private fun videoToMarkdown(tag: String, context: ReadmeContext): String {
