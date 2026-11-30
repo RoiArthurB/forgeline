@@ -26,9 +26,24 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - name: Format
+        id: format
         run: ./gradlew spotlessCheck
       - name: Check
+        id: check
         run: ./gradlew testDebugUnitTest lintDebug assembleDebug --continue
+      # What the run found, as its summary and as an artifact Forgeline opens (tools/reports/report.py).
+      - name: Write the report
+        if: ${{ !cancelled() }}
+        run: >-
+          python3 tools/reports/report.py tests "JVM tests, lint, build" report.md
+          --step "Format=${{ steps.format.outcome }}" --step "Tests, lint, build=${{ steps.check.outcome }}" .
+      - name: Keep the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-report
+          path: report.md
+          retention-days: 7
       - name: Upload reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -61,6 +76,7 @@ jobs:
       - name: Build test APKs
         run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :core:data:assembleDebugAndroidTest
       - name: Run tests on emulator
+        id: emulator
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api-level }}
@@ -75,6 +91,18 @@ jobs:
             adb logcat -c
             adb logcat -v time > logcat.txt 2>&1 &
             ./gradlew --continue :app:connectedDebugAndroidTest :core:data:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.timeout_msec=120000
+      - name: Write the report
+        if: ${{ !cancelled() }}
+        run: >-
+          python3 tools/reports/report.py tests "Emulator tests, API ${{ matrix.api-level }}" report.md
+          --step "Emulator tests=${{ steps.emulator.outcome }}" app/build/outputs core/data/build/outputs
+      - name: Keep the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: emulator-report-${{ matrix.api-level }}
+          path: report.md
+          retention-days: 7
       - name: Upload reports
         if: failure() || cancelled()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

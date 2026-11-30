@@ -73,7 +73,16 @@ jobs:
             jq -r '.benchmarks[] | .name as $n
               | ((.metrics // {}) | to_entries[] | "| \($n) | \(.key) | median \(.value.median) |"),
                 ((.sampledMetrics // {}) | to_entries[] | "| \($n) | \(.key) | P50 \(.value.P50) · P90 \(.value.P90) · P99 \(.value.P99) |")' \
-            | { echo "| Benchmark | Metric | Value (ms) |"; echo "|---|---|---|"; cat; } >> "$GITHUB_STEP_SUMMARY" || true
+            | { echo "# Performance"; echo; echo "| Benchmark | Metric | Value (ms) |"; echo "|---|---|---|"; cat; } > report.md || true
+          grep -q ' median \| P50 ' report.md || echo "**No measurement.** The run stopped before its benchmarks did; the job's log says why." > report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+      # The same words as the run's summary, as an artifact Forgeline opens: the one below is too large for it.
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: benchmark-report
+          path: report.md
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

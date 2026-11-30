@@ -80,6 +80,9 @@ jobs:
             echo "$status"
           }
           measured=0
+          # How each forge went, for the report: a run is green with a forge's old data published again.
+          outcomes="$RUNNER_TEMP/trending-outcomes.txt"
+          : > "$outcomes"
           for forge in codeberg gitlab gitea; do
             echo "::group::$forge"
             base="${{ steps.pages.outputs.base_url }}/$forge"
@@ -96,15 +99,19 @@ jobs:
                 [ "$(fetch "$base/trending.json" "site/$forge/trending.json")" = 200 ] || { echo "Couldn't read $forge's trending.json."; exit 1; }
               fi
               measured=$((measured + 1))
+              echo "$forge republished" >> "$outcomes"
             elif ./gradlew :tools:trending:run --args="$forge $GITHUB_WORKSPACE/previous-$forge.json $GITHUB_WORKSPACE/site/$forge"; then
               measured=$((measured + 1))
+              echo "$forge measured" >> "$outcomes"
             elif [ -f "previous-$forge.json" ]; then
-              echo "::warning::Couldn't measure $forge today: publishing yesterday's files again."
+              echo "::warning::Couldn't measure $forge today: publishing the last measured files again."
+              echo "$forge old" >> "$outcomes"
               mkdir -p "site/$forge"
               cp "previous-$forge.json" "site/$forge/state.json"
               [ "$(fetch "$base/trending.json" "site/$forge/trending.json")" = 200 ] || { echo "Couldn't read $forge's trending.json."; exit 1; }
             else
               echo "::warning::Couldn't measure $forge, which has no history yet."
+              echo "$forge missing" >> "$outcomes"
               rm -rf "site/$forge"
             fi
             echo "::endgroup::"
@@ -124,3 +131,15 @@ jobs:
           path: site
       - id: deploy
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      # "github-pages" above is the site itself, packed for the deployment. This is the run's report: which forge was
+      # measured and which shows old data, as the run's summary and as an artifact Forgeline opens.
+      - name: Write the report
+        if: ${{ !cancelled() }}
+        run: python3 tools/reports/report.py trending report.md "$RUNNER_TEMP/trending-outcomes.txt" site "${{ steps.deploy.outcome }}"
+      - name: Keep the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trending-report
+          path: report.md
+          retention-days: 30
