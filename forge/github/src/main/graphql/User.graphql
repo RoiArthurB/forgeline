@@ -1,5 +1,3 @@
-# What the app asks GitHub's GraphQL API of a person, checked against schema.graphqls when it builds.
-
 query Contributions($login: String!) {
   user(login: $login) {
     contributionsCollection {
@@ -15,7 +13,6 @@ query Contributions($login: String!) {
   }
 }
 
-# A list holds repositories (and, one day perhaps, more): anything else is left out.
 fragment ListItems on UserListItemsConnection {
   totalCount
   nodes {

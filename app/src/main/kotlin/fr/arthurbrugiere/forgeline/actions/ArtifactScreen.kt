@@ -106,14 +106,8 @@ fun ArtifactRoute(
     )
 }
 
-/** Where a page's own links lead, within its artifact: never an address anything is fetched from. */
 private const val ARTIFACT_BASE = "forgeline-artifact:///"
 
-/**
- * A run's artifact, read for the Markdown and HTML files it holds: the report a workflow wrote for people, which the
- * run's page shows as its summary and GitHub's API doesn't give. One file shows at once; several are listed to pick
- * from, a report's pages opening from one another.
- */
 @Composable
 fun ArtifactScreen(
     state: ArtifactUiState,
@@ -131,11 +125,9 @@ fun ArtifactScreen(
     val forge = repo.forge.displayName
     val documents = state.documents
     val shown = state.shown
-    // Back from a file picked among several, or reached from another page, goes back to them before leaving.
     BackHandler(enabled = state.trail.isNotEmpty(), onBack = onSelectBack)
     val context = remember(repo, shown?.path) {
         val raw = repo.rawBaseUrl("HEAD")
-        // A page's links are to the pages beside it; a Markdown file's, to the repository's files.
         if (shown?.isHtml == true) ReadmeContext(raw, ARTIFACT_BASE, shown.directory) else ReadmeContext(raw, repo.blobBaseUrl("HEAD"))
     }
     val onDocumentLink: (String) -> Unit = { url ->
@@ -145,7 +137,6 @@ fun ArtifactScreen(
         }
     }
     val listState = rememberLazyListState()
-    // Another page reads from its top.
     LaunchedEffect(shown?.path) { listState.scrollToItem(0) }
     Box(modifier.fillMaxSize().background(colors.ground)) {
         LazyColumn(

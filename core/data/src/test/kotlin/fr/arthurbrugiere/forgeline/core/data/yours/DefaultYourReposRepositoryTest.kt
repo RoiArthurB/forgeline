@@ -105,7 +105,6 @@ class DefaultYourReposRepositoryTest {
 
         accounts.signOut(accounts.accounts.first().single().id)
 
-        // Not even shown while the rows wait to be swept: the list is only ever of who is signed in.
         assertThat(repository.observe().first()).isNull()
         database.yourReposDao().keepOnly(emptyList())
         assertThat(database.yourReposDao().get(Account.idFor(ForgeInstance.GitHub, "me"))).isNull()
@@ -113,7 +112,6 @@ class DefaultYourReposRepositoryTest {
 
     @Test
     fun a_list_kept_by_an_earlier_version_is_read_again_at_once() = runTest {
-        // Version 1 didn't keep whose each repository is: kept as is, its organisations would stay missing an hour.
         accounts.signIn(ForgeInstance.GitHub, ForgeUser("me", null, null), "tok")
         val id = accounts.accounts.first().single().id
         database.yourReposDao().upsert(YourReposEntity(id, """{"repos":[{"owner":"me","name":"forgeline"}]}""", now.toEpochMilli()))

@@ -3,7 +3,6 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- The mark in one colour, for themed icons: Android tints it from the wallpaper. -->
     <path
         android:pathData="M44,34 L44,74 M44,64 C44,52 66,56 66,44"
         android:strokeWidth="5"

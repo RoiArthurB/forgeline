@@ -25,7 +25,6 @@ class StoredForgeHostsTest {
     @Test
     fun a_server_remembered_is_known_again_at_the_next_launch() {
         hosts().remember(ownGitLab, "app-id-123")
-        // The process ends: what was in memory is gone.
         KnownForges.clear()
         assertThat(ForgeInstance.of("gitlab.example.org").type).isEqualTo(ForgeType.FORGEJO)
 
@@ -39,7 +38,6 @@ class StoredForgeHostsTest {
     @Test
     fun the_launch_reads_nothing_until_a_server_is_asked_about() {
         hosts().load()
-        // Kept after the launch, and still found: the launch didn't read the file.
         ApplicationProvider.getApplicationContext<android.content.Context>().getSharedPreferences("forge_hosts", 0)
             .edit().putString("gitlab.example.org", "GITLAB|").commit()
 

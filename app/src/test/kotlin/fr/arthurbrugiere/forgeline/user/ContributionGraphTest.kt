@@ -31,7 +31,6 @@ class ContributionGraphTest {
     @Test
     @Config(qualifiers = "w360dp-h800dp-xhdpi", fontScale = 2.0f)
     fun at_large_text_the_month_names_keep_above_the_squares() {
-        // Regression: the names' row was 18dp whatever the text size, and at 2x they drew over the first squares.
         val squares = 11 * 7 + 3 * 6
 
         assertThat(graphHeight()).isGreaterThan(squares + 18f)
@@ -39,9 +38,7 @@ class ContributionGraphTest {
 
     @Test
     fun a_month_named_at_the_right_edge_is_pulled_back_whole() {
-        // Regression: a month begun in the last week was cut at the edge, "Nov" reading "N".
         assertThat(monthLabelX(at = 728f, width = 30f, end = 739f, previousEnd = 650f, gap = 3f)).isEqualTo(709f)
-        // Far from the edge, it starts over its week.
         assertThat(monthLabelX(at = 100f, width = 30f, end = 739f, previousEnd = 60f, gap = 3f)).isEqualTo(100f)
     }
 

@@ -83,7 +83,6 @@ fun CollectionRoute(route: CollectionRoute, onBack: () -> Unit, onOpenRepo: (Rep
     )
 }
 
-/** One collection's repositories, the latest added first; Edit renames it, takes repositories out, or deletes it. */
 @Composable
 fun CollectionScreen(
     state: CollectionUiState,
@@ -204,7 +203,6 @@ private fun RenameField(current: String, onRename: (String) -> Unit) {
     )
 }
 
-/** A repository while editing: its name and forge, and a way out of the collection. */
 @Composable
 private fun EditRow(repo: RepoSummary, onRemove: () -> Unit) {
     val colors = Soft.colors

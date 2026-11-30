@@ -31,7 +31,6 @@ class SourceHutRepoApiTest {
         assertThat(repo.defaultBranch).isEqualTo("master")
         assertThat(repo.pushedAt).isEqualTo(Instant.parse("2026-10-01T12:00:00Z"))
         assertThat(repo.isEmpty).isFalse()
-        // No tracker named as it (todo.sr.ht said none): no tickets. Patches and builds are other services. Tags are its releases.
         assertThat(repo.listsConversations).isFalse()
         assertThat(repo.listsPullRequests).isFalse()
         assertThat(repo.listsReleases).isTrue()
@@ -121,7 +120,6 @@ class SourceHutRepoApiTest {
 
         assertThat(api.fileText(TOKEN, scdoc, "README.md", "master").value()).isEqualTo("# scdoc\n\nman pages")
         assertThat(api.fileText(TOKEN, scdoc, "big.txt", "master").value()).isEqualTo("the whole file")
-        // The content's address asks for the same token.
         assertThat(fake.tokens.last()).isEqualTo("Bearer $TOKEN")
     }
 
@@ -190,7 +188,6 @@ class SourceHutRepoApiTest {
         assertThat(latest.assets.single().name).isEqualTo("scdoc-1.11.3.tar.gz.sig")
         assertThat(latest.tarUrl).isEqualTo("https://git.sr.ht/~sircmpwn/scdoc/archive/1.11.3.tar.gz")
         assertThat(latest.webUrl).isEqualTo("https://git.sr.ht/~sircmpwn/scdoc/refs/1.11.3")
-        // A light tag has no message of its own.
         assertThat(releases.last().body).isNull()
     }
 
@@ -208,7 +205,6 @@ class SourceHutRepoApiTest {
 
     @Test
     fun an_answer_its_schema_does_not_allow_is_unreadable_rather_than_a_crash() = runTest {
-        // A repository always has a visibility and an update time: this one has neither.
         val fake = FakeSourceHut(listOf("HEAD" to { _ -> inRepository("""{"name":"scdoc","HEAD":null}""") }))
 
         assertThat(SourceHutRepoApi(fake.client).repo(TOKEN, scdoc)).isEqualTo(ForgeResult.Failure(ForgeError.Unreadable))

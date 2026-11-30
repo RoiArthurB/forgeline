@@ -81,18 +81,13 @@ fun ChangesRoute(route: ChangesRoute, onBack: () -> Unit) {
     )
 }
 
-/** What writing a review asks of the screen's owner. */
 class ReviewActions(
     val onStartComment: (String, DiffLine) -> Unit = { _, _ -> },
     val onCancelComment: () -> Unit = {},
-    /** Keeps a remark, from the line above it it starts at when it covers several. */
     val onAddComment: (String, DiffLine?) -> Unit = { _, _ -> },
-    /** Starts a remark on a whole file, by its path. */
     val onStartFileComment: (String) -> Unit = {},
-    /** Marks a file viewed, or no longer, by its path. */
     val onToggleViewed: (String) -> Unit = {},
     val onRemoveComment: (LineComment) -> Unit = {},
-    /** Opens a remark not sent yet to be rewritten. */
     val onEditComment: (LineComment) -> Unit = {},
     val onOpen: () -> Unit = {},
     val onClose: () -> Unit = {},
@@ -100,10 +95,6 @@ class ReviewActions(
     val onSentShown: () -> Unit = {},
 )
 
-/**
- * What a pull request or a commit changes: each file with its change, line by line. On a pull request, someone
- * signed in taps a line to remark on it, and sends the remarks with a review from the button at the bottom.
- */
 @Composable
 fun ChangesScreen(
     state: ChangesUiState,
@@ -114,7 +105,6 @@ fun ChangesScreen(
     onToggle: (String) -> Unit,
     modifier: Modifier = Modifier,
     review: ReviewActions = ReviewActions(),
-    /** The file to open on, once it's read: a thread's, say. */
     openAt: String? = null,
     nowMillis: Long = rememberNow(state.commit),
 ) {
@@ -128,20 +118,17 @@ fun ChangesScreen(
         ReviewSheet(state.verdicts, state.comments.size, state.isSending, state.reviewError, onSubmit = review.onSubmit, onDismiss = review.onClose)
     }
     val listState = rememberLazyListState()
-    // Once, when the file asked for has been read: after that, where the reader scrolls is theirs.
     var openedAt by rememberSaveable { mutableStateOf(openAt == null) }
     LaunchedEffect(files) {
         if (openedAt || openAt == null || files == null) return@LaunchedEffect
         val at = fileItemIndex(files, state::isExpanded, openAt) ?: return@LaunchedEffect
         openedAt = true
-        // Past the header and the summary.
         listState.scrollToItem(at + 2)
     }
     Box(modifier.fillMaxSize().background(colors.ground)) {
         LazyColumn(
             state = listState,
             horizontalAlignment = Alignment.CenterHorizontally,
-            // Room for the review button, so the last lines can be read above it.
             contentPadding = PaddingValues(bottom = if (state.canReview) 96.dp else 24.dp),
             modifier = Modifier.fillMaxSize().sideSafeArea().padding(bottom = LocalBottomBarSpace.current),
         ) {
@@ -177,7 +164,6 @@ fun ChangesScreen(
                             files.sumOf { it.file.deletions },
                         )
                         Text(
-                            // Counted over the files read so far: said, when there are more to come.
                             if (state.nextPage != null) stringResource(R.string.changes_summary_more, summary) else summary,
                             style = Soft.type.secondary,
                             color = colors.inkMuted,
@@ -199,7 +185,6 @@ fun ChangesScreen(
                     )
                     if (state.nextPage != null) {
                         item(key = "more") {
-                            // Coming in sight is the ask: there is no button to find at the end of a long change.
                             LaunchedEffect(state.nextPage) { onLoadMore() }
                             SoftLoadingRows(stringResource(R.string.changes_loading), rows = 1, leadingDot = false)
                         }
@@ -223,10 +208,8 @@ fun ChangesScreen(
     }
 }
 
-/** A conversation as its forge writes it: `owner/name#12`, or `!12` for a merge request where those are numbered apart. */
 internal fun IssueRef.label(): String = "${repo.fullName}${if (repo.forge.type.numbersMergeRequestsApart && isPullRequest == true) "!" else "#"}$number"
 
-/** Who wrote a commit, when and which one it is, then what its message says beyond its first line. */
 @Composable
 private fun CommitFacts(commit: Commit, nowMillis: Long) {
     val colors = Soft.colors
@@ -239,7 +222,6 @@ private fun CommitFacts(commit: Commit, nowMillis: Long) {
     }
 }
 
-/** "octocat · 2 hours ago · 1a2b3c4", or "octocat and hubot · …" for a commit written together. */
 @Composable
 internal fun Commit.byline(nowMillis: Long): String {
     val author = author?.login ?: authorName

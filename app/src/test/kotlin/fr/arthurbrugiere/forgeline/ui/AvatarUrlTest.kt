@@ -6,7 +6,6 @@ import org.junit.Test
 class AvatarUrlTest {
     @Test
     fun a_github_avatar_is_asked_at_the_size_it_shows() {
-        // Unsized, GitHub sends 460 px: 12 to 26 KB each where 2 to 5 KB do (measured 2026-10-01).
         assertThat(sizedAvatarUrl("https://avatars.githubusercontent.com/u/9919?v=4", 96))
             .isEqualTo("https://avatars.githubusercontent.com/u/9919?v=4&s=96")
         assertThat(sizedAvatarUrl("https://avatars.githubusercontent.com/u/9919", 96))
@@ -36,7 +35,6 @@ class AvatarUrlTest {
 
     @Test
     fun other_forges_avatars_are_left_alone() {
-        // Codeberg answers 404 to a size parameter (checked 2026-10-01).
         val codeberg = "https://codeberg.org/avatars/dae8ab126a96f6fbd6942cf08ab92382"
 
         assertThat(sizedAvatarUrl(codeberg, 96)).isEqualTo(codeberg)

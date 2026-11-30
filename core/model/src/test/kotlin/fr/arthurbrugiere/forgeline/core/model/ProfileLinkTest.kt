@@ -8,7 +8,6 @@ class ProfileLinkTest {
 
     @Test
     fun chat_links_github_calls_generic_are_recognised_by_their_address() {
-        // The owner's own three, as GitHub lists them: provider "generic" for each (2026-10-16).
         assertThat(label("https://signal.me/#eu/abcdefghijklmnop")).isEqualTo(LinkKind.SIGNAL to "Signal")
         assertThat(label("https://matrix.to/#/@ana:matrix.org")).isEqualTo(LinkKind.MATRIX to "@ana:matrix.org")
         assertThat(label("https://xmpp.link/#ana@jabber.fr?message")).isEqualTo(LinkKind.XMPP to "ana@jabber.fr")
@@ -30,7 +29,6 @@ class ProfileLinkTest {
     fun a_fediverse_account_is_known_on_any_server() {
         assertThat(label("https://mastodon.social/@ana")).isEqualTo(LinkKind.MASTODON to "@ana@mastodon.social")
         assertThat(label("https://fosstodon.org/@ana")).isEqualTo(LinkKind.MASTODON to "@ana@fosstodon.org")
-        // Where the forge says it's Mastodon, an address without "@" is believed too.
         assertThat(label("https://social.example.org/users/ana", mastodon = true)).isEqualTo(LinkKind.MASTODON to "@ana@social.example.org")
     }
 

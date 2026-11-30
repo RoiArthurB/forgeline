@@ -23,14 +23,12 @@ class GitHubTrendingApi(
     private val webBaseUrl: String = "https://github.com",
     private val parseDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : TrendingApi {
-
     override val forge: ForgeInstance = ForgeInstance.GitHub
 
     override suspend fun trending(period: TrendingPeriod): ForgeResult<List<TrendingRepo>> = forgeCall {
         val response = httpClient.get("$webBaseUrl/trending") {
             parameter("since", period.query)
             accept(ContentType.Text.Html)
-            // GitHub omits the repo list for non-browser agents; identify as a compatible bot.
             header(HttpHeaders.UserAgent, TRENDING_USER_AGENT)
         }
         response.toResult {

@@ -27,15 +27,10 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
-/**
- * A GitHub repository's settings: one `PATCH` of the repository for each, its topics apart. GitHub only tells the
- * merge settings to those who can change them, and has no single way of merging nor a proposed one.
- */
 class GitHubRepoSettingsApi(
     private val httpClient: HttpClient,
     private val apiBaseUrl: String = "https://api.github.com",
 ) : RepoSettingsApi {
-
     override suspend fun settings(token: String, repo: RepoId): ForgeResult<RepoSettings> = forgeCall {
         httpClient.gitHubApi(apiBaseUrl, token, "repos", repo.owner, repo.name).toResult { body<JsonObject>().toSettings() }
     }
@@ -68,7 +63,6 @@ class GitHubRepoSettingsApi(
             .toResult { body<JsonObject>().text("full_name").split('/', limit = 2).let { (owner, renamed) -> RepoId(owner, renamed, repo.forge) } }
     }
 
-    /** GitHub lists a classic or OAuth token's scopes with every answer; a fine-grained token lists none, and isn't judged here. */
     override suspend fun mayDelete(token: String): ForgeResult<Boolean> = forgeCall {
         httpClient.gitHubApi(apiBaseUrl, token, "user").toResult {
             headers["X-OAuth-Scopes"]?.split(',')?.map { it.trim() }?.let { DELETE_SCOPE in it } ?: true
@@ -77,9 +71,6 @@ class GitHubRepoSettingsApi(
 
     override suspend fun delete(token: String, repo: RepoId): ForgeResult<RepoDeletion> = forgeCall {
         val response = httpClient.gitHubApi(apiBaseUrl, token, "repos", repo.owner, repo.name, method = HttpMethod.Delete)
-        // Deleting has a scope of its own, which older sign-ins weren't given. GitHub doesn't say which scope a refused
-        // deletion wanted (its X-Accepted-OAuth-Scopes comes empty, seen 2026-10-12), only which ones the token has;
-        // a token that lists none (a fine-grained one) is refused for another reason.
         val scopes = response.headers["X-OAuth-Scopes"]?.split(',')?.map { it.trim() }
         if (response.status == HttpStatusCode.Forbidden && scopes != null && DELETE_SCOPE !in scopes) {
             return@forgeCall ForgeResult.Failure(fr.arthurbrugiere.forgeline.core.forge.ForgeError.Unauthorized)
@@ -87,7 +78,6 @@ class GitHubRepoSettingsApi(
         response.toResult { RepoDeletion.DELETED }
     }
 
-    /** GitHub answers 404 for a repository that publishes nothing: that is a site switched off, not a failure. */
     override suspend fun pages(token: String, repo: RepoId): ForgeResult<PagesSite?> = forgeCall {
         val response = httpClient.gitHubApi(apiBaseUrl, token, "repos", repo.owner, repo.name, "pages")
         if (response.status == HttpStatusCode.NotFound) ForgeResult.Success(PagesSite(published = false, canPublish = true)) else response.toResult { body<JsonObject>().toSite() }
@@ -113,7 +103,6 @@ class GitHubRepoSettingsApi(
                         }
                     }
                 }
-                // A site is created once, then changed.
                 send(if (current.status == HttpStatusCode.NotFound) HttpMethod.Post else HttpMethod.Put, body)
             }
             is PagesChange.Https -> send(HttpMethod.Put, buildJsonObject { put("https_enforced", change.enforced) })
@@ -121,7 +110,6 @@ class GitHubRepoSettingsApi(
             PagesChange.Unpublish -> send(HttpMethod.Delete)
         }
         if (!response.status.isSuccess()) return@forgeCall response.failure()
-        // Changes answer nothing: the site is read as it now is.
         when (val site = pages(token, repo)) {
             is ForgeResult.Success -> ForgeResult.Success(site.value ?: PagesSite(published = false, canPublish = true))
             is ForgeResult.Failure -> site
@@ -148,7 +136,6 @@ class GitHubRepoSettingsApi(
 
     private fun JsonObject.toSettings(visibility: RepoVisibility) = RepoSettings(
         visibility = visibility,
-        // Internal exists only inside an enterprise: it is offered where it is already what the repository is.
         visibilities = RepoVisibility.entries.filter { it != RepoVisibility.INTERNAL || visibility == RepoVisibility.INTERNAL },
         archived = (this["archived"] as? JsonPrimitive)?.booleanOrNull == true,
         description = text("description"),
@@ -165,7 +152,6 @@ class GitHubRepoSettingsApi(
 
         const val DELETE_SCOPE = "delete_repo"
 
-        /** In the order they are shown. */
         val SWITCHES = linkedMapOf(
             RepoSwitch.ISSUES to "has_issues",
             RepoSwitch.WIKI to "has_wiki",

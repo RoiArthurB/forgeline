@@ -36,14 +36,9 @@ import kotlin.math.roundToInt
 
 const val PICTURE_TAG = "picture"
 
-/** How close a double tap brings a picture, and how close two fingers may. */
 private const val DOUBLE_TAP_ZOOM = 2.5f
 private const val MAX_ZOOM = 6f
 
-/**
- * A picture filling the room it is given, that two fingers bring closer and move around, and a double tap brings
- * closer where it lands, or back whole. One that can't be loaded says so and offers [onOpenInBrowser].
- */
 @Composable
 fun ZoomablePicture(url: String, description: String?, modifier: Modifier = Modifier, onOpenInBrowser: (() -> Unit)? = null, browserLabel: String? = null) {
     val colors = Soft.colors
@@ -52,7 +47,6 @@ fun ZoomablePicture(url: String, description: String?, modifier: Modifier = Modi
     var room by remember { mutableStateOf(IntSize.Zero) }
     var loading by remember(url) { mutableStateOf<AsyncImagePainter.State>(AsyncImagePainter.State.Empty) }
 
-    // The picture never leaves the room: it moves as far as what its zoom put out of sight.
     fun held(to: Offset, at: Float): Offset {
         val x = room.width * (at - 1f) / 2f
         val y = room.height * (at - 1f) / 2f
@@ -82,7 +76,6 @@ fun ZoomablePicture(url: String, description: String?, modifier: Modifier = Modi
                             moved = Offset.Zero
                         } else {
                             zoom = DOUBLE_TAP_ZOOM
-                            // What was under the finger stays under it.
                             moved = held((Offset(room.width / 2f, room.height / 2f) - at) * (DOUBLE_TAP_ZOOM - 1f), DOUBLE_TAP_ZOOM)
                         }
                     },
@@ -97,7 +90,6 @@ fun ZoomablePicture(url: String, description: String?, modifier: Modifier = Modi
         contentAlignment = Alignment.Center,
     ) {
         AsyncImage(
-            // Whole, not sized to the screen: zooming in then shows what the picture holds.
             model = ImageRequest.Builder(LocalContext.current).data(url).size(Size.ORIGINAL).build(),
             contentDescription = description ?: stringResource(R.string.picture),
             contentScale = ContentScale.Fit,

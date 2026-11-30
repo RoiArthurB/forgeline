@@ -13,7 +13,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.Test
 
-/** activities.json holds one real entry of each kind from earl-warren's Codeberg activity (captured 2026-09-29). */
 class ForgejoFeedApiTest {
     private val codeberg = Codeberg()
     private val following = """[{"login":"alice"},{"login":"bob"}]"""
@@ -24,7 +23,6 @@ class ForgejoFeedApiTest {
                 val path = request.url.encodedPath
                 when {
                     path == "/api/v1/user/following" -> json(following)
-                    // Followed people's activity: the same entries seen again under the same actions.
                     request.url.parameters["only-performed-by"] == "true" -> json(fixture("activities.json"))
                     else -> json(fixture("activities.json"), headers = mapOf("X-Total-Count" to "38151"))
                 }
@@ -47,7 +45,6 @@ class ForgejoFeedApiTest {
         assertThat(actions).contains(
             FeedAction.Issue(IssueAction.OPENED, 10639, "bug: end to end tests triggered by the build-release workflow cancel each other"),
         )
-        // Unlike GitHub's, Forgejo's pull request activity carries the title.
         assertThat(actions).contains(
             FeedAction.PullRequest(PullRequestAction.OPENED, 10638, "chore(release-notes): teach release-notes-assistant that v11.0 is LTS [skip ci]"),
         )
@@ -60,7 +57,6 @@ class ForgejoFeedApiTest {
         val alone = api.receivedEvents(null, "earl-warren", page = 1).value().events!!
         val signedIn = api.receivedEvents("t", "earl-warren", page = 1).value().events!!
 
-        // Read from two followed feeds and the own feed, each action still appears once.
         assertThat(signedIn).hasSize(alone.size)
         assertThat(codeberg.requests.count { it.url.parameters["only-performed-by"] == "true" }).isEqualTo(2)
         assertThat(signedIn.map { it.createdAt }).isInOrder(compareByDescending<java.time.Instant> { it })
@@ -76,7 +72,6 @@ class ForgejoFeedApiTest {
 
     @Test
     fun your_own_feed_and_the_people_you_follow_are_asked_together() = runTest {
-        // Regression: the people you follow waited for your own feed, a round trip each to a far forge.
         val arrived = java.util.concurrent.atomic.AtomicInteger()
         val both = CompletableDeferred<Unit>()
         suspend fun meet() {
@@ -102,8 +97,6 @@ class ForgejoFeedApiTest {
 
     @Test
     fun every_followed_person_read_in_a_refresh_is_asked_in_one_wave() = runTest {
-        // Regression: 20 people were read 10 at a time. Codeberg takes about 3 s per feed from far away, so the second
-        // wave doubled the wait.
         val people = (1..20).joinToString(",", "[", "]") { """{"login":"person$it"}""" }
         val arrived = java.util.concurrent.atomic.AtomicInteger()
         val all = CompletableDeferred<Unit>()
@@ -167,7 +160,6 @@ class ForgejoFeedApiTest {
             "codeberg.org/forgejo/forgejo" to FeedAction.Released("v16.0.5", "v16.0.5", prerelease = false),
             "codeberg.org/acme/rocket" to FeedAction.Released("v2.0.0-rc1", "v2.0.0-rc1", prerelease = true),
         )
-        // Signed by its author, or by the repository's owner when automation made it.
         assertThat(events.map { it.actor.login }).containsExactly("release-team", "acme")
         assertThat(events.first().createdAt).isEqualTo(java.time.Instant.parse("2026-09-17T15:27:32Z"))
     }
@@ -180,7 +172,6 @@ class ForgejoFeedApiTest {
                 repo("no", "releases", releases = 0),
                 repo("long", "asleep", updatedAt = "2025-01-01T00:00:00Z"),
                 repo("shelved", "repo", archived = true),
-                // An older server doesn't count releases: ask rather than miss one.
                 repo("old", "server", releases = null),
             ).joinToString(",") + "]",
             mapOf("live/one" to release("v1", "2026-09-10T08:00:00Z"), "old/server" to release("v0.1", "2024-05-05T08:00:00Z")),
@@ -190,13 +181,11 @@ class ForgejoFeedApiTest {
 
         assertThat(codeberg.requests.map { it.url.encodedPath }.filter { it.endsWith("/releases") })
             .containsExactly("/api/v1/repos/live/one/releases", "/api/v1/repos/old/server/releases")
-        // old/server's latest release is from 2024: asked, but too old to show. Drafts never show either.
         assertThat(events.map { it.repo.fullName }).containsExactly("live/one")
     }
 
     @Test
     fun starred_releases_are_asked_all_at_once() = runTest {
-        // Each release list is a round trip to a far forge: one after another, 40 stars would take minutes.
         val names = (1..12).map { "repo$it" }
         val arrived = java.util.concurrent.atomic.AtomicInteger()
         val all = CompletableDeferred<Unit>()

@@ -9,7 +9,6 @@ import fr.arthurbrugiere.forgeline.core.forge.OAuthTokens
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.ForgeUser
 
-/** Scriptable auth API: queue poll outcomes, map tokens to users, answer browser sign-ins. */
 class FakeForgeAuthApi(
     override val supportsDeviceFlow: Boolean = true,
     override val forge: ForgeInstance = ForgeInstance.GitHub,
@@ -21,7 +20,6 @@ class FakeForgeAuthApi(
 ) : ForgeAuthApi {
     override val personalAccessTokenUrl: String = "${forge.webUrl}/settings/tokens/new"
 
-    /** What the code exchange answers, and each exchange as "code verifier redirectUri". */
     var exchangeResult: ForgeResult<OAuthTokens> = ForgeResult.Success(OAuthTokens("access", "refresh", 3600))
     val exchanges = mutableListOf<String>()
 
@@ -33,7 +31,6 @@ class FakeForgeAuthApi(
         return exchangeResult
     }
 
-    /** What a password sign-in answers, and each one as "identifier password". */
     var passwordResult: ForgeResult<OAuthTokens> = ForgeResult.Success(OAuthTokens("access", "refresh", 7200))
     val passwordSignIns = mutableListOf<String>()
 
@@ -55,7 +52,6 @@ class FakeForgeAuthApi(
         return pollResults.removeFirstOrNull() ?: ForgeResult.Success(DeviceTokenPoll.Pending)
     }
 
-    /** What each token reaches; a token not listed isn't judged. */
     val privateAccess = mutableMapOf<String, Boolean>()
 
     override suspend fun reachesPrivateRepositories(token: String): ForgeResult<Boolean?> = ForgeResult.Success(privateAccess[token])

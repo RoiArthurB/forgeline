@@ -35,16 +35,13 @@ class AppShellTest {
     @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<MainActivity>()
 
-    /** Launched signed in nowhere, the app opens on the welcome: these tests are about what comes after it. */
     @Before
     fun leaveWelcome() = composeRule.leaveWelcome()
 
-    // Every tab shows its label under its icon and is named once for screen readers.
     private fun tab(label: String) = composeRule.onNode(hasContentDescription(label) and isSelectable())
 
     @Test
     fun every_tab_shows_its_label_not_only_the_selected_one() {
-        // The labels live under a cleared subtree (the tab is named once), so look in the unmerged tree.
         listOf("Inbox", "Feed", "Trending", "You").forEach { label ->
             composeRule.onNode(hasText(label) and hasAnyAncestor(isSelectable()), useUnmergedTree = true).assertIsDisplayed()
         }
@@ -52,7 +49,6 @@ class AppShellTest {
 
     @Test
     fun signed_in_nowhere_opens_on_trending_where_there_is_something_to_read() {
-        // The inbox is a sign-in wall until an account exists; Trending works signed out.
         composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasText("paperclip", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         tab("Trending").assertIsSelected()
         composeRule.onNodeWithText("Your notifications, in one place").assertDoesNotExist()
@@ -61,7 +57,6 @@ class AppShellTest {
     @Test
     fun the_signed_out_walls_name_every_forge_and_lead_back_to_trending() {
         tab("Inbox").performClick()
-        // GitLab, Codeberg, Gitea and self-hosted Forgejo work too: the wall must not say GitHub alone, nor leave GitLab out.
         composeRule.onNodeWithText("GitHub, GitLab, Codeberg, Gitea or your own Forgejo", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("Browse Trending").performClick()
         tab("Trending").assertIsSelected()
@@ -82,7 +77,6 @@ class AppShellTest {
         composeRule.onNode(hasContentDescription("+2,109 today"), useUnmergedTree = true).assertIsDisplayed()
 
         tab("You").performClick()
-        // Settings is the header's gear on You, signed in or not.
         composeRule.onNode(hasContentDescription("Settings")).assertIsDisplayed()
     }
 
@@ -102,11 +96,9 @@ class AppShellTest {
     fun signing_in_from_the_inbox_opens_the_sign_in_screen() {
         tab("Inbox").performClick()
         composeRule.onNodeWithText("Sign in").performClick()
-        // It starts at the forges, and GitHub's form is a tap away.
         composeRule.onNodeWithText("github.com").performClick()
 
         composeRule.onNodeWithText("Connect to GitHub").assertIsDisplayed()
-        // No OAuth client ID in test builds: only the token path is offered.
         composeRule.onNodeWithText("Sign in with GitHub").assertDoesNotExist()
 
         composeRule.onNode(hasContentDescription("Navigate up")).performClick()
@@ -119,7 +111,6 @@ class AppShellTest {
     fun credits_open_from_settings() {
         tab("You").performClick()
         composeRule.onNode(androidx.compose.ui.test.hasContentDescription("Settings")).performClick()
-        // Credits live on Settings' About page.
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("About"))
         composeRule.onNodeWithText("About").performClick()
         composeRule.onNodeWithText("Credits and licenses").performClick()
@@ -178,7 +169,6 @@ class AppShellTest {
 
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
 
-        // Navigation 3 finishes the pop animation before invoking onBack.
         composeRule.waitForIdle()
         composeRule.mainClock.advanceTimeBy(1_000)
         tab("Trending").assertIsSelected()
@@ -215,7 +205,6 @@ class AppShellTest {
 
         composeRule.onNodeWithText("New issue").performClick()
 
-        // Straight at the repository's forge, not the list of every forge: the issue is opened there once signed in.
         composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasText("Connect to GitHub")).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithText("Your own Forgejo, Gitea or GitLab server").assertDoesNotExist()
     }
@@ -253,7 +242,6 @@ class AppShellTest {
 
         composeRule.onNode(hasSetTextAction()).performTextInput("heartbeat")
         composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasText("Heartbeat recovery escalates too early")).fetchSemanticsNodes().isNotEmpty() }
-        // A search's results stand alone: nothing pinned above them.
         composeRule.onNodeWithText("Read this before reporting a bug").assertDoesNotExist()
     }
 
@@ -263,7 +251,6 @@ class AppShellTest {
         composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasText("paperclip")).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithText("paperclip").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasText("Issues")).fetchSemanticsNodes().isNotEmpty() }
-        // The Releases tab sits past the edge of the tab strip.
         composeRule.onNodeWithText("Releases").performScrollTo().performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasText("September")).fetchSemanticsNodes().isNotEmpty() }
 

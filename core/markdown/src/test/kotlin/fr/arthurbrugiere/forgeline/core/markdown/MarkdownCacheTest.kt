@@ -32,8 +32,6 @@ class MarkdownCacheTest {
 
     @Test
     fun going_back_to_a_document_already_parsed_shows_that_document() {
-        // Regression: a repository switched from one branch to another and back kept showing the other branch's
-        // README. What was already parsed was only handed over when the screen first appeared, never on a later change.
         var markdown by mutableStateOf("README of main")
         composeRule.setContent {
             ForgelineTheme {
@@ -66,7 +64,6 @@ class MarkdownCacheTest {
         waitFor("A comment that scrolls away")
         assertThat(sawPlaceholder).isTrue()
 
-        // Scrolled out of the list, then back in.
         shown = false
         composeRule.waitForIdle()
         sawPlaceholder = false
@@ -82,7 +79,6 @@ class MarkdownCacheTest {
         val parsed = parseForgeMarkdown("See [the guide](docs/GUIDE.md)")
         MarkdownAstCache.put(key("See [the guide](docs/GUIDE.md)"), parsed)
 
-        // Relative links resolve against where the text lives, and pictures follow the theme.
         assertThat(MarkdownAstCache.get(key("See [the guide](docs/GUIDE.md)", context.copy(directory = "docs/")))).isNull()
         assertThat(MarkdownAstCache.get(key("See [the guide](docs/GUIDE.md)", context.copy(blobBaseUrl = "https://blob.example/v2/")))).isNull()
         assertThat(MarkdownAstCache.get(key("See [the guide](docs/GUIDE.md)", darkTheme = true))).isNull()
@@ -93,7 +89,6 @@ class MarkdownCacheTest {
     fun the_documents_read_longest_ago_give_way_once_there_are_too_many() {
         val parsed = parseForgeMarkdown("x")
         repeat(MarkdownAstCache.MAX_ENTRIES) { MarkdownAstCache.put(key("comment $it"), parsed) }
-        // Read again: no longer the one read longest ago.
         MarkdownAstCache.get(key("comment 0"))
 
         MarkdownAstCache.put(key("one more"), parsed)
@@ -111,7 +106,6 @@ class MarkdownCacheTest {
         MarkdownAstCache.put(key("2$third"), parsed)
         MarkdownAstCache.put(key("3$third"), parsed)
 
-        // Three of them are over the budget together: the first read gives way.
         assertThat(MarkdownAstCache.get(key("1$third"))).isNull()
         assertThat(MarkdownAstCache.get(key("2$third"))).isNotNull()
         assertThat(MarkdownAstCache.get(key("3$third"))).isNotNull()

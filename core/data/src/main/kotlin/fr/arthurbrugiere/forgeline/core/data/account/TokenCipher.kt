@@ -13,13 +13,10 @@ import javax.inject.Inject
 interface TokenCipher {
     fun encrypt(plaintext: String): String
 
-    /** @throws java.security.GeneralSecurityException when the key is gone or the data was tampered with. */
     fun decrypt(ciphertext: String): String
 }
 
-/** AES-256-GCM with a key that never leaves the Android Keystore. Output is Base64(iv || ciphertext). */
 class KeystoreTokenCipher(private val keyAlias: String) : TokenCipher {
-
     @Inject
     constructor() : this(DEFAULT_KEY_ALIAS)
 

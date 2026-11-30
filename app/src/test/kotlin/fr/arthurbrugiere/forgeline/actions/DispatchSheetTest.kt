@@ -126,7 +126,7 @@ class DispatchSheetTest {
         var selectedWorkflow: Workflow? = null
         val triggers = mapOf(
             1L to Loadable.Loaded(listOf(booleanInput)),
-            2L to Loadable.Loaded(null), // null means cannot be dispatched by hand
+            2L to Loadable.Loaded(null),
         )
 
         composeRule.setContent {
@@ -148,11 +148,9 @@ class DispatchSheetTest {
         composeRule.onNodeWithText("Continuous Integration").assertIsDisplayed()
         composeRule.onNodeWithText("ci.yml · runs on events only").assertIsDisplayed()
 
-        // Clicking event-only workflow should NOT select it
         composeRule.onNodeWithText("Continuous Integration").performClick()
         assertThat(selectedWorkflow).isNull()
 
-        // Clicking startable workflow should select it
         composeRule.onNodeWithText("Release").performClick()
         assertThat(selectedWorkflow).isEqualTo(releaseWorkflow)
     }
@@ -302,7 +300,7 @@ class DispatchSheetTest {
                     selected = releaseWorkflow,
                     ref = "main",
                     inputs = Loadable.Loaded(listOf(textInput)),
-                    values = emptyMap(), // version_tag is required but empty
+                    values = emptyMap(),
                 ),
                 onSelect = {},
                 onRefChange = {},

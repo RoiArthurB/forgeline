@@ -33,22 +33,13 @@ import org.tangled.temp.repo.GetRepoByNameQueryParams
 import sh.christian.ozone.api.Did
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * A Tangled repository, read from Tangled's index without an account: its description, README, files, branches and tags.
- * The owner's handle is resolved to a DID ([TangledIdentity]), the repository found by that DID and its name, and its
- * git content asked by the repository's own DID. Issues, pull requests, releases and CI aren't listed yet: the details
- * say so, and the tabs stay away.
- */
 class TangledRepoApi(
     private val xrpc: TangledXrpc,
     private val identity: TangledIdentity,
     private val forge: ForgeInstance = ForgeInstance.Tangled,
 ) : RepoApi {
-
-    /** Each repository's own DID and what its git says, once it was looked up: every file read needs the DID. */
     private val found = ConcurrentHashMap<RepoId, FoundRepo>()
 
-    /** The repositories' issues and pull requests, which this lists and the conversation APIs share. */
     internal val conversations = TangledConversations(xrpc, identity, this)
 
     internal suspend fun lookUp(id: RepoId): ForgeResult<FoundRepo> {
@@ -65,7 +56,6 @@ class TangledRepoApi(
             }
     }
 
-    /** The DID the repository's git content is asked by; Unsupported for one declared before repositories had their own. */
     private suspend fun repoDid(id: RepoId): ForgeResult<Did> = when (val repo = lookUp(id)) {
         is ForgeResult.Failure -> repo
         is ForgeResult.Success -> repo.value.repoDid?.let(::asDid) ?: ForgeResult.Failure(ForgeError.Unsupported)
@@ -109,7 +99,6 @@ class TangledRepoApi(
         )
     }
 
-    /** A count Tangled keeps for the repository; 0 where it couldn't say, which only leaves a number out. */
     private suspend fun count(ask: suspend () -> ForgeResult<Long>): Int = (forgeCall { ask() } as? ForgeResult.Success)?.value?.toInt() ?: 0
 
     override suspend fun languages(token: String?, id: RepoId): ForgeResult<List<RepoLanguage>> = when (val repo = forgeCall { lookUp(id) }) {
@@ -151,7 +140,6 @@ class TangledRepoApi(
         }
     }
 
-    /** Every name a ref list holds, a page of 100 at a time, up to [MAX_REF_PAGES] pages. */
     private suspend fun names(page: suspend (cursor: String?) -> ForgeResult<Pair<List<String>, String?>>): ForgeResult<List<String>> {
         val all = mutableListOf<String>()
         var cursor: String? = null
@@ -215,11 +203,9 @@ class TangledRepoApi(
     override fun blobBaseUrl(id: RepoId, ref: String): String = id.blobBaseUrl(ref)
 
     internal companion object {
-        /** 100 refs a page (the most Tangled gives): a repository with more than 2,000 branches or tags shows the first 2,000. */
         const val MAX_REF_PAGES = 20
         const val REF_PAGE = 100L
 
-        /** The README a forge shows: README.md first, then any README.* or README. */
         fun readmeOf(files: List<String>): String? {
             val candidates = files.filter { it.substringBefore('.').equals("readme", ignoreCase = true) }
             return candidates.firstOrNull { it.equals("README.md", ignoreCase = true) } ?: candidates.minByOrNull { it.length }

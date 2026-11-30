@@ -20,7 +20,6 @@ class SettingsViewModelTest {
 
     private val repository = FakeUserSettingsRepository()
 
-    // Lazy: must be created after MainDispatcherRule has installed the test Main dispatcher.
     private val viewModel by lazy { SettingsViewModel(repository, FakeTrendingRepository()) }
 
     @Test

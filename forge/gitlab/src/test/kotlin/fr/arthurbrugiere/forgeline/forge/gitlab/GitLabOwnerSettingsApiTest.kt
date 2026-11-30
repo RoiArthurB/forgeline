@@ -23,7 +23,6 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
-/** gitlab.com's answers for `gitlab-org` and a reader's preferences, read on 2026-11-23 and cut down. */
 class GitLabOwnerSettingsApiTest {
     private val requests = java.util.concurrent.CopyOnWriteArrayList<HttpRequestData>()
 
@@ -130,7 +129,6 @@ class GitLabOwnerSettingsApiTest {
         assertThat(api().administers("tok", "gitlab-org")).isEqualTo(ForgeResult.Success(true))
         val maintainer = api { if (it.url.encodedPath.contains("/members/all/")) json("""{"id":2371813,"access_level":40}""") else route(it) }
         assertThat(maintainer.administers("tok", "gitlab-org")).isEqualTo(ForgeResult.Success(false))
-        // Not a member at all.
         assertThat(api().administers("tok", "elsewhere")).isEqualTo(ForgeResult.Success(false))
     }
 
@@ -150,7 +148,6 @@ class GitLabOwnerSettingsApiTest {
         val (set, cleared) = requests.filter { it.method == HttpMethod.Put }
         assertThat(set.url.encodedPath).isEqualTo("/api/v4/user/status")
         assertThat(set.sent).isEqualTo("""{"emoji":"coffee","message":"Writing","availability":"not_set","clear_status_after":"1_day"}""")
-        // What a PUT doesn't name, it clears.
         assertThat(cleared.sent).isEqualTo("""{"availability":"not_set"}""")
     }
 

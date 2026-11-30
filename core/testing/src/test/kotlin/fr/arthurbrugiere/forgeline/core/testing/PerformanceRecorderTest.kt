@@ -16,7 +16,6 @@ class PerformanceRecorderTest {
             Thread.sleep(1)
         }
 
-        // 2 warmup + 10 iterations = 12 total runs
         assertThat(counter).isEqualTo(12)
         assertThat(result.name).isEqualTo("counter_increment")
         assertThat(result.iterations).isEqualTo(10)

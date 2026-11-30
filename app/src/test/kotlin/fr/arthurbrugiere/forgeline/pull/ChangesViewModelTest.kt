@@ -58,7 +58,6 @@ class ChangesViewModelTest {
         assertThat(state.isLoading).isFalse()
         assertThat(state.files!!.map { it.file.path }).containsExactly("a.kt", "logo.png").inOrder()
         assertThat(state.files[0].hunks.single().lines.map { it.kind }).containsExactly(DiffLineKind.CONTEXT, DiffLineKind.REMOVED, DiffLineKind.ADDED).inOrder()
-        // Nothing to read for a file that isn't text.
         assertThat(state.files[1].hunks).isEmpty()
         assertThat(state.nextPage).isNull()
     }
@@ -95,7 +94,6 @@ class ChangesViewModelTest {
 
         assertThat(viewModel.state.value.files!!.map { it.file.path }).containsExactly("a.kt", "b.kt").inOrder()
         assertThat(viewModel.state.value.nextPage).isNull()
-        // Asked once, though the end was seen twice.
         assertThat(api.calls.filter { it.startsWith("files:") }).containsExactly("files:octo/tools#88:1", "files:octo/tools#88:2").inOrder()
     }
 
@@ -135,7 +133,6 @@ class ChangesViewModelTest {
         val viewModel = viewModel()
         advanceUntilIdle()
         assertThat(viewModel.state.value.canReview).isFalse()
-        // Signed out, a tapped line starts nothing.
         viewModel.startComment("a.kt", viewModel.state.value.files!![0].hunks[0].lines[2])
         assertThat(viewModel.state.value.drafting).isNull()
 
@@ -158,7 +155,6 @@ class ChangesViewModelTest {
         assertThat(viewModel.state.value.remarksOnFiles).isTrue()
         val lines = viewModel.state.value.files!![0].hunks[0].lines
 
-        // On the line it adds, the lines above that the new file has: the removed one isn't, the one left alone is.
         viewModel.startComment("a.kt", lines[2])
         assertThat(viewModel.state.value.drafting?.above).containsExactly(lines[0])
         viewModel.addComment("Both of these", start = lines[0])
@@ -199,7 +195,6 @@ class ChangesViewModelTest {
         assertThat(viewModel.state.value.isExpanded(b)).isTrue()
 
         viewModel.toggleViewed("b.kt")
-        // Folded at once, as on GitHub, before the forge has answered.
         assertThat(viewModel.state.value.isExpanded(b)).isFalse()
         advanceUntilIdle()
         viewModel.toggleViewed("a.kt")
@@ -245,7 +240,6 @@ class ChangesViewModelTest {
         val removed = LineComment("new/a.kt", oldLine = 2, newLine = null, body = "This was needed", previousPath = "old/a.kt")
         assertThat(viewModel.state.value.comments).containsExactly(added, removed).inOrder()
         assertThat(viewModel.state.value.drafting).isNull()
-        // Nothing has left the phone yet.
         assertThat(api.reviews).isEmpty()
 
         viewModel.removeComment(removed)
@@ -277,7 +271,6 @@ class ChangesViewModelTest {
 
     @Test
     fun remarks_outlive_the_screen_until_the_review_is_sent() = test {
-        // Regression: going back to the conversation lost every remark written on the change.
         signIn()
         api.files = listOf(listOf(changedFile("a.kt")))
         val first = viewModel()
@@ -314,14 +307,12 @@ class ChangesViewModelTest {
         val drafting = viewModel.state.value.drafting!!
         assertThat(drafting.line).isEqualTo(lines[2])
         assertThat(drafting.editing).isEqualTo(kept)
-        // It reached over the line above: the sheet starts there.
         assertThat(drafting.reach).isEqualTo(1)
         viewModel.addComment("Only this one")
 
         assertThat(viewModel.state.value.comments.map { it.body }).containsExactly("Only this one", "Split this file?").inOrder()
         assertThat(viewModel.state.value.comments.first().startNewLine).isNull()
 
-        // Given up on, a rewrite leaves the remark as it was.
         viewModel.editComment(viewModel.state.value.comments.last())
         viewModel.cancelComment()
         assertThat(viewModel.state.value.comments.map { it.body }).containsExactly("Only this one", "Split this file?").inOrder()

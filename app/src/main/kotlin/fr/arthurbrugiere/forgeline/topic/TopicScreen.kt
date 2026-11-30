@@ -65,7 +65,6 @@ fun TopicRoute(route: TopicRoute, onBack: () -> Unit, onOpenRepo: (RepoId) -> Un
     )
 }
 
-/** A topic: the repositories tagged with it on every forge, the most starred of each first. */
 @Composable
 fun TopicScreen(
     state: TopicUiState,
@@ -125,7 +124,6 @@ fun TopicScreen(
                 state.repos.isEmpty() && state.error != null -> item(key = "error") {
                     SoftNotice(stringResource(R.string.topic_error_title), stringResource(state.error.message), action = stringResource(R.string.retry), onAction = onRetry)
                 }
-                // Every forge asked turned it away: the notice above says why nothing came.
                 state.repos.isEmpty() && state.refused.isNotEmpty() && (state.onlyForge != null || state.refused.containsAll(state.forges)) -> Unit
                 state.repos.isEmpty() -> item(key = "empty") {
                     SoftNotice(stringResource(R.string.topic_empty_title), stringResource(R.string.topic_empty_body, state.topic), icon = Icons.Outlined.SearchOff)

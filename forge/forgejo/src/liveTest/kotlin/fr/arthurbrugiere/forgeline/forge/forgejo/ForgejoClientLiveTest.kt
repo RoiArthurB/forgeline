@@ -11,10 +11,6 @@ import fr.arthurbrugiere.forgeline.core.model.TimelineItem
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
-/**
- * Forgeline's own Forgejo client against the real Codeberg, anonymously but for repository search (a topic), which
- * Codeberg answers only signed in ([codebergToken]): if these fail, parsing drifted from the API.
- */
 class ForgejoClientLiveTest {
     private val http = liveForgejoClient()
     private val forgejo = RepoId("forgejo", "forgejo", ForgeInstance.Codeberg)
@@ -34,14 +30,12 @@ class ForgejoClientLiveTest {
         val found = ForgejoSearchApi(http, ForgeInstance.Codeberg).firstIssues(null, listOf(forgejo, RepoId("Codeberg", "Community", ForgeInstance.Codeberg))).value()
 
         assertThat(found).isNotEmpty()
-        // Codeberg/Community has no such label: none of its issues may slip in.
         assertThat(found.map { it.repo }.toSet()).containsExactly(forgejo)
         assertThat(found.all { result -> result.issue.labels.any { fr.arthurbrugiere.forgeline.core.model.FirstIssueLabels.matches(it.name) } }).isTrue()
     }
 
     @Test
     fun a_topic_lists_codeberg_s_repositories_tagged_with_it_most_starred_first() = runBlocking<Unit> {
-        // A topic is a repository search: Codeberg answers it only signed in.
         org.junit.Assume.assumeTrue("Codeberg searches repositories only signed in: CODEBERG_LIVE_TOKEN not set", codebergToken != null)
         val page = ForgejoSearchApi(http, ForgeInstance.Codeberg).topic(codebergToken, "selfhosted").value()
 
@@ -50,9 +44,6 @@ class ForgejoClientLiveTest {
         assertThat(page.nextPage).isEqualTo(2)
     }
 
-    // Signed out, Codeberg turns repository searches away with a 429 while the quota is left (2026-11-12); the app reads
-    // that as wanting an account and says so. Either answer passes: this fails when the refusal changes shape, and its
-    // log says when Codeberg answers signed-out searches again.
     @Test
     fun a_signed_out_repository_search_answers_or_asks_for_an_account() = runBlocking<Unit> {
         val result = ForgejoSearchApi(http, ForgeInstance.Codeberg).repositories(null, "forgejo", 1)
@@ -73,7 +64,6 @@ class ForgejoClientLiveTest {
         assertThat(api.readme(null, forgejo).value()?.markdown).isNotEmpty()
         val refs = api.refs(null, forgejo).value()
         assertThat(refs.branches).contains(repo.defaultBranch)
-        // Folders, at the root and below, on a branch with a slash in its name.
         assertThat(api.contents(null, forgejo, "", repo.defaultBranch).value().map { it.path }).containsAtLeast("services", "go.mod")
         val branch = refs.branches.first { '/' in it }
         val services = api.contents(null, forgejo, "services", branch).value()
@@ -84,7 +74,6 @@ class ForgejoClientLiveTest {
 
     @Test
     fun a_symlink_and_a_submodule_read_as_what_they_are() = runBlocking<Unit> {
-        // Real ones, found 2026-10-25: localsend's CHANGELOG.md is a link, fuzzel keeps wlr-protocols as a submodule.
         val api = ForgejoRepoApi(http, ForgeInstance.Codeberg)
         val localsend = RepoId("localsend", "localsend", ForgeInstance.Codeberg)
         val fuzzel = RepoId("dnkl", "fuzzel", ForgeInstance.Codeberg)
@@ -98,7 +87,6 @@ class ForgejoClientLiveTest {
 
     @Test
     fun an_issue_closed_by_a_commit_says_which() = runBlocking<Unit> {
-        // dnkl/foot#2467 was closed by f3226bc on 2026-09-18.
         val issue = IssueRef(RepoId("dnkl", "foot", ForgeInstance.Codeberg), 2467)
 
         val items = ForgejoIssueApi(http, ForgeInstance.Codeberg).timeline(null, issue, page = 1).value().items
@@ -111,7 +99,6 @@ class ForgejoClientLiveTest {
 
     @Test
     fun a_repository_nothing_was_pushed_to_says_so() = runBlocking<Unit> {
-        // A real one, found 2026-10-25; its tree answers "sha not found", as a missing branch's does.
         val empty = RepoId("Scronglus", "empty", ForgeInstance.Codeberg)
 
         assertThat(ForgejoRepoApi(http, ForgeInstance.Codeberg).repo(null, empty).value().isEmpty).isTrue()
@@ -137,7 +124,6 @@ class ForgejoClientLiveTest {
 
     @Test
     fun public_actions_read_signed_out_and_the_run_list_stays_small() = runBlocking<Unit> {
-        // Without `page`, Codeberg once answered every run of a repository (56 MB for 4,235 runs).
         val website = RepoId("forgejo", "website", ForgeInstance.Codeberg)
         val api = ForgejoActionsApi(http, ForgeInstance.Codeberg)
 
@@ -150,7 +136,6 @@ class ForgejoClientLiveTest {
         val log = java.io.ByteArrayOutputStream().also { api.downloadJobLog(null, website, job.id, it).value() }.toByteArray()
         val steps = fr.arthurbrugiere.forgeline.core.forge.JobLogSteps.index(log.inputStream(), api.logFormat)
         assertWithMessage("steps of job ${job.id}").that(steps.count { it.title != null }).isAtLeast(1)
-        // Codeberg serves a log in parts (206 with its Content-Range, seen 2026-10-25): a part is the log's own bytes.
         val opened = api.openJobLog(null, website, job.id).value()
         assertThat(opened.size).isEqualTo(log.size.toLong())
         assertThat(opened.read(0L..99L).value().bytes).isEqualTo(log.copyOfRange(0, 100))
@@ -163,7 +148,6 @@ class ForgejoClientLiveTest {
         val open = ForgejoRepoApi(http, ForgeInstance.Codeberg).pullRequests(null, forgejo, fr.arthurbrugiere.forgeline.core.model.IssueQuery()).value()
         val ref = fr.arthurbrugiere.forgeline.core.model.IssueRef(forgejo, open.first().number, isPullRequest = true)
 
-        // The whole diff, read file by file: Forgejo's own list of files has no changes in it.
         val files = pulls.files(null, ref).value()
         assertWithMessage("files of #${ref.number}").that(files.files).isNotEmpty()
         val patched = files.files.firstOrNull { it.patch != null }
@@ -174,7 +158,6 @@ class ForgejoClientLiveTest {
         val commits = pulls.commits(null, ref).value()
         assertWithMessage("commits").that(commits).isNotEmpty()
         val checks = pulls.checks(null, ref).value()
-        // Forgejo's own CI runs on every pull request: the latest commit's statuses are its checks, read together.
         val states = pulls.commitChecks(null, ref).value()
         if (checks.isNotEmpty()) assertWithMessage("the latest commit's checks").that(states).containsKey(commits.last().sha)
 
@@ -182,12 +165,10 @@ class ForgejoClientLiveTest {
         assertWithMessage("history of go.mod").that(history.commits).isNotEmpty()
         assertWithMessage("a long history has a next page").that(history.nextPage).isEqualTo(2)
         val commit = pulls.commit(null, forgejo, history.commits.first().sha).value()
-        // A commit in go.mod's history changed go.mod.
         assertWithMessage("files of ${commit.commit.shortSha}").that(commit.files.map { it.path }).contains("go.mod")
         System.err.println("CODEBERG #${ref.number}: ${files.files.size} files, ${checks.size} checks, ${states.size} commits with checks")
     }
 
-    /** dnkl/foot's wiki: its pages listed without the sidebar and footer, its first page read. */
     @Test
     fun a_wiki_lists_its_pages_and_reads_one() = runBlocking<Unit> {
         val foot = RepoId("dnkl", "foot", ForgeInstance.Codeberg)
@@ -200,12 +181,10 @@ class ForgejoClientLiveTest {
         assertWithMessage("no sidebar").that(listed.none { it.title.startsWith("_") }).isTrue()
 
         val home = api.wikiPage(null, foot, "Home")
-        // Not in the message: a page holds `%s`, which the message would read as placeholders.
         assertWithMessage("home: ${(home as? fr.arthurbrugiere.forgeline.core.forge.ForgeResult.Failure)?.error}").that(home).isInstanceOf(fr.arthurbrugiere.forgeline.core.forge.ForgeResult.Success::class.java)
         assertWithMessage("home text").that((home as fr.arthurbrugiere.forgeline.core.forge.ForgeResult.Success).value.body).contains("Troubleshooting")
     }
 
-    /** Codeberg/pages-server#543 was pushed to, set to merge itself once its checks passed, merged and its branch deleted (checked 2026-11-05). */
     @Test
     fun a_pull_request_s_pushes_and_auto_merge_still_read() = runBlocking<Unit> {
         val items = ForgejoIssueApi(http, ForgeInstance.Codeberg).timeline(null, fr.arthurbrugiere.forgeline.core.model.IssueRef(RepoId("Codeberg", "pages-server", ForgeInstance.Codeberg), 543), 1).value().items

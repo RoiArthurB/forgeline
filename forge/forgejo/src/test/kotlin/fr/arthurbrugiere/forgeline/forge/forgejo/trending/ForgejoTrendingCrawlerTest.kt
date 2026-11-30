@@ -19,14 +19,12 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 
-/** Against real codeberg.org answers captured on 2026-09-30 (trimmed to two repositories). */
 class ForgejoTrendingCrawlerTest {
     private val now = Instant.parse("2026-09-30T02:17:00Z")
     private val requests = java.util.concurrent.CopyOnWriteArrayList<HttpRequestData>()
 
     private fun fixture(name: String) = requireNotNull(javaClass.getResource("/codeberg/$name")).readText()
 
-    /** A full page of 50 repositories with [stars] each, for servers bigger than one page. */
     private fun fullPage(stars: Int, from: Int) = """{"ok":true,"data":[""" + (from until from + 50).joinToString(",") {
         """{"id":$it,"name":"r$it","owner":{"login":"o"},"stars_count":$stars,"created_at":"2024-01-01T00:00:00Z"}"""
     } + "]}"
@@ -62,7 +60,6 @@ class ForgejoTrendingCrawlerTest {
         val top = requests.filter { it.url.parameters["mode"] == "source" }
         assertThat(top.map { it.url.parameters["page"] }).containsExactlyElementsIn((1..ForgejoTrendingCrawler.TOP_PAGES).map { "$it" }).inOrder()
         assertThat(top.map { it.url.parameters["sort"] to it.url.parameters["limit"] }.toSet()).containsExactly("stars" to "50")
-        // The forks fixture holds two forks: fewer than a page, so the second page isn't asked.
         assertThat(requests.filter { it.url.parameters["mode"] == "fork" }.map { it.url.parameters["sort"] }).containsExactly("created")
         assertThat(requests.none { it.headers.contains(HttpHeaders.Authorization) }).isTrue()
     }
@@ -79,14 +76,12 @@ class ForgejoTrendingCrawlerTest {
         assertThat(zig.owner to zig.name).isEqualTo("ziglang" to "zig")
         assertThat(zig.stars).isEqualTo(6712)
         assertThat(zig.createdAt).isEqualTo(Instant.parse("2025-11-25T17:51:45Z"))
-        // The repository's own avatar, not its owner's.
         assertThat(zig.ownerAvatarUrl).isEqualTo("https://codeberg.org/repo-avatars/8677caaced7db8ce91931b218bc501ea93bcb5c4ff0eec299f9326528fe26e2e")
         assertThat(crawl.forks.map { it.parentId }.toSet()).containsExactly(263748L, 463034L)
     }
 
     @Test
     fun a_small_server_stops_when_it_runs_out_of_repositories() = runTest {
-        // Two repositories: fewer than a page, so one request tells everything.
         crawler(answer = { request ->
             fixture(if (request.url.parameters["mode"] == "fork") "search_forks.json" else "search_stars.json")
         }).crawl()
@@ -139,7 +134,6 @@ class ForgejoTrendingCrawlerTest {
         assertThrows(IOException::class.java) { kotlinx.coroutines.runBlocking { crawler.crawl() } }
     }
 
-    /** A Codeberg that turns the first [refusals] requests away with HTTP 429 and [retryAfter], then answers. */
     private fun rateLimited(refusals: Int, retryAfter: String?, attempts: Int, retryDelayMillis: Long = 0): ForgejoTrendingCrawler {
         var refused = 0
         return ForgejoTrendingCrawler(
@@ -164,8 +158,6 @@ class ForgejoTrendingCrawlerTest {
 
     @Test
     fun a_rate_limited_page_waits_as_long_as_the_server_asks() = runTest {
-        // Regression: from 2026-11-10 Codeberg answered the daily job's first page with 429 three times in a row,
-        // 10 seconds apart, and Codeberg's Trending stayed on 2026-11-09's for days.
         val crawl = rateLimited(refusals = 2, retryAfter = "90", attempts = 5).crawl()
 
         assertThat(crawl.top).isNotEmpty()
@@ -176,7 +168,6 @@ class ForgejoTrendingCrawlerTest {
     fun without_retry_after_the_wait_doubles() = runTest {
         rateLimited(refusals = 3, retryAfter = null, attempts = 5, retryDelayMillis = 1_000).crawl()
 
-        // 1 s, 2 s, 4 s.
         assertThat(testScheduler.currentTime).isEqualTo(7_000)
     }
 
@@ -195,7 +186,6 @@ class ForgejoTrendingCrawlerTest {
         assertThat(requests).hasSize(3)
     }
 
-    /** A Codeberg whose answers to page [slowPage] time out [timeouts] times before it answers. */
     private fun slow(timeouts: Int, slowPage: String = "8", patienceMillis: Long? = null): ForgejoTrendingCrawler {
         var timedOut = 0
         return ForgejoTrendingCrawler(
@@ -236,8 +226,6 @@ class ForgejoTrendingCrawlerTest {
 
     @Test
     fun pages_are_given_the_patience_asked_for() = runTest {
-        // Regression: on 2026-11-17 Codeberg's page 8 took longer than the client's 10 s on all five tries, and the
-        // daily job published the day before's Trending again.
         slow(timeouts = 0, patienceMillis = 60_000).crawl()
 
         assertThat(requests.map { it.getCapabilityOrNull(HttpTimeoutCapability)?.socketTimeoutMillis }.toSet()).containsExactly(60_000L)

@@ -88,7 +88,6 @@ class ChangesScreenTest {
         composeRule.onNodeWithText("2 files · +2 −1").assertIsDisplayed()
         composeRule.onNode(hasText("src/Upload.kt") and isHeading()).assertIsDisplayed()
         composeRule.onNodeWithText("@@ -1,2 +1,2 @@ fun upload()").assertIsDisplayed()
-        // A screen reader hears what happened to each line, not a sign.
         composeRule.onNodeWithContentDescription("Line 1: val tries = 1").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Line 2, removed: send(file)").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Line 2, added: retry { send(file) }").assertIsDisplayed()
@@ -101,7 +100,6 @@ class ChangesScreenTest {
         setContent(loaded(diff("new/Name.kt", change = FileChange.RENAMED, previousPath = "old/Name.kt")).copy(toggled = setOf("new/Name.kt")))
 
         composeRule.onNodeWithText("Moved from old/Name.kt").assertIsDisplayed()
-        // Folded: its lines are not on screen.
         composeRule.onAllNodes(hasContentDescription("Line 1: val tries = 1")).assertCountEquals(0)
         composeRule.onNodeWithText("new/Name.kt").performClick()
 
@@ -179,7 +177,6 @@ class ChangesScreenTest {
 
     @Test
     fun what_reviewers_said_shows_under_the_lines_it_is_about() {
-        // Regression: other reviewers' threads were only in the conversation, never on the change.
         val said = fr.arthurbrugiere.forgeline.core.model.ReviewThread(
             "T1", "src/Upload.kt", 2, onOldSide = false, hunk = null,
             comments = listOf(
@@ -288,11 +285,9 @@ class ChangesScreenTest {
         assertThat(events).contains("more")
     }
 
-    /** On a screen tall enough to hold it all: a target cut by the edge of a shorter one measures as less than it is. */
     @Test
     @Config(qualifiers = "w411dp-h2400dp-xhdpi")
     fun every_target_is_48dp_at_least() {
-        // As a reviewer: every line of the change is then something to press.
         setContent(loaded(upload, diff("docs/retry.md", "@@ -0,0 +1 @@\n+Retries three times.", FileChange.ADDED)).copy(canReview = true))
         composeRule.assertEveryTargetIsAtLeast48dp()
     }

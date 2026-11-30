@@ -1147,7 +1147,6 @@
         <item quantity="many">%d fichiers à lire</item>
         <item quantity="other">%d fichiers à lire</item>
     </plurals>
-    <!-- Only offered when there is an error to go to: "one" is never none here. -->
     <plurals name="log_step_errors">
         <item quantity="one">%d erreur</item>
         <item quantity="many">%d erreurs</item>

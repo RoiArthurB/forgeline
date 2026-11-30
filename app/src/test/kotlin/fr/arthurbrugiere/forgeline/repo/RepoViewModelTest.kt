@@ -81,7 +81,6 @@ class RepoViewModelTest {
         issueApi.access[requested] = fr.arthurbrugiere.forgeline.core.model.RepoAccess.WRITE
         val viewModel = viewModel()
         advanceUntilIdle()
-        // Signed out, nobody is asked.
         assertThat(viewModel.state.value.canAdminister).isFalse()
         assertThat(issueApi.calls).doesNotContain("access:octo/repo")
 
@@ -93,7 +92,6 @@ class RepoViewModelTest {
 
     @Test
     fun choosing_the_other_account_on_its_forge_asks_again_whether_it_is_starred() = test {
-        // Regression: the star followed the active account, not the one chosen to act on the repository's forge.
         cache()
         val work = accounts.signIn(fr.arthurbrugiere.forgeline.core.model.ForgeInstance.GitHub, fr.arthurbrugiere.forgeline.core.model.ForgeUser("work", null, null), "tok-work")
         accounts.signIn(fr.arthurbrugiere.forgeline.core.model.ForgeInstance.GitHub, fr.arthurbrugiere.forgeline.core.model.ForgeUser("me", null, null), "tok")
@@ -110,7 +108,6 @@ class RepoViewModelTest {
 
     @Test
     fun who_administers_a_repository_on_a_forge_without_its_settings_is_not_offered_them() = test {
-        // Regression: a SourceHut tracker's owner administers it, and the gear opened "this forge doesn't offer this".
         cache()
         repos.settings = false
         repos.history = false
@@ -124,7 +121,6 @@ class RepoViewModelTest {
         assertThat(viewModel.state.value.hasHistory).isFalse()
     }
 
-    // Regression: whether the repository is starred and whether it is watched were two requests, on GitHub too.
     @Test
     fun whether_it_is_starred_and_watched_is_asked_at_once() = test {
         cache()
@@ -141,7 +137,6 @@ class RepoViewModelTest {
         assertThat(stars.lookups).isEmpty()
     }
 
-    // Regression: the settings gear asked the forge for the repository again while its refresh was already asking for it.
     @Test
     fun what_the_account_may_do_is_asked_once_the_details_are_in() = test {
         cache()
@@ -221,7 +216,6 @@ class RepoViewModelTest {
 
     @Test
     fun tab_calls_use_the_canonical_name_of_a_moved_repo() = test {
-        // Regression: search rejects a moved repo's old name with 422.
         cache(repo = repoDetails("newowner/repo"))
         val viewModel = viewModel()
         advanceUntilIdle()
@@ -239,7 +233,6 @@ class RepoViewModelTest {
 
     @Test
     fun the_files_of_a_repository_nothing_was_pushed_to_are_not_asked_for() = test {
-        // Its forge would answer as for a missing branch, and the tab would say it failed.
         cache(repo = repoDetails("octo/repo").copy(isEmpty = true))
         val viewModel = viewModel()
         advanceUntilIdle()
@@ -356,7 +349,6 @@ class RepoViewModelTest {
         assertThat(state.browsedRef).isEqualTo("v1.0")
         assertThat(state.readme?.markdown).isEqualTo("# Old")
         assertThat(state.readmeContext?.rawBaseUrl).isEqualTo("https://raw.example/octo/repo/v1.0/")
-        // A folder may not exist on the other ref: browsing starts again at the root.
         assertThat(state.code.path).isEmpty()
         assertThat(repos.calls.last()).isEqualTo("contents:octo/repo:@v1.0")
         assertThat(repos.calls).contains("readme:octo/repo@v1.0")
@@ -446,7 +438,6 @@ class RepoViewModelTest {
         viewModel()
         advanceUntilIdle()
 
-        // The Issues tab was never opened: it loads when it is.
         conversations.create(details.id, "Crash", "Steps")
         conversations.create(RepoId("octo", "other"), "Crash", "Steps")
         advanceUntilIdle()
@@ -472,7 +463,6 @@ class RepoViewModelTest {
         repos.answers[IssueQuery(open = false)] = ForgeResult.Success(listOf(closed))
         val viewModel = onIssues()
 
-        // The forge takes its time: the list it replaces gives way at once.
         repos.gate = kotlinx.coroutines.CompletableDeferred()
         viewModel.showOpen(false)
         runCurrent()
@@ -510,7 +500,6 @@ class RepoViewModelTest {
         advanceTimeBy(RepoViewModel.SEARCH_PAUSE_MILLIS - 1)
         viewModel.search("crash")
         runCurrent()
-        // The field shows what is written at once; nothing is asked yet.
         assertThat(viewModel.state.value.issueQuery.text).isEqualTo("crash")
         assertThat(issueCalls).hasSize(1)
         advanceUntilIdle()
@@ -544,7 +533,6 @@ class RepoViewModelTest {
         repos.gate?.complete(Unit)
         advanceUntilIdle()
 
-        // Both answers came; only the one for what is asked now is shown.
         assertThat(viewModel.state.value.issueQuery).isEqualTo(IssueQuery())
         assertThat(viewModel.state.value.issues).isEqualTo(Loadable.Loaded(listOf(issueSummary(1, "Bug"))))
     }
@@ -631,7 +619,6 @@ class RepoViewModelTest {
         assertThat(stars.starred).containsExactly(requested)
     }
 
-    // Regression: a star given right after signing in was undone by the lookup signing in starts, answered first.
     @Test
     fun a_star_asked_before_signing_in_is_given_and_outlasts_the_lookup_signing_in_starts() = test {
         cache()
@@ -674,7 +661,6 @@ class RepoViewModelTest {
         val details = repoDetails("~sircmpwn/scdoc").copy(id = scdoc, hasActions = false, listsConversations = true, listsPullRequests = false)
 
         assertThat(RepoUiState(scdoc, details = details).tabs).containsExactly(RepoTab.README, RepoTab.CODE, RepoTab.ISSUES, RepoTab.RELEASES).inOrder()
-        // Without a tracker named as it, neither.
         assertThat(RepoUiState(scdoc, details = details.copy(listsConversations = false)).tabs).doesNotContain(RepoTab.ISSUES)
     }
 
@@ -747,7 +733,6 @@ class RepoViewModelTest {
         advanceUntilIdle()
 
         viewModel.fork()
-        // A second tap while the first is on its way asks for nothing more.
         viewModel.fork()
         advanceUntilIdle()
         assertThat(viewModel.state.value.isForking).isTrue()
@@ -783,7 +768,6 @@ class RepoViewModelTest {
 
     @Test
     fun a_fork_is_made_of_the_repository_s_current_name() = test {
-        // The repository was renamed since the link to it was written: the forge is asked under its new name.
         signIn()
         cache(repo = repoDetails("octo/renamed"))
         stars.forkedTo = RepoId("me", "renamed")
@@ -817,7 +801,6 @@ class RepoViewModelTest {
 
     @Test
     fun the_next_page_is_added_under_the_list_until_a_page_comes_short() = test {
-        // Regression: the lists stopped at their first page.
         cache()
         repos.issues = ForgeResult.Success(page(1))
         repos.answers[IssueQuery(page = 2)] = ForgeResult.Success(page(31))
@@ -837,7 +820,6 @@ class RepoViewModelTest {
         assertThat((viewModel.state.value.issues as Loadable.Loaded).value).hasSize(65)
         assertThat(viewModel.state.value.issuePaging.next).isNull()
 
-        // Nothing is left to ask for.
         viewModel.loadMore()
         advanceUntilIdle()
         assertThat(repos.calls.count { it.startsWith("issues:") }).isEqualTo(3)
@@ -914,7 +896,6 @@ class RepoViewModelTest {
         assertThat((viewModel.state.value.issues as Loadable.Loaded).value).hasSize(32)
         assertThat(repos.calls).contains("issues:octo/repo closed page 2")
 
-        // Back to the open ones while a page of the closed ones is on its way.
         repos.answers[IssueQuery(open = false)] = ForgeResult.Success(page(100))
         viewModel.showOpen(false)
         viewModel.showOpen(true)
@@ -925,7 +906,6 @@ class RepoViewModelTest {
 
     @Test
     fun what_the_session_remembers_of_a_tab_shows_at_once_then_gives_way_to_the_forge_s_answer() = test {
-        // Regression: every tab opened on a loading screen, however recently the repository had been read.
         cache()
         repos.remembered["issues"] = listOf(issueSummary(1, "Old"))
         repos.issues = ForgeResult.Success(listOf(issueSummary(2, "New"), issueSummary(1, "Old")))
@@ -997,7 +977,6 @@ class RepoViewModelTest {
         viewModel.loadMore()
         viewModel.loadMore()
         advanceUntilIdle()
-        // One that moved down a page meanwhile is not listed twice.
         assertThat((viewModel.state.value.discussions as Loadable.Loaded).value.map { it.number }).containsExactly(2, 1, 0).inOrder()
         assertThat(viewModel.state.value.discussionPaging).isEqualTo(ListPaging())
         assertThat(repos.calls.filter { it.startsWith("discussions:") }).containsExactly("discussions:octo/repo", "discussions:octo/repo after c1").inOrder()

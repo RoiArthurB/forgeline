@@ -57,11 +57,9 @@ class RepoScreenTest {
 
     private val events = mutableListOf<String>()
 
-    /** What the bookmark does, and whether the repository is in a collection; none outside the app shell. */
     private var collect: (() -> Unit)? = null
     private var collected = false
 
-    /** For each conversation opened, whether the row said it was a pull request. */
     private val openedAsPullRequest = mutableListOf<Boolean>()
     private val id = RepoId("octo", "repo")
     private val context = ReadmeContext("https://raw.example/octo/repo/main/", "https://blob.example/octo/repo/main/")
@@ -198,7 +196,6 @@ class RepoScreenTest {
             .map { (name, share) -> fr.arthurbrugiere.forgeline.core.model.RepoLanguage(name, share) }
         setContent(loaded.copy(languages = languages))
 
-        // Read out as one sentence; past four languages, the rest is one share.
         composeRule.onNode(androidx.compose.ui.test.hasContentDescription("TypeScript 60.0%, Dart 20.0%, Svelte 10.0%, Python 5.0%, Other 5.0%")).assertIsDisplayed()
         composeRule.onNodeWithText("Ruby", useUnmergedTree = true).assertDoesNotExist()
     }
@@ -229,7 +226,6 @@ class RepoScreenTest {
 
         composeRule.onNodeWithText("Nothing pushed yet").assertIsDisplayed()
         composeRule.onNodeWithText("This folder is empty.").assertDoesNotExist()
-        // Without a commit there is no history to open.
         composeRule.onNodeWithText("History").assertDoesNotExist()
     }
 
@@ -245,7 +241,6 @@ class RepoScreenTest {
         setContent(loaded.copy(details = loaded.details!!.copy(openIssues = 12, openPulls = 1_536)))
 
         composeRule.onNodeWithText("Issues 12").performClick()
-        // Large numbers are shortened, as the stars are.
         composeRule.onNodeWithText("Pull requests 1.5k").assertExists()
 
         assertThat(events).containsExactly("tab:ISSUES")
@@ -255,7 +250,6 @@ class RepoScreenTest {
     fun a_tab_names_no_number_the_forge_did_not_give() {
         setContent(loaded.copy(details = loaded.details!!.copy(openIssues = 0, openPulls = null)))
 
-        // None open is a number; not known is not.
         composeRule.onNodeWithText("Issues 0").assertIsDisplayed()
         composeRule.onNodeWithText("Pull requests").assertExists()
     }
@@ -347,7 +341,6 @@ class RepoScreenTest {
 
     @Test
     fun a_pinned_issue_that_is_also_in_the_list_shows_in_both_places() {
-        // The forge lists it among the open ones too: two rows, and no clash between them.
         val pinned = issueSummary(14127, "Heartbeat recovery escalates")
         setContent(loaded.copy(tab = RepoTab.ISSUES, issues = someIssues, pinned = listOf(pinned)))
 
@@ -458,7 +451,6 @@ class RepoScreenTest {
 
     @Test
     fun back_climbs_a_folder_before_it_leaves_the_repository() {
-        // Regression: Back deep in the code left the repository rather than going up a folder.
         var dispatcher: androidx.activity.OnBackPressedDispatcher? = null
         composeRule.setContent {
             dispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
@@ -497,7 +489,6 @@ class RepoScreenTest {
 
     @Test
     fun a_forge_that_shows_nothing_signed_out_asks_to_sign_in() {
-        // Regression: a SourceHut link opened signed out said the forge no longer accepted a sign-in.
         val sourceHut = fr.arthurbrugiere.forgeline.core.model.ForgeInstance(fr.arthurbrugiere.forgeline.core.model.ForgeType.SOURCEHUT, "git.sr.ht")
         setContent(RepoUiState(RepoId("~sircmpwn", "aerc", sourceHut), error = ForgeError.Unauthorized), signedIn = false)
 
@@ -516,7 +507,6 @@ class RepoScreenTest {
 
     @Test
     fun a_forge_without_a_history_offers_none() {
-        // Regression: on Tangled and SourceHut, History led to "this forge doesn't offer this".
         setContent(loaded.copy(tab = RepoTab.CODE, code = CodeState("src", Loadable.Loaded(emptyList())), hasHistory = false))
 
         composeRule.onNodeWithText("History").assertDoesNotExist()
@@ -660,8 +650,6 @@ class RepoScreenTest {
 
     @Test
     fun with_roomy_links_its_topics_keep_one_line_and_each_topic_and_its_website_are_a_finger_tall_on_their_own() {
-        // Regression: topics were 20dp tags wrapped onto rows 6dp apart, under a 20dp website line. Compose widens a
-        // small target's touch area to 48dp, but those areas overlapped, so a near miss opened the topic beside it.
         val opened = mutableListOf<String>()
         setContent(loaded.copy(details = loaded.details!!.copy(homepage = "https://octo.example", topics = topics)), openTopic = { opened += it }, roomy = true)
 
@@ -670,7 +658,6 @@ class RepoScreenTest {
         val tags = topics.take(3).map { composeRule.onNode(hasText(it) and hasClickAction()).fetchSemanticsNode().boundsInRoot }
         (tags + site).forEach { assertThat(it.height / density).isAtLeast(47.5f) }
         tags.forEach { assertThat(it.top).isAtLeast(site.bottom - 0.5f) }
-        // One line, however many: the ones past the edge are a sideways scroll away.
         assertThat(tags.map { it.top }.distinct()).hasSize(1)
         composeRule.onNode(hasText("developer-tools") and hasClickAction()).performScrollTo().performClick()
         assertThat(opened).containsExactly("developer-tools")
@@ -720,7 +707,6 @@ class RepoScreenTest {
     fun a_release_row_says_its_tag_age_and_files_and_opens_its_page() {
         setContent(loaded.copy(tab = RepoTab.RELEASES, releases = Loadable.Loaded(releases)))
 
-        // Under the fold of this short screen: there, not necessarily in view.
         composeRule.onNode(hasText("v2.0.0 · ", substring = true) and hasText(" · 2 files", substring = true)).assertExists()
         composeRule.onNodeWithText("Latest").assertExists()
         composeRule.onNodeWithText("Tools 2.0").performClick()
@@ -740,7 +726,6 @@ class RepoScreenTest {
 
     @Test
     fun a_row_opens_its_conversation_as_the_kind_it_is() {
-        // Regression: only the number was passed on. On GitLab !7 and #7 are two conversations, and the issue opened.
         setContent(loaded.copy(tab = RepoTab.PULLS, pulls = Loadable.Loaded(listOf(issueSummary(7, "Keep install flags on retry", isPullRequest = true)))))
 
         composeRule.onNodeWithText("Keep install flags on retry").performClick()
@@ -893,7 +878,6 @@ class RepoScreenTest {
 
         composeRule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Load more"))
         composeRule.waitForIdle()
-        // A forge that is down isn't asked again by the list itself.
         assertThat(events).isEmpty()
 
         composeRule.onNodeWithText("Load more").performClick()

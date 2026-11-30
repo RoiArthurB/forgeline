@@ -1,7 +1,3 @@
-/* ==========================================================================
-   Forgeline — Traditional Landing Page Interactivity
-   ========================================================================== */
-
 (function () {
   "use strict";
 
@@ -74,9 +70,6 @@
     ? window.matchMedia("(prefers-color-scheme: dark)")
     : null;
 
-  /* ------------------------------------------------------------------------
-     Page Theme Toggle (System -> Light -> Dark)
-     ------------------------------------------------------------------------ */
   function resolveTheme(mode) {
     if (mode === "light" || mode === "dark") {
       return mode;
@@ -119,9 +112,6 @@
     });
   }
 
-  /* ------------------------------------------------------------------------
-     Header Active Section Underline (Scrollspy)
-     ------------------------------------------------------------------------ */
   function setActiveNavSection(sectionId) {
     navLinks.forEach((link) => {
       link.classList.toggle("is-active", link.dataset.navSection === sectionId);
@@ -153,9 +143,6 @@
 
   window.addEventListener("scroll", updateActiveSectionOnScroll, { passive: true });
 
-  /* ------------------------------------------------------------------------
-     3-Phone Theme Gallery (Switches screenshots only, not page theme)
-     ------------------------------------------------------------------------ */
   function setGalleryMode(mode) {
     const items = GALLERY_SETS[mode] || GALLERY_SETS.light;
 
@@ -183,9 +170,6 @@
     });
   });
 
-  /* ------------------------------------------------------------------------
-     Spotlight Phone Stage Switchers
-     ------------------------------------------------------------------------ */
   function activateStagePill(pill) {
     const { stageTarget, src, caption } = pill.dataset;
 

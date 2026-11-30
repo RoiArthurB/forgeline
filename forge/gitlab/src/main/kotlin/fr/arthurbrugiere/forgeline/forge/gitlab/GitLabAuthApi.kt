@@ -22,10 +22,8 @@ import kotlinx.serialization.Serializable
 class GitLabAuthApi(
     private val httpClient: HttpClient,
     override val forge: ForgeInstance = ForgeInstance.GitLab,
-    /** The OAuth application's ID on this server; blank without one. Asked each time: a self-hosted server's is typed at sign-in. */
     private val clientId: () -> String = { "" },
 ) : ForgeAuthApi {
-
     override val personalAccessTokenUrl: String = "${forge.webUrl}/-/user_settings/personal_access_tokens"
 
     override val supportsDeviceFlow: Boolean = false

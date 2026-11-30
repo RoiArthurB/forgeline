@@ -1,8 +1,5 @@
 name: Performance
 
-# Generates the baseline profile, measures cold start and frame timing on a Gradle managed emulator.
-# The benchmarks run the minified release build through real screens, so they also catch R8 issues.
-# Emulator timings are only indicative; the real budget is checked on a physical device.
 on:
   workflow_dispatch:
   schedule:
@@ -76,7 +73,6 @@ jobs:
             | { echo "# Performance"; echo; echo "| Benchmark | Metric | Value (ms) |"; echo "|---|---|---|"; cat; } > report.md || true
           grep -q ' median \| P50 ' report.md || echo "**No measurement.** The run stopped before its benchmarks did; the job's log says why." > report.md
           cat report.md >> "$GITHUB_STEP_SUMMARY"
-      # The same words as the run's summary, as an artifact Forgeline opens: the one below is too large for it.
       - name: Keep the report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

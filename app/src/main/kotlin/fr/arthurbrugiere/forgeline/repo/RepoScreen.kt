@@ -93,15 +93,10 @@ fun RepoRoute(
     onOpenRun: (RepoId, Long) -> Unit,
     onOpenUser: (String) -> Unit,
     onSignIn: () -> Unit,
-    /** Signs in on a forge, then does what was tapped. */
     onSignInThen: (ForgeInstance, then: () -> Unit) -> Unit = { _, _ -> onSignIn() },
-    /** Opens the history of the repository from a ref, of the folder at [path] when the Code tab is in one. */
     onOpenHistory: (RepoId, ref: String, path: String?) -> Unit = { _, _, _ -> },
-    /** Opens the form for a new pull request in a repository. */
     onNewPullRequest: (RepoId) -> Unit = {},
-    /** Opens what the repository's owner sets on it. */
     onOpenSettings: (RepoId) -> Unit = {},
-    /** Opens the form that starts a discussion in a repository. */
     onNewDiscussion: (RepoId) -> Unit = {},
 ) {
     val id = route.repo
@@ -161,14 +156,11 @@ fun RepoRoute(
         onRefresh = viewModel::refresh,
         onSelectTab = viewModel::selectTab,
         onRetryTab = viewModel::retryTab,
-        // Signed out on the repository's forge, what was tapped is done once signed in there.
         onToggleStar = { if (signedIn) viewModel.toggleStar() else onSignInThen(id.forge, viewModel::star) },
         onOpenDirectory = viewModel::openDirectory,
         onOpenParentDirectory = viewModel::openParentDirectory,
         onOpenFile = { file -> state.details?.let { onOpenFile(it.id, file.path, state.browsedRef ?: it.defaultBranch, null) } },
-        // The kind goes with the number: on GitLab a merge request and an issue can share theirs.
         onOpenIssue = { number, isPullRequest -> state.details?.let { onOpenIssue(IssueRef(it.id, number, isPullRequest)) } },
-        // Opening an issue needs an account on the repository's forge, like starring it.
         onNewIssue = { state.details?.id?.let { repo -> if (signedIn) onNewIssue(repo) else onSignInThen(repo.forge) { onNewIssue(repo) } } },
         onNewPullRequest = { state.details?.id?.let { repo -> if (signedIn) onNewPullRequest(repo) else onSignInThen(repo.forge) { onNewPullRequest(repo) } } },
         onNewDiscussion = { state.details?.let { onNewDiscussion(it.id) } },
@@ -193,7 +185,6 @@ fun RepoRoute(
     )
 }
 
-/** What a collection keeps of a repository to show its row. */
 private fun fr.arthurbrugiere.forgeline.core.model.RepoDetails.toSummary() =
     fr.arthurbrugiere.forgeline.core.model.RepoSummary(id, description, language, stars, forks, isFork, null, ownerAvatarUrl)
 
@@ -218,43 +209,29 @@ fun RepoScreen(
     onOpenInBrowser: (String) -> Unit,
     onLoadRefs: () -> Unit,
     onSelectRef: (String) -> Unit,
-    /** Null when signed out: starting a workflow needs an account. */
     onRunWorkflow: (() -> Unit)?,
     onWorkflowStartShown: () -> Unit,
     onErrorShown: () -> Unit,
     onStarFailureShown: () -> Unit,
     modifier: Modifier = Modifier,
-    /** Opens the page of the release under a tag. */
     onOpenRelease: (String) -> Unit = {},
-    /** Lists the open (true) or the closed issues or pull requests. */
     onShowOpen: (Boolean) -> Unit = {},
-    /** Looks for words among the issues or pull requests. */
     onSearch: (String) -> Unit = {},
-    /** Opens the history of what the Code tab shows: the ref browsed, and the folder it is in. */
     onOpenHistory: () -> Unit = {},
-    /** Opens the repository's settings; only offered to who administers it. */
     onOpenSettings: () -> Unit = {},
-    /** Opens the form for a new pull request; null where none can be opened. */
     onNewPullRequest: (() -> Unit)? = null,
     onToggleWatch: () -> Unit = {},
     onOpenDiscussion: (Int) -> Unit = {},
-    /** Opens the form that starts a discussion: offered signed in, the only way GitHub lists them. */
     onNewDiscussion: () -> Unit = {},
-    /** Asks for the next page of the issues or pull requests listed. */
     onLoadMore: () -> Unit = {},
-    /** Copies the repository to the reader's account, once they have said yes. */
     onFork: () -> Unit = {},
     onWatchFailureShown: () -> Unit = {},
     onForkErrorShown: () -> Unit = {},
-    /** Puts the repository in a collection or out of one; null where collections aren't offered. */
     onCollect: (() -> Unit)? = null,
-    /** Whether the repository is in at least one collection: its bookmark is filled. */
     collected: Boolean = false,
-    /** Signs in, where the forge shows nothing to people signed out. */
     onSignIn: () -> Unit = {},
     nowMillis: Long = rememberNow(state.issues, state.pulls, state.pinned, state.releases, state.runs),
 ) {
-    // Outside the app shell (previews, tests) the wiki opens on its forge.
     val openWiki = fr.arthurbrugiere.forgeline.ui.LocalOpenWiki.current
     val colors = Soft.colors
     val snackbar = remember { SnackbarHostState() }
@@ -281,13 +258,11 @@ fun RepoScreen(
         }
     }
     SayOnce(stringResource(R.string.repo_watch_failed).takeIf { state.watchFailed }, snackbar, onWatchFailureShown)
-    // Deep in the code, Back climbs a folder, as the parent-folder row does, before it leaves the repository.
     BackHandler(enabled = state.tab == RepoTab.CODE && state.code.path.isNotEmpty(), onBack = onOpenParentDirectory)
     val forkFailed = state.forkError?.let { error ->
         stringResource(
             when {
                 error == ForgeError.Network -> R.string.repo_fork_offline
-                // Forgejo refuses a second fork, and no forge copies a repository onto itself.
                 error is ForgeError.Http && (error.status == 409 || error.status == 422) -> R.string.repo_fork_exists
                 error is ForgeError.Http && (error.status == 403 || error.status == 404) -> R.string.repo_fork_refused
                 else -> R.string.repo_fork_failed
@@ -295,7 +270,6 @@ fun RepoScreen(
         )
     }
     SayOnce(forkFailed, snackbar, onForkErrorShown)
-    // A fork makes a repository in the reader's name: asked about first.
     var forking by rememberSaveable { mutableStateOf(false) }
     if (forking) {
         val forge = (details?.id ?: state.requested).forge.displayName
@@ -390,7 +364,6 @@ fun RepoScreen(
                     else -> {
                         stickyHeader(key = "tabs") {
                             SoftChipTabs(
-                                // Issues and pull requests say how many are open, as every forge's own page does.
                                 options = state.tabs.map { tab ->
                                     val open = when (tab) {
                                         RepoTab.ISSUES -> details.openIssues
@@ -404,7 +377,6 @@ fun RepoScreen(
                             )
                         }
                         val browsedRef = state.browsedRef
-                        // Nothing pushed: no branch to pick, no history, no files; the tabs that would show them say so.
                         val unpushed = details.isEmpty && (state.tab == RepoTab.README || state.tab == RepoTab.CODE)
                         if (browsedRef != null && !unpushed && (state.tab == RepoTab.README || state.tab == RepoTab.CODE)) {
                             item(key = "ref") {
@@ -425,7 +397,6 @@ fun RepoScreen(
                             item(key = "unpushed") { SoftNotice(stringResource(R.string.repo_unpushed_title), stringResource(R.string.repo_unpushed_body)) }
                         } else when (state.tab) {
                             RepoTab.README -> when (val refReadme = state.refReadme) {
-                                // Another ref's README loads on demand; the default branch's comes from the cache.
                                 Loadable.Loading -> item(key = "readme-loading") { SoftLoadingRows(stringResource(R.string.repo_loading), rows = 3, leadingDot = false) }
                                 is Loadable.Failed -> item(key = "readme-failed") {
                                     SoftNotice(
@@ -452,7 +423,6 @@ fun RepoScreen(
                                         onNewIssue = onNewIssue.takeIf { details.takesIssues },
                                     )
                                 }
-                                // What the repository pins heads its plain list: not the closed ones, nor a search's results.
                                 if (state.issueQuery.isDefault && state.pinned.isNotEmpty() && state.issues is Loadable.Loaded) {
                                     item(key = "pinned-title") { ListTitle(stringResource(R.string.repo_pinned)) }
                                     items(state.pinned, key = { "pinned-${it.number}" }) { IssueSummaryRow(it, nowMillis, { number -> onOpenIssue(number, it.isPullRequest) }, pinned = true) }
@@ -476,7 +446,6 @@ fun RepoScreen(
                                 }
                             }
                             RepoTab.DISCUSSIONS -> if ((state.discussions as? Loadable.Failed)?.error == ForgeError.Unauthorized) {
-                                // GitHub only answers an account about discussions.
                                 item(key = "discussions-sign-in") {
                                     SoftNotice(
                                         stringResource(R.string.repo_discussions_sign_in_title),
@@ -537,10 +506,8 @@ fun RepoScreen(
     }
 }
 
-/** Where a repository's wiki is on its forge's site. */
 internal val RepoId.wikiUrl: String get() = if (forge.type == ForgeType.GITLAB) "$webUrl/-/wikis" else "$webUrl/wiki"
 
-/** An archived repository is read-only, and an owner can switch issues off. */
 private val RepoDetails.takesIssues: Boolean get() = hasIssues && !isArchived
 
 private val RepoTab.label: Int

@@ -15,7 +15,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** A link to a wiki page, from the browser or another app, opens that page here. */
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE, application = HiltTestApplication::class)
@@ -28,7 +27,6 @@ class WikiLinkTest {
 
     @Test
     fun a_link_to_a_wiki_page_opens_it_in_the_app() {
-        // Regression: it opened the repository's page.
         val intent = Intent(Intent.ACTION_VIEW, "https://github.com/paperclipai/paperclip/wiki/Install".toUri())
             .setClass(ApplicationProvider.getApplicationContext(), MainActivity::class.java)
 

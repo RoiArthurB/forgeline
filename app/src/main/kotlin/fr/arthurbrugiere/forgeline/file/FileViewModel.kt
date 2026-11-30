@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** [id] must be the canonical repo name (see RepoRepository). */
 data class FileTarget(val id: RepoId, val path: String, val ref: String) {
     val name: String get() = path.substringAfterLast('/')
 }
@@ -27,7 +26,6 @@ data class FileTarget(val id: RepoId, val path: String, val ref: String) {
 sealed interface FileContent {
     data class Text(val text: String) : FileContent
 
-    /** A picture, at the address its bytes are served from. */
     data class Picture(val url: String) : FileContent
 
     data object Binary : FileContent
@@ -35,18 +33,14 @@ sealed interface FileContent {
 
 private val pictureExtensions = setOf("png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif", "ico")
 
-/** Whether the file named [name] is a picture the app can show. */
 fun isPicture(name: String): Boolean = name.substringAfterLast('.', "").lowercase() in pictureExtensions
 
 data class FileUiState(
     val target: FileTarget,
     val content: Loadable<FileContent> = Loadable.Loading,
     val webUrl: String,
-    /** Resolves relative paths when the file is Markdown. */
     val readmeContext: ReadmeContext,
-    /** Whether the forge can say which commit last changed each line: Forgejo's API can't. */
     val canBlame: Boolean = false,
-    /** Whether the forge lists the commits that changed the file: SourceHut's client can't. */
     val hasHistory: Boolean = true,
 )
 
@@ -56,7 +50,6 @@ class FileViewModel @AssistedInject constructor(
     private val repos: RepoRepository,
     pulls: PullRequestRepository,
 ) : ViewModel() {
-
     @AssistedFactory
     interface Factory {
         fun create(target: FileTarget): FileViewModel
@@ -84,7 +77,6 @@ class FileViewModel @AssistedInject constructor(
     fun retry() = load()
 
     private fun load() {
-        // Regression: a picture was read as text, found to be binary, and only said to be so.
         if (isPicture(target.name)) {
             _state.update { it.copy(content = Loadable.Loaded(FileContent.Picture(it.readmeContext.rawBaseUrl + encodedPath(target.path)))) }
             return
@@ -102,6 +94,5 @@ class FileViewModel @AssistedInject constructor(
     }
 }
 
-/** A path as an address takes it: each folder and the name encoded, the slashes between them kept. */
 private fun encodedPath(path: String): String =
     path.split('/').joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") }

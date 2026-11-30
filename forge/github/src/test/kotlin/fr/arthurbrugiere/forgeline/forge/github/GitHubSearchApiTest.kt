@@ -21,7 +21,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.time.Instant
 
-/** Fixtures are real public search responses captured on 2026-09-27 (trimmed to a few items). */
 class GitHubSearchApiTest {
     private val requests = java.util.concurrent.CopyOnWriteArrayList<HttpRequestData>()
 
@@ -113,14 +112,12 @@ class GitHubSearchApiTest {
         api.work("tok", "octocat", WorkKind.OWN_PULL_REQUESTS)
         api.work("tok", "octocat", WorkKind.ASSIGNED)
 
-        // Each one with its repository, as a search finds them.
         assertThat(found.map { it.repo }.distinct()).containsExactly(RepoId("paperclipai", "paperclip"))
         assertThat(requests.map { it.url.parameters["q"] }).containsExactly(
             "is:open is:pr review-requested:@me archived:false",
             "is:open is:pr author:@me archived:false",
             "is:open assignee:@me archived:false",
         ).inOrder()
-        // Most recently touched first, with the account's token.
         assertThat(requests.map { it.url.parameters["sort"] }.toSet()).containsExactly("updated")
         assertThat(requests.map { it.url.encodedPath }.toSet()).containsExactly("/search/issues")
         assertThat(requests.map { it.headers["Authorization"] }.toSet()).containsExactly("Bearer tok")
@@ -148,7 +145,6 @@ class GitHubSearchApiTest {
         assertThat(page.nextPage).isEqualTo(2)
         val url = requests.single().url
         assertThat(url.encodedPath).isEqualTo("/search/repositories")
-        // Written as GitHub writes its topics.
         assertThat(url.parameters["q"]).isEqualTo("topic:self-hosted")
         assertThat(url.parameters["sort"]).isEqualTo("stars")
     }
@@ -189,7 +185,6 @@ class GitHubSearchApiTest {
         val updated = api.issues(null, "bug", sort = SearchSort.UPDATED).value()
 
         assertThat(requests.map { it.url.parameters["sort"] }).containsExactly(null, "stars", "updated", "created", "updated").inOrder()
-        // Its last change comes with each, for merging with other forges' in that order.
         assertThat(updated.items.first().issue.updatedAt).isNotNull()
     }
 }

@@ -22,7 +22,6 @@ class WikiTest {
         assertThat(gama.wikiPageOf("https://github.com/gama-platform/gama/wiki/projects")).isEqualTo("projects")
         assertThat(gama.wikiPageOf("https://github.com/gama-platform/gama/wiki/Installation#linux")).isEqualTo("Installation")
         assertThat(fdroid.wikiPageOf("https://gitlab.com/fdroid/wiki/-/wikis/Build-System/CI")).isEqualTo("Build-System/CI")
-        // The wiki itself, its own lists and files, another repository's wiki, and the rest of the site.
         assertThat(gama.wikiPageOf("https://github.com/gama-platform/gama/wiki/")).isNull()
         assertThat(gama.wikiPageOf("https://github.com/gama-platform/gama/wiki/_pages")).isNull()
         assertThat(foot.wikiPageOf("https://codeberg.org/dnkl/foot/wiki/raw/shot.png")).isNull()

@@ -82,13 +82,11 @@ class UserScreenTest {
 
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText("Hi, I build forges for phones.", substring = true).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithText("README").assertIsDisplayed()
-        // The repositories wait behind their own tab.
         composeRule.onNodeWithText("octocat/Hello-World", substring = true).assertDoesNotExist()
     }
 
     @Test
     fun a_link_in_the_readme_goes_through_the_app() {
-        // Regression: a repository linked from a profile README opened in the browser rather than in the app.
         val readme = fr.arthurbrugiere.forgeline.core.model.ProfileReadme(
             RepoId("octocat", "octocat"),
             fr.arthurbrugiere.forgeline.core.model.Readme("README.md", "See [my forge](https://github.com/octocat/Hello-World)."),
@@ -124,7 +122,6 @@ class UserScreenTest {
 
     @Test
     fun a_repository_whose_stars_the_forge_didn_t_say_reads_none() {
-        // Regression: every repository on a Tangled profile read "0 stars".
         val unsaid = repo.copy(stars = 0, starsKnown = false)
         setContent(base.copy(repos = Loadable.Loaded(listOf(unsaid)), tab = UserTab.REPOS))
 
@@ -169,7 +166,6 @@ class UserScreenTest {
     @Test
     @org.robolectric.annotation.Config(qualifiers = "fr-$PHONE")
     fun an_email_and_a_website_are_named_in_the_reader_s_language() {
-        // Regression: a screen reader said "Email" and "Website" in English, in French.
         val withSite = linked.copy(profile = linked.profile!!.copy(links = linked.profile!!.links + fr.arthurbrugiere.forgeline.core.model.ProfileLink.of("https://blog.example.org")!!))
         setContent(withSite)
 
@@ -179,8 +175,6 @@ class UserScreenTest {
 
     @Test
     fun with_roomy_links_each_link_is_a_finger_tall_on_its_own_not_only_by_what_compose_lends_it() {
-        // Regression: the links were 20dp lines 10dp apart. Compose widens a small target's touch area to 48dp, but two
-        // such areas overlap, so a tap between links went to the nearer one and a near miss opened another app.
         setContent(linked.copy(profile = linked.profile!!.copy(website = "octo.example.org")), roomy = true)
 
         val rows = listOf("octo.example.org", "Email, octocat@example.org", "Matrix, @octocat:matrix.org", "Mastodon, @octocat@fosstodon.org").map { name ->
@@ -200,7 +194,6 @@ class UserScreenTest {
         }
         val density = composeRule.density.density
         rows.forEach { assertThat(it.height / density).isAtMost(30f) }
-        // 10dp apart, as before roomy links were offered.
         rows.zipWithNext().forEach { (above, below) -> assertThat((below.top - above.bottom) / density).isWithin(0.5f).of(10f) }
     }
 

@@ -30,25 +30,15 @@ import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import fr.arthurbrugiere.forgeline.forge.forgejo.api.Release as ApiRelease
 
-/**
- * A Forgejo account's Feed. Forgejo's own feed only holds your actions, the repositories you watch and your
- * organizations: the people you follow aren't in it. So the first page also reads each followed person's activity, at
- * most [FOLLOWED_PER_REFRESH] of them per refresh, those read longest ago first, and a full round takes a few
- * refreshes. The same action seen in two feeds shows once. Stars never show: Forgejo records none.
- */
 class ForgejoFeedApi(
     private val httpClient: HttpClient,
     private val forge: ForgeInstance,
     private val clock: Clock = Clock.systemUTC(),
 ) : FeedApi {
-
-    /** When each followed person's activity was last read, for the rotation. */
     private val lastRead = ConcurrentHashMap<String, Long>()
 
     override suspend fun receivedEvents(token: String?, login: String, page: Int, ifModifiedSince: String?): ForgeResult<FeedPage> = forgeCall {
         coroutineScope {
-            // Followed people only join the newest page: older pages follow your own feed back in time. Both are asked
-            // at once, not one after the other.
             val followed = if (page == 1 && token != null) async { followedActivity(token) } else null
             val own = httpClient.forgejoApi(forge, token, "users", login, "activities", "feeds", query = mapOf("limit" to "$PAGE_SIZE", "page" to page.toString()))
             if (own.status != HttpStatusCode.OK) {
@@ -90,11 +80,6 @@ class ForgejoFeedApi(
         }
     }
 
-    /**
-     * Forgejo's feed says nothing about starred repositories either, and it has no query for "latest release of each":
-     * the stars are listed, then each repository that could have a recent release is asked for its latest one, all at
-     * once. Repositories with no release, archived, or untouched since [since] are skipped unasked.
-     */
     override suspend fun starredActivity(token: String, since: Instant): ForgeResult<List<FeedEvent>> = forgeCall {
         val starred = mutableListOf<Repository>()
         for (page in 1..MAX_STARRED_PAGES) {
@@ -122,7 +107,6 @@ class ForgejoFeedApi(
                         val at = release.publishedAt?.takeIf { it >= since } ?: return@withPermit null
                         FeedEvent(
                             "starred-release:${id.fullName}:${release.tag}",
-                            // A release made by automation has no author: the repository's owner signs it.
                             release.author ?: required(repo.owner, "a repository's owner").toModel(),
                             id,
                             FeedAction.Released(release.tag, release.name, release.isPrerelease),
@@ -139,7 +123,6 @@ class ForgejoFeedApi(
         val repo = repo ?: return null
         val actor = actUser?.toModel() ?: return null
         val id = repo.id(forge)
-        // Issue and pull request activity carries a JSON array: the number, then the title (or the comment's text).
         val parts = runCatching { Json.parseToJsonElement(content.orEmpty()) as? JsonArray }.getOrNull()?.map { it.jsonPrimitive.content }
         val number = parts?.getOrNull(0)?.toIntOrNull()
         val title = parts?.getOrNull(1)?.takeIf { it.isNotBlank() }
@@ -163,10 +146,8 @@ class ForgejoFeedApi(
             "delete_tag" -> FeedAction.Branch(ref.removePrefix("refs/tags/"), isTag = true, deleted = true)
             "delete_branch" -> FeedAction.Branch(ref.removePrefix("refs/heads/"), isTag = false, deleted = true)
             "publish_release" -> FeedAction.Released(ref.removePrefix("refs/tags/").ifBlank { title.orEmpty() }, null, prerelease = false)
-            // Mirror syncs, renames, transfers, stars and watches aren't Feed news.
             else -> null
         } ?: return null
-        // A fork is news about the repository it came from.
         val subject = if (action is FeedAction.Forked) repo.parent!!.id(forge) else id
         return FeedEvent(required(this.id, "an activity's id").toString(), actor, subject, action, instant(created) ?: return null)
     }
@@ -177,20 +158,12 @@ class ForgejoFeedApi(
         const val FOLLOWED_PER_REFRESH = 20
         const val STARRED_PAGE_SIZE = 50
 
-        /** 500 starred repositories at most. */
         const val MAX_STARRED_PAGES = 10
 
-        /** Latest-release requests in flight; the HTTP engine caps what really goes out per forge. */
         const val RELEASES_AT_ONCE = 16
 
-        /**
-         * Followed people read at once: all of a refresh's, in one wave. Far from the forge each feed takes seconds
-         * (Codeberg: about 3 s, measured from Vietnam on 2026-10-01), so a second wave doubled the wait. The HTTP
-         * engine still caps what really goes out per forge.
-         */
         const val CONCURRENCY = FOLLOWED_PER_REFRESH
     }
 }
 
-/** Forgejo stores one row per receiver, so one action has several ids: this is what makes it the same. */
 private fun Activity.sameAction() = listOf(actUserId ?: 0L, opType, repoId ?: 0L, refName, content, created)

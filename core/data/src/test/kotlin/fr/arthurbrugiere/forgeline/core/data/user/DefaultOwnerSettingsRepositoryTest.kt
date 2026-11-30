@@ -35,7 +35,6 @@ class DefaultOwnerSettingsRepositoryTest {
 
         assertThat(repository.offersSettings(ForgeInstance.GitHub, "Mona", organization = false)).isTrue()
         assertThat(repository.offersSettings(ForgeInstance.GitHub, "hubot", organization = false)).isFalse()
-        // Signed in on GitHub only.
         assertThat(repository.offersSettings(ForgeInstance.GitLab, "mona", organization = false)).isFalse()
     }
 

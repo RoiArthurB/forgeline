@@ -12,22 +12,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import java.io.File
 
-/**
- * `trending <codeberg|gitea|gitlab> <previous state.json> <output directory>`: reads the forge once and writes
- * `state.json` and `trending.json` to the output directory. A missing or empty previous state starts the history
- * afresh. The measuring itself lives in `forge:forgejo`, shared with the phone's own measurements; only the reading
- * differs per forge.
- *
- * Codeberg is read with the `CODEBERG_TOKEN` environment variable when it is set (the workflow passes the live checks'
- * read-only token): from 2026-11-10 Codeberg refuses repository search to anyone signed out, with an HTTP 429 saying
- * search "is seeing a high influx of requests", so the job's first page failed every day. Without it, the job reads
- * anonymously. A real rate limit is waited out: up to [JOB_ATTEMPTS] tries a page, 30 s apart and doubling, or as long
- * as Codeberg asks. Codeberg's deeper pages of search can take longer than the client's usual 10 s to start answering
- * (page 8 timed out on every try on 2026-11-17), so a page may take up to [JOB_PATIENCE_MILLIS]. gitlab.com is read the same way with `GITLAB_TOKEN` (the live checks' read-only token), in case it
- * starts refusing signed-out reads too; only its public projects are asked for. gitea.com is read as Codeberg is (its
- * API is Forgejo's), anonymously unless `GITEA_TOKEN` is set: it answered signed out on 2026-11-17, and its stars run
- * out within a few pages.
- */
 fun main(args: Array<String>) = runBlocking {
     require(args.size == 3 && args[0] in FORGES) { "Usage: trending <${FORGES.joinToString("|")}> <previous state.json> <output directory>" }
     val previous = File(args[1]).takeIf { it.isFile }?.readText()?.takeIf { it.isNotBlank() }
@@ -58,10 +42,8 @@ fun main(args: Array<String>) = runBlocking {
 
 private val FORGES = listOf("codeberg", "gitea", "gitlab")
 
-/** 30 s, 1, 2 then 4 minutes between tries: under ten minutes for a page before giving up for the day. */
 private const val JOB_ATTEMPTS = 5
 
-/** A minute without a byte before a page is given up on and tried again: the job has time, the phone doesn't. */
 private const val JOB_PATIENCE_MILLIS = 60_000L
 
 private val json = Json {

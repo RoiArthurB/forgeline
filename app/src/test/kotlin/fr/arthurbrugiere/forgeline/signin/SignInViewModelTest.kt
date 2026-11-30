@@ -43,10 +43,6 @@ class SignInViewModelTest {
         override fun withZone(zone: ZoneId?) = this
     }
 
-    /**
-     * What each address runs, as the servers would say; any other server is a Forgejo, as before GitLab, and nothing
-     * answers under a path (a repository's page) unless said.
-     */
     private val kinds = mutableMapOf<String, ForgeType?>()
     private val probed = java.util.concurrent.CopyOnWriteArrayList<String>()
     private val probe = ForgeProbe { host ->
@@ -68,7 +64,6 @@ class SignInViewModelTest {
         clock, probe, hosts,
     )
 
-    /** The browser's return, scripted: [params] answer the wait unless null, which never returns. */
     private class FakeRedirect : BrowserRedirect {
         override val redirectUri = "http://127.0.0.1:43123/oauth/codeberg"
         var params: ((String) -> Map<String, String>)? = null
@@ -241,7 +236,6 @@ class SignInViewModelTest {
 
     @Test
     fun device_flow_gives_up_when_the_code_expires() = test {
-        // The fake answers Pending forever once its queue is empty.
         val viewModel = viewModel()
 
         viewModel.startDeviceFlow()
@@ -364,7 +358,6 @@ class SignInViewModelTest {
         val viewModel = codebergViewModel()
         var page = ""
         var authorizationUrl = ""
-        // The forge sends the browser back with the sign-in's own state.
         redirect.params = { html ->
             page = html
             authorizationUrl = (viewModel.state.value.step as SignInStep.AwaitingBrowser).authorizationUrl
@@ -382,7 +375,6 @@ class SignInViewModelTest {
         val (code, verifier, redirectUri) = codebergAuth.exchanges.single().split(' ')
         assertThat(code).isEqualTo("code-1")
         assertThat(redirectUri).isEqualTo(redirect.redirectUri)
-        // The verifier kept on the phone is the one whose challenge went to the forge.
         assertThat(fr.arthurbrugiere.forgeline.core.forge.Pkce.of(verifier).challenge)
             .isEqualTo(io.ktor.http.Url(authorizationUrl).parameters["code_challenge"])
         assertThat(page).contains("Back to Forgeline")
@@ -513,7 +505,6 @@ class SignInViewModelTest {
 
     @Test
     fun a_server_installed_under_a_path_is_found_there_and_signed_in_to() = test {
-        // Nothing answers at the server's root: the forge is under /git.
         kinds["example.org"] = null
         kinds["example.org/git"] = ForgeType.GITEA
         val underPath = ForgeInstance(ForgeType.GITEA, "example.org/git")
@@ -536,7 +527,6 @@ class SignInViewModelTest {
 
     @Test
     fun a_server_under_a_path_is_found_though_something_answers_at_the_root() = test {
-        // Regression: the root was asked first and taken: another forge there, or a gateway answering GitLab's way.
         kinds["example.org"] = ForgeType.GITLAB
         kinds["example.org/git"] = ForgeType.FORGEJO
         val viewModel = viewModel().also { it.selectForge(SignInForge.OTHER) }
@@ -578,13 +568,10 @@ class SignInViewModelTest {
     private fun stateOf(viewModel: SignInViewModel): String =
         io.ktor.http.Url((viewModel.state.value.step as SignInStep.AwaitingBrowser).authorizationUrl).parameters["state"]!!
 
-    // Another server that turns out to be a GitLab
-
     private val ownGitLab = ForgeInstance(ForgeType.GITLAB, "gitlab.example.org")
     private val ownGitLabAuth = FakeForgeAuthApi(supportsDeviceFlow = false, forge = ownGitLab, supportsBrowserSignIn = true)
         .apply {
             users["glpat_own"] = ForgeUser("tanuki", null, null)
-            // What the browser sign-in's exchange hands back.
             users["access"] = ForgeUser("tanuki", null, null)
         }
 
@@ -605,7 +592,6 @@ class SignInViewModelTest {
         val state = viewModel.state.value
         assertThat(state.otherType).isEqualTo(ForgeType.GITLAB)
         assertThat(state.personalAccessTokenUrl).isEqualTo(ownGitLabAuth.personalAccessTokenUrl)
-        // Through the browser only once its application's ID is given.
         assertThat(state.browserSignInAvailable).isFalse()
         assertThat(probed).containsExactly("gitlab.example.org")
     }
@@ -631,14 +617,12 @@ class SignInViewModelTest {
 
         assertThat(viewModel.state.value.step).isEqualTo(SignInStep.SignedIn)
         assertThat(accounts.activeAccount.first()!!.forge).isEqualTo(ownGitLab)
-        // The rest of the app only carries the host: it must now resolve to a GitLab.
         assertThat(ForgeInstance.of("gitlab.example.org")).isEqualTo(ownGitLab)
         assertThat(hosts.remembered).containsKey(ownGitLab)
     }
 
     @Test
     fun signing_in_before_the_address_rested_still_asks_the_server_first() = test {
-        // Regression guard: typed and submitted at once, the server would be taken for a Forgejo and its token refused.
         val viewModel = ownGitLabViewModel()
         viewModel.setHost("gitlab.example.org")
 
@@ -677,9 +661,7 @@ class SignInViewModelTest {
         advanceUntilIdle()
 
         assertThat(viewModel.state.value.step).isEqualTo(SignInStep.SignedIn)
-        // The application's ID is kept for the server: renewing the sign-in later needs it.
         assertThat(hosts.oauthClientId("gitlab.example.org")).isEqualTo("app-id-123")
-        // GitLab's applications are registered with their own redirect path.
         assertThat(redirectPaths).containsExactly("/oauth/gitlab")
     }
 
@@ -716,7 +698,6 @@ class SignInViewModelTest {
 
     @Test
     fun gitea_com_is_a_choice_of_its_own_signing_in_through_the_browser() = test {
-        // Regression: gitea.com's application was wired but the screen offered no Gitea, only "Forgejo" and an address.
         val giteaAuth = FakeForgeAuthApi(supportsDeviceFlow = false, forge = ForgeInstance.Gitea, supportsBrowserSignIn = true)
             .apply { users["access"] = ForgeUser("alice", null, null) }
         clients.put(ForgeInstance.Gitea, FakeForgeClients(auth = giteaAuth))
@@ -746,8 +727,6 @@ class SignInViewModelTest {
         assertThat(viewModel.state.value.browserSignInAvailable).isFalse()
     }
 
-    // A GitLab of one's own, chosen under GitLab
-
     private fun gitlabOwnViewModel(): SignInViewModel {
         kinds["gitlab.example.org"] = ForgeType.GITLAB
         clients.put(ForgeInstance.GitLab, FakeForgeClients(auth = gitlabAuth))
@@ -772,7 +751,6 @@ class SignInViewModelTest {
         val state = viewModel.state.value
         assertThat(state.forge).isEqualTo(SignInForge.GITLAB)
         assertThat(state.usesHost).isTrue()
-        // No address yet: nothing to name, and nothing to sign in to through the browser.
         assertThat(state.forgeName).isEmpty()
         assertThat(state.browserSignInAvailable).isFalse()
 
@@ -800,7 +778,6 @@ class SignInViewModelTest {
 
     @Test
     fun a_gitlab_of_ones_own_takes_its_application_before_the_server_has_answered() = test {
-        // Chosen under GitLab, it is one until it says otherwise: its application can be typed right away.
         val viewModel = gitlabOwnViewModel()
         viewModel.setHost("gitlab.example.org")
 
@@ -812,7 +789,6 @@ class SignInViewModelTest {
 
     @Test
     fun an_address_under_gitlab_that_is_a_forgejo_signs_in_as_one() = test {
-        // Nobody is turned away for having picked the wrong tab: the server says what it is.
         val forgejo = ForgeInstance(ForgeType.FORGEJO, "git.example.org")
         clients.put(forgejo, FakeForgeClients(auth = FakeForgeAuthApi(supportsDeviceFlow = false, forge = forgejo).apply { users["tok"] = ForgeUser("alice", null, null) }))
         val viewModel = gitlabOwnViewModel()

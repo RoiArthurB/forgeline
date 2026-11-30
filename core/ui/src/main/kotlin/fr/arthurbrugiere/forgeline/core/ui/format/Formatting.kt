@@ -5,7 +5,6 @@ import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Locale
 
-/** GitHub-style compact counts ("85.9k", "1.5M"), truncated so they never overstate. */
 fun compactCount(value: Int, locale: Locale = Locale.getDefault()): String {
     val format = DecimalFormat("0.#", DecimalFormatSymbols.getInstance(locale))
     return when {
@@ -15,7 +14,6 @@ fun compactCount(value: Int, locale: Locale = Locale.getDefault()): String {
     }
 }
 
-/** A file's size as forges write it ("2.3 KB", "117 MB"): one decimal under ten, none above. */
 fun formatBytes(bytes: Long, locale: Locale = Locale.getDefault()): String {
     if (bytes < 1024) return "$bytes B"
     val units = listOf("KB", "MB", "GB", "TB")
@@ -29,7 +27,6 @@ fun formatBytes(bytes: Long, locale: Locale = Locale.getDefault()): String {
     return "${format.format(value)} ${units[unit]}"
 }
 
-/** Parses `#rgb` or `#rrggbb` as served by forges; anything else is ignored. */
 fun parseHexColor(hex: String?): Color? {
     val digits = hex?.removePrefix("#")?.takeIf { hex.startsWith("#") } ?: return null
     val full = when (digits.length) {

@@ -81,15 +81,6 @@ import fr.arthurbrugiere.forgeline.ui.message
 import fr.arthurbrugiere.forgeline.ui.relative
 import fr.arthurbrugiere.forgeline.ui.staysAboveKeyboard
 
-/**
- * The reader's turn, closing the conversation: a field that grows with the comment and one action. Signed out of the
- * conversation's forge, it says so and offers to sign in. A comment that wasn't sent stays written. Whoever may close
- * the conversation, or reopen it, finds that beside the comment's action, quieter, after any other [decisions].
- */
-/**
- * The login a comment goes out under, where several accounts are signed in to the conversation's forge; null with
- * one, where there is no one else it could be.
- */
 val LocalCommentingAs = staticCompositionLocalOf<String?> { null }
 
 @Composable
@@ -102,14 +93,11 @@ internal fun Composer(
     onSignIn: () -> Unit,
     onCancelEdit: () -> Unit = {},
     onPickPicture: () -> Unit = {},
-    /** Set where the comment being rewritten stands, which gives it its room; the keyboard comes up for it. */
     inPlace: Boolean = false,
     suggestions: ReferenceOffer = ReferenceOffer(),
     onReferenceTyped: (TypedReference?) -> Unit = {},
-    /** What else can be decided here (a pull request's review and merge), on the row of actions before closing. */
     decisions: @Composable () -> Unit = {},
     onToggleSubscribed: () -> Unit = {},
-    /** Asks for the reader's saved replies, and puts the one picked in the comment. */
     onSavedReplies: () -> Unit = {},
     onUseSavedReply: (SavedReply) -> Unit = {},
 ) {
@@ -124,7 +112,6 @@ internal fun Composer(
     }
     val isEditing = state.editing != null
     val focus = remember { FocusRequester() }
-    // Nothing to focus while the rewrite is previewed: the field is not there.
     if (inPlace) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Column(
         (if (inPlace) Modifier.fillMaxWidth() else Modifier.widthIn(max = SoftTokens.MaxReadingWidth).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 24.dp))
@@ -136,7 +123,6 @@ internal fun Composer(
             SoftTonalButton(stringResource(R.string.sign_in), onSignIn)
             return@Column
         }
-        // A locked conversation only takes comments from whoever can write to the repository.
         if (state.issue?.isLocked == true && state.access < RepoAccess.WRITE) {
             Text(stringResource(R.string.issue_comment_locked), style = Soft.type.body, color = colors.inkMuted)
             return@Column
@@ -144,14 +130,11 @@ internal fun Composer(
         if (isEditing) {
             Text(stringResource(R.string.issue_comment_editing), style = Soft.type.secondary, color = colors.inkMuted, modifier = Modifier.semantics { heading() })
         }
-        // The cursor is the field's own. Text put there by something other than typing (a quote, a comment to
-        // rewrite) leaves it at the end, where the reader goes on writing.
         var field by remember { mutableStateOf(TextFieldValue(state.draft, TextRange(state.draft.length))) }
         LaunchedEffect(state.draftPlaced) {
             if (field.text != state.draft) field = TextFieldValue(state.draft, TextRange(state.draft.length))
         }
         val marks = state.ref.repo.referenceMarks
-        // What is written, as it will read once sent. Nothing written, nothing to preview: the field is back.
         var previewing by rememberSaveable { mutableStateOf(false) }
         val showPreview = previewing && state.draft.isNotBlank()
         if (showPreview) {
@@ -180,13 +163,11 @@ internal fun Composer(
             singleLine = false,
             minLines = 2,
             maxLines = 12,
-            // Not to be changed while it is on its way.
             readOnly = state.isCommenting,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             background = colors.raised,
             modifier = Modifier.fillMaxWidth().focusRequester(focus),
         )
-        // The conversations the reference being typed may mean, right under where it is typed.
         if (!showPreview) {
             ReferenceSuggestionList(suggestions.takeIf { it.field.isEmpty() } ?: ReferenceOffer()) { picked ->
                 val typed = field.typedReference(marks) ?: return@ReferenceSuggestionList
@@ -195,7 +176,6 @@ internal fun Composer(
                 onReferenceTyped(null)
             }
         }
-        // Side by side while they fit; at large text the comment's action goes under the other, still at the end.
         FlowRow(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
@@ -218,9 +198,7 @@ internal fun Composer(
             }
             if (state.draft.isNotBlank()) PreviewToggle(showPreview) { previewing = !showPreview }
             if (isEditing) SoftTonalButton(stringResource(R.string.cancel), onCancelEdit, enabled = !state.isCommenting)
-            // Every decision on one row, in the order they are reached for: review, merge, close, then the comment.
             if (!isEditing) decisions()
-            // A merged pull request stays merged. Not offered beside a comment being rewritten: one thing at a time.
             if (!isEditing && state.canChangeState && issue != null && issue.state != IssueState.MERGED) {
                 val isOpen = issue.state == IssueState.OPEN
                 val isPullRequest = issue.pullRequest != null
@@ -236,7 +214,6 @@ internal fun Composer(
                     enabled = !state.isChangingState,
                 )
             }
-            // A rewrite is saved, in words; a new comment goes with the send arrow, quiet until something is written.
             if (isEditing) {
                 SoftButton(
                     stringResource(if (state.isCommenting) R.string.issue_comment_saving else R.string.issue_comment_save),
@@ -264,13 +241,11 @@ internal fun Composer(
                 color = colors.accent,
             )
         }
-        // Whether the reader hears of what is said next: last, under the turn, quieter than any decision.
         val subscribed = state.subscribed
         if (subscribed != null && !isEditing) Subscription(subscribed, state.isSubscribing, state.subscriptionError, onToggleSubscribed)
     }
 }
 
-/** Whether the reader hears of every reply here or only of what mentions them, and the one button that changes it. */
 @Composable
 internal fun Subscription(subscribed: Boolean, busy: Boolean, error: ForgeError?, onToggle: () -> Unit) {
     val colors = Soft.colors
@@ -296,7 +271,6 @@ internal fun Subscription(subscribed: Boolean, busy: Boolean, error: ForgeError?
     }
 }
 
-/** Why a comment wasn't sent, in words that say what to do next. */
 @Composable
 private fun commentErrorText(error: ForgeError, forge: String): String = when {
     error == ForgeError.Unauthorized -> stringResource(R.string.issue_comment_error_expired, forge)
@@ -305,10 +279,8 @@ private fun commentErrorText(error: ForgeError, forge: String): String = when {
     else -> stringResource(R.string.issue_comment_error)
 }
 
-/** Markdown being written, as it will read once the forge has it: on the field's own ground, in the field's place. */
 @Composable
 internal fun WritingPreview(text: String, repo: RepoId, modifier: Modifier = Modifier) {
-    // Links and pictures relative to the repository resolve as they will in the conversation.
     val context = remember(repo) { repo.conversationContext() }
     Box(
         modifier
@@ -318,28 +290,19 @@ internal fun WritingPreview(text: String, repo: RepoId, modifier: Modifier = Mod
             .padding(horizontal = 20.dp, vertical = 14.dp)
             .testTag(WRITING_PREVIEW_TAG),
     ) {
-        // A preview is read, not followed: its links go nowhere.
         Markdown(text, context, onLinkClick = {})
     }
 }
 
 const val WRITING_PREVIEW_TAG = "writing-preview"
 
-/** Goes from writing to reading what was written, and back. */
-
-/** The reference the cursor stands at the end of; none while text is selected. */
 internal fun TextFieldValue.typedReference(marks: String): TypedReference? =
     if (selection.collapsed) typedReference(text, selection.end, marks) else null
 
 const val REFERENCE_SUGGESTIONS_TAG = "reference-suggestions"
 
-/**
- * A field that holds one reference to a conversation (a sub-issue, what this one is blocked by), with the
- * conversations it may mean listed under it as it is typed, by number or by title. Picking one writes its number.
- */
 @Composable
 internal fun ReferenceField(
-    /** Names the field, so the suggestions it lists are those typed in it. */
     key: String,
     value: String,
     onValueChange: (String) -> Unit,
@@ -354,7 +317,6 @@ internal fun ReferenceField(
     var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
     if (field.text != value) field = TextFieldValue(value, TextRange(value.length))
     fun typed(written: TextFieldValue) = if (written.selection.collapsed) typedReferenceAlone(written.text, written.selection.end, marks)?.copy(field = key) else null
-    // Another field's suggestions aren't this one's: they go when it is left.
     DisposableEffect(Unit) { onDispose { onReferenceTyped(null) } }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SoftTextField(
@@ -378,16 +340,11 @@ internal fun ReferenceField(
     }
 }
 
-/**
- * The conversations a reference being typed may mean, each by its number and title: tapping one writes its number.
- * Nothing is shown when there is nothing to suggest.
- */
 @Composable
 internal fun ReferenceSuggestionList(offer: ReferenceOffer, onPick: (IssueSummary) -> Unit) {
     if (offer.suggestions.isEmpty() && !offer.isLoading) return
     val colors = Soft.colors
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(colors.surface).testTag(REFERENCE_SUGGESTIONS_TAG)) {
-        // There from the first letter: a far forge takes its time, and says so here meanwhile.
         if (offer.isLoading) {
             val looking = stringResource(R.string.reference_looking)
             Row(
@@ -433,7 +390,6 @@ internal fun PreviewToggle(previewing: Boolean, onToggle: () -> Unit) {
     )
 }
 
-/** A quiet action on a tile beside the one that sends: something done to what is being written. [busy] shows it at work. */
 @Composable
 internal fun WritingAction(icon: ImageVector, label: String, busy: Boolean = false, onClick: () -> Unit) {
     val colors = Soft.colors
@@ -454,7 +410,6 @@ internal fun WritingAction(icon: ImageVector, label: String, busy: Boolean = fal
     }
 }
 
-/** The reader's saved replies, each by its title and how it starts: the one picked goes in the comment. */
 @Composable
 internal fun SavedRepliesSheet(replies: Loadable<List<SavedReply>>, forge: String, onRetry: () -> Unit, onPick: (SavedReply) -> Unit, onDismiss: () -> Unit) {
     val colors = Soft.colors

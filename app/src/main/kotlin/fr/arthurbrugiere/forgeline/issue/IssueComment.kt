@@ -75,16 +75,13 @@ import fr.arthurbrugiere.forgeline.ui.relative
 import kotlinx.coroutines.launch
 import java.time.Instant
 
-/** What one comment's menu offers; a null entry is not offered. [onReact] also makes the reactions shown tappable. */
 internal class CommentMenu(
     val onQuote: (() -> Unit)?,
     val onEdit: (() -> Unit)?,
     val onDelete: (() -> Unit)?,
     val onReact: ((Reaction) -> Unit)? = null,
-    /** Hides the comment (asking why), or shows a hidden one again. */
     val onHide: (() -> Unit)? = null,
     val onUnhide: (() -> Unit)? = null,
-    /** Opens the comment's words where they can be selected, a part of them copied: signed in or not. */
     val onSelectText: (() -> Unit)? = null,
 ) {
     val isEmpty: Boolean get() = onQuote == null && onEdit == null && onDelete == null && onReact == null && onHide == null && onUnhide == null && onSelectText == null
@@ -92,7 +89,6 @@ internal class CommentMenu(
     fun selectingWith(onSelectText: () -> Unit) = CommentMenu(onQuote, onEdit, onDelete, onReact, onHide, onUnhide, onSelectText)
 }
 
-/** One comment as a conversation turn: the author and when, then their words; unboxed, the reading is the point. */
 @Composable
 internal fun Comment(
     author: ForgeUser?,
@@ -105,29 +101,21 @@ internal fun Comment(
     onLinkClick: (String) -> Unit,
     modifier: Modifier = Modifier,
     menu: CommentMenu? = null,
-    /** What stands in for the comment's words while it is rewritten. */
     editor: (@Composable () -> Unit)? = null,
-    /** Tags over its words: what the comment is to the conversation (a discussion's answer, its upvotes). */
     tags: (@Composable () -> Unit)? = null,
-    /** Whether a hairline parts it from what follows; a discussion's comment and its replies go on as one thread. */
     parted: Boolean = true,
 ) {
     val colors = Soft.colors
     val haptics = LocalHapticFeedback.current
-    // Its words open where they can be selected, from its menu: a long press on the comment is the menu's.
     var selecting by remember { mutableStateOf(false) }
     if (selecting) {
         SoftSheet(stringResource(R.string.issue_comment_select), onDismiss = { selecting = false }) {
             Markdown(body, context, onLinkClick, selectable = true)
         }
     }
-    // Where the comment has a menu, it offers to; without one, nothing else takes a long press, and the words are selectable as they stand.
-    // Remembered with the menu it adds to: a new menu at each composition, read below, would compose again for ever.
     val withSelecting = remember(menu) { menu?.takeIf { !it.isEmpty }?.selectingWith { selecting = true } }
     val offered = rememberUpdatedState(withSelecting?.takeIf { !it.isEmpty && editor == null })
-    // Where the menu opens: under the finger after a long press, at its button otherwise.
     var pressedAt by remember { mutableStateOf<IntOffset?>(null) }
-    // Where a double tap landed, while its thumbs up shows.
     var thumbAt by remember { mutableStateOf<IntOffset?>(null) }
     val doubleTap = LocalUserSettings.current.doubleTapReaction
     val swipeToReply = LocalUserSettings.current.swipeToReply
@@ -139,7 +127,6 @@ internal fun Comment(
                     pressedAt = at.round()
                 }
             },
-            // Without the double tap, a single tap isn't held back waiting for a second one.
             onDoubleTap = if (!doubleTap) null else { at ->
                 offered.value?.onReact?.let { react ->
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -150,15 +137,12 @@ internal fun Comment(
         )
     }
     SwipeToReply(offered.value?.onQuote?.takeIf { swipeToReply }, modifier.widthIn(max = SoftTokens.MaxReadingWidth).fillMaxWidth()) {
-        // Comments are parted by hairlines, like the rows of a list; one being rewritten stands on its own ground instead.
         Box(Modifier.fillMaxWidth().testTag(COMMENT_TAG).then(if (editor == null && parted) Modifier.rowHairline(start = 20.dp) else Modifier).then(gestures)) {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    // A comment being rewritten stands out from those around it, on a ground of its own.
                     .then(if (editor != null) Modifier.padding(horizontal = 8.dp, vertical = 4.dp).clip(RoundedCornerShape(8.dp)).background(colors.surface).padding(horizontal = 12.dp, vertical = 6.dp) else Modifier.padding(horizontal = 20.dp, vertical = 12.dp)),
             ) {
-                // The author takes the room their name needs; the menu sits at the end of the line whatever that is.
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -184,7 +168,6 @@ internal fun Comment(
                         }
                         Markdown(body, context, onLinkClick, selectable = offered.value == null)
                         if (reactions.isNotEmpty()) {
-                            // Tappable, each brings its own room: no more is added above.
                             ReactionTags(reactions, Modifier.padding(top = if (menu?.onReact == null) 8.dp else 0.dp), onReact = menu?.onReact)
                         }
                     }
@@ -198,14 +181,9 @@ internal fun Comment(
     }
 }
 
-/** How far a comment is pulled before letting go quotes it, and how far it follows the finger at most. */
 private val ReplyPull = 64.dp
 private val ReplyPullLimit = 96.dp
 
-/**
- * Pulling a comment toward the end of the line and letting go starts a reply quoting it, as in a messaging app. A
- * reply arrow comes in behind it, full once letting go will quote. Without [onReply] nothing moves.
- */
 @Composable
 private fun SwipeToReply(onReply: (() -> Unit)?, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     if (onReply == null) {
@@ -259,7 +237,6 @@ private fun SwipeToReply(onReply: (() -> Unit)?, modifier: Modifier = Modifier, 
     }
 }
 
-/** The thumbs up a double tap gave, where the finger was: it grows, then fades, on its way to the comment's tags. */
 @Composable
 private fun ThumbsUpGiven(at: IntOffset, onGone: () -> Unit) {
     val shown = remember(at) { Animatable(0f) }
@@ -283,14 +260,11 @@ private fun ThumbsUpGiven(at: IntOffset, onGone: () -> Unit) {
     ) { Text(Reaction.THUMBS_UP.emoji, fontSize = 28.sp) }
 }
 
-/** The quiet "more" at the end of a comment's first line, and what it opens. */
 @Composable
 private fun CommentMenuButton(menu: CommentMenu) {
     val colors = Soft.colors
     var open by remember { mutableStateOf(false) }
-    // Its dots end where the comment's text does: the room around them is for the finger, not the eye.
     Box(Modifier.offset(x = 12.dp)) {
-        // The avatar's height, so the comment's first line keeps its own; the touch target stays 48dp around it.
         SoftIconButton(onClick = { open = true }, modifier = Modifier.size(28.dp).minimumInteractiveComponentSize()) {
             Icon(Icons.Outlined.MoreHoriz, contentDescription = stringResource(R.string.issue_comment_more), tint = colors.inkMuted)
         }
@@ -298,11 +272,9 @@ private fun CommentMenuButton(menu: CommentMenu) {
     }
 }
 
-/** What a comment's menu offers, from its button or from a long press on the comment. */
 @Composable
 private fun CommentDropdown(menu: CommentMenu, expanded: Boolean, onDismiss: () -> Unit) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, shape = RoundedCornerShape(8.dp), containerColor = Soft.colors.raised) {
-        // Reactions first, as two rows of four: the quickest answer there is.
         menu.onReact?.let { onReact ->
             ReactionGrid(Reaction.entries, { onDismiss(); onReact(it) }, Modifier.padding(horizontal = 8.dp))
         }

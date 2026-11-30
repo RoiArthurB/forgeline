@@ -30,11 +30,9 @@ data class CollectionEntity(
     @PrimaryKey val id: String,
     val name: String,
     val createdAtMillis: Long,
-    /** "github.com:login:listId" for one imported from a GitHub list; null for one made here. */
     val importedFrom: String? = null,
 )
 
-/** A repository in a collection, with what its row shows as it was when added: the list opens without the forge. */
 @Entity(
     tableName = "collection_repos",
     primaryKeys = ["collectionId", "host", "owner", "name"],
@@ -66,7 +64,6 @@ data class CollectionRepoEntity(
     }
 }
 
-/** A collection with how many repositories it holds, as one query reads it. */
 data class CollectionCount(val id: String, val name: String, val importedFrom: String?, val repoCount: Int)
 
 @Dao
@@ -107,7 +104,6 @@ interface CollectionDao {
     @Query("DELETE FROM collection_repos WHERE collectionId = :id AND host = :host AND owner = :owner AND name = :name")
     suspend fun removeRepo(id: String, host: String, owner: String, name: String)
 
-    /** Adds what [repos] has that [id] doesn't: a repository already there keeps its place. */
     @Transaction
     suspend fun addMissing(id: String, repos: List<CollectionRepoEntity>): Int {
         val there = repoKeys(id).toSet()
@@ -117,22 +113,17 @@ interface CollectionDao {
     }
 }
 
-/** What an import brought: the lists read, and the repositories they added. */
 data class ImportReport(val lists: Int, val added: Int)
 
 interface CollectionsRepository {
     fun observeAll(): Flow<List<RepoCollection>>
 
-    /** The collection's name, null once deleted. */
     fun observeName(id: String): Flow<String?>
 
-    /** Its repositories, the latest added first. */
     fun observeRepos(id: String): Flow<List<RepoSummary>>
 
-    /** The collections [repo] is in. */
     fun observeHolding(repo: RepoId): Flow<Set<String>>
 
-    /** Makes an empty collection named [name] and answers its id. */
     suspend fun create(name: String): String
 
     suspend fun rename(id: String, name: String)
@@ -143,13 +134,8 @@ interface CollectionsRepository {
 
     suspend fun remove(id: String, repo: RepoId)
 
-    /** The accounts whose lists can be brought over: those on GitHub, the only forge with any. */
     fun importableAccounts(accounts: List<Account>): List<Account> = accounts.filter { it.forge.type == ForgeType.GITHUB }
 
-    /**
-     * Brings [account]'s GitHub lists over as collections. Importing again adds what a list gained to its collection
-     * and leaves the rest alone: a repository added or removed here stays so, and so does a renamed collection.
-     */
     suspend fun import(account: Account): ForgeResult<ImportReport>
 }
 
@@ -160,7 +146,6 @@ class DefaultCollectionsRepository @Inject constructor(
     private val accounts: AccountRepository,
     private val clock: Clock,
 ) : CollectionsRepository {
-
     override fun observeAll(): Flow<List<RepoCollection>> = dao.observeAll().map { rows -> rows.map { RepoCollection(it.id, it.name, it.repoCount, it.importedFrom) } }
 
     override fun observeName(id: String): Flow<String?> = dao.observe(id).map { it?.name }
@@ -194,9 +179,7 @@ class DefaultCollectionsRepository @Inject constructor(
         val now = clock.millis()
         lists.forEachIndexed { index, list ->
             val origin = "${account.forge.host}:${account.user.login.lowercase()}:${list.id}"
-            // Made one after the other, they keep the lists' order.
             val collection = dao.imported(origin) ?: CollectionEntity(UUID.randomUUID().toString(), list.name, now + index, origin).also { dao.upsert(it) }
-            // The list's first repository is the one added last: kept in that order.
             added += dao.addMissing(collection.id, list.repos.mapIndexed { at, repo -> CollectionRepoEntity.of(collection.id, repo, now - at) })
         }
         return ForgeResult.Success(ImportReport(lists.size, added))

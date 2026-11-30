@@ -36,22 +36,14 @@ import io.ktor.client.HttpClient
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
-/**
- * A git.sr.ht repository, read with the person's token: its description, README, files, branches, and its tags as
- * releases, with the files attached to them, as SourceHut's refs page shows them. Tickets (todo.sr.ht), patches (by
- * email, on lists.sr.ht) and builds (builds.sr.ht) are other services: the details say so, and their tabs stay away.
- */
 class SourceHutRepoApi(
     private val httpClient: HttpClient,
     private val forge: ForgeInstance = ForgeInstance.SourceHut,
-    /** The tickets of the tracker named as a repository, on todo.sr.ht. */
     private val tickets: SourceHutIssueApi = SourceHutIssueApi(httpClient, forge),
 ) : RepoApi {
-
     override suspend fun repo(token: String?, id: RepoId): ForgeResult<RepoDetails> = forgeCall { coroutineScope { details(token, id) } }
 
     private suspend fun kotlinx.coroutines.CoroutineScope.details(token: String?, id: RepoId): ForgeResult<RepoDetails> {
-        // Its tickets are its owner's tracker of the same name, where there is one and the token reaches todo.sr.ht.
         val tracker = async { tickets.tracker(token, id) }
         return when (val result = httpClient.srht(token, RepoQuery(id.owner.username, id.name)).then { located(id, it.user, it.user?.repository) }) {
             is ForgeResult.Failure -> result.also { tracker.cancel() }
@@ -78,7 +70,6 @@ class SourceHutRepoApi(
                         hasIssues = hasTickets,
                         isEmpty = repo.HEAD == null,
                         listsConversations = hasTickets,
-                        // Patches go to lists.sr.ht by email: there are no pull requests to list.
                         listsPullRequests = false,
                     ),
                 )
@@ -132,7 +123,6 @@ class SourceHutRepoApi(
 
     override suspend fun fileText(token: String?, id: RepoId, path: String, ref: String): ForgeResult<String> = forgeCall { blob(token, id, path.trim('/'), ref) }
 
-    /** Every tag, newest first, with its message and files: what SourceHut shows as releases on a repository's refs page. */
     override suspend fun releases(token: String?, id: RepoId): ForgeResult<List<Release>> = forgeCall {
         val tags = pages { cursor ->
             httpClient.srht(token, RepoReleasesQuery(id.owner.username, id.name, Optional.presentIfNotNull(cursor)))
@@ -159,7 +149,6 @@ class SourceHutRepoApi(
 
     private fun TagRelease.toRelease(id: RepoId): Release {
         val tag = name.removePrefix(TAGS)
-        // An annotated tag carries a message and its tagger's time; a light one only points at a commit.
         val annotated = follow?.onTag
         return Release(
             tag = tag,
@@ -184,14 +173,12 @@ class SourceHutRepoApi(
 
     override fun blobBaseUrl(id: RepoId, ref: String): String = id.blobBaseUrl(ref)
 
-    /** The repository a query found, or a 404 for a person or repository SourceHut doesn't know. */
     private fun <R : Any> located(id: RepoId, user: Any?, repository: R?): ForgeResult<R> = when {
         user == null -> notFound("No user ${id.owner}")
         repository == null -> notFound("No repository ${id.fullName}")
         else -> ForgeResult.Success(repository)
     }
 
-    /** What [page] gives from each page, a cursor after another, up to [MAX_PAGES] pages. */
     private inline fun <T> pages(page: (cursor: String?) -> ForgeResult<Pair<List<T>, String?>>): ForgeResult<List<T>> {
         val all = mutableListOf<T>()
         var cursor: String? = null
@@ -206,7 +193,6 @@ class SourceHutRepoApi(
         return ForgeResult.Success(all)
     }
 
-    /** The entries of the folder at [path] (the root when empty) at [ref], a page at a time. */
     private suspend fun entries(token: String?, id: RepoId, path: String, ref: String): ForgeResult<List<EntryPage.Result>> = pages { cursor ->
         val after = Optional.presentIfNotNull(cursor)
         val page = if (path.isEmpty()) {
@@ -225,7 +211,6 @@ class SourceHutRepoApi(
         page.map { it.results to it.cursor }
     }
 
-    /** A file's text at [ref]: as the query gives it up to 128 KiB, and from its content's address beyond, or when binary. */
     private suspend fun blob(token: String?, id: RepoId, path: String, ref: String): ForgeResult<String> {
         val found = when (val result = httpClient.srht(token, BlobQuery(id.owner.username, id.name, ref, path)).then { located(id, it.user, it.user?.repository) }) {
             is ForgeResult.Failure -> return result
@@ -247,19 +232,15 @@ class SourceHutRepoApi(
         const val HEADS = "refs/heads/"
         const val TAGS = "refs/tags/"
 
-        /** SourceHut's lists come 25 at a time: 40 pages show a folder or a repository's refs up to 1,000. */
         const val MAX_PAGES = 40
 
-        /** What the `text` field holds at most: 128 KiB. */
         const val MAX_INLINE_TEXT = 128 * 1024
 
-        /** The README a forge shows: README.md first, then any README.* or README. */
         fun readmeOf(files: List<String>): String? {
             val candidates = files.filter { it.substringBefore('.').equals("readme", ignoreCase = true) }
             return candidates.firstOrNull { it.equals("README.md", ignoreCase = true) } ?: candidates.minByOrNull { it.length }
         }
 
-        /** git's mode, as SourceHut gives it: a number whose octal digits are the mode. */
         fun Int.toFileType(): RepoFileType = when (this and 0xF000) {
             0x4000 -> RepoFileType.DIR
             0xA000 -> RepoFileType.SYMLINK

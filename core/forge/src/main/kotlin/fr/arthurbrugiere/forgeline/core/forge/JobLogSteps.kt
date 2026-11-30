@@ -5,10 +5,6 @@ import fr.arthurbrugiere.forgeline.core.model.LogStep
 import fr.arthurbrugiere.forgeline.core.model.RunConclusion
 import java.io.InputStream
 
-/**
- * Splits bytes into lines as they come, telling where each line starts. Only `\n` ends a line: GitLab writes `\r` inside
- * its section lines. Holds one line at a time, never the log.
- */
 class LineSplitter(start: Long = 0, private val emit: (start: Long, line: String) -> Unit) {
     private var offset = start
     private var lineStart = start
@@ -29,7 +25,6 @@ class LineSplitter(start: Long = 0, private val emit: (start: Long, line: String
         }
     }
 
-    /** Ends the last line, which a log may leave without its newline. */
     fun finish() {
         if (length > 0) flush()
         lineStart = offset
@@ -42,9 +37,7 @@ class LineSplitter(start: Long = 0, private val emit: (start: Long, line: String
     }
 }
 
-/** Where the steps of a job's log begin, read from the log itself: Forgejo's and GitLab's APIs don't list steps. */
 object JobLogSteps {
-    /** Reads [input] once, a line at a time, into its steps: where each is, how many lines and errors it has. */
     fun index(input: InputStream, format: LogFormat): List<LogStep> {
         val steps = mutableListOf<LogStep>()
         var current = LogStep(title = null, start = 0, end = 0, lines = 0, errors = 0)
@@ -53,7 +46,6 @@ object JobLogSteps {
         val splitter = LineSplitter { start, raw ->
             val stamped = if (format == LogFormat.GITLAB) GitLabLines.read(raw) else null
             val content = stamped?.text ?: ActionsLogParser.contentOf(raw)
-            // A stamping runner writes the header of the section just opened on the line after, going on with it.
             if (awaitingHeader && stamped?.continues == true) {
                 stripAnsi(content).trim().takeIf { it.isNotEmpty() && "section_" !in it }?.let { current = current.copy(title = it) }
             }
@@ -63,7 +55,6 @@ object JobLogSteps {
                 else -> opening(content, format)
             }
             if (opens != null) {
-                // What came before the first step stays only when there was any.
                 if (current.title != null || current.lines!! > 0) steps += current.copy(end = start)
                 current = LogStep(title = opens, start = start, end = start, lines = 0, errors = 0)
             }
@@ -86,7 +77,6 @@ object JobLogSteps {
         return steps
     }
 
-    /** The title of the step [content] (a line without its time) opens, or null when it opens none. */
     fun opening(content: String, format: LogFormat): String? = when (format) {
         LogFormat.GITHUB -> when {
             content.startsWith("##[group]Run ") -> content.removePrefix("##[group]")
@@ -103,7 +93,6 @@ object JobLogSteps {
         else -> ActionsLogParser.isError(content)
     }
 
-    /** How a step ended, as Forgejo's runner says it after the step. */
     private fun outcome(content: String, format: LogFormat): RunConclusion? {
         if (format != LogFormat.FORGEJO) return null
         val said = content.trim()
@@ -119,14 +108,9 @@ object JobLogSteps {
     internal fun stripAnsi(text: String) = ansi.replace(text, "")
 }
 
-/**
- * GitLab's sections: `section_start:<time>:<name>[options]\r\e[0K<header>` opens one, `section_end:<time>:<name>\r\e[0K`
- * closes it, several to a line at times. Only a section opened outside any other is a step.
- */
 internal object GitLabSections {
     private val marker = Regex("""section_(start|end):\d+:([A-Za-z0-9_.\-]+)(?:\[[^\]]*])?\r?(?:\u001B\[0K)?""")
 
-    /** [headed] when the section [opens] was named by a header on its own line, not by its name for want of one. */
     data class Read(val depth: Int, val opens: String?, val headed: Boolean = false)
 
     fun read(raw: String, depthBefore: Int): Read {
@@ -151,10 +135,6 @@ internal object GitLabSections {
     }
 }
 
-/**
- * GitLab's runners may stamp each line `<time> <stream><O or E><+ or space>` (gitlab.com's do, 2026-10-23): a `+` line
- * goes on with the line before it, which the runner cut.
- */
 internal object GitLabLines {
     private val stamp = Regex("""^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z [0-9a-f]{2}[OE]([ +])""")
 

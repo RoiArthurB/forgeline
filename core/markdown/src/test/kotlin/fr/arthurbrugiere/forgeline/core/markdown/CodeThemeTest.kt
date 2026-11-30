@@ -21,7 +21,6 @@ class CodeThemeTest {
 
     @Test
     fun choosing_the_app_s_own_theme_keeps_its_variant() {
-        // Dark code in a pure-black app stays on pure black, rather than the plain dark ground.
         assertThat(codeColors(SoftDark.amoled(), dark = true)).isEqualTo(SoftDark.amoled())
     }
 }

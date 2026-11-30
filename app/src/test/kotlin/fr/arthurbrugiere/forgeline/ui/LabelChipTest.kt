@@ -24,7 +24,6 @@ class LabelChipTest {
 
     @Test
     fun a_label_is_the_same_size_as_the_tag_beside_it() {
-        // Regression: in an issue's header, labels were taller and rounder than its type's tag.
         composeRule.setContent {
             ForgelineTheme {
                 Row {

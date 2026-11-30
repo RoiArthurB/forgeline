@@ -23,7 +23,6 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowToast
 
-/** What was last handed to the share sheet: the address, and the title it went under. Null when nothing was shared. */
 fun sharedLink(): Pair<String?, String?>? {
     val chooser = shadowOf(ApplicationProvider.getApplicationContext<Application>()).nextStartedActivity ?: return null
     if (chooser.action != Intent.ACTION_CHOOSER) return null
@@ -32,7 +31,6 @@ fun sharedLink(): Pair<String?, String?>? {
     return sent.getStringExtra(Intent.EXTRA_TEXT) to sent.getStringExtra(Intent.EXTRA_SUBJECT)
 }
 
-/** What a copied link left on the clipboard. */
 fun copiedText(): String? =
     ApplicationProvider.getApplicationContext<Application>().getSystemService(ClipboardManager::class.java)
         .primaryClip?.getItemAt(0)?.text?.toString()
@@ -53,7 +51,6 @@ class ShareLinkTest {
     fun settings_can_swap_them_a_tap_copies_and_a_long_press_shares() {
         setContent(settings = UserSettings(shareTap = ShareTap.COPY))
 
-        // The button then says what a tap does.
         composeRule.onNode(hasContentDescription("Copy link")).performClick()
         assertThat(copiedText()).isEqualTo("https://github.com/octo/tools")
         assertThat(sharedLink()).isNull()

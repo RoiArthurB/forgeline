@@ -51,8 +51,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The largest system font on a small phone: what the layouts must survive without splitting words or losing a name. */
-// Native graphics: text is measured with real font metrics, as in the screenshot tests.
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w360dp-h800dp-xhdpi", fontScale = 2.0f)
@@ -80,7 +78,6 @@ class LargeFontLayoutTest {
         }
         composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(11)
 
-        // One line of the rank's figure style (20sp) and its top padding; two lines would be twice that.
         val oneLine = with(composeRule.density) { 20.sp.toDp() } + 4.dp
         val rank = composeRule.onNode(hasContentDescription("Rank 12"), useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertThat((rank.bottom - rank.top).value).isAtMost(oneLine.value)
@@ -109,7 +106,6 @@ class LargeFontLayoutTest {
     fun a_notification_keeps_its_repository_whole_beside_its_reason() {
         inbox(notificationThread("42", repo = "acme/rocket", title = "Launch fails on cold start"))
 
-        // Reason and place share a line; at a large font it takes a second one rather than cutting the place short.
         val where = composeRule.onNodeWithText("acme/⁠rocket #42", substring = true, useUnmergedTree = true).textLayout()
         assertThat((0 until where.lineCount).none { where.isLineEllipsized(it) }).isTrue()
     }
@@ -150,8 +146,6 @@ class LargeFontLayoutTest {
         val file = changedFile("src/Big.kt", patch = "@@ -1234,1 +1234,2 @@\n x\n+y")
         setThemedContent { LazyColumn { fileDiffItems(listOf(FileDiff(file, parsePatch(file.patch!!))), isExpanded = { true }, onToggle = {}) } }
 
-        // A line of code and its numbers share one line's height (18sp, and a 1dp breath above and below); a number
-        // broken in two would make the row twice that.
         val oneLine = with(composeRule.density) { 18.sp.toDp() } + 2.dp
         val row = composeRule.onNode(hasContentDescription("Line 1235, added: y")).getUnclippedBoundsInRoot()
         assertThat((row.bottom - row.top).value).isAtMost(oneLine.value + 0.5f)

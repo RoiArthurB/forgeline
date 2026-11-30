@@ -94,7 +94,6 @@ class ArtifactViewModelTest {
         assertThat(viewModel.state.value.shown).isEqualTo(suite)
         viewModel.selectBack()
         assertThat(viewModel.state.value.shown).isEqualTo(index)
-        // Nothing left to go back to: the next back leaves.
         assertThat(viewModel.state.value.trail).isEmpty()
     }
 

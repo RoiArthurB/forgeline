@@ -102,11 +102,6 @@ import fr.arthurbrugiere.forgeline.ui.label
 import fr.arthurbrugiere.forgeline.ui.relative
 import fr.arthurbrugiere.forgeline.ui.relativeInSentence
 
-/**
- * One event: who did what and when, then the thing it's about, drawn for its kind. A release leads with its
- * project's logo, its version and how big a step it is, the project's picture, what its notes say first and how
- * people reacted; an issue or pull request with its title, then its state, size, labels and comments.
- */
 @Composable
 internal fun FeedRow(
     item: FeedItem,
@@ -124,7 +119,6 @@ internal fun FeedRow(
     val actor = item.actors.first()
     val openRelease = LocalOpenRelease.current
     val openDiscussion = fr.arthurbrugiere.forgeline.ui.LocalOpenDiscussion.current
-    // Which forge (its logo, on the corner of the tile), once more than one is signed in.
     val forge = item.repo.forge.takeIf { LocalShowForge.current }
     val badge = forge?.let { painterResource(it.iconRes) }
     Row(
@@ -136,8 +130,6 @@ internal fun FeedRow(
         verticalAlignment = Alignment.Top,
     ) {
         if (item.action is FeedAction.Released) {
-            // A release is the project's: its logo, as the project drew it (round ones stay round, with nothing behind
-            // them). The tag on marigold until the logo is known.
             val logo = release?.logoUrl
             SoftTile(background = if (logo == null) colors.accentSoft else Color.Transparent, badge = badge, badgeDescription = forge?.displayName) {
                 if (logo == null) {
@@ -147,7 +139,6 @@ internal fun FeedRow(
                 }
             }
         } else {
-            // People are round: the actor's face, as tall as a row's tile.
             SoftTile(shape = CircleShape, badge = badge, badgeDescription = forge?.displayName) {
                 Avatar(
                     actor.avatarUrl,
@@ -164,16 +155,12 @@ internal fun FeedRow(
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            // A name is never broken across lines, and GitLab's can be long (group/subgroup/project): one that doesn't
-            // leave room pushed the end of the line out of sight, which is the forge and the time. The repository's
-            // name gives way first, step by step, then the row takes one more line.
             var squeeze by remember(item.key, forge) { mutableIntStateOf(0) }
             val repoLabel = feedRepoLabel(item.repo.fullName, squeeze)
             val lines = (if (LocalDensity.current.fontScale > 1.3f) 4 else 2) + if (squeeze > LAST_SQUEEZE) 1 else 0
             Text(
                 buildAnnotatedString {
                     append(item.headline(repoLabel).emphasizing(item.names(repoLabel), colors.ink))
-                    // Each dot sticks to what precedes it, so a line never starts with "·"; the time is kept whole.
                     val time = relative(item.createdAt, nowMillis, abbreviated = true).replace(' ', ' ')
                     withStyle(SpanStyle(color = colors.inkMuted)) { append(" · $time") }
                 },
@@ -189,7 +176,6 @@ internal fun FeedRow(
     }
 }
 
-/** The thing an event is about, drawn for its kind. */
 @Composable
 private fun FeedObject(item: FeedItem, repoPreview: RepoPreview?, release: ReleasePreview?, conversation: ConversationPreview?, nowMillis: Long) {
     val colors = Soft.colors
@@ -241,15 +227,10 @@ private fun FeedObject(item: FeedItem, repoPreview: RepoPreview?, release: Relea
         }
         is FeedAction.Pushed -> MetaRow { RefMark(a.branch, Icons.Outlined.Commit) }
         is FeedAction.Branch -> MetaRow { RefMark(a.name, if (a.isTag) Icons.Outlined.Sell else Icons.Outlined.AccountTree) }
-        // The line already says who joined where.
         is FeedAction.AddedMember -> Unit
     }
 }
 
-/**
- * A release: its version large with the size of the step, its name when that says more than the tag, the project's
- * picture, what the notes say first, and how people reacted. The row opens the full notes.
- */
 @Composable
 private fun ReleaseObject(action: FeedAction.Released, release: ReleasePreview?) {
     val colors = Soft.colors
@@ -265,7 +246,6 @@ private fun ReleaseObject(action: FeedAction.Released, release: ReleasePreview?)
             val jump = release?.let { releaseJump(action.tag, it.previousTag) }
             val step = listOfNotNull(jump?.let { stringResource(it.label) }, if (action.prerelease) stringResource(R.string.repo_prerelease) else null)
             if (step.isNotEmpty()) {
-                // A patch is routine; a new minor or major version, or a pre-release, is news.
                 val news = action.prerelease || jump == ReleaseJump.MAJOR || jump == ReleaseJump.MINOR
                 Text(step.joinToString(" · "), style = Soft.type.label, color = if (news) colors.accent else colors.inkMuted, modifier = Modifier.padding(bottom = 2.dp))
             }
@@ -300,7 +280,6 @@ private fun ReleaseObject(action: FeedAction.Released, release: ReleasePreview?)
     }
 }
 
-/** The release's picture, at the width of the row, two to one: the first in its notes, or the project's social image. */
 @Composable
 private fun ReleasePicture(url: String) {
     val colors = Soft.colors
@@ -321,7 +300,6 @@ private fun ReleasePicture(url: String) {
 
 internal const val RELEASE_PICTURE_TAG = "release-picture"
 
-/** How people reacted, most given first: the emoji and its count, four kinds at most. */
 @Composable
 private fun Reactions(reactions: Map<Reaction, Int>, modifier: Modifier = Modifier) {
     val colors = Soft.colors
@@ -334,11 +312,9 @@ private fun Reactions(reactions: Map<Reaction, Int>, modifier: Modifier = Modifi
     }
 }
 
-/** [dp] at the default text size, growing with the reader's text size so a mark keeps its place beside its words. */
 @Composable
 private fun textSized(dp: Int): Dp = with(LocalDensity.current) { dp.sp.toDp() }
 
-/** A line of small facts under a title: a state, a size, labels, a count. They wrap rather than squeeze. */
 @Composable
 private fun MetaRow(content: @Composable FlowRowScope.() -> Unit) {
     FlowRow(
@@ -350,7 +326,6 @@ private fun MetaRow(content: @Composable FlowRowScope.() -> Unit) {
     )
 }
 
-/** A state in its meaning's ink, with its glyph and number: "Merged #3412". */
 @Composable
 private fun StateMark(label: String, icon: ImageVector, ink: Color, number: Int) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -359,7 +334,6 @@ private fun StateMark(label: String, icon: ImageVector, ink: Color, number: Int)
     }
 }
 
-/** What an issue or pull request adds once known: its size, files changed, labels and comments. */
 @Composable
 private fun ConversationMarks(conversation: ConversationPreview?) {
     val colors = Soft.colors
@@ -380,7 +354,6 @@ private fun ConversationMarks(conversation: ConversationPreview?) {
     }
 }
 
-/** Lines added and removed, then five squares shared between them the way GitHub draws a change's size. */
 @Composable
 private fun SizeMark(added: Int, removed: Int) {
     val colors = Soft.colors
@@ -404,7 +377,6 @@ private fun SizeMark(added: Int, removed: Int) {
     }
 }
 
-/** A forge label: its color as a dot, then its name. */
 @Composable
 private fun LabelMark(label: Label) {
     val dot = label.color?.let { runCatching { Color(0xFF000000 or it.removePrefix("#").toLong(16)) }.getOrNull() } ?: Soft.colors.inkMuted
@@ -414,7 +386,6 @@ private fun LabelMark(label: Label) {
     }
 }
 
-/** A branch or tag by name, in code type. */
 @Composable
 private fun RefMark(name: String, icon: ImageVector) {
     val colors = Soft.colors
@@ -424,7 +395,6 @@ private fun RefMark(name: String, icon: ImageVector) {
     }
 }
 
-/** A repository at a glance: its name, what it says it is, its language, stars and when it last moved. */
 @Composable
 private fun RepoObject(repo: RepoId, preview: RepoPreview?, description: String?, nowMillis: Long) {
     val colors = Soft.colors
@@ -457,7 +427,6 @@ private fun RepoDescription(text: String) {
     Text(text, style = Soft.type.secondary, color = Soft.colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
 }
 
-/** A repository's language (with its linguist color), stars, and when something was last pushed to it. */
 @Composable
 private fun RepoMeta(preview: RepoPreview, nowMillis: Long) {
     val colors = Soft.colors
@@ -476,10 +445,6 @@ private fun RepoMeta(preview: RepoPreview, nowMillis: Long) {
     }
 }
 
-/**
- * Fades [content] in when it arrived after its row was already on screen ([late]); content that was there from the
- * start (cached previews scrolling in) shows at once.
- */
 @Composable
 private fun FadeInIfLate(late: Boolean, content: @Composable () -> Unit) {
     val animate = late && animationsEnabled()
@@ -490,7 +455,6 @@ private fun FadeInIfLate(late: Boolean, content: @Composable () -> Unit) {
 
 private const val PREVIEW_MILLIS = 220
 
-/** How a release's step reads. */
 private val ReleaseJump.label: Int
     get() = when (this) {
         ReleaseJump.MAJOR -> R.string.feed_jump_major
@@ -498,7 +462,6 @@ private val ReleaseJump.label: Int
         ReleaseJump.PATCH -> R.string.feed_jump_patch
     }
 
-/** The title of what an event is about, set to be read. */
 @Composable
 private fun ObjectTitle(title: String) {
     Text(
@@ -511,17 +474,12 @@ private fun ObjectTitle(title: String) {
     )
 }
 
-/**
- * A title that may still be on its way (a pull request's: carried by Forgejo's events, fetched after the Feed shows for
- * GitHub's, which give only the number): its placeholder bar until then, and a fade when it lands.
- */
 @Composable
 private fun LateTitle(title: String?) {
     val startedEmpty = remember { title == null }
     if (title == null) PendingTitle() else FadeInIfLate(late = startedEmpty) { ObjectTitle(title) }
 }
 
-/** Where text will land: a soft bar, so the row keeps its shape. */
 @Composable
 private fun PendingTitle() {
     Box(Modifier.padding(top = 10.dp).fillMaxWidth(0.7f).height(14.dp).background(Soft.colors.surface, SoftTokens.Pill))

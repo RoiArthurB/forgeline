@@ -38,7 +38,6 @@ import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** The first issues last found, kept as JSON so the screen opens on them at once. One row: there is one list. */
 @Entity(tableName = "first_issues")
 data class FirstIssuesEntity(
     @PrimaryKey val id: Int = 0,
@@ -61,21 +60,14 @@ interface FirstIssuesDao {
     suspend fun clear()
 }
 
-/** The issues found, newest first, and when; null before any were looked for. */
 data class FirstIssues(val issues: List<FirstIssue>, val fetchedAtMillis: Long)
 
 interface FirstIssuesRepository {
     fun observe(): Flow<FirstIssues?>
 
-    /**
-     * Looks again when what was found is older than [MAX_AGE_MILLIS] or was found for other accounts than those signed
-     * in now, or always when [force]d: in the repositories
-     * each account starred lately and in today's Trending. Fails only when every forge did.
-     */
     suspend fun refresh(force: Boolean = false): ForgeResult<Unit>
 
     companion object {
-        /** Issues for a first contribution sit open for weeks: a few hours is fresh enough. */
         const val MAX_AGE_MILLIS = 3 * 60 * 60_000L
     }
 }
@@ -98,7 +90,6 @@ class DefaultFirstIssuesRepository @Inject constructor(
     override suspend fun refresh(force: Boolean): ForgeResult<Unit> = lock.withLock {
         val now = clock.millis()
         val kept = dao.get()
-        // Regression: signing in kept the signed-out list for hours, without the starred repositories.
         val signedIn = accounts.accounts.first().map { it.id }.sorted()
         val keptFor = kept?.let { row -> runCatching { Stored.decode(row.json).accounts }.getOrNull() }
         if (!force && kept != null && keptFor == signedIn && now - kept.fetchedAtMillis < FirstIssuesRepository.MAX_AGE_MILLIS) return ForgeResult.Success(Unit)
@@ -117,10 +108,6 @@ class DefaultFirstIssuesRepository @Inject constructor(
         ForgeResult.Success(Unit)
     }
 
-    /**
-     * Where to look, and why: each account's latest stars, then today's Trending, a starred one counting as starred.
-     * Forges answering repository by repository (GitLab, Forgejo) are asked about fewer.
-     */
     private suspend fun sources(): Map<RepoId, FirstIssueSource> = coroutineScope {
         val starred = accounts.accounts.first().map { account ->
             async {
@@ -129,7 +116,6 @@ class DefaultFirstIssuesRepository @Inject constructor(
                     .map { it.id }.take(limitFor(account.forge, STARRED_PER_FORGE))
             }
         }
-        // Read if it never was (Trending not opened yet); recent enough, it isn't asked again.
         trending.refresh(TrendingPeriod.DAILY)
         val trendingToday = trending.observe(TrendingPeriod.DAILY).first().repos.map { it.id }
             .groupBy { it.forge }
@@ -140,7 +126,6 @@ class DefaultFirstIssuesRepository @Inject constructor(
         found
     }
 
-    // GitHub reads twenty repositories in one search; the others take two or three requests each.
     private fun limitFor(forge: ForgeInstance, githubLimit: Int) = if (forge.type == ForgeType.GITHUB) githubLimit else githubLimit / 3
 
     private companion object {
@@ -154,7 +139,6 @@ private val StoredJson = Json { ignoreUnknownKeys = true }
 @Serializable
 private data class Stored(
     val issues: List<StoredIssue> = emptyList(),
-    /** The accounts signed in when the issues were found: a different set looks again. */
     val accounts: List<String> = emptyList(),
 ) {
     fun encode() = StoredJson.encodeToString(serializer(), this)

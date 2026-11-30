@@ -27,7 +27,6 @@ class GitHubAuthApi(
     private val webBaseUrl: String = "https://github.com",
     private val apiBaseUrl: String = "https://api.github.com",
 ) : ForgeAuthApi {
-
     override val forge: ForgeInstance = ForgeInstance.GitHub
 
     override val personalAccessTokenUrl: String =
@@ -56,7 +55,6 @@ class GitHubAuthApi(
             },
         ) { accept(ContentType.Application.Json) }
         if (!response.status.isSuccess()) return@forgeCall response.failure()
-        // GitHub reports pending/denied states as 200 responses with an `error` field.
         val token = response.body<AccessTokenResponse>()
         when {
             token.accessToken != null -> ForgeResult.Success(DeviceTokenPoll.Authorized(token.accessToken))
@@ -77,7 +75,6 @@ class GitHubAuthApi(
         response.toResult { body<UserResponse>().toModel() }
     }
 
-    /** GitHub lists a classic or OAuth token's scopes with every answer. */
     override suspend fun reachesPrivateRepositories(token: String): ForgeResult<Boolean?> = forgeCall {
         val response = httpClient.get("$apiBaseUrl/user") {
             bearerAuth(token)
@@ -90,11 +87,6 @@ class GitHubAuthApi(
     companion object {
         const val API_VERSION = "2022-11-28"
 
-        /**
-         * `repo`, not `public_repo`: private repositories are read and acted on too (conversations, comments, stars,
-         * workflows). GitHub has no narrower scope that reads a private repository. `user` (which holds `read:user` and
-         * `user:follow`) changes the profile and its blocks; `admin:org` an organisation's members and blocks.
-         */
         val SCOPES = listOf("notifications", "user", "repo", "delete_repo", "project", "admin:org")
     }
 }

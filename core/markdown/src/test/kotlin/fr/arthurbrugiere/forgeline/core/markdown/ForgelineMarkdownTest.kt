@@ -39,7 +39,6 @@ class ForgelineMarkdownTest {
 
     @Test
     fun headings_use_material_headline_sizes_not_display_sizes() {
-        // Regression: the renderer's default H1 used the display scale, dwarfing the whole screen.
         var headlineMedium = 0f
         composeRule.setContent {
             ForgelineTheme {
@@ -57,8 +56,6 @@ class ForgelineMarkdownTest {
     @OptIn(coil3.annotation.DelicateCoilApi::class)
     @Test
     fun pictures_that_do_not_load_leave_no_tall_gap() {
-        // Regression: a picture of unknown size held a 200dp square, so a README's row of badges that failed to load
-        // (GAMA's) left a screen and more of nothing between the title and the text.
         val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val failEverything = coil3.intercept.Interceptor { chain ->
             coil3.request.ErrorResult(null, chain.request, IllegalStateException("no decoder"))
@@ -83,8 +80,6 @@ class ForgelineMarkdownTest {
     @OptIn(coil3.annotation.DelicateCoilApi::class)
     @Test
     fun pictures_from_other_sites_are_not_asked_for_when_kept_to_the_forges() {
-        // Asking for a picture tells its site who reads the text: off the forges, a README's badges and pictures can
-        // be left unasked.
         val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val asked = java.util.concurrent.CopyOnWriteArrayList<String>()
         val record = coil3.intercept.Interceptor { chain ->
@@ -170,14 +165,12 @@ class ForgelineMarkdownTest {
 
     @Test
     fun a_picture_opens_larger_when_tapped() {
-        // Regression: a screenshot in a README could only be squinted at.
         val opened = mutableListOf<String>()
         withPictures("Before\n\n![The board](https://example.com/board.png)\n\nAfter", opened)
         composeRule.waitForIdle()
 
         pictures()[0].performClick()
 
-        // What it is said to show comes with it once it has loaded and stands on its own; not before.
         assertThat(opened.single()).startsWith("https://example.com/board.png|")
     }
 
@@ -189,13 +182,11 @@ class ForgelineMarkdownTest {
 
         pictures()[0].performClick()
 
-        // A picture in a line of text comes without what it is said to show.
         assertThat(opened).containsExactly("https://example.com/icon.png|null")
     }
 
     @Test
     fun a_picture_that_is_a_link_keeps_its_link() {
-        // A badge leads where its author sent it: it is not a picture to look at.
         val opened = mutableListOf<String>()
         withPictures("[![build](https://example.com/badge.svg)](https://example.com/ci)", opened)
         composeRule.waitForIdle()
@@ -213,7 +204,6 @@ class ForgelineMarkdownTest {
 
     @Test
     fun a_readme_s_pictures_open_larger_in_selectable_text_too() {
-        // READMEs are selectable: a picture there must still open when tapped.
         val opened = mutableListOf<String>()
         withPictures("Before\n\n![The board](https://example.com/board.png)\n\nSee ![icon](https://example.com/icon.png) here", opened, selectable = true)
         composeRule.waitForIdle()
@@ -226,7 +216,6 @@ class ForgelineMarkdownTest {
 
     @Test
     fun a_logo_beside_a_row_of_badges_opens_while_the_badges_keep_their_links() {
-        // A README's header often holds its logo and its badges in one paragraph: none of them opened before.
         val opened = mutableListOf<String>()
         withPictures("![logo](https://example.com/logo.png)\n[![build](https://example.com/badge.svg)](https://example.com/ci)", opened, selectable = true)
         composeRule.waitForIdle()

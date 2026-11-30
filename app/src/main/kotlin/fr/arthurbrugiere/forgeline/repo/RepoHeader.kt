@@ -94,15 +94,12 @@ internal fun RepoHeader(
                 Avatar(details.ownerAvatarUrl, details.id.owner, size = 28.dp, placeholderColor = colors.surface, placeholderContentColor = colors.inkMuted)
                 Text(details.id.owner, style = Soft.type.secondary, color = colors.inkMuted)
             }
-            // Where the repository lives: always said here, whatever else is signed in.
             ForgeMark(details.id.forge, style = Soft.type.secondary, color = colors.inkMuted, size = 16.dp)
         }
         Text(details.id.name, style = Soft.type.detailTitle, color = colors.ink, modifier = Modifier.semantics { heading() })
         details.description?.let {
             Text(it, style = Soft.type.lead, color = colors.ink, modifier = Modifier.widthIn(max = SoftTokens.MaxMeasure))
         }
-        // Roomy, the website and each topic are as tall as a finger, taking back the band's spacing so it looks the same;
-        // compact, they keep their own lines.
         val roomy = LocalUserSettings.current.roomyTargets
         val tall = if (roomy) 48.dp else 0.dp
         val giveBack = if (roomy) 10.dp else 0.dp
@@ -110,8 +107,6 @@ internal fun RepoHeader(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                // As tall as a finger, or the topics below would share its near misses; it gives back the band's spacing
-                // above, so it stays with the description it adds to.
                 modifier = Modifier.bleed(top = giveBack).clip(SoftTokens.Pill).clickable(role = Role.Button) { onLinkClick(url) }.heightIn(min = tall).padding(end = 8.dp),
             ) {
                 Icon(Icons.Outlined.Link, contentDescription = null, modifier = Modifier.size(18.dp), tint = colors.accent)
@@ -119,20 +114,15 @@ internal fun RepoHeader(
             }
         }
         if (details.topics.isNotEmpty()) {
-            // One line that scrolls sideways out to the band's edges: a long list neither grows the header nor stacks
-            // its tags into rows too close to tell apart under a finger. Roomy, each tag owns a finger's height,
-            // drawn as before, and the line gives back what the band's spacing already leaves around it.
             Row(
                 Modifier.bleed(sides = HeaderInset, top = giveBack, bottom = giveBack).horizontalScroll(rememberScrollState()).padding(horizontal = HeaderInset),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                // Each opens its topic: what else is tagged so, on every forge.
                 val openTopic = LocalOpenTopic.current
                 details.topics.forEach { topic ->
                     if (openTopic == null) {
                         Box(Modifier.heightIn(min = tall), contentAlignment = Alignment.Center) { SoftTag(topic, background = colors.surface) }
                     } else {
-                        // Pressed where it is drawn, tapped anywhere in its column (finger-tall when roomy).
                         val press = remember { MutableInteractionSource() }
                         Box(
                             Modifier
@@ -150,7 +140,6 @@ internal fun RepoHeader(
             Stat(stringResource(R.string.trending_stars, compactCount(details.stars)))
             Stat(stringResource(R.string.trending_forks, compactCount(details.forks)))
             Stat(stringResource(R.string.repo_watchers, compactCount(details.watchers)))
-            // The main language alone until every language is known: the bar below says them all.
             if (languages.isEmpty()) {
                 details.language?.let { language ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -172,20 +161,16 @@ internal fun RepoHeader(
             }
         }
         val isStarred = starred == true && signedIn
-        // Side by side while they fit; at large text or on a narrow screen they go one under another.
         FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // Not where no one stars (SourceHut).
             if (details.id.forge.type.isSocial) {
                 HeaderAction(
                     icon = if (isStarred) Icons.Filled.Star else Icons.Outlined.StarBorder,
                     label = stringResource(if (isStarred) R.string.repo_starred else R.string.repo_star),
-                    // The one thing asked of a passer-by stands out until it is done.
                     prominent = !isStarred,
                     on = isStarred,
                     onToggle = onToggleStar,
                 )
             }
-            // Watching and forking are an account's: nothing is offered before the forge has said where it stands.
             if (signedIn && watching != null && details.id.forge.type.isSocial) {
                 HeaderAction(
                     icon = if (watching) Icons.Filled.Visibility else Icons.Outlined.Visibility,
@@ -194,7 +179,6 @@ internal fun RepoHeader(
                     onToggle = onToggleWatch,
                 )
             }
-            // Where a repository has a wiki, its first page opens.
             if (details.hasWiki) {
                 HeaderAction(icon = Icons.AutoMirrored.Outlined.MenuBook, label = stringResource(R.string.repo_wiki), onClick = onOpenWiki)
             }
@@ -210,15 +194,6 @@ internal fun RepoHeader(
     }
 }
 
-/**
- * One of the header's actions, as a small button. With [onToggle] it is a switch, so screen readers hear "on" or "off" as well
- * as the label; with [onClick] a button.
- */
-
-/**
- * What the code is written in, as GitHub draws it: one bar shared between the languages in their colours, then the
- * main ones named with their share. Past [LEGEND], the rest is said as one "Other" share.
- */
 @Composable
 private fun LanguageBar(languages: List<RepoLanguage>) {
     val colors = Soft.colors
@@ -228,7 +203,6 @@ private fun LanguageBar(languages: List<RepoLanguage>) {
     val said = (shown.map { "${it.name} ${percent(it.share)}" } + listOfNotNull(if (other > 0) "${stringResource(R.string.repo_languages_other)} ${percent(other)}" else null)).joinToString(", ")
     Column(Modifier.widthIn(max = SoftTokens.MaxMeasure).fillMaxWidth().clearAndSetSemantics { contentDescription = said }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            // Slivers under half a percent would be hairlines between gaps: they join "Other" in the bar too.
             val bars = languages.filter { it.share >= 0.005 }
             bars.forEach { language ->
                 Box(Modifier.weight(language.share.toFloat()).fillMaxHeight().background(languageColor(language.name) ?: unknown))
@@ -253,11 +227,9 @@ private fun LanguageShare(name: String, share: Double, dot: Color) {
     }
 }
 
-/** A share as people read it: one decimal, "<0.1%" for less. */
 private fun percent(share: Double): String =
     if (share < 0.001) "<0.1%" else String.format(java.util.Locale.getDefault(), "%.1f%%", share * 100)
 
-/** Languages named under the bar; the rest share one "Other". */
 private const val LEGEND = 4
 
 @Composable
@@ -304,13 +276,8 @@ private fun Stat(text: String) {
     Text(text, style = Soft.type.meta, color = Soft.colors.inkMuted)
 }
 
-/** How far the band's content sits in from its edges, which a sideways-scrolling line runs out to. */
 private val HeaderInset = 20.dp
 
-/**
- * Lays this out [sides] wider than its parent on each side, out to the edges, and [top] and [bottom] shorter, drawn and
- * tapped there all the same: room the parent's spacing already leaves around it.
- */
 private fun Modifier.bleed(sides: Dp = 0.dp, top: Dp = 0.dp, bottom: Dp = 0.dp): Modifier = layout { measurable, constraints ->
     val x = sides.roundToPx()
     val width = if (constraints.hasBoundedWidth) constraints.maxWidth + 2 * x else constraints.maxWidth

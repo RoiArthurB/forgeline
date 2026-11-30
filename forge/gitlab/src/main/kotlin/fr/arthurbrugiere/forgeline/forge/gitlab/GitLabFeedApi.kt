@@ -28,12 +28,10 @@ class GitLabFeedApi(
     private val httpClient: HttpClient,
     private val forge: ForgeInstance = ForgeInstance.GitLab,
 ) : FeedApi {
-
     private val projectCache = ConcurrentHashMap<Long, RepoId>()
 
     override suspend fun receivedEvents(token: String?, login: String, page: Int, ifModifiedSince: String?): ForgeResult<FeedPage> = forgeCall {
         val response = if (token != null) {
-            // Everything in the reader's projects, not only what they did themselves (which is all `/events` gives alone).
             httpClient.gitlabApi(forge, token, "events", query = mapOf("scope" to "all", "per_page" to "$PAGE_SIZE", "page" to page.toString()))
         } else {
             httpClient.gitlabApi(forge, null, "users", login, "events", query = mapOf("per_page" to "$PAGE_SIZE", "page" to page.toString()))
@@ -72,12 +70,10 @@ class GitLabFeedApi(
         val pid = projectId ?: return null
         val repo = projectCache[pid] ?: return null
         val actUser = author?.toForgeUser() ?: ForgeUser(login = authorUsername ?: "user", name = null, avatarUrl = null)
-        // An issue or merge request's own number fits an Int; anything larger is the id of something else.
         val number = targetIid?.takeIf { it in 1..Int.MAX_VALUE }?.toInt()
         val title = targetTitle.orEmpty()
         val action = when (actionName) {
             "pushed to", "pushed new" -> FeedAction.Pushed(pushData?.ref ?: "")
-            // GitLab says "opened" for a new one and for one reopened alike (read on gitlab.com, 2026-10-04).
             "opened", "created", "reopened" -> when (targetType) {
                 "Issue", "WorkItem" -> number?.let { FeedAction.Issue(if (actionName == "reopened") IssueAction.REOPENED else IssueAction.OPENED, it, title) }
                 "MergeRequest" -> number?.let { FeedAction.PullRequest(if (actionName == "reopened") PullRequestAction.REOPENED else PullRequestAction.OPENED, it, targetTitle) }
@@ -90,7 +86,6 @@ class GitLabFeedApi(
             }
             "accepted" -> number?.takeIf { targetType == "MergeRequest" }?.let { FeedAction.PullRequest(PullRequestAction.MERGED, it, targetTitle) }
             "approved" -> number?.takeIf { targetType == "MergeRequest" }?.let { FeedAction.Reviewed(it, ReviewState.APPROVED) }
-            // What was commented on is the note's to say: the event's own target is the note.
             "commented on" -> when (note?.noteableType) {
                 "Issue", "WorkItem" -> note.noteableIid?.let { FeedAction.Commented(it, targetTitle, isPullRequest = false) }
                 "MergeRequest" -> note.noteableIid?.let { FeedAction.Commented(it, targetTitle, isPullRequest = true) }

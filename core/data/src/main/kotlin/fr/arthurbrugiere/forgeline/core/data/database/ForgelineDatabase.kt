@@ -23,12 +23,6 @@ import fr.arthurbrugiere.forgeline.core.data.trending.TrendingRepoEntity
 import fr.arthurbrugiere.forgeline.core.data.yours.YourReposDao
 import fr.arthurbrugiere.forgeline.core.data.yours.YourReposEntity
 
-/**
- * Local cache: the UI renders from here first, the network only refreshes it. Rebuilt from nothing at every schema
- * change, so nothing the reader did belongs here: that is [UserStateDatabase], which took over the reading marks,
- * the threads done and the Trending measured on the phone the first time it opened (their tables here were dropped
- * at version 22).
- */
 @Database(
     entities = [
         TrendingRepoEntity::class, TrendingFetchEntity::class, RepoCacheEntity::class, NotificationEntity::class, InboxSyncEntity::class,

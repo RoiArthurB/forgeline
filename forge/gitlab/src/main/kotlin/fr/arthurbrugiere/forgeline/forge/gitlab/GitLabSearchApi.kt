@@ -27,15 +27,12 @@ class GitLabSearchApi(
     private val httpClient: HttpClient,
     private val forge: ForgeInstance = ForgeInstance.GitLab,
 ) : SearchApi {
-
-    // Its search API orders issues and merge requests by when they were opened only, never by their last change.
     override fun sorts(scope: SearchScope): Set<SearchSort> = when (scope) {
         SearchScope.REPOSITORIES -> setOf(SearchSort.BEST_MATCH, SearchSort.STARS, SearchSort.UPDATED)
         SearchScope.ISSUES -> setOf(SearchSort.BEST_MATCH, SearchSort.NEWEST)
         SearchScope.USERS -> setOf(SearchSort.BEST_MATCH)
     }
 
-    // Unsorted, GitLab lists projects the newest first: the best match is what it calls similarity.
     override suspend fun repositories(token: String?, query: String, page: Int, sort: SearchSort): ForgeResult<SearchPage<RepoSummary>> = forgeCall {
         val order = when (sort) {
             SearchSort.STARS -> "star_count"
@@ -52,8 +49,6 @@ class GitLabSearchApi(
         }
     }
 
-    // GitLab can't ask for any of several labels (its labels= wants them all), and projects name theirs every way:
-    // each project's labels are read first, then its issues under the first two that mark a first contribution.
     override suspend fun firstIssues(token: String?, repos: List<RepoId>): ForgeResult<List<IssueSearchResult>> = coroutineScope {
         val gate = Semaphore(CONCURRENCY)
         val answers = repos.distinct().map { repo -> async { gate.withPermit { firstIssues(token, repo) } } }.awaitAll()
@@ -79,12 +74,6 @@ class GitLabSearchApi(
         ForgeResult.Success(found.flatMap { (it as? ForgeResult.Success)?.value.orEmpty() }.distinctBy { it.issue.number })
     }
 
-    /**
-     * The labels [repo]'s first issues are under: the first two of its own that mark one. A project inherits its groups'
-     * labels, so they can run to pages: Inkscape's "easy-fix" is on the second of two. gitlab.com shows a project's
-     * labels only to someone signed in (a 401, 2026-11-09) but its issues to anyone: signed out, the names projects
-     * usually give them are asked instead.
-     */
     private suspend fun firstIssueLabels(token: String?, repo: RepoId): ForgeResult<List<String>> {
         val names = mutableListOf<String>()
         var page: Int? = 1
@@ -109,8 +98,6 @@ class GitLabSearchApi(
         }
     }
 
-    // Through the search endpoint: listing every merge request of gitlab.com that matches (`/merge_requests?scope=all`)
-    // times out there (408 after 15 s, measured 2026-10-04), where the search answers in a second or two.
     override suspend fun issues(token: String?, query: String, page: Int, sort: SearchSort): ForgeResult<SearchPage<IssueSearchResult>> = forgeCall {
         val order = if (sort == SearchSort.NEWEST) mapOf("order_by" to "created_at", "sort" to "desc") else emptyMap()
         coroutineScope {
@@ -170,7 +157,6 @@ class GitLabSearchApi(
         }
     }
 
-    // Narrowed to one person, listing merge requests answers at once, where listing them all times out (see [issues]).
     override suspend fun work(token: String, login: String, kind: WorkKind): ForgeResult<List<IssueSearchResult>> = forgeCall {
         when (kind) {
             WorkKind.REVIEW_REQUESTED -> mergeRequests(token, mapOf("scope" to "all", "reviewer_username" to login))
@@ -186,7 +172,6 @@ class GitLabSearchApi(
                 }
                 val mergeRequests = async { mergeRequests(token, mapOf("scope" to "assigned_to_me")) }
                 val found = listOf(issues.await(), mergeRequests.await())
-                // One of the two failing leaves what the other found; both failing is a failure.
                 val lists = found.filterIsInstance<ForgeResult.Success<List<IssueSearchResult>>>()
                 if (lists.isEmpty()) found.first() else ForgeResult.Success(lists.flatMap { it.value }.sortedByDescending { it.issue.createdAt })
             }
@@ -200,9 +185,7 @@ class GitLabSearchApi(
             }
         }
 
-    /** The project a result is in, from its page's address; null when that can't be read, and the result is left out. */
     private fun parseRepoFromIssueUrl(webUrl: String?): RepoId? {
-        // From where the forge starts: a GitLab installed under a path (example.org/lab) has it before the project's.
         val path = webUrl?.takeIf { "/-/" in it }?.substringBefore("/-/")?.substringAfter("://")?.substringAfter('/', "")
             ?.let { page -> forge.pathOf(forge.server, "/$page")?.removePrefix("/") } ?: return null
         if ('/' !in path) return null

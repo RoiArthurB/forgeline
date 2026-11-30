@@ -70,7 +70,6 @@ class DefaultFeedRepositoryTest {
 
     @Test
     fun the_timeline_is_built_off_the_thread_that_reads_it() = runTest {
-        // Regression: events were sorted and merged on the collector's thread, the main thread in the app.
         accounts.signIn(ForgeInstance.GitHub, ForgeUser("me", null, null), "t")
 
         repository.observe().first()
@@ -105,7 +104,6 @@ class DefaultFeedRepositoryTest {
             FeedAction.Branch("v1.2.0", isTag = true, deleted = true),
             FeedAction.AddedMember("bob"),
         )
-        // Newest first, one minute apart.
         api.pages[1] = actions.mapIndexed { i, action ->
             feedEvent("${100 - i}", action = action, createdAt = Instant.parse("2026-09-27T09:00:00Z").minusSeconds(60L * i).toString())
         }
@@ -156,8 +154,6 @@ class DefaultFeedRepositoryTest {
 
     @Test
     fun the_feed_keeps_a_month_of_activity_not_just_the_latest_page() = runTest {
-        // The owner's case: releases went back a month (starred repositories are asked for 30 days) but everything
-        // else only a few days, as each refresh put its first page in place of what was kept.
         signIn()
         api.pages[1] = listOf(feedEvent("old", createdAt = "2026-09-01T09:00:00Z"))
         repository.refresh(force = true)
@@ -168,7 +164,6 @@ class DefaultFeedRepositoryTest {
 
         assertThat(repository.observe().first().events.map { it.id }).containsExactly("new", "mid", "old").inOrder()
 
-        // Past a month, it goes.
         now = Instant.parse("2026-10-05T10:00:00Z")
         repository.refresh(force = true)
         assertThat(repository.observe().first().events.map { it.id }).containsExactly("new", "mid").inOrder()
@@ -180,7 +175,6 @@ class DefaultFeedRepositoryTest {
         api.pages[1] = listOf(feedEvent("1", createdAt = "2026-09-27T08:00:00Z"))
         repository.refresh(force = true)
 
-        // More happened since than one page holds: no hole may open between the new pages and what was kept.
         api.pages[1] = listOf(feedEvent("3", createdAt = "2026-09-27T09:30:00Z"))
         api.pages[2] = listOf(feedEvent("2", createdAt = "2026-09-27T09:00:00Z"))
         api.pages[3] = listOf(feedEvent("1", createdAt = "2026-09-27T08:00:00Z"))
@@ -200,7 +194,6 @@ class DefaultFeedRepositoryTest {
         (1..8).forEach { page -> api.pages[page] = listOf(feedEvent("p$page", createdAt = "2026-09-27T0${9 - page}:00:00Z")) }
         repository.refresh(force = true)
 
-        // Five pages read, and still newer than what was kept: those pages are the Feed now, and paging goes on from them.
         val snapshot = repository.observe().first()
         assertThat(snapshot.events.map { it.id }).containsExactly("p1", "p2", "p3", "p4", "p5").inOrder()
         assertThat(snapshot.hasMore).isTrue()
@@ -285,8 +278,6 @@ class DefaultFeedRepositoryTest {
 
     @Test
     fun rows_never_move_when_an_older_page_arrives() = runTest {
-        // GitHub has loaded back to 09:00 with more pages left; Codeberg's page reaches back to 07:00. Codeberg's
-        // 08:00 event must wait below the horizon: showing it now would put it above GitHub rows still to come.
         val codeberg = FakeFeedApi().apply {
             pages[1] = listOf(feedEvent("c2", repo = "forgejo/forgejo", createdAt = "2026-09-27T09:30:00Z"), feedEvent("c1", repo = "forgejo/forgejo", createdAt = "2026-09-27T08:00:00Z"))
         }
@@ -317,7 +308,6 @@ class DefaultFeedRepositoryTest {
 
     @Test
     fun accounts_refresh_at_the_same_time_not_one_after_another() = runTest {
-        // Regression: one lock for every account made each wait for the one before.
         accounts.signIn(ForgeInstance.GitHub, ForgeUser("me", null, null), "g")
         val codeberg = FakeFeedApi()
         clients.put(ForgeInstance.Codeberg, FakeForgeClients(feed = codeberg))
@@ -346,7 +336,6 @@ class DefaultFeedRepositoryTest {
 
         val refresh = async { repository.refresh(force = true) }
         withContext(Dispatchers.Default) { withTimeout(5_000) { while (codeberg.calls.isEmpty()) delay(10) } }
-        // Codeberg is still answering; GitHub's next page comes all the same.
         assertThat(withContext(Dispatchers.Default) { withTimeout(5_000) { repository.loadMore() } }).isEqualTo(ForgeResult.Success(Unit))
         assertThat(api.calls).contains("me@2")
 
@@ -356,8 +345,6 @@ class DefaultFeedRepositoryTest {
 
     @Test
     fun nothing_shows_until_every_forge_has_answered() = runTest {
-        // Regression: each forge's rows landed as it answered, so a slow one (Codeberg's feed takes 3 to 8 s from far
-        // away) changed the Feed under the reader, and its rows could arrive below "Where you left off".
         accounts.signIn(ForgeInstance.GitHub, ForgeUser("me", null, null), "g")
         api.pages[1] = listOf(feedEvent("g1", createdAt = "2026-09-27T09:00:00Z"))
         val codeberg = FakeFeedApi().apply { pages[1] = listOf(feedEvent("c1", repo = "forgejo/forgejo", createdAt = "2026-09-27T08:00:00Z")) }
@@ -369,7 +356,6 @@ class DefaultFeedRepositoryTest {
         val refresh = async(Dispatchers.Default) { repository.refresh(force = true) }
         withContext(Dispatchers.Default) { withTimeout(5_000) { while (api.calls.isEmpty() || codeberg.calls.isEmpty()) delay(10) } }
 
-        // GitHub has answered; Codeberg hasn't, and GitHub's rows wait for it.
         delay(100)
         assertThat(repository.observe().first().events).isEmpty()
         slow.complete(Unit)
@@ -399,7 +385,6 @@ class DefaultFeedRepositoryTest {
         delay(100)
         watching.cancel()
 
-        // From what was there straight to everything new: no step with only some of it.
         assertThat(seen).containsExactly(listOf("1"), listOf("starred-release:octo/tools:v2", "2", "c1", "1")).inOrder()
     }
 
@@ -408,7 +393,6 @@ class DefaultFeedRepositoryTest {
 
     @Test
     fun starred_repositories_join_the_feed_and_survive_a_refresh() = runTest {
-        // The owner's case: Immich (starred, not watched) released, and it showed on github.com but not here.
         signIn()
         api.pages[1] = listOf(feedEvent("1", createdAt = "2026-09-27T09:00:00Z"))
         api.starred = listOf(
@@ -417,7 +401,6 @@ class DefaultFeedRepositoryTest {
         )
         repository.refresh(force = true)
 
-        // A refresh rewrites the account's own events: the starred ones must stay.
         repository.refresh(force = true)
 
         val events = repository.observe().first().events
@@ -426,7 +409,6 @@ class DefaultFeedRepositoryTest {
             "acme/rocket" to FeedAction.Starred,
             "immich-app/immich" to FeedAction.Announced(880, "Immich turns three"),
         ).inOrder()
-        // Asked for the last 30 days only.
         assertThat(api.starredCalls.toSet()).containsExactly(now.minus(java.time.Duration.ofDays(30)))
     }
 
@@ -454,7 +436,6 @@ class DefaultFeedRepositoryTest {
 
     @Test
     fun starred_activity_older_than_the_loaded_feed_waits_for_its_page() = runTest {
-        // Rows never appear below what's loaded: an old starred release shows once paging reaches its time.
         signIn()
         api.pages[1] = listOf(feedEvent("2", createdAt = "2026-09-27T09:00:00Z"))
         api.pages[2] = listOf(feedEvent("1", createdAt = "2026-09-20T09:00:00Z"))
@@ -474,7 +455,6 @@ class DefaultFeedRepositoryTest {
         repository.refresh(force = false)
         assertThat(api.starredCalls).hasSize(1)
 
-        // A pull-to-refresh reads everything, whenever it's asked.
         now = now.plusSeconds(60)
         repository.refresh(force = true)
         assertThat(api.starredCalls).hasSize(2)
@@ -499,13 +479,11 @@ class DefaultFeedRepositoryTest {
         repository.refresh(force = false)
 
         assertThat(repository.observe().first().events.map { it.repo.fullName }).containsExactly("octo/tools")
-        // A failure isn't a sync: the next visit asks again instead of waiting half an hour.
         assertThat(api.starredCalls).hasSize(3)
     }
 
     @Test
     fun a_first_load_shows_the_starred_activity_with_the_rest_not_after_it() = runTest {
-        // Regression: the account's own events showed, then the starred releases a few seconds later, moving the rows.
         signIn()
         api.pages[1] = listOf(feedEvent("1", createdAt = "2026-09-27T09:00:00Z"))
         api.starred = listOf(release("octo/tools", "v2", "2026-09-27T09:30:00Z"))
@@ -514,7 +492,6 @@ class DefaultFeedRepositoryTest {
 
         val refresh = async(Dispatchers.Default) { repository.refresh(force = true) }
         withContext(Dispatchers.Default) { withTimeout(5_000) { while (api.calls.isEmpty() || api.starredCalls.isEmpty()) delay(10) } }
-        // The account's events have arrived, but they wait for the starred activity.
         assertThat(repository.observe().first().events).isEmpty()
         slow.complete(Unit)
 
@@ -524,8 +501,6 @@ class DefaultFeedRepositoryTest {
 
     @Test
     fun a_refresh_waits_for_the_starred_repositories_however_long_they_take() = runTest {
-        // Regression: with rows on screen, a refresh waited for them only briefly and the next one showed them, below
-        // where the reader had already read.
         signIn()
         api.pages[1] = listOf(feedEvent("1", createdAt = "2026-09-27T09:00:00Z"))
         repository.refresh(force = true)

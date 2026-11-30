@@ -30,14 +30,12 @@ class FakeAccountRepository : AccountRepository {
         actingIds.update { ids -> ids.filterNot { id -> entries.value.any { it.account.id == id && it.account.forge == account.forge } }.toSet() + accountId }
     }
 
-    /** Ids of accounts whose sign-in has ended; a test sets it. */
     val ended = MutableStateFlow<Set<String>>(emptySet())
 
     override val signInEnded: Flow<Set<String>> = ended
 
     override fun markSignInEnded(accountId: String) = ended.update { it + accountId }
 
-    /** Refresh tokens and expiries handed to [signIn], by account id. */
     val refreshTokens = mutableMapOf<String, Pair<String?, Long?>>()
 
     override suspend fun signIn(forge: ForgeInstance, user: ForgeUser, token: String, refreshToken: String?, expiresAtMillis: Long?): Account {

@@ -49,10 +49,8 @@ class FeedScreenTest {
     private val events = mutableListOf<String>()
     private val opened = mutableListOf<fr.arthurbrugiere.forgeline.core.model.IssueRef>()
 
-    /** Whether the feed sits in the app shell, which has a page for a release. */
     private var hasReleasePage = false
 
-    /** What Settings holds for the test; every default unless it says otherwise. */
     private var userSettings = fr.arthurbrugiere.forgeline.core.model.UserSettings()
 
     private fun setContent(state: FeedUiState, previews: FeedPreviews = FeedPreviews()) {
@@ -117,7 +115,6 @@ class FeedScreenTest {
 
     @Test
     fun someone_who_accepted_an_invitation_joined_rather_than_added_themselves() {
-        // The owner's case: GitHub names the invitee as the actor, and the row read "LucasGrjs added LucasGrjs to …".
         setContent(
             state(
                 feedEvent("2", actor = "lucas", repo = "octo/stics", action = FeedAction.AddedMember("Lucas"), createdAt = "2026-09-27T09:30:00Z"),
@@ -302,7 +299,6 @@ class FeedScreenTest {
         val codeberg = feedEvent("2", actor = "alice", repo = "forgejo/forgejo").let { it.copy(repo = it.repo.copy(forge = ForgeInstance.Codeberg)) }
         setContent(state(codeberg, feedEvent("1", actor = "bob")).copy(showForge = true))
 
-        // The forge's logo badges the actor's face; screen readers hear it with the rest of the row.
         composeRule.onNode(hasText("alice starred", substring = true) and hasContentDescription("Codeberg")).assertExists()
         composeRule.onNode(hasText("bob starred", substring = true) and hasContentDescription("GitHub")).assertExists()
     }
@@ -319,7 +315,6 @@ class FeedScreenTest {
 
     @Test
     fun the_time_dot_never_starts_a_line() {
-        // Regression: a wrap before "·" left it alone at the start of the second line. It now sticks to what precedes it.
         setContent(FeedUiState(items = feedItems(listOf(feedEvent("1", actor = "bob", repo = "acme/rocket")), FeedKind.defaults), syncedAtMillis = 1))
 
         val line = composeRule.onNode(hasText("bob", substring = true) and hasText("ago", substring = true)).fetchSemanticsNode()
@@ -337,7 +332,6 @@ class FeedScreenTest {
         composeRule.onNodeWithText("Announcement #880", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithText("Immich turns three", useUnmergedTree = true).performClick()
 
-        // Outside the app shell there is no discussion page: the announcement opens on the forge.
         assertThat(events).containsExactly("url:https://github.com/immich-app/immich/discussions/880")
     }
 
@@ -368,7 +362,6 @@ class FeedScreenTest {
 
     @Test
     fun a_row_opens_its_conversation_as_the_kind_its_event_says() {
-        // Regression: only the number was passed on. On GitLab a merge request and an issue can share theirs.
         setContent(
             state(
                 feedEvent("3", actor = "alice", repo = "octo/tools", action = FeedAction.PullRequest(fr.arthurbrugiere.forgeline.core.model.PullRequestAction.OPENED, 7, "Keep install flags")),
@@ -386,37 +379,28 @@ class FeedScreenTest {
 
     @Test
     fun a_repositorys_name_gives_way_step_by_step_when_a_line_has_no_room_for_it() {
-        // Regression: GitLab's nested paths are long and never broken across lines. One that took the line pushed the
-        // forge's logo and the time out of sight; the name now shortens first.
         val nested = "gitlab-org/ci-cd/release-tooling/runner-tools"
 
         assertThat(feedRepoLabel(nested, 0)).isEqualTo(nested)
         assertThat(feedRepoLabel(nested, 1)).isEqualTo("gitlab-org/…/runner-tools")
         assertThat(feedRepoLabel(nested, 2)).isEqualTo("runner-tools")
-        // An owner and a name have no middle to drop: whole, then the name alone.
         assertThat(feedRepoLabel("acme/rocket", 1)).isEqualTo("acme/rocket")
         assertThat(feedRepoLabel("acme/rocket", 2)).isEqualTo("rocket")
-        // Past the last step the name stays at its shortest: the row takes another line instead.
         assertThat(feedRepoLabel(nested, 3)).isEqualTo("runner-tools")
     }
 
     @Test
     fun a_step_that_changes_nothing_is_skipped() {
-        // Regression: an owner/name has no middle to drop, so the first step left the line as it was. Nothing was laid
-        // out again, and the row stayed cut: seen on a phone with a long GitLab project and a long GitHub one.
         assertThat(nextFeedSqueeze("RoiArthurB/forgeline-scratch-deletion_scheduled-87209551", 0)).isEqualTo(2)
         assertThat(nextFeedSqueeze("gitlab-org/ci-cd/runner-tools", 0)).isEqualTo(1)
         assertThat(nextFeedSqueeze("gitlab-org/ci-cd/runner-tools", 1)).isEqualTo(2)
-        // After the shortest name, one more line; after that, nothing more to give.
         assertThat(nextFeedSqueeze("acme/rocket", 2)).isEqualTo(3)
         assertThat(nextFeedSqueeze("acme/rocket", 3)).isEqualTo(3)
-        // A name with no owner at all can only take the line.
         assertThat(nextFeedSqueeze("rocket", 0)).isEqualTo(3)
     }
 
     @Test
     fun in_the_app_shell_an_announcement_opens_its_discussion_s_page() {
-        // Regression: an announcement always left the app for the forge's site.
         hasReleasePage = true
         val announced = feedEvent("a", actor = "alextran", repo = "immich-app/immich", action = FeedAction.Announced(880, "Immich turns three"))
         setContent(FeedUiState(items = feedItems(listOf(announced), FeedKind.defaults), syncedAtMillis = 1))
@@ -438,7 +422,6 @@ class FeedScreenTest {
         composeRule.onNodeWithText("octo/\u2060read").assertIsDisplayed()
     }
 
-    /** On a screen tall enough to hold it all: a target cut by the edge of a shorter one measures as less than it is. */
     @Test
     @Config(qualifiers = "w411dp-h2400dp-xhdpi")
     fun every_target_is_48dp_at_least() {
@@ -472,7 +455,6 @@ class FeedScreenTest {
         composeRule.onNodeWithText("Major").assertIsDisplayed()
         composeRule.onNodeWithText("Every command starts twice as fast.").assertIsDisplayed()
         composeRule.onNodeWithText("Notes").assertIsDisplayed()
-        // The four reactions given most, most first; a fifth would only crowd the line.
         composeRule.onNode(hasContentDescription("Hooray, 31; Rocket, 12; Heart, 5; Eyes, 2")).assertExists()
     }
 
@@ -510,7 +492,6 @@ class FeedScreenTest {
 
     @Test
     fun a_one_line_change_is_read_out_as_one_line() {
-        // Regression: a screen reader said "1 lines added".
         setContent(
             state(feedEvent("2", actor = "bob", action = FeedAction.PullRequest(PullRequestAction.MERGED, 43))),
             FeedPreviews(conversations = mapOf(IssueRef(RepoId("acme", "rocket"), 43, isPullRequest = true) to ConversationPreview("Typo", additions = 1, deletions = 1, changedFiles = 1))),

@@ -16,7 +16,6 @@ import org.junit.Test
 import java.time.Instant
 import java.util.Base64
 
-/** Searching Tangled's index, and the Feed from its timeline, signed in; answers captured 2026-11-17 (`src/test/resources/tangled`). */
 class TangledSearchTest {
     private fun <T> ForgeResult<T>.value(): T = (this as? ForgeResult.Success)?.value ?: error("$this")
 
@@ -42,7 +41,6 @@ class TangledSearchTest {
         val fake = fake(
             mapOf(
                 "org.tangled.search.query" to { fixture("search_tickets.json") },
-                // The second hit's repository can't be named: it's left out rather than shown nowhere.
                 "org.tangled.repo.getRepoByRepoDid" to { r -> if (r.url.parameters["repoDid"] == REPO_DID) fixture("getRepoByRepoDid.json") else null },
             ),
         )
@@ -55,7 +53,6 @@ class TangledSearchTest {
         assertThat(hit.repo).isEqualTo(RepoId("tangled.org", "core", ForgeInstance.Tangled))
         assertThat(hit.issue.number).isEqualTo(3085)
         assertThat(hit.issue.title).isEqualTo("editorconfig: add editorconfig")
-        // A ticket with a target branch is a pull request, and a completed one was merged.
         assertThat(hit.issue.isPullRequest).isTrue()
         assertThat(hit.issue.state).isEqualTo(IssueState.MERGED)
         assertThat(hit.issue.comments).isEqualTo(1)
@@ -69,7 +66,6 @@ class TangledSearchTest {
         api.issues(null, "editorconfig", 1, SearchSort.NEWEST).value()
 
         assertThat(fake.asked.single { it.startsWith("org.tangled.search.query") }).contains("sort=created-desc")
-        // Stars and pushes aren't in the index: repositories come by relevance alone.
         assertThat(api.sorts(SearchScope.REPOSITORIES)).containsExactly(SearchSort.BEST_MATCH)
         assertThat(api.sorts(SearchScope.ISSUES)).containsExactly(SearchSort.BEST_MATCH, SearchSort.NEWEST)
     }
@@ -115,7 +111,6 @@ class TangledSearchTest {
         assertThat(fake.requests).isEmpty()
     }
 
-    /** A session of the account tangled.org: an AT Protocol access token names its DID. */
     private val token = run {
         val enc = Base64.getUrlEncoder().withoutPadding()
         enc.encodeToString("""{"alg":"ES256K"}""".toByteArray()) + "." + enc.encodeToString("""{"sub":"$OWNER_DID"}""".toByteArray()) + ".c2ln"
@@ -149,7 +144,6 @@ class TangledSearchTest {
         val asked = fake.to("org.tangled.feed.getTimeline").single()
         assertThat(asked.url.parameters["viewer"]).isEqualTo(OWNER_DID)
         assertThat(asked.url.parameters["followingOnly"]).isEqualTo("true")
-        // The index answers the timeline of those followed only to them: their own server signs for that one call.
         assertThat(asked.url.host).isEqualTo("api.tangled.org")
         assertThat(asked.headers[HttpHeaders.Authorization]).isEqualTo("Bearer service-jwt")
         val auth = fake.to("com.atproto.server.getServiceAuth").single()
@@ -157,7 +151,6 @@ class TangledSearchTest {
         assertThat(auth.headers[HttpHeaders.Authorization]).isEqualTo("Bearer $token")
         assertThat(auth.url.parameters["aud"]).isEqualTo("did:web:api.tangled.org")
         assertThat(auth.url.parameters["lxm"]).isEqualTo("org.tangled.feed.getTimeline")
-        // Follows have no row in the Feed.
         val events = page.events.orEmpty()
         assertThat(events.map { it.action }).containsExactly(FeedAction.Forked(RepoId("boltless.me", "core", ForgeInstance.Tangled)), FeedAction.Starred).inOrder()
         assertThat(events.first().repo).isEqualTo(RepoId("tangled.org", "core", ForgeInstance.Tangled))

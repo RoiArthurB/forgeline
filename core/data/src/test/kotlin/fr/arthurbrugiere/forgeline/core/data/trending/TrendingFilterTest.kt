@@ -12,7 +12,6 @@ class TrendingFilterTest {
 
     @Test
     fun a_big_project_s_usual_daily_stars_are_not_a_trend() {
-        // Regression: ziglang/zig stood second on the mixed page with +7 on 7,000 stars, forgejo third with +8 on 5,800.
         assertThat(repo(7_000, 7).isTrending(TrendingPeriod.DAILY)).isFalse()
         assertThat(repo(5_800, 8).isTrending(TrendingPeriod.DAILY)).isFalse()
     }
@@ -37,7 +36,6 @@ class TrendingFilterTest {
 
     @Test
     fun longer_periods_ask_for_more_growth() {
-        // +40 in a week on 7,000 stars is still zig's usual pace.
         assertThat(repo(7_000, 40).isTrending(TrendingPeriod.WEEKLY)).isFalse()
         assertThat(repo(7_000, 150).isTrending(TrendingPeriod.WEEKLY)).isTrue()
         assertThat(repo(7_000, 150).isTrending(TrendingPeriod.MONTHLY)).isFalse()

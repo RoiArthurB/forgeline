@@ -58,7 +58,6 @@ class YouViewModelTest {
         advanceUntilIdle()
         assertThat(viewModel.state.value.shown.map { it.id.fullName }).containsExactly("ACROSS-Lab/GamaWebPlayer")
 
-        // The same owner again shows everyone's.
         viewModel.pick(fr.arthurbrugiere.forgeline.core.model.RepoFilter.Of(all.owners.first { it.login == "ACROSS-Lab" }))
         advanceUntilIdle()
         assertThat(viewModel.state.value.filter).isEqualTo(fr.arthurbrugiere.forgeline.core.model.RepoFilter.All)

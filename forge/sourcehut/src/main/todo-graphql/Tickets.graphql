@@ -1,6 +1,3 @@
-# What the app asks todo.sr.ht (https://todo.sr.ht/query), checked against its schema.graphqls when it builds. A
-# repository's tickets are those of its owner's tracker of the same name, SourceHut's own convention.
-
 fragment EntityName on Entity {
   canonicalName
 }
@@ -29,7 +26,6 @@ fragment TicketFields on Ticket {
   }
 }
 
-# Whether the owner keeps a tracker named as the repository, and who the reader is to it.
 query Tracker($owner: String!, $name: String!) {
   me {
     canonicalName
@@ -165,7 +161,6 @@ query TicketEvents($owner: String!, $name: String!, $id: Int!, $cursor: Cursor) 
   }
 }
 
-# A person's id, which assigning them takes.
 query PersonId($username: String!) {
   user(username: $username) {
     id

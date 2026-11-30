@@ -20,14 +20,12 @@ import kotlinx.coroutines.launch
 data class CheckUiState(
     val repo: RepoId,
     val checkId: Long,
-    /** What the check is called where it was tapped, shown until its report says so itself. */
     val name: String,
     val report: CheckReport? = null,
     val isRefreshing: Boolean = false,
     val error: ForgeError? = null,
 )
 
-/** What one check of a pull request reported, read from the forge. */
 @HiltViewModel(assistedFactory = CheckViewModel.Factory::class)
 class CheckViewModel @AssistedInject constructor(
     @Assisted private val repo: RepoId,
@@ -35,7 +33,6 @@ class CheckViewModel @AssistedInject constructor(
     @Assisted name: String,
     private val repository: PullRequestRepository,
 ) : ViewModel() {
-
     @AssistedFactory
     interface Factory {
         fun create(repo: RepoId, checkId: Long, name: String): CheckViewModel

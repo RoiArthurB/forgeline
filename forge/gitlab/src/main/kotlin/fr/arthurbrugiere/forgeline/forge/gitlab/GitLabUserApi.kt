@@ -34,15 +34,12 @@ class GitLabUserApi(
     private val httpClient: HttpClient,
     private val forge: ForgeInstance = ForgeInstance.GitLab,
 ) : UserApi {
-
     override suspend fun user(token: String?, login: String): ForgeResult<UserProfile> = forgeCall {
-        // Try looking up a user first
         val userRes = httpClient.gitlabApi(forge, token, "users", query = mapOf("username" to login))
         if (userRes.status.isSuccess()) {
             val users = userRes.body<List<GitLabUserJson>>()
             val user = users.firstOrNull { it.username.equals(login, ignoreCase = true) }
             if (user != null) {
-                // A lookup by username answers only the name and avatar: the bio, website and links come with the id.
                 return@forgeCall coroutineScope {
                     val full = async {
                         runCatching {
@@ -56,7 +53,6 @@ class GitLabUserApi(
             }
         }
 
-        // Fall back to looking up a group
         val groupRes = httpClient.gitlabApi(forge, token, "groups", login)
         if (groupRes.status.isSuccess()) {
             val group = groupRes.body<GitLabGroupJson>()
@@ -68,7 +64,6 @@ class GitLabUserApi(
         ForgeResult.Failure(ForgeError.Http(404, "User or group $login not found"))
     }
 
-    /** GitLab lists every project the token may see, private ones included, for a person and for a group. */
     override suspend fun repos(token: String?, login: String, mine: Boolean, organization: Boolean): ForgeResult<List<RepoSummary>> = forgeCall {
         val userProjectsRes = httpClient.gitlabApi(
             forge, token, "users", login, "projects",
@@ -78,7 +73,6 @@ class GitLabUserApi(
             return@forgeCall ForgeResult.Success(userProjectsRes.body<List<GitLabProjectJson>>().map { it.toSummary(forge) })
         }
 
-        // If not a user, try group projects
         val groupProjectsRes = httpClient.gitlabApi(
             forge, token, "groups", login, "projects",
             query = mapOf("order_by" to "updated_at", "sort" to "desc", "per_page" to "30"),
@@ -86,7 +80,6 @@ class GitLabUserApi(
         groupProjectsRes.toResult { body<List<GitLabProjectJson>>().map { it.toSummary(forge) } }
     }
 
-    /** Every project one is a member of, by last activity; the pages after the first are asked all at once. */
     override suspend fun reachableRepos(token: String): ForgeResult<List<RepoSummary>> = forgeCall {
         val query = mapOf("membership" to "true", "order_by" to "last_activity_at", "sort" to "desc", "per_page" to "100")
         val first = httpClient.gitlabApi(forge, token, "projects", query = query + ("page" to "1"))
@@ -110,7 +103,6 @@ class GitLabUserApi(
             .toResult { body<List<GitLabGroupJson>>().map { it.toSummary(forge) } }
     }
 
-    // Not in the API: the profile page's own calendar, public for a public profile (a private one answers 404).
     override suspend fun contributions(token: String?, login: String): ForgeResult<Contributions> = forgeCall {
         val response = httpClient.get("${forge.webUrl}/users/${login.encodeURLPathPart()}/calendar.json") { header(HttpHeaders.Accept, "application/json") }
         response.toResult { Contributions(body<Map<String, Int>>().mapKeys { LocalDate.parse(it.key) }) }
@@ -152,10 +144,8 @@ class GitLabStarApi(
     private val httpClient: HttpClient,
     private val forge: ForgeInstance = ForgeInstance.GitLab,
 ) : StarApi {
-
     override suspend fun starredStatus(token: String, repos: List<RepoId>): ForgeResult<Map<RepoId, Boolean>> = forgeCall {
         if (repos.isEmpty()) return@forgeCall ForgeResult.Success(emptyMap())
-        // One list of what the reader starred answers for every repository asked about, however many.
         val starred = mutableSetOf<String>()
         var page: Int? = 1
         while (page != null && page <= MAX_PAGES) {
@@ -180,16 +170,11 @@ class GitLabStarApi(
         }
     }
 
-    /**
-     * GitLab has no watch of its own: a project is watched by setting what it notifies of to "watch". Anything else
-     * (the account's general setting, "participating", "mention") is not watching.
-     */
     override suspend fun isWatching(token: String, repo: RepoId): ForgeResult<Boolean> = forgeCall {
         httpClient.gitlabApi(repo.forge, token, "projects", repo.fullName, "notification_settings")
             .toResult { body<GitLabNotificationLevelJson>().level == WATCH }
     }
 
-    /** No longer watching goes back to the account's general setting, as if the project had never been set. */
     override suspend fun setWatching(token: String, repo: RepoId, watching: Boolean): ForgeResult<Unit> = forgeCall {
         httpClient.gitlabApi(
             repo.forge, token, "projects", repo.fullName, "notification_settings",
@@ -205,7 +190,6 @@ class GitLabStarApi(
     private companion object {
         const val WATCH = "watch"
 
-        /** A thousand stars read at most: past that, a repository further down reads as not starred. */
         const val MAX_PAGES = 10
     }
 }
@@ -213,5 +197,4 @@ class GitLabStarApi(
 @Serializable
 private data class GitLabNotificationLevelJson(val level: String = "")
 
-/** Ten pages of a hundred: past a thousand projects, those left alone longest are left out. */
 private const val MAX_REACHABLE_PAGES = 10

@@ -20,14 +20,12 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 
-/** Against real gitlab.com answers captured on 2026-10-01 (trimmed to two projects). */
 class GitLabTrendingCrawlerTest {
     private val now = Instant.parse("2026-10-01T02:17:00Z")
     private val requests = java.util.concurrent.CopyOnWriteArrayList<HttpRequestData>()
 
     private fun fixture(name: String) = requireNotNull(javaClass.getResource("/gitlab/$name")).readText()
 
-    /** A full page of 100 projects with [stars] each. */
     private fun fullPage(stars: Int, from: Int) = "[" + (from until from + 100).joinToString(",") {
         """{"id":$it,"path":"p$it","namespace":{"full_path":"group/sub"},"star_count":$stars,"created_at":"2024-01-01T00:00:00.000Z"}"""
     } + "]"
@@ -81,10 +79,8 @@ class GitLabTrendingCrawlerTest {
         assertThat(foss.stars).isEqualTo(7176)
         assertThat(foss.forks).isEqualTo(8276)
         assertThat(foss.createdAt).isEqualTo(Instant.parse("2013-09-26T06:02:36Z"))
-        // The project's own avatar, not its group's.
         assertThat(foss.ownerAvatarUrl).isEqualTo("https://gitlab.com/uploads/-/system/project/avatar/13083/project_avatar.png?v=1790858833")
         assertThat(crawl.forks).isEmpty()
-        // Two projects: fewer than a page, so one request tells everything.
         assertThat(requests).hasSize(1)
     }
 
@@ -119,7 +115,6 @@ class GitLabTrendingCrawlerTest {
     @Test
     fun only_listed_projects_are_asked_for_their_language() = runTest {
         val yesterday = crawler(now.minus(1, ChronoUnit.DAYS), answer = { fixture("projects_stars.json") }).crawl()
-        // gitlab-foss gains 10 stars overnight; gitlab gains none and stays off the lists.
         val gained = fixture("projects_stars.json").replace("\"star_count\": 7176", "\"star_count\": 7186")
         val today = crawler(answer = { request ->
             if (request.url.encodedPath.endsWith("/languages")) fixture("languages.json") else gained

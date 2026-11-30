@@ -16,7 +16,6 @@ import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.RepoRights
 import fr.arthurbrugiere.forgeline.core.model.WorkflowRun
 
-/** Records every call as "method:owner/name[:extra]" and the token used. */
 class FakeRepoApi : RepoApi {
     val details = mutableMapOf<RepoId, RepoDetails>()
     val readmes = mutableMapOf<RepoId, Readme?>()
@@ -46,7 +45,6 @@ class FakeRepoApi : RepoApi {
         return details[id]?.let { ForgeResult.Success(it) } ?: ForgeResult.Failure(ForgeError.Http(404, "Not Found"))
     }
 
-    /** What the forge says the signed-in account may do, beside the details; nothing signed out, nor when unset. */
     val rights = mutableMapOf<RepoId, RepoRights>()
 
     override suspend fun repoAndRights(token: String?, id: RepoId): ForgeResult<Pair<RepoDetails, RepoRights?>> =
@@ -63,7 +61,6 @@ class FakeRepoApi : RepoApi {
     override suspend fun fileText(token: String?, id: RepoId, path: String, ref: String): ForgeResult<String> =
         answer("file:${id.fullName}:$path@$ref", token) { files[id to path] ?: "" }
 
-    /** Like a forge: the open or the closed ones, whose title holds the words. */
     private fun List<IssueSummary>.matching(query: IssueQuery) =
         filter { (it.state == IssueState.OPEN) == query.open && it.title.contains(query.text.trim(), ignoreCase = true) }
 
@@ -88,7 +85,6 @@ class FakeRepoApi : RepoApi {
 
     override var releaseReactions: List<fr.arthurbrugiere.forgeline.core.model.Reaction> = emptyList()
 
-    /** What a release has once a reaction is given or taken back. */
     var releaseReactionCounts: Map<fr.arthurbrugiere.forgeline.core.model.Reaction, Int> = emptyMap()
 
     override suspend fun toggleReleaseReaction(token: String, id: RepoId, tag: String, reaction: fr.arthurbrugiere.forgeline.core.model.Reaction) =
@@ -96,7 +92,6 @@ class FakeRepoApi : RepoApi {
 
     override suspend fun workflowRuns(token: String?, id: RepoId) = answer("runs:${id.fullName}", token) { runs }
 
-    /** The pages of discussions, by what asks for each (null for the first). */
     val discussionPages = mutableMapOf<String?, fr.arthurbrugiere.forgeline.core.model.DiscussionPage>()
     val discussions = mutableMapOf<Int, fr.arthurbrugiere.forgeline.core.model.Discussion>()
 
@@ -105,7 +100,6 @@ class FakeRepoApi : RepoApi {
 
     override suspend fun discussion(token: String?, id: RepoId, number: Int) = answer("discussion:${id.fullName}#$number", token) { discussions[number] }
 
-    /** A wiki's pages, listed where non-null, and each page by its key; a 404 for a page not given. */
     var wikiPageList: List<fr.arthurbrugiere.forgeline.core.model.WikiPageSummary>? = null
     val wikiPageByKey = mutableMapOf<String, fr.arthurbrugiere.forgeline.core.model.WikiPage>()
 
@@ -145,7 +139,6 @@ fun issueSummary(number: Int, title: String, isPullRequest: Boolean = false, sta
     isDraft = false,
 )
 
-/** How a list call other than the default one is told apart in a fake's calls: " closed", " \"words\"". */
 val IssueQuery.suffix: String get() = (if (open) "" else " closed") + (if (text.isBlank()) "" else " \"${text.trim()}\"") + (if (page == 1) "" else " page $page")
 
 fun discussionSummary(number: Int, title: String, category: String? = "Q&A", comments: Int = 0, isAnswered: Boolean? = false, upvotes: Int = 0) =

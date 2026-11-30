@@ -20,7 +20,6 @@ class ReadmePreprocessorTest {
 
     @Test
     fun a_conversation_ends_its_lines_where_they_were_written() {
-        // As PR #24's description was written: GitHub shows three lines, which read as one (#26).
         val body = "Every Gradle run failed without it since 01c59d8.\n\nCo-Authored-By: Claude <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/x"
 
         val prepared = ReadmePreprocessor.prepare(body, context.copy(lineBreaks = true), darkTheme = false)
@@ -34,7 +33,6 @@ class ReadmePreprocessorTest {
 
         val prepared = ReadmePreprocessor.prepare(body, context.copy(lineBreaks = true), darkTheme = false)
 
-        // Nothing breaks into or out of the fence; a line already ending in a break keeps the one it has.
         assertThat(prepared).isEqualTo("Run:\n```\na\nb\n```\nthen  \nmore  \nand\\\nlast")
     }
 
@@ -115,7 +113,6 @@ class ReadmePreprocessorTest {
 
     @Test
     fun a_wiki_page_s_relative_links_point_at_its_other_pages_and_its_pictures_at_the_wiki_s_files() {
-        // As gama-platform/gama's wiki links its pages (2026-10-25).
         val wiki = ReadmeContext(rawBaseUrl = "https://raw.githubusercontent.com/wiki/gama-platform/gama/", blobBaseUrl = "https://github.com/gama-platform/gama/wiki/")
 
         assertThat(ReadmePreprocessor.prepare("Any [application domain](projects).", wiki, darkTheme = false))
@@ -169,7 +166,6 @@ class ReadmePreprocessorTest {
 
     @Test
     fun entities_are_decoded_and_those_that_could_form_a_tag_read_as_words() {
-        // Regression: the renderer shows an entity as written, so a README's &lt; and &amp; showed as that.
         assertThat(prepare("R&amp;D &#60;b&#62; &amp;lt; `&lt;`")).isEqualTo("R&D \\<b\\> &lt; `&lt;`")
         assertThat(prepare("A &middot; B &mdash; C&nbsp;D &#169; &#x2192; &lt;tag&gt;"))
             .isEqualTo("A · B — C\u00A0D © → \\<tag\\>")
@@ -180,7 +176,6 @@ class ReadmePreprocessorTest {
         assertThat(prepare("Intro\n\n<br/>\n\n# Title")).isEqualTo("Intro\n\n# Title")
     }
 
-    // Issue #11: a conversation named by its number was left as plain text.
     private val github = ReferenceLinks(forgeUrl = "https://github.com", repo = "octo/repo", issuePath = "/issues/")
     private val gitlab = ReferenceLinks(forgeUrl = "https://gitlab.com", repo = "group/sub/tool", issuePath = "/-/issues/", mergeRequestPath = "/-/merge_requests/")
 
@@ -204,17 +199,14 @@ class ReadmePreprocessorTest {
         assertThat(linked("Fixes #7 with !7.", gitlab))
             .isEqualTo("Fixes [#7](https://gitlab.com/group/sub/tool/-/issues/7) with [!7](https://gitlab.com/group/sub/tool/-/merge_requests/7).")
         assertThat(linked("See other/tool!3", gitlab)).isEqualTo("See [other/tool!3](https://gitlab.com/other/tool/-/merge_requests/3)")
-        // Elsewhere an exclamation mark before a number is only that.
         assertThat(linked("Wow!7 times")).isEqualTo("Wow!7 times")
     }
 
     @Test
     fun what_only_looks_like_a_reference_is_left_alone() {
-        // A heading, a number with a leading zero, a word glued to it, an address's anchor, an entity.
         for (text in listOf("# 12 steps", "Colour #000", "issue#12", "abc#12", "https://example.com/page#12", "#12abc", "#", "# ")) {
             assertThat(linked(text)).isEqualTo(text)
         }
-        // A `#` written as an entity was written not to be a reference: it reads as one, and leads nowhere.
         assertThat(linked("&#35;12")).isEqualTo("#12")
     }
 
@@ -229,7 +221,6 @@ class ReadmePreprocessorTest {
 
     @Test
     fun a_readme_s_numbers_are_not_references() {
-        // Forges link them in conversations, not in files.
         assertThat(linked("Step #1 of #2", references = null)).isEqualTo("Step #1 of #2")
     }
 
@@ -241,7 +232,6 @@ class ReadmePreprocessorTest {
 
     @Test
     fun a_picture_linked_to_a_picture_is_let_go_of_its_link_so_it_opens_larger() {
-        // A screenshot linked to itself led to a browser, or to the forge's page about the file, not to the picture.
         assertThat(prepare("[![Screenshot](docs/shot.png)](docs/shot.png)"))
             .isEqualTo("![Screenshot](https://raw.githubusercontent.com/octo/repo/main/docs/shot.png)")
         assertThat(prepare("<a href=\"docs/large.jpg\"><img src=\"docs/small.jpg\" alt=\"Board\"></a>"))

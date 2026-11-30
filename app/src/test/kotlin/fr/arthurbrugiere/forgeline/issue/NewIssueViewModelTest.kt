@@ -67,7 +67,6 @@ class NewIssueViewModelTest {
         viewModel.send()
         advanceUntilIdle()
 
-        // Only what the form opened with: the repository's templates, and what it says beside them.
         assertThat(api.calls).containsExactly("templates:octo/repo", "chooser:octo/repo")
     }
 
@@ -83,7 +82,6 @@ class NewIssueViewModelTest {
         assertThat(api.opened).containsExactly("octo/repo: Crash on start / Steps:\n1. Open it")
         assertThat(viewModel.state.value.created).isEqualTo(IssueRef(repo, 100))
         assertThat(viewModel.state.value.isSending).isFalse()
-        // The conversation it becomes is already kept: it opens without waiting for the forge.
         assertThat(repository.cached(IssueRef(repo, 100))?.issue?.title).isEqualTo("Crash on start")
     }
 
@@ -121,7 +119,6 @@ class NewIssueViewModelTest {
         assertThat(state.created).isNull()
         assertThat(state.canSend).isTrue()
 
-        // Writing again takes the error away.
         viewModel.bodyChanged("Steps, again")
         assertThat(viewModel.state.value.error).isNull()
     }
@@ -146,12 +143,10 @@ class NewIssueViewModelTest {
             bodyChanged("Steps")
         }
 
-        // The form was left (Back by mistake, or to look something up) and opened again.
         val reopened = viewModel()
 
         assertThat(reopened.state.value.title).isEqualTo("Crash")
         assertThat(reopened.state.value.body).isEqualTo("Steps")
-        // Each repository has its own.
         assertThat(NewIssueViewModel(RepoId("octo", "other"), repository, drafts).state.value.title).isEmpty()
     }
 
@@ -179,7 +174,6 @@ class NewIssueViewModelTest {
 
         assertThat(viewModel.state.value.title).isEqualTo("Bug: ")
         assertThat(viewModel.state.value.body).isEqualTo("## Steps\n")
-        // Written on from there: no longer offered, and kept as the draft.
         assertThat(viewModel.state.value.offersTemplates).isFalse()
         assertThat(drafts[repo]).isEqualTo(IssueDraft("Bug: ", "## Steps\n"))
     }
@@ -286,7 +280,6 @@ class NewIssueViewModelTest {
         assertThat(state.answers).containsExactly(FormAnswer(), FormAnswer(), FormAnswer(picked = setOf(0)), FormAnswer()).inOrder()
         assertThat(state.title).isEqualTo("[Bug]: ")
         assertThat(state.labels).containsExactly("bug")
-        // The description is what the form writes as it stands.
         assertThat(state.body).isEqualTo("### Version\n\n_No response_\n\n### Platform\n\nAndroid\n\n### Checks\n\n- [ ] I searched")
     }
 
@@ -329,7 +322,6 @@ class NewIssueViewModelTest {
         val state = viewModel.state.value
         assertThat(state.fillsForm).isFalse()
         assertThat(state.body).startsWith("### Version\n\n2.1\n\n")
-        // Written as text, nothing is required any more: the issue needs its title only.
         assertThat(state.formAnswered).isTrue()
         viewModel.bodyChanged(state.body + "\n\nMore words.")
         assertThat(viewModel.state.value.body).endsWith("More words.")
@@ -402,7 +394,6 @@ class NewIssueViewModelTest {
 
     private val pull = fr.arthurbrugiere.forgeline.core.model.IssueRef(repo, 8, isPullRequest = true)
 
-    /** The form opened on pull request #8, going into main, which was just read; the repository has three branches. */
     private suspend fun editingPull(state: fr.arthurbrugiere.forgeline.core.model.IssueState = fr.arthurbrugiere.forgeline.core.model.IssueState.OPEN): NewIssueViewModel {
         api.issues[pull] = fr.arthurbrugiere.forgeline.core.testing.issueDetails(pull, state = state)
             .copy(pullRequest = fr.arthurbrugiere.forgeline.core.model.PullRequestInfo(false, false, "main", "fix/it", 1, 1, 1, 1))
@@ -424,7 +415,6 @@ class NewIssueViewModelTest {
         assertThat(api.managed).containsExactly("base octo/repo#8: release/2.0")
         assertThat(api.edited).isNotEmpty()
         assertThat(viewModel.state.value.created).isEqualTo(pull)
-        // The conversation kept names the branch it now goes into.
         assertThat(repository.cached(pull)?.issue?.pullRequest?.baseRef).isEqualTo("release/2.0")
     }
 
@@ -468,7 +458,6 @@ class NewIssueViewModelTest {
 
     private val edited = fr.arthurbrugiere.forgeline.core.model.IssueRef(repo, 7)
 
-    /** The form opened on conversation #7, which was just read: "An issue" / "Body of #7". */
     private suspend fun editing(): NewIssueViewModel {
         api.issues[edited] = fr.arthurbrugiere.forgeline.core.testing.issueDetails(edited)
         repository.issue(edited)
@@ -509,7 +498,6 @@ class NewIssueViewModelTest {
 
         assertThat(api.edited).containsExactly("octo/repo#7: A better title / ")
         assertThat(api.opened).isEmpty()
-        // The form gives way to the conversation it changed.
         assertThat(viewModel.state.value.created).isEqualTo(edited)
         assertThat(repository.cached(edited)?.issue?.title).isEqualTo("A better title")
     }

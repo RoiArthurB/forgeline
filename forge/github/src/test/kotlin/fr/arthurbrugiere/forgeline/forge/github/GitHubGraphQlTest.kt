@@ -20,7 +20,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import org.junit.Test
 
-/** GitHub's GraphQL API answers 200 even when it refuses: what it refuses is said in its errors. */
 class GitHubGraphQlTest {
     private val requests = mutableListOf<HttpRequestData>()
 
@@ -88,7 +87,6 @@ class GitHubGraphQlTest {
         assertThat(ask { json("""{"message":"Bad credentials"}""", HttpStatusCode.Unauthorized) }).isEqualTo(ForgeResult.Failure(ForgeError.Unauthorized))
     }
 
-    // Regression: a rate-limited batch answered "nothing is known", so the Inbox kept stale states without saying why.
     @Test
     fun subject_states_spent_points_are_a_rate_limit() = runTest {
         val api = GitHubNotificationsApi(client { json("""{"errors":[{"type":"RATE_LIMITED","message":"API rate limit exceeded"}]}""") })

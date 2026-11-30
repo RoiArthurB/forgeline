@@ -10,10 +10,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Cold start time, with and without the baseline profile. Run on a real device for meaningful
- * numbers: `./gradlew :baselineprofile:connectedBenchmarkReleaseAndroidTest`.
- */
 @RunWith(AndroidJUnit4::class)
 class StartupBenchmark {
     @get:Rule

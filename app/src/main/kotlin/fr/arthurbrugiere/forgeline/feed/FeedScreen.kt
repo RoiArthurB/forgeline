@@ -98,7 +98,6 @@ fun FeedRoute(
         }
         return
     }
-    // Keyed by account so switching accounts never shows the previous Feed.
     val viewModel = hiltViewModel<FeedViewModel>(key = session.account.id)
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -117,10 +116,8 @@ fun FeedRoute(
     )
 }
 
-/** Whether rows name their forge: only when accounts span more than one. */
 internal val LocalShowForge = staticCompositionLocalOf { false }
 
-/** The Feed's lilac field: the title and search. */
 @Composable
 private fun FeedHeader() {
     val colors = Soft.colors
@@ -168,24 +165,19 @@ fun FeedScreen(
     }
 
     val listState = rememberLazyListState()
-    // Older activity loads as the end comes into view.
     LaunchedEffect(listState, state.hasMore) {
         if (!state.hasMore) return@LaunchedEffect
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
             .distinctUntilChanged()
             .collect { last -> if (last != null && last >= listState.layoutInfo.totalItemsCount - 5) onLoadMore() }
     }
-    // Rows on screen ask for their previews (repo details, pull request titles), fetched once and cached.
     val itemsByKey = remember(state.items) { state.items.associateBy { it.key } }
-    // Still one chronological timeline, just marked by day so it reads in chapters. Grouped once per list, not at every
-    // recomposition (a refresh starting or ending, a preview arriving).
     val days = remember(state.items, nowMillis, zone) { state.items.groupBy { it.createdAt.day(nowMillis, zone) } }
     LaunchedEffect(listState, itemsByKey) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.mapNotNull { itemsByKey[it.key] } }
             .distinctUntilChanged()
             .collect { visible -> if (visible.isNotEmpty()) onVisible(visible) }
     }
-    // The newest activity read (a while on screen) is where the next visit's "Where you left off" goes.
     ReportReading(
         listState,
         resetKey = null,
@@ -225,12 +217,10 @@ fun FeedScreen(
                             onAction = onRefresh,
                         )
                     }
-                    // Still paging past activity Settings hides: not quiet yet.
                     !hasItems && (state.syncedAtMillis == null || state.isLoadingMore) -> item(key = "loading") {
                         SoftLoadingRows(stringResource(R.string.feed_loading))
                     }
                     !hasItems -> item(key = "empty") {
-                        // A new account follows nobody yet: Trending is where people and projects to follow are found.
                         SoftNotice(
                             stringResource(R.string.feed_empty_title),
                             stringResource(R.string.feed_empty_body),
@@ -245,7 +235,6 @@ fun FeedScreen(
                             items(items, key = { it.key }, contentType = { it.action.kind }) { item ->
                                 Column(Modifier.widthIn(max = SoftTokens.MaxReadingWidth).animateItem()) {
                                     if (marks && item.key == state.leftOffBefore) LeftOffMark()
-                                    // Each row gets only its own preview: one arriving redraws the rows it is for, not all of them.
                                     FeedRow(
                                         item,
                                         repoPreview = state.previews.repos[item.repo],
@@ -300,11 +289,8 @@ internal fun FeedItem.open(
     onOpenDiscussion: ((RepoId, Int) -> Unit)? = null,
 ) {
     when (val action = action) {
-        // What was released, not only where: outside the app shell there is no release page, so its repository.
         is FeedAction.Released -> if (onOpenRelease != null) onOpenRelease(repo, action.tag) else onOpenRepo(repo)
-        // Outside the app shell there is no discussion page: an announcement then opens on its forge.
         is FeedAction.Announced -> if (onOpenDiscussion != null) onOpenDiscussion(repo, action.number) else onOpenUrl("${repo.webUrl}/discussions/${action.number}")
-        // Each says its kind: on GitLab a merge request and an issue can share a number.
         is FeedAction.Issue -> onOpenIssue(IssueRef(repo, action.number, isPullRequest = false))
         is FeedAction.PullRequest -> onOpenIssue(IssueRef(repo, action.number, isPullRequest = true))
         is FeedAction.Commented -> onOpenIssue(IssueRef(repo, action.number, action.isPullRequest))

@@ -16,10 +16,6 @@ import fr.arthurbrugiere.forgeline.core.model.WorkflowRun
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 
-/**
- * CI, with the account signed in to the repository's forge. Every write needs one: without it they fail as Unauthorized.
- * Logs are read by [JobLogRepository].
- */
 interface ActionsRepository {
     suspend fun run(id: RepoId, runId: Long): ForgeResult<WorkflowRun>
 
@@ -27,10 +23,8 @@ interface ActionsRepository {
 
     suspend fun job(id: RepoId, runId: Long, jobId: Long): ForgeResult<RunJob>
 
-    /** The files [runId] kept: none where the forge can't list them. */
     suspend fun artifacts(id: RepoId, runId: Long): ForgeResult<List<RunArtifact>>
 
-    /** The Markdown and HTML files in [artifact]: the account's to read (Unauthorized signed out, on GitHub). */
     suspend fun artifactDocuments(id: RepoId, artifact: RunArtifact): ForgeResult<List<ArtifactDocument>>
 
     suspend fun workflows(id: RepoId): ForgeResult<List<Workflow>>
@@ -43,10 +37,8 @@ interface ActionsRepository {
 
     suspend fun cancel(id: RepoId, runId: Long): ForgeResult<Unit>
 
-    /** Whether [id]'s forge can start a finished run again. */
     fun supportsRerun(id: RepoId): Boolean
 
-    /** Whether [id]'s forge can stop a run that goes. */
     fun supportsCancel(id: RepoId): Boolean = true
 }
 
@@ -54,7 +46,6 @@ class DefaultActionsRepository @Inject constructor(
     private val clients: ForgeClients,
     private val accounts: AccountRepository,
 ) : ActionsRepository {
-
     override suspend fun run(id: RepoId, runId: Long) = on(id) { api, token -> api.run(token, id, runId) }
 
     override suspend fun jobs(id: RepoId, runId: Long) = on(id) { api, token -> api.jobs(token, id, runId) }
@@ -80,7 +71,6 @@ class DefaultActionsRepository @Inject constructor(
 
     override fun supportsCancel(id: RepoId): Boolean = clients.actions(id.forge)?.supportsCancel == true
 
-    /** [call] with the repository forge's client and token (null signed out); Unsupported when it has no CI API. */
     private suspend fun <T> on(id: RepoId, call: suspend (ActionsApi, String?) -> ForgeResult<T>): ForgeResult<T> {
         val api = clients.actions(id.forge) ?: return ForgeResult.Failure(ForgeError.Unsupported)
         return call(api, accounts.tokenOn(id.forge))

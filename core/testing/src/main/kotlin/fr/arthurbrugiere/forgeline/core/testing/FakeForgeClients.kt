@@ -15,10 +15,6 @@ import fr.arthurbrugiere.forgeline.core.forge.TrendingMeter
 import fr.arthurbrugiere.forgeline.core.forge.UserApi
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 
-/**
- * One set of fakes per forge: GitHub's are the constructor's, other forges get theirs through [on]. Every lookup is
- * recorded in [asked] as "kind:host", so tests can check a call went to the right forge.
- */
 class FakeForgeClients(
     val repos: RepoApi = FakeRepoApi(),
     val issues: IssueApi = FakeIssueApi(),
@@ -37,11 +33,8 @@ class FakeForgeClients(
 ) : ForgeClients {
     private val others = java.util.concurrent.ConcurrentHashMap<ForgeInstance, FakeForgeClients>()
 
-    // Regression: an Inbox sync asks for several conversations at once, from background threads. A plain list lost
-    // its footing under two of them now and then ("Index 1 out of bounds for length 0") and failed an unrelated test.
     val asked: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
 
-    /** The fakes answering for [forge]; GitHub's are this object's own. Other forges publish no Trending unless [put] says so. */
     fun on(forge: ForgeInstance): FakeForgeClients =
         if (forge == ForgeInstance.GitHub) this else others.getOrPut(forge) { FakeForgeClients(trending = null) }
 

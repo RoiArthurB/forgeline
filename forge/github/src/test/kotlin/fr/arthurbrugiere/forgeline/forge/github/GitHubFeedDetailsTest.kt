@@ -28,7 +28,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Test
 import java.time.Instant
 
-/** The answer mirrors GitHub's to the same query on 2026-10-16, a missing repository included. */
 class GitHubFeedDetailsTest {
     private val requests = java.util.concurrent.CopyOnWriteArrayList<HttpRequestData>()
 
@@ -69,9 +68,7 @@ class GitHubFeedDetailsTest {
             FeedDetail.Release(
                 ReleasePreview(
                     summary = "This week's release includes automatic unfolding of folded code.",
-                    // The pre-release in between says nothing of the step: the last stable one does.
                     previousTag = "v1.24.2",
-                    // Zed has no image of its own, only GitHub's generated card: the notes' picture is used instead.
                     imageUrl = "https://zed.dev/img/unfold.png",
                     logoUrl = "https://avatars.githubusercontent.com/u/79345384?v=4",
                     reactions = mapOf(Reaction.THUMBS_UP to 7, Reaction.HOORAY to 8),
@@ -87,13 +84,11 @@ class GitHubFeedDetailsTest {
         assertThat(details[ghostty]).isEqualTo(
             FeedDetail.Repo(RepoPreview("👻 Ghostty is a fast, feature-rich, and cross-platform terminal emulator.", "Zig", 62274, Instant.parse("2026-10-16T05:02:11Z"))),
         )
-        // A repository that's gone is left out, without failing the others.
         assertThat(details).doesNotContainKey(gone)
     }
 
     @Test
     fun the_notes_picture_comes_before_the_project_s_own_image() = runTest {
-        // The release's own picture shows what's new; the project's image is the same on every release.
         val custom = answer.replace("\"usesCustomOpenGraphImage\":false", "\"usesCustomOpenGraphImage\":true")
         val details = (api(body = custom).details("tok", listOf(zed)) as ForgeResult.Success).value
 

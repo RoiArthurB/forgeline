@@ -45,10 +45,8 @@ import fr.arthurbrugiere.forgeline.forge.forgejo.api.Label as ApiLabel
 class ForgejoUserApi(
     private val httpClient: HttpClient,
     private val forge: ForgeInstance,
-    /** Where the reader's days begin and end: the heatmap counts in quarters of an hour, not days. */
     private val zone: ZoneId = ZoneId.systemDefault(),
 ) : UserApi {
-
     override suspend fun contributions(token: String?, login: String): ForgeResult<Contributions> = forgeCall {
         httpClient.forgejoApi(forge, token, "users", login, "heatmap").toResult {
             val days = body<List<UserHeatmapData>>().groupBy { Instant.ofEpochSecond(required(it.timestamp, "a heatmap time")).atZone(zone).toLocalDate() }
@@ -58,7 +56,6 @@ class ForgejoUserApi(
 
     override suspend fun user(token: String?, login: String): ForgeResult<UserProfile> = forgeCall {
         coroutineScope {
-            // Organizations answer /users too, looking like people; /orgs tells them apart. Neither counts repositories.
             val org = async { httpClient.forgejoApi(forge, token, "orgs", login).status == HttpStatusCode.OK }
             val repos = async { httpClient.forgejoApi(forge, token, "users", login, "repos", query = mapOf("limit" to "1")).totalCount() }
             val response = httpClient.forgejoApi(forge, token, "users", login)
@@ -84,13 +81,11 @@ class ForgejoUserApi(
         }
     }
 
-    /** Forgejo's list already holds the private repositories the token may see, one's own and an organisation's. */
     override suspend fun repos(token: String?, login: String, mine: Boolean, organization: Boolean): ForgeResult<List<RepoSummary>> = forgeCall {
         httpClient.forgejoApi(forge, token, "users", login, "repos", query = mapOf("limit" to "30"))
             .toResult { body<List<Repository>>().map { it.toSummary(forge) }.sortedByDescending { it.updatedAt } }
     }
 
-    /** Fifty at a time, Forgejo's largest page: the pages after the first are asked all at once, then sorted by update. */
     override suspend fun reachableRepos(token: String): ForgeResult<List<RepoSummary>> = forgeCall {
         val first = httpClient.forgejoApi(forge, token, "user", "repos", query = mapOf("limit" to "$PAGE", "page" to "1"))
         if (first.status != HttpStatusCode.OK) return@forgeCall first.failure()
@@ -113,14 +108,12 @@ class ForgejoUserApi(
             .toResult { body<List<Organization>>().map { UserSummary(it.username ?: it.name.orEmpty(), it.avatarUrl, isOrganization = true, forge = forge) }.filter { it.login.isNotEmpty() } }
     }
 
-    /** Codeberg only shows a person's stars to signed-in callers (401 anonymously, 2026-09-29). */
     override suspend fun starred(token: String?, login: String): ForgeResult<List<RepoSummary>> = forgeCall {
         httpClient.forgejoApi(forge, token, "users", login, "starred", query = mapOf("limit" to "30"))
             .toResult { body<List<Repository>>().map { it.toSummary(forge) } }
     }
 
     override suspend fun isFollowing(token: String, login: String): ForgeResult<Boolean> = forgeCall {
-        // Answered by status code alone: 204 follows, 404 doesn't.
         val response = httpClient.forgejoApi(forge, token, "user", "following", login)
         when (response.status) {
             HttpStatusCode.NoContent -> ForgeResult.Success(true)
@@ -135,8 +128,6 @@ class ForgejoUserApi(
 }
 
 class ForgejoStarApi(private val httpClient: HttpClient, private val forge: ForgeInstance) : StarApi {
-
-    /** One request per repository (Forgejo has no batch lookup), a few at a time. */
     override suspend fun starredStatus(token: String, repos: List<RepoId>): ForgeResult<Map<RepoId, Boolean>> = forgeCall {
         val gate = Semaphore(CONCURRENCY)
         val answers = coroutineScope {
@@ -161,7 +152,6 @@ class ForgejoStarApi(private val httpClient: HttpClient, private val forge: Forg
             .toResult { }
     }
 
-    /** Forgejo answers 404 for a repository the account doesn't watch: that is a no, not a failure. */
     override suspend fun isWatching(token: String, repo: RepoId): ForgeResult<Boolean> = forgeCall {
         val response = httpClient.forgejoApi(forge, token, "repos", repo.owner, repo.name, "subscription")
         if (response.status == HttpStatusCode.NotFound) ForgeResult.Success(false) else response.toResult { body<WatchInfo>().subscribed == true }
@@ -183,8 +173,6 @@ class ForgejoStarApi(private val httpClient: HttpClient, private val forge: Forg
 }
 
 class ForgejoSearchApi(private val httpClient: HttpClient, private val forge: ForgeInstance) : SearchApi {
-
-    // Gitea's issue search takes no order (absent from its API description, checked 2026-11-17): Forgejo's does.
     override fun sorts(scope: SearchScope): Set<SearchSort> = when (scope) {
         SearchScope.REPOSITORIES -> setOf(SearchSort.BEST_MATCH, SearchSort.STARS, SearchSort.UPDATED)
         SearchScope.ISSUES -> if (forge.type == ForgeType.GITEA) setOf(SearchSort.BEST_MATCH) else setOf(SearchSort.BEST_MATCH, SearchSort.NEWEST, SearchSort.UPDATED)
@@ -204,9 +192,6 @@ class ForgejoSearchApi(private val httpClient: HttpClient, private val forge: Fo
         }
     }
 
-    // A repository's labels are read first (its own and its organisation's): asked for labels it doesn't have, Forgejo
-    // drops them from the filter and lists every issue (seen on Codeberg/Community, 2026-10-28). It takes any of
-    // several, so one request then asks for all those marking a first contribution; what comes is checked again.
     override suspend fun firstIssues(token: String?, repos: List<RepoId>): ForgeResult<List<IssueSearchResult>> = coroutineScope {
         val gate = Semaphore(FIRST_ISSUES_CONCURRENCY)
         val answers = repos.distinct().map { repo -> async { gate.withPermit { firstIssues(token, repo) } } }.awaitAll()
@@ -232,7 +217,6 @@ class ForgejoSearchApi(private val httpClient: HttpClient, private val forge: Fo
         }
     }
 
-    // With topic=true, q is matched against topics alone, and whole: "go" doesn't find "golang".
     override suspend fun topic(token: String?, topic: String, page: Int): ForgeResult<SearchPage<RepoSummary>> = forgeCall {
         val query = params(topic.trim().lowercase(), page) + mapOf("topic" to "true", "sort" to "stars", "order" to "desc")
         val response = httpClient.forgejoApi(forge, token, "repos", "search", query = query)
@@ -242,8 +226,6 @@ class ForgejoSearchApi(private val httpClient: HttpClient, private val forge: Fo
         }
     }
 
-    /** Codeberg answered 500 to anonymous issue searches (2026-09-29), so this needs an account there. */
-    // Unsorted, Forgejo lists the newest first: the best match is what it calls relevance.
     override suspend fun issues(token: String?, query: String, page: Int, sort: SearchSort): ForgeResult<SearchPage<IssueSearchResult>> = forgeCall {
         val order = when {
             forge.type == ForgeType.GITEA -> null
@@ -268,7 +250,6 @@ class ForgejoSearchApi(private val httpClient: HttpClient, private val forge: Fo
         }
     }
 
-    // Forgejo lists the newest first unless told otherwise: asked for the most recently touched, as the other forges give.
     override suspend fun work(token: String, login: String, kind: WorkKind): ForgeResult<List<IssueSearchResult>> = forgeCall {
         val mine = when (kind) {
             WorkKind.REVIEW_REQUESTED -> mapOf("review_requested" to "true", "type" to "pulls")
@@ -290,17 +271,13 @@ class ForgejoSearchApi(private val httpClient: HttpClient, private val forge: Fo
         const val FIRST_ISSUES_CONCURRENCY = 4
         const val FIRST_ISSUES_PER_REPO = 10
 
-        // Codeberg takes 7 to 11 s to search across every repository for one person's (measured 2026-10-09), which
-        // is past the 10 s any other call is given.
         const val WORK_PATIENCE_MILLIS = 30_000L
     }
 }
 
-/** Forgejo's largest page, and twenty of them at most: a thousand repositories. */
 private const val PAGE = 50
 private const val MAX_PAGES = 20
 
-/** Where an issue found across repositories lives. */
 private fun RepositoryMeta.repoId(forge: ForgeInstance): RepoId? {
     val owner = owner ?: return null
     val name = name ?: return null

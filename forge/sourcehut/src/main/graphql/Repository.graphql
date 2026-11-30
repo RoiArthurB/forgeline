@@ -1,5 +1,3 @@
-# What the app asks git.sr.ht of a repository, checked against schema.graphqls when it builds.
-
 query Repo($owner: String!, $name: String!) {
   user(username: $owner) {
     repository(name: $name) {
@@ -50,7 +48,6 @@ query RepoRelease($owner: String!, $name: String!, $ref: String!) {
   }
 }
 
-# A tag as a release: an annotated tag carries a message and its tagger's time, a light one only points at a commit.
 fragment TagRelease on Reference {
   name
   follow {
@@ -115,7 +112,6 @@ fragment EntryPage on TreeEntryCursor {
   cursor
 }
 
-# A file: up to 128 KiB of a text blob's text inline, and the address of its whole content.
 query Blob($owner: String!, $name: String!, $rev: String!, $path: String!) {
   user(username: $owner) {
     repository(name: $name) {

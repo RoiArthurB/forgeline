@@ -33,11 +33,6 @@ import kotlinx.serialization.json.put
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
-/**
- * Changes a repository's settings on the real Codeberg. Never in CI: it runs on one's own machine, with a token that
- * may write and `CODEBERG_LIVE_WRITES=1`. Everything happens in a private scratch repository this test creates and
- * deletes; it touches nothing else of the account.
- */
 class ForgejoWriteLiveTest {
     private val token = System.getenv("CODEBERG_LIVE_TOKEN").orEmpty()
     private val http = forgejoHttpClient(OkHttp.create())
@@ -86,12 +81,10 @@ class ForgejoWriteLiveTest {
             check(change(RepoSettingsChange.Switch(RepoSwitch.DELETE_BRANCH_ON_MERGE, true)).switches[RepoSwitch.DELETE_BRANCH_ON_MERGE] == true)
             check(change(RepoSettingsChange.DefaultMerge(MergeMethod.SQUASH)).defaultMerge == MergeMethod.SQUASH)
             check(change(RepoSettingsChange.DefaultBranch("main")).defaultBranch == "main")
-            // Seen by everyone for the time of two calls, then private again.
             check(change(RepoSettingsChange.Visibility(RepoVisibility.PUBLIC)).visibility == RepoVisibility.PUBLIC)
             check(change(RepoSettingsChange.Visibility(RepoVisibility.PRIVATE)).visibility == RepoVisibility.PRIVATE)
             check(change(RepoSettingsChange.Archived(true)).archived)
             check(!change(RepoSettingsChange.Archived(false)).archived)
-            // Forgejo sets nothing about a website.
             check(settings.pages(token, repo) == ForgeResult.Success(null))
             check(settings.changePages(token, repo, PagesChange.Unpublish) is ForgeResult.Failure)
 
@@ -113,7 +106,6 @@ class ForgejoWriteLiveTest {
         }
     }
 
-    /** A pull request in a private scratch repository: made a draft by its title and ready again, nobody asked to review it. */
     @Test
     fun a_pull_request_becomes_a_draft_and_ready_again() = runBlocking<Unit> {
         assumeTrue("CODEBERG_LIVE_TOKEN not set", token.isNotBlank())
@@ -136,7 +128,6 @@ class ForgejoWriteLiveTest {
         val (owner, _) = created.body<JsonObject>().getValue("full_name").jsonPrimitive.content.split('/', limit = 2)
         val repo = RepoId(owner, name, forge)
         try {
-            // A pull request template on the default branch, with front matter as Forgejo's own has.
             val template = http.post("$api/repos/$owner/$name/contents/.forgejo/pull_request_template.md") {
                 header("Authorization", "token $token")
                 contentType(ContentType.Application.Json)
@@ -152,7 +143,6 @@ class ForgejoWriteLiveTest {
             val templates = ForgejoPullRequestApi(http, forge).pullRequestTemplates(token, repo, "main").value("templates")
             assertWithMessage("template").that(templates.map { Triple(it.key, it.name, it.body) }).containsExactly(Triple(".forgejo/pull_request_template.md", "Scratch", "## Why\n"))
 
-            // A change on a branch of its own, written through the contents API.
             val file = http.post("$api/repos/$owner/$name/contents/NOTES.md") {
                 header("Authorization", "token $token")
                 contentType(ContentType.Application.Json)
@@ -169,7 +159,6 @@ class ForgejoWriteLiveTest {
             val ref = ForgejoPullRequestApi(http, forge).create(token, repo, NewPullRequest("Say more", "Opened by Forgeline's live test.", head = "change", base = "main")).value("create")
             val issues = ForgejoIssueApi(http, forge)
 
-            // An issue opened from a template wears its labels, put on by name once it is open.
             val label = http.post("$api/repos/$owner/$name/labels") {
                 header("Authorization", "token $token")
                 contentType(ContentType.Application.Json)
@@ -192,23 +181,19 @@ class ForgejoWriteLiveTest {
             val ready = issues.issue(token, ref).value("ready")
             assertWithMessage("ready").that(ready.pullRequest?.isDraft).isFalse()
             assertWithMessage("ready title").that(ready.title).isEqualTo("Say more")
-            // Nobody to ask in a private repository of one; letting everyone off still answers yes.
             issues.setReviewers(token, ref, emptyList()).value("no reviewers")
             assertWithMessage("no reviewers").that(ready.pullRequest?.reviewers).isEmpty()
 
-            // A label made from the picker: it is the repository's, and set on the pull request.
             val made = issues.createLabel(token, repo, "made-by-the-live-test", "#0e8a16").value("label made")
             assertWithMessage("label made").that(made.name).isEqualTo("made-by-the-live-test")
             assertWithMessage("label listed").that(issues.labels(token, repo).value("labels").map { it.name }).contains("made-by-the-live-test")
             issues.setLabels(token, ref, listOf("made-by-the-live-test")).value("label set")
 
-            // Subscribed in the owner's name and let go again.
             issues.setSubscribed(token, owner, ref, subscribed = true).value("subscribe")
             assertWithMessage("subscribed").that(issues.isSubscribed(token, owner, ref).value("subscribed?")).isTrue()
             issues.setSubscribed(token, owner, ref, subscribed = false).value("unsubscribe")
             assertWithMessage("unsubscribed").that(issues.isSubscribed(token, owner, ref).value("unsubscribed?")).isFalse()
 
-            // Pointed at another branch, then back at main.
             val branched = http.post("$api/repos/$owner/$name/branches") {
                 header("Authorization", "token $token")
                 contentType(ContentType.Application.Json)
@@ -225,7 +210,6 @@ class ForgejoWriteLiveTest {
             issues.setBase(token, ref, "main").value("back to main")
             assertWithMessage("into main").that(issues.issue(token, ref).value("back").pullRequest?.baseRef).isEqualTo("main")
 
-            // A remark on the line the change adds is a thread, which a reply joins.
             val pulls = ForgejoPullRequestApi(http, forge)
             pulls.review(token, ref, ReviewVerdict.COMMENT, "", listOf(LineComment("NOTES.md", oldLine = null, newLine = 1, body = "Why this line?"))).value("remark")
             val thread = pulls.threads(token, ref).value("threads").single()
@@ -235,12 +219,10 @@ class ForgejoWriteLiveTest {
             val after = pulls.threads(token, ref).value("threads after")
             System.err.println("CODEBERG threads after reply: ${after.map { "${it.path}:${it.line} ${it.comments.size}" }}")
             assertWithMessage("reply joined the thread").that(after.single().comments.map { it.body }).containsExactly("Why this line?", "Answered by the live test.").inOrder()
-            // The reply is rewritten. Deleting one isn't offered: Forgejo answers 204 and keeps it (2026-10-25).
             val answer = after.single().comments.last()
             pulls.editThreadComment(token, ref, after.single(), answer, "Rewritten by the live test.").value("edit reply")
             val rewritten = pulls.threads(token, ref).value("threads rewritten").single()
             assertWithMessage("reply rewritten").that(rewritten.comments.map { it.body }).containsExactly("Why this line?", "Rewritten by the live test.").inOrder()
-            // A reaction on the remark is given, read back with the threads, and taken back.
             val remark = rewritten.comments.first()
             val given = pulls.toggleThreadReaction(token, owner, ref, rewritten, remark, fr.arthurbrugiere.forgeline.core.model.Reaction.HEART).value("react")
             assertWithMessage("reaction given").that(given).containsExactly(fr.arthurbrugiere.forgeline.core.model.Reaction.HEART, 1)
@@ -249,7 +231,6 @@ class ForgejoWriteLiveTest {
             pulls.toggleThreadReaction(token, owner, ref, rewritten, remark, fr.arthurbrugiere.forgeline.core.model.Reaction.HEART).value("unreact")
             assertWithMessage("reaction taken back").that(pulls.threads(token, ref).value("threads unreacted").single().comments.first().reactions).isEmpty()
 
-            // A suggestion on that line is committed to the pull request's branch; once made, the same one is a conflict.
             pulls.review(token, ref, ReviewVerdict.COMMENT, "", listOf(LineComment("NOTES.md", oldLine = null, newLine = 1, body = "```suggestion\nA line the pull request changes.\n```"))).value("suggest")
             val suggested = pulls.threads(token, ref).value("suggested threads").single()
             System.err.println("CODEBERG suggested over: ${suggested.suggestedOver}")
@@ -260,7 +241,6 @@ class ForgejoWriteLiveTest {
             val again = pulls.applySuggestion(token, ref, suggested, listOf("Something else."), "Apply suggestion from code review")
             assertWithMessage("stale suggestion").that(again).isEqualTo(ForgeResult.Failure(ForgeError.Conflict))
 
-            // main moves on: the pull request falls behind, and main is merged into its branch.
             val onMain = http.post("$api/repos/$owner/$name/contents/OTHER.md") {
                 header("Authorization", "token $token")
                 contentType(ContentType.Application.Json)
@@ -282,7 +262,6 @@ class ForgejoWriteLiveTest {
             System.err.println("CODEBERG after update, behind: ${caughtUp.behind}")
             assertWithMessage("up to date").that(caughtUp.behind).isFalse()
 
-            // Merged with its branch: the branch is gone after.
             var info = pulls.mergeInfo(token, ref).value("merge info")
             repeat(10) { if (info.mergeable != true) { kotlinx.coroutines.delay(1_000); info = pulls.mergeInfo(token, ref).value("merge info") } }
             System.err.println("CODEBERG merge info: $info")
@@ -292,7 +271,6 @@ class ForgejoWriteLiveTest {
             System.err.println("CODEBERG merged branch: $branch")
             assertWithMessage("branch deleted").that(branch.value).isEqualTo(404)
 
-            // Offered back, made again where it stood, then no longer offered.
             val deleted = pulls.mergeInfo(token, ref).value("merged info").deletedBranch
             System.err.println("CODEBERG deleted branch: $deleted")
             assertWithMessage("deleted branch").that(deleted?.name).isEqualTo("change")

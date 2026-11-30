@@ -120,7 +120,6 @@ fun ReleaseRoute(
         onRefresh = viewModel::refresh,
         onOpenRepo = { onOpenRepo(repo) },
         onOpenUser = onOpenUser,
-        // A file to download is the browser's to fetch and keep.
         onDownload = openUrl,
         onOpenInBrowser = openUrl,
         onLinkClick = { url -> openForgeLink(url, repo.forge, onOpenRepo, onOpenIssue, onOpenUser, openUrl, onOpenRelease = onOpenRelease, onOpenDiscussion = openDiscussion, onOpenWiki = openWiki, onOpenCommit = openCommit, onOpenFile = openFile) },
@@ -130,10 +129,6 @@ fun ReleaseRoute(
     )
 }
 
-/**
- * One release: what it is called and where it stands, its notes set to be read, then what it ships (the files
- * published with it, and the source at its tag), each one tap from downloading.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReleaseScreen(
@@ -147,7 +142,6 @@ fun ReleaseScreen(
     onLinkClick: (String) -> Unit,
     onErrorShown: () -> Unit,
     modifier: Modifier = Modifier,
-    /** Gives a reaction to the release, or takes the reader's own back; only those [ReleaseUiState.reactions] offers. */
     onReact: (Reaction) -> Unit = {},
     onReactionErrorShown: () -> Unit = {},
     nowMillis: Long = rememberNow(state.release),
@@ -163,7 +157,6 @@ fun ReleaseScreen(
         }
     }
     SayOnce(stringResource(R.string.issue_reaction_failed).takeIf { state.reactionError != null }, snackbar, onReactionErrorShown)
-    // Relative links in the notes resolve against the repository at this tag.
     val context = state.repo.conversationContext(state.tag)
     val webUrl = release?.webUrl ?: state.repo.releaseUrl(state.tag)
     val listState = rememberLazyListState()
@@ -226,7 +219,6 @@ fun ReleaseScreen(
                         val reacts = state.reactions.isNotEmpty()
                         if (release.reactions.isNotEmpty() || reacts) {
                             item(key = "reactions") {
-                                // A count the reader can't give (none here) stays a plain tag.
                                 ReactionTags(
                                     release.reactions,
                                     Section.padding(horizontal = 20.dp, vertical = 4.dp),
@@ -311,7 +303,6 @@ private fun Notes(markdown: String, context: ReadmeContext, onLinkClick: (String
     }
 }
 
-/** A quiet word above a group of rows. */
 @Composable
 private fun SectionTitle(text: String) {
     Text(text, style = Soft.type.label, color = Soft.colors.inkMuted, modifier = Section.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 4.dp).semantics { heading() })
@@ -328,7 +319,6 @@ private fun AssetRow(asset: ReleaseAsset, onClick: () -> Unit) {
     )
 }
 
-/** Something to download: what it is, how big and how wanted, and the glyph that says a tap fetches it. */
 @Composable
 private fun DownloadRow(icon: ImageVector, name: String, meta: String?, onClick: () -> Unit) {
     val colors = Soft.colors

@@ -99,7 +99,6 @@ import fr.arthurbrugiere.forgeline.ui.overBottomBarOrKeyboard
 import fr.arthurbrugiere.forgeline.ui.rememberNow
 import fr.arthurbrugiere.forgeline.ui.sideSafeArea
 
-/** The You tab as the app shows it: the screen below, with every repository the accounts can reach. */
 @Composable
 fun YouDestination(
     session: SessionState,
@@ -113,7 +112,6 @@ fun YouDestination(
         YouScreen(session, onSignIn, onOpenSettings, onOpenProfile = onOpenProfile)
         return
     }
-    // Keyed by the accounts: signing in or out anew reads the lists again.
     val viewModel = hiltViewModel<YouViewModel>(key = session.accounts.joinToString { it.id })
     val repos by viewModel.state.collectAsStateWithLifecycle()
     YouScreen(
@@ -129,10 +127,6 @@ fun YouDestination(
     )
 }
 
-/**
- * Who is signed in, then every repository they can reach, most recently pushed first: a field narrows it by what
- * is typed, and a row of owners (oneself, then each organisation) by whose it is. Holding an owner opens its page.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun YouScreen(
@@ -152,7 +146,6 @@ fun YouScreen(
 ) {
     val colors = Soft.colors
     val signedIn = session as? SessionState.SignedIn
-    // A forge's logo badges owners and rows once more than one forge is signed in, as everywhere else.
     val showForge = signedIn?.accounts.orEmpty().map { it.forge }.distinct().size > 1
     val snackbar = remember { SnackbarHostState() }
     val refreshFailed = stringResource(R.string.you_repos_refresh_failed)
@@ -209,8 +202,6 @@ fun YouScreen(
                         },
                     ) {
                         if (signedIn != null) {
-                            // Every account, each opening its own profile on its own forge; the active one first. Slim:
-                            // the tab is for the repositories below.
                             val accounts = listOf(signedIn.account) + signedIn.accounts.filter { it.id != signedIn.account.id }
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 accounts.forEach { account -> AccountHeader(account, compact = true) { onOpenProfile(account) } }
@@ -241,7 +232,6 @@ private fun LazyListScope.notices(session: SessionState, onSignIn: () -> Unit) {
         }
     }
     if (session !is SessionState.SignedIn) return
-    // A sign-in the forge no longer renews: everything for that account fails until it is made again.
     session.accounts.filter { it.id in session.ended }.forEach { account ->
         item(key = "ended-${account.id}") {
             SoftNotice(
@@ -252,7 +242,6 @@ private fun LazyListScope.notices(session: SessionState, onSignIn: () -> Unit) {
             )
         }
     }
-    // A sign-in made before private repositories were asked for: say so, once per forge, with the way out.
     session.accounts.filter { it.id in session.limited }.map { it.forge }.distinct().forEach { forge ->
         item(key = "limited-${forge.host}") {
             SoftNotice(
@@ -335,7 +324,6 @@ private fun LazyListScope.repositories(
                 item(key = "none") {
                     when {
                         repos.query.isNotBlank() -> SoftNotice(stringResource(R.string.you_repos_none_title), stringResource(R.string.you_repos_none_body, repos.query))
-                        // A new account: nothing of one's own yet, nothing shared.
                         all.repos.isEmpty() -> SoftNotice(
                             stringResource(R.string.you_repos_first_title),
                             stringResource(R.string.you_repos_first_body),
@@ -356,11 +344,6 @@ private fun LazyListScope.repositories(
     item(key = "add-account") { NavigationRow(Icons.Outlined.PersonAdd, stringResource(R.string.settings_add_account), onSignIn) }
 }
 
-/**
- * Everyone whose repositories are here, as a row of logos that scrolls sideways: "All" first, then oneself, then what
- * others shared (when they did), then every organisation. A tap narrows the list to it (again, back to all); a long
- * press on an owner opens its page.
- */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Owners(owners: List<RepoOwner>, sharedCount: Int, filter: RepoFilter, showForge: Boolean, onPick: (RepoFilter) -> Unit, onOpen: (RepoOwner) -> Unit) {
@@ -435,14 +418,12 @@ private fun OwnerChoice(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp),
         )
-        // The pick is said by its weight and a marigold rule under it, as tabs are: no filled chip.
         Box(Modifier.padding(top = 6.dp).width(28.dp).height(3.dp).background(if (selected) colors.thumb else Color.Transparent, RoundedCornerShape(2.dp)))
     }
 }
 
 private val OwnerTile = 40.dp
 
-/** Who is signed in, big and friendly on the field; tapping it opens their profile. */
 @Composable
 private fun AccountHeader(account: Account, compact: Boolean, onClick: () -> Unit) {
     val colors = Soft.colors
@@ -469,7 +450,6 @@ private fun AccountHeader(account: Account, compact: Boolean, onClick: () -> Uni
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            // The forge goes under the handle when both don't fit on one line (large text): neither is cut.
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 Text(fr.arthurbrugiere.forgeline.ui.handleOf(account.user.login), style = Soft.type.secondary, color = colors.inkMuted)
                 ForgeMark(account.forge, style = Soft.type.secondary, color = colors.inkMuted)
@@ -479,13 +459,11 @@ private fun AccountHeader(account: Account, compact: Boolean, onClick: () -> Uni
     }
 }
 
-/** A row that leads somewhere: an icon on a tile, its name, and a chevron. */
 @Composable
 internal fun NavigationRow(icon: ImageVector, label: String, onClick: () -> Unit, summary: String? = null) {
     NavigationRow(label, onClick, summary) { Icon(icon, contentDescription = null, tint = Soft.colors.ink, modifier = Modifier.size(18.dp)) }
 }
 
-/** A row that leads somewhere, with what [tile] draws on its tile: a forge's logo, say. */
 @Composable
 internal fun NavigationRow(label: String, onClick: () -> Unit, summary: String? = null, tile: @Composable () -> Unit) {
     val colors = Soft.colors

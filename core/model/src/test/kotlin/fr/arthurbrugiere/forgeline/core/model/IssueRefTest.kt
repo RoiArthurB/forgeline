@@ -25,7 +25,6 @@ class IssueRefTest {
 
     @Test
     fun on_gitlab_a_reference_that_does_not_say_is_an_issue() {
-        // Regression: unknown was its own third thing, equal to neither: what was kept under one was never found by the other.
         assertThat(IssueRef(onGitLab, 7)).isEqualTo(IssueRef(onGitLab, 7, isPullRequest = false))
         assertThat(IssueRef(onGitLab, 7).hashCode()).isEqualTo(IssueRef(onGitLab, 7, isPullRequest = false).hashCode())
         assertThat(IssueRef(onGitLab, 7)).isNotEqualTo(IssueRef(onGitLab, 7, isPullRequest = true))

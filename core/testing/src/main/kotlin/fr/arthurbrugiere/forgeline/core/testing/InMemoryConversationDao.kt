@@ -3,7 +3,6 @@ package fr.arthurbrugiere.forgeline.core.testing
 import fr.arthurbrugiere.forgeline.core.data.issue.ConversationDao
 import fr.arthurbrugiere.forgeline.core.data.issue.ConversationEntity
 
-/** Keeps conversations in a map, for tests that don't need a database. */
 class InMemoryConversationDao : ConversationDao {
     val entities = mutableMapOf<String, ConversationEntity>()
 

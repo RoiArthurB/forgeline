@@ -30,15 +30,10 @@ class MainViewModel @Inject constructor(
         .map<UserSettings, MainUiState> { MainUiState.Ready(it) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, MainUiState.Loading)
 
-    /** The welcome was left, by signing in or browsing: it is never shown again. */
     fun welcomeSeen() {
         viewModelScope.launch { settingsRepository.update { it.copy(welcomeSeen = true) } }
     }
 
-    /**
-     * An unread thread was opened from its phone notification or the widget: it's read now, as when opened from the
-     * Inbox. Regression: it stayed unread there. Held first, as a notification's own "Mark as read" is.
-     */
     fun threadOpened(accountId: String, threadId: String) {
         viewModelScope.launch { inbox.actOnNotification(InboxAction.READ, accountId, threadId) }
     }

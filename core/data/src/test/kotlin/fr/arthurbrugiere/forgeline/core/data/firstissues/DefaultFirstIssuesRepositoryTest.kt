@@ -85,11 +85,9 @@ class DefaultFirstIssuesRepositoryTest {
 
         val kept = repository.observe().first()!!
         assertThat(kept.issues.map { it.repo.fullName to it.issue.number }).containsExactly("hot/project" to 2, "forgejo/forgejo" to 3, "me-likes/tool" to 1).inOrder()
-        // Starred and trending both: it counts as starred.
         assertThat(kept.issues.single { it.repo == starredRepo }.source).isEqualTo(FirstIssueSource.STARRED)
         assertThat(kept.issues.single { it.repo == trendingRepo }.source).isEqualTo(FirstIssueSource.TRENDING)
         assertThat(kept.issues.first().issue.labels.single().name).isEqualTo("good first issue")
-        // GitHub is asked once for all its repositories, with the account's token; Codeberg signed out.
         assertThat(githubSearch.calls.single()).startsWith("first:")
         assertThat(githubSearch.tokens).containsExactly("t-me")
         assertThat(codebergSearch.tokens).containsExactly(null)
@@ -110,7 +108,6 @@ class DefaultFirstIssuesRepositoryTest {
 
     @Test
     fun signing_in_or_out_looks_again_however_fresh_the_list() = runTest {
-        // Regression: the signed-out list stayed for hours after signing in, without the starred repositories.
         trendingToday()
         repository.refresh()
         now = now.plusSeconds(60)
@@ -122,7 +119,6 @@ class DefaultFirstIssuesRepositoryTest {
 
         assertThat(githubSearch.calls).hasSize(2)
         assertThat(repository.observe().first()!!.issues.single { it.repo == starredRepo }.source).isEqualTo(FirstIssueSource.STARRED)
-        // The same accounts again: fresh enough.
         repository.refresh()
         assertThat(githubSearch.calls).hasSize(2)
     }

@@ -64,7 +64,6 @@ class DefaultForgeClientsTest {
         val codeberg = clients.ownerSettings(ForgeInstance.Codeberg)
         assertThat(codeberg).isInstanceOf(fr.arthurbrugiere.forgeline.forge.forgejo.ForgejoOwnerSettingsApi::class.java)
         assertThat(clients.ownerSettings(ForgeInstance.GitLab)).isInstanceOf(fr.arthurbrugiere.forgeline.forge.gitlab.GitLabOwnerSettingsApi::class.java)
-        // Tangled and SourceHut have profiles and no organisations.
         val tangled = clients.ownerSettings(ForgeInstance.Tangled)
         assertThat(tangled.profileSupported).isTrue()
         assertThat(tangled.organizationsSupported).isFalse()
@@ -91,7 +90,6 @@ class DefaultForgeClientsTest {
         assertThat(clients.repoSettings(ForgeInstance.GitLab)).isInstanceOf(fr.arthurbrugiere.forgeline.forge.gitlab.GitLabRepoSettingsApi::class.java)
         assertThat(clients.pulls(ForgeInstance.Codeberg)).isInstanceOf(fr.arthurbrugiere.forgeline.forge.forgejo.ForgejoPullRequestApi::class.java)
         assertThat(clients.pulls(ForgeInstance.GitLab)).isInstanceOf(fr.arthurbrugiere.forgeline.forge.gitlab.GitLabPullRequestApi::class.java)
-        // Forgejo's API has no blame; the app only offers it where it can be asked.
         assertThat(clients.pulls(ForgeInstance.Codeberg).supportsBlame).isFalse()
         assertThat(clients.pulls(ForgeInstance.GitLab).supportsBlame).isTrue()
     }
@@ -181,12 +179,10 @@ class DefaultForgeClientsTest {
         val auth = clients.auth(own)
         assertThat(auth.supportsBrowserSignIn).isFalse()
 
-        // Typed at sign-in, after the server's clients were built: it is asked for each time.
         hosts.remember(own, "app-id-123")
 
         assertThat(auth.supportsBrowserSignIn).isTrue()
         assertThat(auth.authorizationUrl("http://127.0.0.1:1/oauth/gitlab", "s", "c")).contains("client_id=app-id-123")
-        // gitlab.com keeps Forgeline's own application.
         assertThat(clients.auth(ForgeInstance.GitLab).authorizationUrl("http://127.0.0.1:1/oauth/gitlab", "s", "c")).contains("client_id=gitlab-client")
     }
 }

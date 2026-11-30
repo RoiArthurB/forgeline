@@ -44,17 +44,6 @@ import java.time.Clock
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
-/**
- * Tangled's issues and pull requests, which are its tickets ([TICKET]): read from its index, written to the
- * repository's knot ([TangledKnot]) as Tangled's web app does (`web/src/lib/api/ticket.ts`, `comment.ts`,
- * `reaction.ts`, `labels.ts` in tangled.org/core, read 2026-11-17).
- *
- * A comment is an `org.tangled.feed.comment` record, kept on the knot under a TID, which is its id here; it names
- * the ticket it is on by address and version, so the ticket is read first. Closing an issue as done marks it
- * `completed`, as not planned `closed`. Labels are the repository's own definitions, named on a ticket by their
- * record key. What Tangled doesn't keep (milestones, locking, pinning, a timeline of who closed or labelled what) is
- * Unsupported, as [IssueApi] says.
- */
 class TangledIssueApi internal constructor(
     private val xrpc: TangledXrpc,
     private val account: TangledAccount,
@@ -62,7 +51,6 @@ class TangledIssueApi internal constructor(
     private val conversations: TangledConversations,
     private val clock: Clock = Clock.systemUTC(),
 ) : IssueApi {
-
     override val actions: Set<ConversationAction> = setOf(ConversationAction.LABELS, ConversationAction.ASSIGNEES, ConversationAction.CLOSE_REASON)
 
     override val issueOnly: Set<ConversationAction> = setOf(ConversationAction.CLOSE_REASON)
@@ -109,7 +97,6 @@ class TangledIssueApi internal constructor(
         }
     }
 
-    /** What a pull request's latest patch holds: where it goes, where it comes from, how much it changes. */
     private suspend fun pullInfo(repo: TicketRepo, uri: String, view: TicketViewDetailed): PullRequestInfo {
         val patch = (conversations.patches(uri) as? ForgeResult.Success)?.value?.lastOrNull()?.value
         val stats = patch?.let { TangledChanges.stats(xrpc, repo, it) }
@@ -159,7 +146,6 @@ class TangledIssueApi internal constructor(
 
     private suspend fun comment(view: CommentView): TimelineItem.Comment? {
         val id = Tid.decode(view.uri.atUri.recordKey) ?: return null
-        // A comment kept on the knot is addressed under the repository: the knot names who wrote it as its editor.
         val author = (view.editor?.did ?: view.uri.atUri.authority.takeUnless { it == view.subject.uri.atUri.authority })?.let { conversations.user(it) }
         return TimelineItem.Comment(
             id = id,
@@ -175,7 +161,6 @@ class TangledIssueApi internal constructor(
             is ForgeResult.Failure -> return@forgeCall target
             is ForgeResult.Success -> target.value
         }
-        // A comment names the version of the ticket it answers: the knot refuses an older one.
         val ticket = when (val current = knot.read(host, ticketUri(repo.did, ref.number))) {
             is ForgeResult.Failure -> return@forgeCall current
             is ForgeResult.Success -> current.value.ref
@@ -229,7 +214,6 @@ class TangledIssueApi internal constructor(
 
     override suspend fun edit(token: String, ref: IssueRef, title: String, body: String): ForgeResult<Unit> = updateTicket(token, ref) { current ->
         val withTitle = current.with("title", inlineMarkdown(title))
-        // The knot refuses an empty body: a blank one is left out.
         if (body.isBlank()) JsonObject(withTitle - "body") else withTitle.with("body", markdown(body, current["body"] as? JsonObject))
     }
 
@@ -315,7 +299,6 @@ class TangledIssueApi internal constructor(
         )
     }
 
-    /** Makes a ticket in [repoDid] on its knot at [host]: an issue, or a pull request into [targetBranch]. */
     internal suspend fun createTicket(
         token: String,
         host: String,
@@ -361,7 +344,6 @@ class TangledIssueApi internal constructor(
             is ForgeResult.Failure -> return@forgeCall did
             is ForgeResult.Success -> did.value
         }
-        // As Tangled's web app reckons it (web/src/lib/api/access.ts): the owner administers, collaborators push.
         val access = when {
             me == target.ownerDid -> RepoAccess.ADMIN
             (conversations.collaborators(target) as? ForgeResult.Success)?.value?.contains(me) == true -> RepoAccess.WRITE
@@ -435,7 +417,6 @@ class TangledIssueApi internal constructor(
         }
     }
 
-    /** Rewrites the ticket [ref] with what [change] makes of it, as its knot keeps it now. */
     private suspend fun updateTicket(token: String, ref: IssueRef, change: (JsonObject) -> JsonObject): ForgeResult<Unit> = forgeCall {
         when (val target = writable(ref.repo)) {
             is ForgeResult.Failure -> target
@@ -443,7 +424,6 @@ class TangledIssueApi internal constructor(
         }
     }
 
-    /** [repo], with the knot its conversations are written to. */
     private suspend fun writable(repo: RepoId): ForgeResult<Pair<TicketRepo, String>> = when (val found = conversations.repo(repo)) {
         is ForgeResult.Failure -> found
         is ForgeResult.Success -> found.value.writableKnot.map { found.value to it }
@@ -454,7 +434,6 @@ class TangledIssueApi internal constructor(
     private fun now(): Instant = clock.instant().truncatedTo(ChronoUnit.MILLIS)
 
     internal companion object {
-        /** Comments a page: as many as other forges give. */
         const val PAGE = 50
 
         fun inlineMarkdown(text: String): JsonObject = buildJsonObject {
@@ -462,7 +441,6 @@ class TangledIssueApi internal constructor(
             put("text", text)
         }
 
-        /** [text] as a Markdown body, keeping what else [current] held (the pictures it names). */
         fun markdown(text: String, current: JsonObject?): JsonObject =
             JsonObject(current.orEmpty() + ("\$type" to JsonPrimitive("org.tangled.markup.markdown")) + ("text" to JsonPrimitive(text)))
 

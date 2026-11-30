@@ -22,11 +22,6 @@ import fr.arthurbrugiere.forgeline.forge.common.forgeCall
 import fr.arthurbrugiere.forgeline.forge.sourcehut.graphql.MeQuery
 import io.ktor.client.HttpClient
 
-/**
- * SourceHut's APIs, on [http]: git.sr.ht's repositories and people, and todo.sr.ht's tickets, with a personal access
- * token. Patches, builds and the rest are other services, or things SourceHut doesn't do (stars, a feed,
- * notifications): Unsupported, as docs/SOURCEHUT.md says.
- */
 class SourceHutApis(http: HttpClient) : ForgeApis {
     override val issues = SourceHutIssueApi(http)
     override val repos = SourceHutRepoApi(http, tickets = issues)
@@ -44,10 +39,6 @@ class SourceHutApis(http: HttpClient) : ForgeApis {
     override val trendingMeter: TrendingMeter? = null
 }
 
-/**
- * Signing in with a personal access token made on meta.sr.ht. SourceHut's OAuth 2.0 needs a client registered with a
- * secret, which an app without a server can't keep, and it has no device flow.
- */
 class SourceHutAuthApi(private val httpClient: HttpClient) : ForgeAuthApi {
     override val forge: ForgeInstance = ForgeInstance.SourceHut
     override val personalAccessTokenUrl: String = "https://meta.sr.ht/oauth2/personal-token"

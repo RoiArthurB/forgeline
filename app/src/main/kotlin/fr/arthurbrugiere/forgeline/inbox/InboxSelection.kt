@@ -46,16 +46,8 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftIconButton
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftIndication
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
 
-/**
- * The threads picked so far, and how a row picks itself or lets itself go. [onDragStart] is told of a long press
- * before it picks, so the finger can go on picking the threads it is drawn over.
- */
 internal class Picking(val selected: Set<String>, val onToggle: (NotificationThread) -> Unit, val onDragStart: (NotificationThread) -> Unit = {})
 
-/**
- * What can be done to the threads picked, all at once: on the ink bar the Undo snackbar uses, in its place. Read and
- * unread share a button: read while any of them is unread, unread once they are all read.
- */
 @Composable
 internal fun SelectionBar(
     threads: List<NotificationThread>,
@@ -66,7 +58,6 @@ internal fun SelectionBar(
 ) {
     val colors = Soft.colors
     val anyUnread = threads.any { it.unread }
-    // On ink, the usual veil (ink over the ground) wouldn't show: here a press washes the ground's colour over it.
     CompositionLocalProvider(LocalIndication provides SoftIndication(colors.ground.copy(alpha = 0.14f))) {
         Row(
             modifier
@@ -91,7 +82,6 @@ internal fun SelectionBar(
             SoftIconButton(onClick = onSelectAll) {
                 Icon(Icons.Outlined.SelectAll, contentDescription = stringResource(R.string.inbox_select_all), tint = colors.ground)
             }
-            // What the picked threads become, said in words: a glyph alone had to be learned.
             BarAction(
                 if (anyUnread) Icons.Outlined.MarkEmailRead else Icons.Outlined.MarkEmailUnread,
                 stringResource(if (anyUnread) R.string.inbox_selection_read else R.string.inbox_selection_unread),
@@ -102,7 +92,6 @@ internal fun SelectionBar(
     }
 }
 
-/** An action of the selection bar: its glyph and its word on the ink bar, named in full for a screen reader. */
 @Composable
 private fun BarAction(icon: ImageVector, label: String, description: String, onClick: () -> Unit) {
     val colors = Soft.colors

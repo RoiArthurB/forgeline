@@ -1,5 +1,3 @@
-# What the app asks GitHub's GraphQL API of a pull request, checked against schema.graphqls when it builds.
-
 mutation Revert($id: ID!) {
   revertPullRequest(input: {pullRequestId: $id}) {
     revertPullRequest {
@@ -14,7 +12,6 @@ mutation EnableAutoMerge($id: ID!, $method: PullRequestMergeMethod!) {
   }
 }
 
-# Whether the reviews a rule needs are in, and where the last commit's checks stand.
 query Standing($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
@@ -32,7 +29,6 @@ query Standing($owner: String!, $name: String!, $number: Int!) {
   }
 }
 
-# Where the checks of each of a pull request's last 100 commits stand, every check run and status of one together.
 query CommitChecks($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
@@ -67,12 +63,10 @@ query Threads($owner: String!, $name: String!, $number: Int!) {
           viewerCanUnresolve
           comments(first: 100) {
             nodes {
-              # databaseId is 32-bit and these ids are past it.
               fullDatabaseId
               body
               createdAt
               diffHunk
-              # The review it came with, as the timeline names it: the thread is shown under it.
               pullRequestReview {
                 fullDatabaseId
               }
@@ -110,7 +104,6 @@ mutation UnresolveThread($id: ID!) {
   }
 }
 
-# A hundred files a page, with whether the reader viewed each.
 query Viewed($owner: String!, $name: String!, $number: Int!, $after: String) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
@@ -174,7 +167,6 @@ mutation DisableAutoMerge($id: ID!) {
   }
 }
 
-# GitHub reads them from the default branch itself, wherever they are kept (the root, `.github`, `docs`).
 query PullRequestTemplates($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) {
     pullRequestTemplates {

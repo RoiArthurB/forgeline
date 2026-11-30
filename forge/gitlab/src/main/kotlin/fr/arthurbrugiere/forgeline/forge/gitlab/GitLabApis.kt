@@ -6,10 +6,6 @@ import fr.arthurbrugiere.forgeline.core.forge.TrendingMeter
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import io.ktor.client.HttpClient
 
-/**
- * One GitLab instance's APIs, on [http]. [clientId] is the OAuth application it signs in with, asked each time (a
- * self-hosted server's is typed at sign-in, after its APIs were built); [trending] and [trendingMeter] where it has them.
- */
 class GitLabApis(
     http: HttpClient,
     forge: ForgeInstance,

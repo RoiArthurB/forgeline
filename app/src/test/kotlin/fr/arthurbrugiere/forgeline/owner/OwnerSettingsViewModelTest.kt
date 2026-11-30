@@ -58,7 +58,6 @@ class OwnerSettingsViewModelTest {
         viewModel.undo()
         advanceUntilIdle()
         assertThat(api.changes.last()).isEqualTo(OwnerSettingsChange.Switch(OwnerSwitch.HIREABLE, false))
-        // No way back from the way back.
         assertThat(viewModel.state.value.applied?.undo).isNull()
     }
 
@@ -212,7 +211,6 @@ class OwnerSettingsViewModelTest {
         other.delete()
         advanceUntilIdle()
         assertThat(other.state.value.deleted).isEqualTo(fr.arthurbrugiere.forgeline.core.model.RepoDeletion.DELETED)
-        // One's own profile is neither renamed nor deleted here.
         assertThat(viewModel().state.value.renames).isFalse()
     }
 }

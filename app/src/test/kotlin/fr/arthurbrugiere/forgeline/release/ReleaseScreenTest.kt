@@ -207,7 +207,6 @@ class ReleaseScreenTest {
 
         composeRule.onNodeWithContentDescription("Hooray, 12").performClick()
         composeRule.onNodeWithContentDescription("Add a reaction").performClick()
-        // GitHub takes neither on a release: they aren't offered.
         composeRule.onNodeWithContentDescription("Thumbs down").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Confused").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Heart").performClick()
@@ -303,7 +302,6 @@ class ReleaseScreenTest {
 
     @Test
     fun a_release_still_loading_is_shared_by_the_address_its_forge_gives_releases() {
-        // Regression: GitLab's releases were sent to /releases/tag/, which is GitHub's and Forgejo's address, not its own.
         setContent(ReleaseUiState(RepoId("group", "tool", ForgeInstance.GitLab), "v2.0.0"))
 
         composeRule.onNodeWithContentDescription("Share link").performClick()

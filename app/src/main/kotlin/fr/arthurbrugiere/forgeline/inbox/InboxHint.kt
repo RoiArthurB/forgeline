@@ -27,10 +27,6 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTonalButton
 import fr.arthurbrugiere.forgeline.ui.LocalUserSettings
 
-/**
- * A word of help above the Inbox's list, laid out like the notification ask: a tile, what to know, one button that
- * puts it away for good. The swipes are told as Settings has them.
- */
 @Composable
 fun InboxHintCard(hint: Hint, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     val colors = Soft.colors
@@ -57,7 +53,6 @@ fun InboxHintCard(hint: Hint, onDismiss: () -> Unit, modifier: Modifier = Modifi
     }
 }
 
-/** What each side's swipe does, whether a repository can be swiped away with its threads, and how to pick several. */
 @Composable
 private fun swipesText(): String {
     val settings = LocalUserSettings.current
@@ -73,7 +68,6 @@ private fun swipesText(): String {
         SwipeAction.UNSUBSCRIBE -> stringResource(R.string.inbox_hint_swipe_left_unsubscribe)
         SwipeAction.NONE -> null
     }
-    // A repository's heading goes the way "done" goes for a thread, when one side means it.
     val repository = stringResource(R.string.inbox_hint_swipe_repository)
         .takeIf { settings.inboxSwipeRight == SwipeAction.DONE || settings.inboxSwipeLeft == SwipeAction.DONE }
     return listOfNotNull(right, left, repository, stringResource(R.string.inbox_hint_swipes_hold)).joinToString(" ")

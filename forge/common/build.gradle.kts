@@ -3,7 +3,6 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-// What every forge's client shares: how it is built, how its failures read, how its answers are paged and streamed.
 dependencies {
     api(projects.core.forge)
     api(libs.ktor.client.core)

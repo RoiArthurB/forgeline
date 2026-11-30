@@ -21,7 +21,6 @@ import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 
-/** What every forge's client shares. */
 class ForgeHttpTest {
     @Serializable
     private data class Named(val name: String)

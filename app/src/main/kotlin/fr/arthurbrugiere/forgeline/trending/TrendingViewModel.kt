@@ -29,7 +29,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** [starred] is null when unknown: signed out, or the lookup failed. */
 data class TrendingItem(val repo: TrendingRepo, val starred: Boolean?)
 
 data class TrendingUiState(
@@ -39,11 +38,8 @@ data class TrendingUiState(
     val isRefreshing: Boolean = false,
     val error: ForgeError? = null,
     val starFailed: Boolean = false,
-    /** Whether the page mixes several forges, so each row names its own. */
     val showForge: Boolean = false,
-    /** The forges on the page; one can be picked when there are several. */
     val forges: List<ForgeInstance> = emptyList(),
-    /** The one forge shown, or null for the mixed page. */
     val onlyForge: ForgeInstance? = null,
 )
 
@@ -56,8 +52,6 @@ class TrendingViewModel @Inject constructor(
     accounts: AccountRepository,
     settings: UserSettingsRepository,
 ) : ViewModel() {
-
-    // Asked before the flow below is made: making it writes its first value into the saved state.
     private val periodKept = savedState.contains(PERIOD_KEY)
     private val period = savedState.getStateFlow(PERIOD_KEY, TrendingPeriod.DAILY)
     private val snapshot = period.flatMapLatest { trending.observe(it) }
@@ -66,14 +60,9 @@ class TrendingViewModel @Inject constructor(
     private val error = MutableStateFlow<ForgeError?>(null)
     private val starFailed = MutableStateFlow(false)
 
-    /**
-     * Stars set here, which win over a lookup answered after them: a star given right after signing in races the
-     * lookup signing in starts, which can still say no.
-     */
     private val written = mutableMapOf<RepoId, Boolean>()
     private var lookedUpFor: String? = null
 
-    // Saved by host so the choice survives process death; null is the mixed page.
     private val onlyHost = savedState.getStateFlow<String?>(FORGE_KEY, null)
 
     val state: StateFlow<TrendingUiState> = combine(
@@ -82,10 +71,7 @@ class TrendingViewModel @Inject constructor(
         starred,
         combine(refreshing, error, starFailed) { r, e, f -> Flags(r, e, f) },
     ) { (period, host), snapshot, starred, flags ->
-        // A forge no longer on the page (signed out of it) falls back to the mixed page.
         val only = snapshot.forges.firstOrNull { it.host == host }?.takeIf { snapshot.forges.size > 1 }
-        // Narrowed to one forge, its whole list (the balancing only shares out the mixed page); filtering the merged
-        // page keeps each forge's own order.
         val repos = if (only == null) snapshot.repos else snapshot.unbalanced.filter { it.id.forge == only }
         TrendingUiState(
             period = period,
@@ -102,18 +88,15 @@ class TrendingViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            // Opens on the period chosen in Settings, unless one was picked here before (kept across process death).
             if (!periodKept) savedState[PERIOD_KEY] = settings.settings.first().trendingPeriod
             period.collect { period -> refresh(period, force = false) }
         }
         viewModelScope.launch {
             combine(
-                // Every row either view can show, so narrowing to one forge needs no new lookup.
                 snapshot.map { snapshot -> snapshot.unbalanced.map { it.id } }.distinctUntilChanged(),
                 accounts.activeAccount.map { it?.id }.distinctUntilChanged(),
             ) { ids, accountId -> ids to accountId }
                 .collect { (ids, accountId) ->
-                    // Signing in keeps what was set just before; another account, or none, has its own stars.
                     if (lookedUpFor != null && accountId != lookedUpFor) written.clear()
                     lookedUpFor = accountId
                     starred.value = if (accountId == null || ids.isEmpty()) emptyMap() else stars.starredStatus(ids) + written
@@ -126,7 +109,6 @@ class TrendingViewModel @Inject constructor(
         savedState[PERIOD_KEY] = period
     }
 
-    /** Shows [forge]'s ranking alone, or the mixed page when null. */
     fun selectForge(forge: ForgeInstance?) {
         savedState[FORGE_KEY] = forge?.host
     }
@@ -137,7 +119,6 @@ class TrendingViewModel @Inject constructor(
 
     fun toggleStar(repo: RepoId) = setStarred(repo, !(starred.value[repo] ?: false))
 
-    /** Stars [repo], as asked before signing in: given, never taken back, whatever was known of it signed out. */
     fun star(repo: RepoId) = setStarred(repo, true)
 
     private fun setStarred(repo: RepoId, target: Boolean) {

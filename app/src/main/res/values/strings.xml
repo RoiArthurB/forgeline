@@ -492,7 +492,6 @@
     <string name="repo_tab_failed">Couldn\'t load this tab.</string>
     <string name="repo_error_title">Couldn\'t open this repository</string>
     <string name="repo_error_not_found">It doesn\'t exist, or it\'s private.</string>
-    <!-- %1$d is an issue number, not a count. -->
     <string name="repo_issue_meta" tools:ignore="PluralsCandidate">#%1$d opened %2$s by %3$s</string>
     <string name="repo_draft">Draft</string>
     <string name="repo_prerelease">Pre-release</string>
@@ -1194,7 +1193,6 @@
     <string name="changes_file_added">Added</string>
     <string name="changes_file_removed">Removed</string>
     <string name="changes_file_renamed">Moved from %1$s</string>
-    <!-- A change's size read out: "12 lines added, 3 removed". -->
     <string name="lines_changed_spoken">%1$s, %2$s</string>
     <plurals name="lines_added_spoken">
         <item quantity="one">%d line added</item>

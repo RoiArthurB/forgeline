@@ -28,18 +28,12 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
-/**
- * A GitLab project's settings: one `PUT` of the project for each. A feature is off, on, or on for the project's
- * members only; a project merges one way; and a project has no website of its own.
- */
 class GitLabRepoSettingsApi(private val httpClient: HttpClient, private val forge: ForgeInstance = ForgeInstance.GitLab) : RepoSettingsApi {
-
     override suspend fun settings(token: String, repo: RepoId): ForgeResult<RepoSettings> = forgeCall {
         httpClient.gitlabApi(forge, token, "projects", repo.fullName).toResult { body<JsonObject>().toSettings() }
     }
 
     override suspend fun change(token: String, repo: RepoId, change: RepoSettingsChange): ForgeResult<RepoSettings> = forgeCall {
-        // Archiving is a call of its own, which answers the project like the others.
         if (change is RepoSettingsChange.Archived) {
             return@forgeCall httpClient.gitlabApi(forge, token, "projects", repo.fullName, if (change.archived) "archive" else "unarchive", method = HttpMethod.Post)
                 .toResult { body<JsonObject>().toSettings() }
@@ -57,7 +51,6 @@ class GitLabRepoSettingsApi(private val httpClient: HttpClient, private val forg
                     when {
                         level != null -> put(level, if (change.on) ENABLED else DISABLED)
                         flag != null -> put(flag, change.on)
-                        // Allowed, it is left to whoever merges; GitLab can also impose or propose it, on its website.
                         change.switch == RepoSwitch.SQUASH_MERGE -> put(SQUASH, if (change.on) "default_off" else "never")
                         else -> return@forgeCall unsupported
                     }
@@ -68,7 +61,6 @@ class GitLabRepoSettingsApi(private val httpClient: HttpClient, private val forg
         httpClient.gitlabApi(forge, token, "projects", repo.fullName, method = HttpMethod.Put, body = body).toResult { body<JsonObject>().toSettings() }
     }
 
-    /** A project has a name to read and a path to be found at: both become [name], so that its address says what it is called. */
     override suspend fun rename(token: String, repo: RepoId, name: String): ForgeResult<RepoId> = forgeCall {
         httpClient.gitlabApi(
             forge, token, "projects", repo.fullName, method = HttpMethod.Put,
@@ -82,10 +74,6 @@ class GitLabRepoSettingsApi(private val httpClient: HttpClient, private val forg
         }
     }
 
-    /**
-     * gitlab.com keeps a deleted project a while before it is gone, under another path: it is asked for again by its
-     * id, read beforehand, to tell which happened.
-     */
     override suspend fun delete(token: String, repo: RepoId): ForgeResult<RepoDeletion> = forgeCall {
         val project = httpClient.gitlabApi(forge, token, "projects", repo.fullName)
         if (!project.status.isSuccess()) return@forgeCall project.failure()
@@ -97,10 +85,6 @@ class GitLabRepoSettingsApi(private val httpClient: HttpClient, private val forg
         ForgeResult.Success(if (scheduled) RepoDeletion.SCHEDULED else RepoDeletion.DELETED)
     }
 
-    /**
-     * A project's website is published by a job of its CI, not switched on: only what is said of a published one can
-     * be set. A project without the feature answers 404, which is no site to set anything about.
-     */
     override suspend fun pages(token: String, repo: RepoId): ForgeResult<PagesSite?> = forgeCall {
         val response = httpClient.gitlabApi(forge, token, "projects", repo.fullName, "pages")
         if (response.status == HttpStatusCode.NotFound) ForgeResult.Success(null) else response.toResult { body<JsonObject>().toSite() }
@@ -153,7 +137,6 @@ class GitLabRepoSettingsApi(private val httpClient: HttpClient, private val forg
         const val DISABLED = "disabled"
         const val SQUASH = "squash_option"
 
-        /** Features, each off, on, or on for members only; in the order they are shown. */
         val LEVELS = linkedMapOf(
             RepoSwitch.ISSUES to "issues_access_level",
             RepoSwitch.PULL_REQUESTS to "merge_requests_access_level",

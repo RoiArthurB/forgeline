@@ -7,7 +7,6 @@ import org.junit.Test
 class ContentRangeTest {
     @Test
     fun a_part_says_its_bytes_and_the_whole_size() {
-        // As GitHub's log storage answered on 2026-10-17.
         assertThat(ContentRange.parse("bytes 40000-40999/86345")).isEqualTo(ContentRange(40000L..40999L, 86345))
     }
 

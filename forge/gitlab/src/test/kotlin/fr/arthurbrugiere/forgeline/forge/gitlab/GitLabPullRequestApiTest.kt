@@ -33,7 +33,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.time.Instant
 
-/** Answers are cut down from gitlab.com's for gitlab-org/gitlab-runner!7606, read on 2026-10-10. */
 class GitLabPullRequestApiTest {
     private val requests = java.util.concurrent.CopyOnWriteArrayList<HttpRequestData>()
     private val repo = RepoId("gitlab-org", "gitlab-runner", ForgeInstance.GitLab)
@@ -71,7 +70,6 @@ class GitLabPullRequestApiTest {
         assertThat(files.files.map { it.path to it.change }).containsExactly(
             "docs/a.md" to FileChange.MODIFIED, "x.go" to FileChange.ADDED, "new.go" to FileChange.RENAMED, "gone.go" to FileChange.REMOVED,
         ).inOrder()
-        // GitLab sends the change, not how many lines it adds and removes.
         assertThat(files.files.map { it.additions to it.deletions }).containsExactly(2 to 1, 1 to 0, 0 to 0, 0 to 1).inOrder()
         assertThat(files.files[2].previousPath).isEqualTo("old.go")
         assertThat(files.files[2].patch).isNull()
@@ -90,7 +88,6 @@ class GitLabPullRequestApiTest {
             )
         }.commits(null, mr).value()
 
-        // GitLab lists them newest first; a pull request reads in the order it was built.
         assertThat(commits.map { it.title }).containsExactly("First", "Second").inOrder()
         assertThat(commits[0].description).isEqualTo("Why.")
         assertThat(commits[0].authorName).isEqualTo("Ada")
@@ -114,7 +111,6 @@ class GitLabPullRequestApiTest {
             }
         }.checks("tok", mr).value()
 
-        // In the order they were made, each leading to the pipeline, which the app shows as a run.
         assertThat(checks).containsExactly(
             Check("build", CheckState.SUCCESS, "build", "https://gitlab.com/j/1", runId = 2932580967),
             Check("test", CheckState.FAILURE, "test", "https://gitlab.com/j/2", runId = 2932580967),
@@ -126,7 +122,6 @@ class GitLabPullRequestApiTest {
 
     @Test
     fun a_pipeline_whose_jobs_cannot_be_listed_stands_for_them() = runTest {
-        // Seen signed out on gitlab.com, 2026-10-10: the merge request names its pipeline, the jobs answer 404.
         val checks = api { path -> if (path.endsWith("/jobs")) json("""{"message":"404 Not found"}""", HttpStatusCode.NotFound) else json(mrJson) }
             .checks(null, mr).value()
 
@@ -135,8 +130,6 @@ class GitLabPullRequestApiTest {
 
     @Test
     fun each_commit_s_checks_are_its_latest_pipeline_of_the_merge_request() = runTest {
-        // gitlab.com's own answer for !7606, read 2026-11-17: the same commit's pipeline for the merge request, then
-        // the earlier one for its push.
         val answer = requireNotNull(javaClass.getResource("/gitlab/merge_request_pipelines_7606.json")).readText()
         val states = api { json(answer) }.commitChecks(null, mr).value()
 
@@ -169,7 +162,6 @@ class GitLabPullRequestApiTest {
     fun merging_offers_to_squash_or_not_as_the_project_prefers() = runTest {
         val info = api { path -> if (path.endsWith("/7606")) json(mrJson) else json("""{"squash_option":"default_on","merge_method":"ff"}""") }.mergeInfo("tok", mr).value()
 
-        // Its pipeline still runs: it can be merged once that passes.
         assertThat(info).isEqualTo(MergeInfo(mergeable = true, canMerge = true, methods = listOf(MergeMethod.SQUASH, MergeMethod.MERGE), canMergeWhenChecksPass = true))
     }
 
@@ -181,7 +173,6 @@ class GitLabPullRequestApiTest {
         assertThat(deleting(own, """{"remove_source_branch_after_merge":true}""")).isTrue()
         assertThat(deleting(own.replace(""""source_project_id""", """"force_remove_source_branch":false,"source_project_id"""), """{"remove_source_branch_after_merge":true}""")).isFalse()
         assertThat(deleting(own, "{}")).isFalse()
-        // A fork's branch isn't the project's.
         assertThat(deleting(own.replace(""""source_project_id":250833""", """"source_project_id":99"""), """{"remove_source_branch_after_merge":true}""")).isNull()
     }
 
@@ -199,7 +190,6 @@ class GitLabPullRequestApiTest {
         assertThat(deleted(HttpStatusCode.NotFound)).isEqualTo(DeletedBranch("fix/retry", "cb7511a"))
         assertThat(requests.map { it.url.encodedPath }).contains("$base/repository/branches/fix%2Fretry")
         assertThat(deleted(HttpStatusCode.OK)).isNull()
-        // A reporter can't push.
         assertThat(deleted(HttpStatusCode.NotFound, level = 20)).isNull()
     }
 
@@ -231,7 +221,6 @@ class GitLabPullRequestApiTest {
         val behind = mrJson.replace(""""user":{"can_merge":true}}""", """"user":{"can_merge":true},"diverged_commits_count":3}""")
         val info = api { path -> if (path.endsWith("/7606")) json(behind) else json("{}") }.mergeInfo("tok", mr).value()
         assertThat(info.behind).isTrue()
-        // The count is only given when asked.
         assertThat(requests.first { it.url.encodedPath.endsWith("/7606") }.url.parameters["include_diverged_commits_count"]).isEqualTo("true")
         requests.clear()
 
@@ -283,13 +272,11 @@ class GitLabPullRequestApiTest {
         assertThat(mergeBlockerOf("discussions_not_resolved")).isEqualTo(MergeBlocker.THREADS)
         assertThat(mergeBlockerOf("need_rebase")).isEqualTo(MergeBlocker.BEHIND)
         assertThat(mergeBlockerOf("locked_paths")).isEqualTo(MergeBlocker.OTHER)
-        // A draft says so itself, and what is being worked out blocks nothing yet.
         assertThat(mergeBlockerOf("draft_status")).isNull()
         assertThat(mergeBlockerOf("checking")).isNull()
         assertThat(mergeBlockerOf("mergeable")).isNull()
     }
 
-    // Real discussions of gitlab-org/gitlab-runner!7661, captured 2026-10-23 (three on lines, one not), cut to four.
     private val discussions = requireNotNull(javaClass.getResource("/gitlab/captured/merge_request_discussions.json")).readText()
 
     @Test
@@ -311,7 +298,6 @@ class GitLabPullRequestApiTest {
         val kept = threads.first().comments.single().suggestions.single()
         assertThat(kept.id).isEqualTo(23861986)
         assertThat(kept.firstLine).isEqualTo(775)
-        // Three lines taken away, the last of them kept: a merged merge request's suggestions no longer apply.
         assertThat(kept.over).hasSize(3)
         assertThat(kept.over.first()).isEqualTo("   It is matched against the whole value of each variable, effect included,")
         assertThat(kept.lines).containsExactly("   For more information, see [regular expressions in overwrite settings](#regular-expressions-in-overwrite-settings).")
@@ -347,11 +333,9 @@ class GitLabPullRequestApiTest {
 
     @Test
     fun a_suggestion_gitlab_no_longer_applies_is_a_conflict() = runTest {
-        // Answered so when it was applied already, or the code moved on (seen on gitlab.com, 2026-10-25).
         val refused = api { json("""{"message":"Can't apply this suggestion."}""", HttpStatusCode.BadRequest) }
         assertThat(refused.applySuggestion("tok", mr, suggested, listOf("New."), "m")).isEqualTo(ForgeResult.Failure(ForgeError.Conflict))
 
-        // Nothing kept says so, or none can still be applied: not even asked.
         requests.clear()
         assertThat(refused.applySuggestion("tok", mr, suggested, listOf("Elsewhere."), "m")).isEqualTo(ForgeResult.Failure(ForgeError.Conflict))
         assertThat(requests).isEmpty()
@@ -435,7 +419,6 @@ class GitLabPullRequestApiTest {
         assertThat(result).isEqualTo(ForgeResult.Success(Unit))
         assertThat(requests.map { it.url.encodedPath.removePrefix("$base/merge_requests/7606") })
             .containsExactly("", "/discussions", "/discussions", "/notes", "/approve").inOrder()
-        // Each remark is placed by the commits the change runs between, and by the line's number on each side it is on.
         assertThat(requests[1].sent).isEqualTo(
             """{"body":"Added","position":{"position_type":"text","base_sha":"4718911","start_sha":"a278fd0","head_sha":"cb7511a","new_path":"new.go","old_path":"old.go","new_line":12}}""",
         )
@@ -445,7 +428,6 @@ class GitLabPullRequestApiTest {
 
     @Test
     fun a_remark_on_several_lines_names_both_ends_and_one_on_the_file_is_placed_on_it() = runTest {
-        // As gitlab.com took them on a scratch merge request (2026-10-25): each end by its line code, the file by its type.
         val api = api { path -> if (path.endsWith("/7606")) json(mrJson) else json("{}", HttpStatusCode.Created) }
         assertThat(api.commentsOnRanges).isTrue()
         assertThat(api.commentsOnFiles).isTrue()
@@ -469,7 +451,6 @@ class GitLabPullRequestApiTest {
 
     @Test
     fun a_remark_on_several_lines_reads_where_it_starts() = runTest {
-        // The position gitlab.com answered for a remark on lines 2 to 4 of a scratch merge request (2026-10-25).
         val discussion = """[{"id":"d1","notes":[{"id":5,"type":"DiffNote","body":"These three","resolvable":true,"position":{"new_path":"NOTES.md","old_path":"NOTES.md","new_line":4,"position_type":"text",""" +
             """"line_range":{"start":{"line_code":"47f2_2_2","type":"new","new_line":2},"end":{"line_code":"47f2_2_4","type":"new","new_line":4}}}}]}]"""
 
@@ -562,12 +543,10 @@ class GitLabPullRequestApiTest {
         assertThat(blame.map { Triple(it.startLine, it.endLine, it.commit.shortSha) })
             .containsExactly(Triple(1, 3, "a278fd0"), Triple(4, 4, "cb7511a"), Triple(5, 6, "a278fd0")).inOrder()
         assertThat(blame[1].commit.authorName).isEqualTo("Grace")
-        // The path is one segment of the address, whatever it holds.
         assertThat(requests.single().url.encodedPath).isEqualTo("$base/repository/files/cmd%2Frun%20main.go/blame")
         assertThat(requests.single().url.parameters["ref"]).isEqualTo("main")
     }
 
-    // gitlab-org/gitlab-runner's merge request templates, 2026-10-24: listed by name, and the Default one's text.
     private fun captured(name: String) = requireNotNull(javaClass.getResource("/gitlab/captured/$name")).readText()
 
     @Test

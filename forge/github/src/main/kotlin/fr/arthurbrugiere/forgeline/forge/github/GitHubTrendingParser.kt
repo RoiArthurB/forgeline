@@ -7,10 +7,6 @@ import fr.arthurbrugiere.forgeline.core.model.TrendingRepo
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 
-/**
- * github.com/trending has no API; this reads its HTML. Selectors target the markup as of 2026-09.
- * The nightly live test (`:forge:github:liveTest`) flags when GitHub changes it.
- */
 object GitHubTrendingParser {
     private val count = Regex("""[\d,]+""")
     private val color = Regex("""background-color:\s*(#[0-9a-fA-F]{3,8})""")
@@ -32,7 +28,6 @@ object GitHubTrendingParser {
             builtBy = row.select("a[data-hovercard-type=user] img[alt]")
                 .map { ForgeUser(login = it.attr("alt").removePrefix("@"), name = null, avatarUrl = it.attr("src")) }
                 .distinctBy { it.login },
-            // The page doesn't show the owner's avatar, but GitHub serves every account's at this address.
             ownerAvatarUrl = "https://github.com/$owner.png?size=80",
         )
     }

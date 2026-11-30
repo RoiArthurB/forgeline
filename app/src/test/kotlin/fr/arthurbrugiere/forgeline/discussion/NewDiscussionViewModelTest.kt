@@ -86,7 +86,6 @@ class NewDiscussionViewModelTest {
         assertThat(viewModel.state.value.error).isEqualTo(ForgeError.Http(403, "Forbidden"))
         assertThat(viewModel.state.value.title).isEqualTo("Hello")
         assertThat(viewModel.state.value.created).isNull()
-        // Writing again clears what was said.
         viewModel.titleChanged("Hello!")
         assertThat(viewModel.state.value.error).isNull()
     }

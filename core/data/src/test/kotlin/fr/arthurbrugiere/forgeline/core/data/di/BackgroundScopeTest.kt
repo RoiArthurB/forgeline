@@ -16,7 +16,6 @@ import org.robolectric.RobolectricTestRunner
 class BackgroundScopeTest {
     @Test
     fun background_work_that_fails_is_logged_and_the_rest_goes_on() = runBlocking<Unit> {
-        // Background work (states, conversations ahead, previews) is extra: its failure must never crash the app.
         val scope = DataModule.provideBackgroundScope()
         try {
             assertThat(scope.coroutineContext[CoroutineExceptionHandler]).isNotNull()

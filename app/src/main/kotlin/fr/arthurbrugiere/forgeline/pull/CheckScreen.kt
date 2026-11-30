@@ -95,10 +95,6 @@ fun CheckRoute(
     )
 }
 
-/**
- * One check of a pull request: where it stands, then what it wrote about what it found, set to be read. The service
- * that ran it keeps more on its own page, one tap away.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CheckScreen(
@@ -121,7 +117,6 @@ fun CheckScreen(
             onErrorShown()
         }
     }
-    // A report rarely links into the repository; what does is read against its default branch.
     val context = ReadmeContext(rawBaseUrl = state.repo.rawBaseUrl("HEAD"), blobBaseUrl = state.repo.blobBaseUrl("HEAD"), references = state.repo.referenceLinks())
     val webUrl = report?.url ?: "${state.repo.webUrl}/runs/${state.checkId}"
     val listState = rememberLazyListState()
@@ -219,7 +214,6 @@ private fun Header(state: CheckUiState, nowMillis: Long) {
     }
 }
 
-/** "Failed · 3 days ago": where the check stands and, once it is over, since when. */
 @Composable
 private fun standing(report: CheckReport, nowMillis: Long): String =
     listOfNotNull(stringResource(report.state.label), report.completedAt?.let { relative(it, nowMillis) }).joinToString(" · ")

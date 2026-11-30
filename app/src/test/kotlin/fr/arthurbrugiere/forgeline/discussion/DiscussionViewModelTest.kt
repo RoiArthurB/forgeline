@@ -64,7 +64,6 @@ class DiscussionViewModelTest {
         assertThat(viewModel.state.value.discussion).isNull()
         repos.gate!!.complete(Unit)
         advanceUntilIdle()
-        // What was read replaces what the list said: one more comment came since.
         assertThat(viewModel.state.value.summary?.comments).isEqualTo(1)
     }
 
@@ -191,7 +190,6 @@ class DiscussionViewModelTest {
         assertThat(discussion.reactions.counts).containsExactly(Reaction.ROCKET, 1)
         assertThat(discussion.comments[0].reactions.counts).containsExactly(Reaction.HEART, 5)
         assertThat(discussion.comments[0].replies[0].reactions.given).containsExactly(Reaction.EYES)
-        // Nothing else is read again: the forge answered what each now has.
         assertThat(repos.calls).containsExactly(
             "discussion:octo/repo#7",
             "discussionReaction:octo/repo:D1:ROCKET:true",
@@ -228,7 +226,6 @@ class DiscussionViewModelTest {
 
         assertThat(repos.calls.count { it.startsWith("discussionReaction") }).isEqualTo(1)
         assertThat(viewModel.state.value.reactionError).isEqualTo(ForgeError.Network)
-        // What was shown stays as it was.
         assertThat(viewModel.state.value.discussion?.reactions).isEqualTo(read.reactions)
         viewModel.reactionErrorShown()
         assertThat(viewModel.state.value.reactionError).isNull()
@@ -247,7 +244,6 @@ class DiscussionViewModelTest {
 
         val discussion = viewModel.state.value.discussion!!
         assertThat(discussion.upvoteTally).isEqualTo(DiscussionUpvotes(1, given = true, canGive = true))
-        // The header reads the count from what was read.
         assertThat(viewModel.state.value.summary?.upvotes).isEqualTo(1)
         assertThat(discussion.comments[0].upvoteTally).isEqualTo(DiscussionUpvotes(3, given = false, canGive = true))
         assertThat(repos.calls.drop(1)).containsExactly("discussionUpvote:octo/repo:D1:true", "discussionUpvote:octo/repo:c1:false").inOrder()
@@ -302,7 +298,6 @@ class DiscussionViewModelTest {
         advanceUntilIdle()
 
         assertThat(viewModel.state.value.deleted).isTrue()
-        // Nothing is read again: there is nothing left.
         assertThat(repos.calls.last()).isEqualTo("discussionRemove:octo/repo#7")
     }
 
@@ -360,7 +355,6 @@ class DiscussionViewModelTest {
 
         assertThat(viewModel.state.value.discussion?.comments?.map { it.id }).containsExactly("c1")
         assertThat(viewModel.state.value.readingRest).isTrue()
-        // Not given: the fake answers it as offline.
         repos.gate!!.complete(Unit)
         advanceUntilIdle()
 
@@ -377,7 +371,6 @@ class DiscussionViewModelTest {
         advanceUntilIdle()
         assertThat(viewModel.state.value.discussion?.comments?.map { it.id }).containsExactly("c1", "c2", "c3").inOrder()
 
-        // c3 deleted since: the second page now holds c2 only.
         repos.discussionCommentPages["p2"] = ForgeResult.Success(page2.copy(items = page2.items.take(1)))
         repos.gate = CompletableDeferred()
         viewModel.refresh()
@@ -385,7 +378,6 @@ class DiscussionViewModelTest {
         repos.gate!!.complete(Unit)
         repos.gate = CompletableDeferred()
         advanceUntilIdle()
-        // The first page read again: what was read after it stays meanwhile.
         assertThat(viewModel.state.value.discussion?.comments?.map { it.id }).containsExactly("c1", "c2", "c3").inOrder()
         repos.gate!!.complete(Unit)
         advanceUntilIdle()
@@ -412,11 +404,9 @@ class DiscussionViewModelTest {
         viewModel.openAtUnread(at("2026-10-04T10:00:00Z"))
         advanceUntilIdle()
 
-        // The reply under c1 came before c2.
         assertThat(viewModel.state.value.scrollTo).isEqualTo("r1")
         viewModel.scrolled()
         assertThat(viewModel.state.value.scrollTo).isNull()
-        // Once only.
         viewModel.openAtUnread(at("2026-10-04T10:00:00Z"))
         advanceUntilIdle()
         assertThat(viewModel.state.value.scrollTo).isNull()
@@ -491,7 +481,6 @@ class DiscussionViewModelTest {
 
     @Test
     fun signed_out_no_saved_reply_is_offered() = test {
-        // Read signed out, a discussion has no id to comment on it by.
         repos.discussions[7] = ForgeResult.Success(read)
         val viewModel = DiscussionViewModel(repo, 7, repos, saved = SavedReplySource({ true }, { ForgeResult.Success(emptyList()) }))
         advanceUntilIdle()
@@ -507,7 +496,6 @@ class DiscussionViewModelTest {
 
         val viewModel = DiscussionViewModel(repo, 7, repos)
 
-        // Before the forge has answered: what was kept is on screen.
         assertThat(viewModel.state.value.discussion).isEqualTo(read)
         assertThat(viewModel.state.value.isLoading).isTrue()
         repos.gate!!.complete(Unit)

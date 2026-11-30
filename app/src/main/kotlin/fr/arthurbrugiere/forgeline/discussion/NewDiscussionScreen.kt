@@ -62,7 +62,6 @@ fun NewDiscussionRoute(route: NewDiscussionRoute, session: SessionState, onBack:
     val repo = route.repo
     val viewModel = hiltViewModel<NewDiscussionViewModel, NewDiscussionViewModel.Factory>(key = "new-discussion:${repo.key}") { it.create(repo) }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    // The discussion started takes the form's place.
     LaunchedEffect(state.created) { state.created?.let { onCreated(repo, it) } }
     NewDiscussionScreen(
         state = state,
@@ -77,11 +76,6 @@ fun NewDiscussionRoute(route: NewDiscussionRoute, session: SessionState, onBack:
     )
 }
 
-/**
- * Starting a discussion, as an issue is opened: where it is filed, among the repository's categories (each saying
- * what it is for, and whether it takes an answer), its title, then its text, and one action. Signed out of the
- * repository's forge, it says so and offers to sign in. One that wasn't sent stays written.
- */
 @Composable
 fun NewDiscussionScreen(
     state: NewDiscussionUiState,
@@ -100,7 +94,6 @@ fun NewDiscussionScreen(
     val scroll = rememberScrollState()
     Box(modifier.fillMaxSize().background(colors.ground)) {
         Column(
-            // The fields stay above the keyboard (edge-to-edge doesn't resize the window for it).
             Modifier.fillMaxSize().sideSafeArea().imePadding().verticalScroll(scroll),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -152,7 +145,6 @@ fun NewDiscussionScreen(
                 if (showPreview) WritingPreview(state.body, state.repo)
                 val error = state.error?.let { discussionErrorText(it, forge) }
                 if (showPreview && error != null) Text(error, style = Soft.type.secondary, color = colors.accent)
-                // The text and the action: kept in sight together above the keyboard.
                 Column(Modifier.fillMaxWidth().staysAboveKeyboard(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (!showPreview) {
                         SoftTextField(
@@ -181,7 +173,6 @@ fun NewDiscussionScreen(
     }
 }
 
-/** Why a discussion wasn't started, in words that say what to do next. */
 @Composable
 private fun discussionErrorText(error: ForgeError, forge: String): String = when {
     error == ForgeError.Unauthorized -> stringResource(R.string.new_discussion_error_expired, forge)

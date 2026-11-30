@@ -6,7 +6,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-// tm4e logs through android.util.Log, which a plain JVM test only has as a stub that throws: Robolectric gives the real one.
 @RunWith(RobolectricTestRunner::class)
 class TextMateLanguagesTest {
     private val languages = TextMateLanguages.bundled
@@ -22,7 +21,6 @@ class TextMateLanguagesTest {
         }
     }
 
-    // A grammar tm4e can't read would leave its files plain without a word: each one must load and run over code.
     @Test
     fun every_grammar_loads_and_runs() {
         languages.grammars.keys.forEach { scope ->
@@ -42,7 +40,6 @@ class TextMateLanguagesTest {
 
     @Test
     fun the_longest_extension_wins() {
-        // .d.ts is TypeScript's like .ts; a longer, more specific extension is never shadowed by a shorter one.
         assertThat(languages.forFile("lib.d.ts")?.id).isEqualTo("typescript")
         assertThat(languages.forFile("x.agent.md")?.id).isNotEqualTo("markdown")
     }

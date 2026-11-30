@@ -33,14 +33,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 
-/** meta.sr.ht's GraphQL endpoint: accounts and their profiles. */
 internal const val META_SRHT_QUERY = "https://meta.sr.ht/query"
 
-/**
- * A SourceHut profile, on meta.sr.ht (`updateUser`): it wants a token with meta.sr.ht's `PROFILE` scope, written to
- * (read only, it is refused). A new email address takes effect once confirmed from the email SourceHut sends to it.
- * SourceHut has no organisations.
- */
 class SourceHutOwnerSettingsApi(private val httpClient: HttpClient) : OwnerSettingsApi {
     override val profileSupported = true
 
@@ -51,7 +45,6 @@ class SourceHutOwnerSettingsApi(private val httpClient: HttpClient) : OwnerSetti
 
     override suspend fun change(token: String, owner: Owner, change: OwnerSettingsChange): ForgeResult<OwnerSettings> = forgeCall {
         if (owner != Owner.Me || change !is OwnerSettingsChange.Text) return@forgeCall unsupported
-        // Emptied is cleared: null, as meta.sr.ht asks; the email is never cleared.
         val value = Optional.present(change.value.trim().ifEmpty { null })
         val input = when (change.field) {
             OwnerText.BIO -> UserInput(bio = value)
@@ -69,10 +62,6 @@ class SourceHutOwnerSettingsApi(private val httpClient: HttpClient) : OwnerSetti
 
     override fun avatarRemovable(owner: Owner) = owner == Owner.Me
 
-    /**
-     * `updateUser` with the picture as an `Upload`: a GraphQL multipart request (its `operations`, a `map` naming the
-     * variable, and the file), as meta.sr.ht takes files.
-     */
     override suspend fun setAvatar(token: String, owner: Owner, image: ByteArray, mimeType: String): ForgeResult<Unit> = forgeCall {
         if (owner != Owner.Me) return@forgeCall unsupported
         val operations = buildJsonObject {

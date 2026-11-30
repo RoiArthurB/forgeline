@@ -47,7 +47,6 @@ import fr.arthurbrugiere.forgeline.core.testing.trendingRepo
 import fr.arthurbrugiere.forgeline.core.testing.userProfile
 import javax.inject.Singleton
 
-/** App-level tests never touch the network: forge clients are fakes with a fixed ranking. */
 @Module
 @TestInstallIn(components = [SingletonComponent::class], replaces = [ForgeModule::class])
 object FakeForgeModule {
@@ -69,7 +68,6 @@ object FakeForgeModule {
     fun provideRepoApi(): RepoApi = FakeRepoApi().apply {
         val paperclip = RepoId("paperclipai", "paperclip")
         details[paperclip] = repoDetails("paperclipai/paperclip", defaultBranch = "master", stars = 85_955).copy(hasDiscussions = true, hasWiki = true)
-        // Where a fork of it lands.
         details[RepoId("octocat", "paperclip")] = repoDetails("octocat/paperclip", defaultBranch = "master").copy(description = "A fork to try things in")
         val asked = fr.arthurbrugiere.forgeline.core.testing.discussionSummary(412, "How do I page through runs?", comments = 1, isAnswered = true)
         discussionPages[null] = fr.arthurbrugiere.forgeline.core.model.DiscussionPage(listOf(asked), next = null)
@@ -104,7 +102,6 @@ object FakeForgeModule {
     @Provides
     @Singleton
     fun provideActionsApi(): ActionsApi = FakeActionsApi().apply {
-        // A finished run that kept a report, as RoiArthurB/GAMA-GC-Benchmark's do.
         runs[77] = fr.arthurbrugiere.forgeline.core.testing.workflowRun(77)
         jobs[77] = emptyList()
         artifacts[77] = listOf(fr.arthurbrugiere.forgeline.core.model.RunArtifact(5, "report", 1_154_768, expired = false))
@@ -114,7 +111,6 @@ object FakeForgeModule {
     @Provides
     @Singleton
     fun provideFakePullRequestApi() = fr.arthurbrugiere.forgeline.core.testing.FakePullRequestApi().apply {
-        // What stands behind the pull request the fake forge asks a review for (octo/tools#88).
         files = listOf(
             listOf(
                 fr.arthurbrugiere.forgeline.core.testing.changedFile("src/Upload.kt", "@@ -1,2 +1,2 @@ fun upload()\n val tries = 1\n-send(file)\n+retry { send(file) }"),
@@ -138,7 +134,6 @@ object FakeForgeModule {
     @Singleton
     fun provideFakeRepoSettingsApi() = fr.arthurbrugiere.forgeline.core.testing.FakeRepoSettingsApi()
 
-    /** The same object as the tests are given, to look at what was changed. */
     @Provides
     fun provideRepoSettingsApi(fake: fr.arthurbrugiere.forgeline.core.testing.FakeRepoSettingsApi): fr.arthurbrugiere.forgeline.core.forge.RepoSettingsApi = fake
 
@@ -150,7 +145,6 @@ object FakeForgeModule {
     @Singleton
     fun provideOwnerSettingsApi(fake: fr.arthurbrugiere.forgeline.core.testing.FakeOwnerSettingsApi): fr.arthurbrugiere.forgeline.core.forge.OwnerSettingsApi = fake
 
-    /** The same object as the tests are given, to look at what was sent. */
     @Provides
     fun providePullRequestApi(fake: fr.arthurbrugiere.forgeline.core.testing.FakePullRequestApi): fr.arthurbrugiere.forgeline.core.forge.PullRequestApi = fake
 
@@ -163,12 +157,10 @@ object FakeForgeModule {
             listOf(
                 comment(1, "I can reproduce this on every restart.", login = "hubot"),
                 comment(2, "Mine happens after an update.", login = "octocat"),
-                // Names the pull request below by its number alone.
                 comment(3, "#14129", login = "hubot"),
             ),
             null,
         )
-        // A long one, in two pages, that the Inbox has a thread about.
         val pull = IssueRef(RepoId("octo", "tools"), 88, isPullRequest = true)
         issues[pull] = issueDetails(pull, "Retry uploads on slow links")
             .copy(pullRequest = fr.arthurbrugiere.forgeline.core.model.PullRequestInfo(false, false, "main", "retry-uploads", 2, 1, 2, 2))
@@ -178,7 +170,6 @@ object FakeForgeModule {
         fun remark(n: Int) = comment(n.toLong(), "Remark $n on the retry.", login = "hubot").copy(createdAt = start.plusSeconds(n * 60L))
         pages[long to 1] = TimelinePage((1..20).map(::remark), nextPage = 2, lastPage = 2)
         pages[long to 2] = TimelinePage((21..40).map(::remark), nextPage = null)
-        // Whoever signs in owns the repository: everything can be managed.
         access[ref.repo] = fr.arthurbrugiere.forgeline.core.model.RepoAccess.ADMIN
     }
 
@@ -193,10 +184,8 @@ object FakeForgeModule {
     fun provideNotificationsApi(): NotificationsApi = FakeNotificationsApi().apply {
         threads = listOf(
             notificationThread("14127", repo = "paperclipai/paperclip", title = "Heartbeat recovery escalates too early"),
-            // Last read after its 30th remark.
             notificationThread("14129", repo = "paperclipai/paperclip", title = "Keep install flags on retry", type = SubjectType.PULL_REQUEST)
                 .copy(lastReadAt = java.time.Instant.parse("2026-09-26T09:30:30Z")),
-            // Only watched: listed under their repository's heading.
             notificationThread("301", repo = "octo/tools", title = "Flaky upload on slow links", reason = fr.arthurbrugiere.forgeline.core.model.NotificationReason.SUBSCRIBED),
             notificationThread("302", repo = "octo/tools", title = "Bump the SDK", reason = fr.arthurbrugiere.forgeline.core.model.NotificationReason.SUBSCRIBED),
         )
@@ -207,7 +196,6 @@ object FakeForgeModule {
     fun provideSearchApi(): SearchApi = FakeSearchApi().apply {
         repositories = listOf(repoSummary("paperclipai/paperclip", stars = 85_955, description = "Open-source orchestration for teams of AI agents"))
         users = listOf(UserSummary("octocat", null, isOrganization = false))
-        // What waits on whoever signs in: a review asked of them, and the issue the fake forge serves.
         work[fr.arthurbrugiere.forgeline.core.model.WorkKind.REVIEW_REQUESTED] = listOf(
             fr.arthurbrugiere.forgeline.core.model.IssueSearchResult(RepoId("octo", "tools"), issueSummary(88, "Retry uploads on slow links", isPullRequest = true)),
         )

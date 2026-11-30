@@ -8,10 +8,6 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import com.google.common.truth.Truth.assertWithMessage
 
-/**
- * Every tappable thing on screen is at least 48dp both ways (Material's minimum touch target). Measured on the touch
- * bounds, so a small visual with an enlarged touch area passes. Names the offenders by their text or description.
- */
 fun ComposeContentTestRule.assertEveryTargetIsAtLeast48dp() {
     val minPx = density.run { 48f * this.density } - 0.5f
     val offenders = onNode(isRoot()).fetchSemanticsNode().let { root -> collect(root) }

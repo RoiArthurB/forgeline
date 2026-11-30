@@ -31,11 +31,6 @@ import fr.arthurbrugiere.forgeline.core.model.ThreadComment
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/**
- * What stands behind a pull request (its files, commits and checks), what the signed-in user can do to one, and a
- * repository's history. Reads go out with the account signed in on the forge, when there is one; writes need it.
- * Nothing is kept: a change is read again each time it is opened, since it moves with every push.
- */
 interface PullRequestRepository {
     suspend fun files(ref: IssueRef, page: Int = 1): ForgeResult<ChangedFiles>
 
@@ -43,10 +38,8 @@ interface PullRequestRepository {
 
     suspend fun checks(ref: IssueRef): ForgeResult<List<Check>>
 
-    /** Where the checks of each of [ref]'s commits stand, by sha ([PullRequestApi.commitChecks]). */
     suspend fun commitChecks(ref: IssueRef): ForgeResult<Map<String, CheckState>>
 
-    /** What one of those checks reported, by its [Check.checkId]. */
     suspend fun checkReport(repo: RepoId, checkId: Long): ForgeResult<CheckReport>
 
     suspend fun mergeInfo(ref: IssueRef): ForgeResult<MergeInfo>
@@ -57,38 +50,30 @@ interface PullRequestRepository {
 
     suspend fun updateBranch(ref: IssueRef): ForgeResult<Unit>
 
-    /** Makes a closed pull request's deleted [branch] again where it last stood. */
     suspend fun restoreBranch(ref: IssueRef, branch: DeletedBranch): ForgeResult<Unit>
 
-    /** Opens a pull request undoing merged [ref], and answers it. */
     suspend fun revert(ref: IssueRef): ForgeResult<IssueRef>
 
     suspend fun threads(ref: IssueRef): ForgeResult<List<ReviewThread>>
 
     suspend fun reply(ref: IssueRef, thread: ReviewThread, body: String): ForgeResult<Unit>
 
-    /** Whether threads can be marked resolved on [forge]. */
     fun resolvesThreads(forge: ForgeInstance): Boolean
 
-    /** Whether the reader can mark the files of a change as viewed on [forge]. */
     fun marksFilesViewed(forge: ForgeInstance): Boolean
 
     suspend fun viewedFiles(ref: IssueRef): ForgeResult<Set<String>>
 
     suspend fun setFileViewed(ref: IssueRef, path: String, viewed: Boolean): ForgeResult<Unit>
 
-    /** Whether a remark can cover several lines, and be on a whole file, on [forge]. */
     fun commentsOnRanges(forge: ForgeInstance): Boolean
 
     fun commentsOnFiles(forge: ForgeInstance): Boolean
 
-    /** Whether remarks on lines take reactions on [forge]. */
     fun reactsToThreadComments(forge: ForgeInstance): Boolean
 
-    /** Gives [reaction] to [comment], or takes it back, as the account signed in on the forge. */
     suspend fun toggleThreadReaction(ref: IssueRef, thread: ReviewThread, comment: ThreadComment, reaction: Reaction): ForgeResult<Map<Reaction, Int>>
 
-    /** Whether the reader's own remarks on lines can be rewritten, and taken back, on [forge]. */
     fun editsThreadComments(forge: ForgeInstance): Boolean
 
     fun deletesThreadComments(forge: ForgeInstance): Boolean
@@ -99,28 +84,22 @@ interface PullRequestRepository {
 
     suspend fun setResolved(ref: IssueRef, thread: ReviewThread, resolved: Boolean): ForgeResult<Unit>
 
-    /** Whether a reviewer's suggestion can be committed from here on [forge]. */
     fun appliesSuggestions(forge: ForgeInstance): Boolean
 
-    /** Commits [suggestion] in place of the lines [thread] is on, to [ref]'s branch, saying [message]. */
     suspend fun applySuggestion(ref: IssueRef, thread: ReviewThread, suggestion: List<String>, message: String): ForgeResult<Unit>
 
-    /** Whether a review can be dismissed on [forge]. */
     fun dismissesReviews(forge: ForgeInstance): Boolean
 
     suspend fun dismissReview(ref: IssueRef, reviewId: Long, message: String): ForgeResult<Unit>
 
-    /** The verdicts a review can give on [forge]. */
     fun verdicts(forge: ForgeInstance): Set<ReviewVerdict>
 
     suspend fun review(ref: IssueRef, verdict: ReviewVerdict, body: String, comments: List<LineComment> = emptyList()): ForgeResult<Unit>
 
     suspend fun create(repo: RepoId, request: NewPullRequest): ForgeResult<IssueRef>
 
-    /** The templates [repo] offers for a pull request's description, kept on [branch], its default one; Unauthorized signed out. */
     suspend fun templates(repo: RepoId, branch: String): ForgeResult<List<IssueTemplate>>
 
-    /** [template] with its text, asked for where the forge lists its templates without it. */
     suspend fun template(repo: RepoId, template: IssueTemplate): ForgeResult<IssueTemplate>
 
     suspend fun history(repo: RepoId, ref: String?, path: String?, page: Int = 1): ForgeResult<CommitPage>
@@ -137,7 +116,6 @@ class DefaultPullRequestRepository @Inject constructor(
     private val clients: ForgeClients,
     private val accounts: AccountRepository,
 ) : PullRequestRepository {
-
     private suspend fun <T> read(forge: ForgeInstance, call: suspend PullRequestApi.(token: String?) -> ForgeResult<T>): ForgeResult<T> =
         clients.pulls(forge).call(accounts.tokenOn(forge))
 

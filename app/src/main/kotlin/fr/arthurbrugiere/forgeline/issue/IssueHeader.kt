@@ -53,7 +53,6 @@ import fr.arthurbrugiere.forgeline.ui.LabelChip
 import fr.arthurbrugiere.forgeline.ui.label
 import fr.arthurbrugiere.forgeline.ui.relativeInSentence
 
-/** Fresh while open, cool once merged, warm once closed: the header field says where the conversation stands. */
 private val IssueDetails.tintIndex: Int
     get() = when (state) {
         IssueState.OPEN -> 2
@@ -78,7 +77,6 @@ internal fun Header(
             Text("#${ref.number}", style = Soft.type.hero, color = colors.ink, modifier = Modifier.semantics { heading() })
             return@Column
         }
-        // The title, then its number (the owner's requested "Title - #123").
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 buildAnnotatedString {
@@ -90,7 +88,6 @@ internal fun Header(
                 modifier = Modifier.semantics { heading() },
             )
         }
-        // Wraps at large text: on one row the sentence was squeezed beside the tags and clipped.
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -102,12 +99,10 @@ internal fun Header(
                 stringResource(R.string.issue_opened_by, issue.author?.login ?: stringResource(R.string.deleted_account), relativeInSentence(issue.createdAt, nowMillis)),
                 style = Soft.type.secondary,
                 color = colors.inkMuted,
-                // Not a pill: over two lines its round ends cut into the first and last letters.
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = issue.author != null, role = Role.Button) { issue.author?.let { onOpenUser(it.login) } },
             )
         }
         issue.pullRequest?.let { pr ->
-            // Where it goes and how much it changes, in one unboxed line; the files and commits it counts are the panel's.
             Text(
                 buildAnnotatedString {
                     withStyle(SpanStyle(fontFamily = FontFamily.Monospace, color = colors.ink)) { append(stringResource(R.string.issue_pr_branches, pr.baseRef, pr.headRef)) }
@@ -116,7 +111,6 @@ internal fun Header(
                         if (pull != null) {
                             stringResource(R.string.issue_pr_changes, pr.additions, pr.deletions)
                         } else {
-                            // No panel to count them (the forge can't show its change): said here instead.
                             stringResource(
                                 R.string.issue_pr_stats,
                                 pr.additions,
@@ -136,12 +130,10 @@ internal fun Header(
         }
         if (issue.labels.isNotEmpty() || issue.type != null) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                // Its kind first, then its labels: GitHub shows it the same way.
                 issue.type?.let { SoftTag(it.name, background = Soft.colors.surface) }
                 issue.labels.forEach { LabelChip(it) }
             }
         }
-        // Who it is on and what it is for: one quiet line each, only when there is something to say.
         if (issue.assignees.isNotEmpty()) {
             Text(
                 stringResource(R.string.issue_assigned_to, issue.assignees.joinToString(", ") { it.login }),
@@ -166,7 +158,6 @@ private fun StateTag(issue: IssueDetails) {
     HeaderTag(icon, stringResource(label))
 }
 
-/** A tag on the band: a glyph and a word, for where the conversation stands. */
 @Composable
 private fun HeaderTag(icon: ImageVector, label: String) {
     val colors = Soft.colors

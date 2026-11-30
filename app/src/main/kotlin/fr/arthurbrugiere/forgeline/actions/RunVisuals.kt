@@ -31,7 +31,6 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.animationsEnabled
 import java.time.Duration
 import java.time.Instant
 
-/** An icon on a tile for a row: the file kind, a release, a run's state. */
 @Composable
 fun RowIcon(icon: ImageVector, background: Color, modifier: Modifier = Modifier, tint: Color = Soft.colors.ink, size: Dp = 36.dp) {
     Box(modifier.size(size).background(background, SoftTokens.TileCorner), contentAlignment = Alignment.Center) {
@@ -39,12 +38,10 @@ fun RowIcon(icon: ImageVector, background: Color, modifier: Modifier = Modifier,
     }
 }
 
-/** A run's or job's state as a tile: fresh for success, warm for failure, quiet for the rest. */
 @Composable
 fun RunStatusIcon(status: RunStatus, conclusion: RunConclusion?, modifier: Modifier = Modifier, size: Dp = 36.dp) {
     val colors = Soft.colors
     when {
-        // With the phone's animations off, the spinner stops on a broken arc: a still "running" glyph says it instead.
         status == RunStatus.IN_PROGRESS && !animationsEnabled() -> RowIcon(Icons.Outlined.Sync, colors.fields[1], size = size, modifier = modifier)
         status == RunStatus.IN_PROGRESS -> Box(modifier.size(size).background(colors.fields[1], SoftTokens.TileCorner), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(Modifier.size(size / 2), strokeWidth = 2.dp, color = colors.ink, trackColor = colors.fields[1])
@@ -61,7 +58,6 @@ fun RunStatusIcon(run: WorkflowRun) = RunStatusIcon(run.status, run.conclusion)
 
 val RunConclusion?.failed: Boolean get() = this == RunConclusion.FAILURE || this == RunConclusion.TIMED_OUT
 
-/** A run's tint: fresh when it passed, warm when it failed, cool while it runs. */
 @Composable
 fun runTint(run: WorkflowRun?): Color {
     val colors = Soft.colors
@@ -74,7 +70,6 @@ fun runTint(run: WorkflowRun?): Color {
     }
 }
 
-/** How a run or job stands, with its duration: "Failed after 4m 30s", "Running for 12s", "Queued". */
 @Composable
 fun statusLine(status: RunStatus, conclusion: RunConclusion?, startedAt: Instant?, endedAt: Instant?, nowMillis: Long): String {
     val running = startedAt?.let { Duration.between(it, Instant.ofEpochMilli(nowMillis)) }
@@ -98,7 +93,6 @@ fun statusLine(status: RunStatus, conclusion: RunConclusion?, startedAt: Instant
     }
 }
 
-/** "12s", "4m 30s", "1h 5m": the two largest units, as CI pages show them. */
 fun formatDuration(duration: Duration): String {
     val seconds = duration.seconds.coerceAtLeast(0)
     val hours = seconds / 3600

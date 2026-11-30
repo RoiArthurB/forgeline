@@ -47,19 +47,16 @@ class ReportReadingTest {
         assertThat(read).isEmpty()
         composeRule.mainClock.advanceTimeBy(READ_DWELL_MILLIS)
 
-        // The furthest row fully on screen.
         assertThat(read).isNotEmpty()
         assertThat(read.last() as Int).isGreaterThan(0)
     }
 
     @Test
     fun flinging_past_rows_does_not_read_them() {
-        // Regression: rows only glimpsed while scrolling counted as read, so the mark jumped far down.
         setContent()
         composeRule.mainClock.advanceTimeBy(READ_DWELL_MILLIS * 2)
         val before = read.last() as Int
 
-        // Scroll through rows 10 to 60 without stopping on any, then rest at 80.
         for (row in 10..60 step 10) {
             composeRule.runOnIdle { runBlocking { listState.scrollToItem(row) } }
             composeRule.mainClock.advanceTimeBy(READ_DWELL_MILLIS / 4)

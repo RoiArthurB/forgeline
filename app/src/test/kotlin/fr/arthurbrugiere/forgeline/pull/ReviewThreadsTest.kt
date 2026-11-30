@@ -116,7 +116,6 @@ class ReviewThreadsTest {
 
     @Test
     fun a_thread_leads_to_its_file_in_the_change() {
-        // Regression: a thread showed four lines of its code, with no way to the rest of the file.
         setContent(listOf(open))
 
         composeRule.onNodeWithText("src/Upload.kt:3").performClick()
@@ -133,7 +132,6 @@ class ReviewThreadsTest {
         composeRule.onNodeWithContentDescription("Line 2, added:     retry { send(file) }").assertIsDisplayed()
         waitFor("Why not three times?")
         composeRule.onNodeWithText("Flaky links.").assertIsDisplayed()
-        // The resolved one waits behind a row.
         composeRule.onNodeWithText("Typo here").assertDoesNotExist()
         composeRule.onNodeWithText("Show 1 resolved thread").performClick()
         waitFor("Typo here")
@@ -149,7 +147,6 @@ class ReviewThreadsTest {
         composeRule.onNodeWithText("Suggested change").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Line 2, removed:     retry { send(file) }").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Line 2, added:     retry(3) { send(file) }").assertIsDisplayed()
-        // The fence itself isn't shown as code.
         composeRule.onAllNodes(hasText("suggestion", substring = true)).assertCountEquals(0)
     }
 
@@ -177,7 +174,6 @@ class ReviewThreadsTest {
 
     @Test
     fun a_suggestion_is_not_offered_to_commit_where_its_lines_moved_on_or_are_not_known() {
-        // Code that moved on since, and lines the forge didn't give (GitLab's threads).
         setContent(listOf(suggesting.copy(id = "A", outdated = true), suggesting.copy(id = "B", hunk = null)), PullRequestUiState(appliesSuggestions = true), canCommit = true)
 
         composeRule.onAllNodes(hasText("Suggested change")).assertCountEquals(2)
@@ -267,7 +263,6 @@ class ReviewThreadsTest {
         composeRule.onNodeWithText("1 thread, resolved").assertIsDisplayed()
     }
 
-    // As GitLab keeps it (gitlab.com, 2026-10-25): no hunk on the thread, the suggestion says what it replaces itself.
     private fun keptBy(appliable: Boolean, applied: Boolean) = ReviewThread(
         "D1", "README.md", 3, onOldSide = false, hunk = null, resolved = false, canResolve = true,
         comments = listOf(
@@ -306,7 +301,6 @@ class ReviewThreadsTest {
     fun the_reader_s_own_remark_is_rewritten_in_its_place() {
         setContent(listOf(open), state = mine)
 
-        // Only the reader's own remark has options: hubot's has none.
         composeRule.onAllNodes(hasContentDescription("Comment options")).assertCountEquals(1)
         composeRule.onNode(hasContentDescription("Comment options")).performClick()
         composeRule.onNodeWithText("Edit").performClick()
@@ -330,7 +324,6 @@ class ReviewThreadsTest {
 
     @Test
     fun where_a_remark_can_only_be_rewritten_deleting_isn_t_offered() {
-        // Forgejo answers yes to deleting one and keeps it.
         setContent(listOf(open), state = mine.copy(deletesThreadComments = false))
 
         composeRule.onNode(hasContentDescription("Comment options")).performClick()
@@ -344,9 +337,7 @@ class ReviewThreadsTest {
         val reacted = open.copy(comments = listOf(open.comments.first().copy(reactions = mapOf(Reaction.THUMBS_UP to 2)), open.comments.last()))
         setContent(listOf(reacted), state = PullRequestUiState(resolvesThreads = true, me = "someone", reactsToThreadComments = true))
 
-        // Tappable, it says what it is and how many gave it.
         composeRule.onNode(hasContentDescription("Thumbs up, 2")).assertIsDisplayed()
-        // Not the reader's own, yet a reaction can be given to either.
         composeRule.onAllNodes(hasContentDescription("Comment options")).assertCountEquals(2)
         composeRule.onAllNodes(hasContentDescription("Comment options"))[0].performClick()
         composeRule.onNode(hasContentDescription("Heart")).performClick()

@@ -30,7 +30,6 @@ class ChangesTest {
             DiffLine(DiffLineKind.ADDED, "val c = 4", null, 3),
             DiffLine(DiffLineKind.CONTEXT, "print(a)", 3, 4),
         ).inOrder()
-        // Numbers start again from each hunk's header, and git's own remark is not a line of the file.
         assertThat(hunks[1].lines).containsExactly(
             DiffLine(DiffLineKind.REMOVED, "old", 20, null),
             DiffLine(DiffLineKind.ADDED, "new", null, 21),
@@ -47,7 +46,6 @@ class ChangesTest {
 
     @Test
     fun a_line_that_starts_with_two_signs_is_still_one_change() {
-        // "--x" in the file, removed, reads "---x": not a file header, which a patch from its first @@ never holds.
         val hunks = parsePatch("@@ -1,2 +1,2 @@\n---x\n+++y\n ctx")
 
         assertThat(hunks.single().lines.map { it.kind to it.text })
@@ -101,10 +99,8 @@ class ChangesTest {
         assertThat(files.map { it.change })
             .containsExactly(FileChange.MODIFIED, FileChange.ADDED, FileChange.REMOVED, FileChange.RENAMED, FileChange.MODIFIED).inOrder()
         assertThat(files.map { it.additions to it.deletions }).containsExactly(1 to 1, 2 to 0, 0 to 1, 0 to 0, 0 to 0).inOrder()
-        // A file's own headers are not part of its patch: it starts at the first hunk.
         assertThat(files[0].patch).isEqualTo("@@ -1,2 +1,2 @@\n-old\n+new\n same\n")
         assertThat(parsePatch(files[0].patch!!).single().lines).hasSize(3)
-        // A move says where from; a file that isn't text has nothing to read.
         assertThat(files[3].previousPath).isEqualTo("old name.txt")
         assertThat(files[3].patch).isNull()
         assertThat(files[4].patch).isNull()
@@ -113,7 +109,6 @@ class ChangesTest {
 
     @Test
     fun what_comes_before_the_first_file_of_a_diff_is_skipped() {
-        // A commit's ".patch" opens with the mail headers and the message.
         val files = parseUnifiedDiff("From 1234 Mon Sep 17\nSubject: [PATCH] Fix\n\n---\n a.txt | 2 +-\n\n" + diff)
 
         assertThat(files).hasSize(5)
@@ -131,7 +126,6 @@ class ChangesTest {
 
     @Test
     fun a_commit_names_who_wrote_it_with_its_author() {
-        // As the commits of this repository end (#27).
         val message = """
             Follow a pull request's checks while they run
 
@@ -144,10 +138,8 @@ class ChangesTest {
             Claude-Session: https://claude.ai/code/x
         """.trimIndent()
 
-        // Named once each, the author left out, other trailers too.
         assertThat(Commit("a", message, "Octo", null, null).coAuthors.map { it.name }).containsExactly("Claude Opus 5.5", "Jane Doe").inOrder()
         assertThat(Commit("a", "Fix it\n\nCo-authored-by: Bot", null, null, null).coAuthors.map { it.name }).containsExactly("Bot")
-        // Only a line of its own counts.
         assertThat(Commit("a", "Explain how Co-authored-by: works", null, null, null).coAuthors).isEmpty()
     }
 
@@ -162,7 +154,6 @@ class ChangesTest {
             CoAuthor("Claude Opus 5.5", "noreply@anthropic.com", claude),
             CoAuthor("Jane", "jane@example.com"),
         ).inOrder()
-        // Named by login, as an author is.
         assertThat(coAuthors.map { it.label }).containsExactly("claude", "Jane").inOrder()
     }
 
@@ -246,7 +237,6 @@ class ChangesTest {
         val text = "one\ntwo\nthree\n"
         assertThat(replaceLines(text, 2, listOf("two"), listOf("2", "deux"))).isEqualTo("one\n2\ndeux\nthree\n")
         assertThat(replaceLines(text, 1, listOf("one", "two"), listOf("1"))).isEqualTo("1\nthree\n")
-        // An empty suggestion takes the lines away.
         assertThat(replaceLines(text, 3, listOf("three"), emptyList())).isEqualTo("one\ntwo\n")
     }
 

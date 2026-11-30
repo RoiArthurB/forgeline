@@ -94,7 +94,6 @@ import java.time.Instant
 
 const val SOURCE_CODE_URL = "https://github.com/RoiArthurB/forgeline"
 
-/** Settings' pages, each opened from the main list. */
 enum class SettingsSection(@StringRes val title: Int, val icon: ImageVector) {
     ACCOUNTS(R.string.settings_section_account, Icons.Outlined.Person),
     APPEARANCE(R.string.settings_section_appearance, Icons.Outlined.Palette),
@@ -136,7 +135,6 @@ fun SettingsRoute(
         onFeedKindChange = viewModel::setFeedKindShown,
         onSeparateInboxChange = viewModel::setSeparateInboxPerForge,
         onChange = viewModel::change,
-        // Android keeps the app's language itself: read here, and null where it can't be chosen (before Android 13).
         language = context.takeIf { AppLanguage.canBeChosen }?.let { AppLanguageChoice(AppLanguage.chosen(it)) },
         onLanguageChange = { AppLanguage.choose(context, it) },
         onOpenCredits = onOpenCredits,
@@ -167,20 +165,15 @@ fun SettingsScreen(
     onInboxCheckIntervalChange: (InboxCheckInterval) -> Unit = {},
     onFeedKindChange: (FeedKind, Boolean) -> Unit = { _, _ -> },
     onSeparateInboxChange: (Boolean) -> Unit = {},
-    /** The page shown; null is the main list of pages. */
     section: SettingsSection? = null,
     onOpenSection: (SettingsSection) -> Unit = {},
     measuredAt: Map<String, Long> = emptyMap(),
     onTrendingMeasuredChange: (host: String, measured: Boolean) -> Unit = { _, _ -> },
-    /** Whether a forge's Trending can be measured on the phone; the others aren't offered. */
     canMeasure: (ForgeInstance) -> Boolean = { it.type != ForgeType.GITHUB },
     nowMillis: Long = rememberNow(measuredAt),
-    /** Changes one of the simple choices: it is given the settings and answers them as wanted. */
     onChange: ((UserSettings) -> UserSettings) -> Unit = {},
-    /** The app's own language; null where Android doesn't let an app have one. */
     language: AppLanguageChoice? = null,
     onLanguageChange: (String?) -> Unit = {},
-    /** Makes an account the one acting on its forge, where several are signed in there. */
     onActAs: (Account) -> Unit = {},
 ) {
     val colors = Soft.colors
@@ -208,9 +201,7 @@ fun SettingsScreen(
             if (section == SettingsSection.ACCOUNTS && session != SessionState.Loading) {
                 when (session) {
                     is SessionState.SignedIn -> {
-                        // Every signed-in account, one per forge or more, each signed out on its own.
                         items(session.accounts, key = { "account-${it.id}" }) { account ->
-                            // With several accounts on one forge, one of them reads and writes there: it says so, the others offer to.
                             val acting = session.actingOn(account.forge)?.let { it.id == account.id }
                             AccountItem(account, onSignOut, acting = acting, onActAs = { onActAs(account) })
                         }
@@ -233,7 +224,6 @@ fun SettingsScreen(
                 }
             }
             if (section == SettingsSection.APPEARANCE) item {
-                // The band at the top of every screen: ink by default, or true black, or white for whoever likes it.
                 Column(SettingModifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                     Text(stringResource(R.string.settings_header), style = Soft.type.body, color = colors.ink)
                     SoftSwitch(
@@ -245,7 +235,6 @@ fun SettingsScreen(
                 }
             }
             if (section == SettingsSection.APPEARANCE) item {
-                // Code in the file viewer and in READMEs: in the app's theme by default, or always light or dark.
                 Column(SettingModifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                     Text(stringResource(R.string.settings_code_theme), style = Soft.type.body, color = colors.ink)
                     SoftSwitch(
@@ -428,7 +417,6 @@ fun SettingsScreen(
                     onSelect = { picked -> onChange { it.copy(trendingPeriod = TrendingPeriod.entries[picked]) } },
                 )
             }
-            // Only meaningful with several accounts: one list, or one tab per account.
             if (section == SettingsSection.INBOX && (session as? SessionState.SignedIn)?.accounts.orEmpty().size > 1) {
                 item {
                     SwitchItem(
@@ -467,9 +455,6 @@ fun SettingsScreen(
                 item { FeedKindsItem(settings.feedKinds, onFeedKindChange) }
             }
             if (section == SettingsSection.TRENDING) {
-                // Only GitHub has a trending list of its own. Codeberg's, gitlab.com's and gitea.com's are published daily for
-                // everyone; once signed in there, the phone can measure them instead, and a Forgejo or Gitea server's
-                // too. The others (a GitLab of one's own, Tangled, SourceHut) can't be: not offered.
                 val forges = (session as? SessionState.SignedIn)?.accounts.orEmpty().map { it.forge }.distinct().filter(canMeasure)
                 if (forges.isEmpty()) {
                     item { SoftNotice(stringResource(R.string.settings_trending_none_title), stringResource(R.string.settings_trending_none_body)) }
@@ -512,7 +497,6 @@ fun SettingsScreen(
     }
 }
 
-/** What a page holds now, under its name in the main list. */
 @Composable
 private fun SettingsSection.summary(session: SessionState, settings: UserSettings, versionName: String): String? = when (this) {
     SettingsSection.ACCOUNTS -> when (session) {
@@ -532,7 +516,6 @@ private fun SettingsSection.summary(session: SessionState, settings: UserSetting
     SettingsSection.ABOUT -> stringResource(R.string.settings_version_summary, versionName)
 }
 
-/** The app's own language as Android keeps it: [tag] is null when it follows the phone's. */
 data class AppLanguageChoice(val tag: String?)
 
 private val TextSize.label: Int
@@ -583,7 +566,6 @@ private val TrendingPeriod.settingLabel: Int
 
 internal val SettingModifier = Modifier.widthIn(max = SoftTokens.MaxReadingWidth).fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp)
 
-/** One setting: its name, its current value underneath, and optionally something on the right. */
 @Composable
 internal fun SettingRow(
     title: String,
@@ -623,7 +605,6 @@ private fun AccountItem(account: Account, onSignOut: (Account) -> Unit, acting: 
     val login = account.user.login
     SettingRow(
         title = fr.arthurbrugiere.forgeline.ui.handleOf(login),
-        // Two accounts can share a login: the forge's name says which is which, the logo on the avatar echoes it.
         summary = when (acting) {
             true -> stringResource(R.string.settings_account_acting, account.forge.displayName)
             false -> stringResource(R.string.settings_account_not_acting, account.forge.displayName)
@@ -674,7 +655,6 @@ private fun InboxCheckItem(current: InboxCheckInterval, onChange: (InboxCheckInt
     )
 }
 
-/** A setting that is one among a few: its row says which, and opens the list to pick another. */
 @Composable
 internal fun ChoiceItem(title: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     var choosing by rememberSaveable { mutableStateOf(false) }
@@ -682,7 +662,6 @@ internal fun ChoiceItem(title: String, options: List<String>, selected: Int, onS
     if (choosing) SoftChoiceSheet(title, options, selected, onSelect = onSelect, onDismiss = { choosing = false })
 }
 
-/** The buttons a phone notification carries, any of three: its row names them, and opens the list to change them. */
 @Composable
 private fun NotificationButtonsItem(shown: Set<NotificationButton>, onChange: (NotificationButton, Boolean) -> Unit) {
     var choosing by rememberSaveable { mutableStateOf(false) }
@@ -751,7 +730,6 @@ private val InboxCheckInterval.label: Int
         InboxCheckInterval.HOUR_6 -> R.string.interval_6h
     }
 
-/** A setting that switches on and off; the whole row toggles it. */
 @Composable
 internal fun SwitchItem(
     title: String,

@@ -73,7 +73,6 @@ class GitHubAuthApiTest {
         assertThat(request.headers[HttpHeaders.Accept]).contains("application/json")
         val form = request.form()
         assertThat(form["client_id"]).isEqualTo("client-123")
-        // Forms encode spaces as "+".
         assertThat(form["scope"]!!.split(" ", "+")).containsExactly("notifications", "user", "repo", "delete_repo", "project", "admin:org")
     }
 
@@ -177,9 +176,6 @@ class GitHubAuthApiTest {
         assertThat(url).contains("description=Forgeline")
     }
 
-    // Regression: the app asked GitHub for public repositories only, so private ones could be neither opened nor
-    // acted on. Sign-ins made before that stay limited until renewed, and GitHub says so with each answer.
-
     private fun user(scopes: String?) = api {
         respond(
             """{"login":"octocat"}""", HttpStatusCode.OK,
@@ -199,7 +195,6 @@ class GitHubAuthApiTest {
 
     @Test
     fun a_token_that_names_no_scopes_is_not_judged() = runTest {
-        // Fine-grained tokens: what they reach is set per repository, and GitHub doesn't list it.
         assertThat(user(null).reachesPrivateRepositories("tok")).isEqualTo(ForgeResult.Success(null))
     }
 }

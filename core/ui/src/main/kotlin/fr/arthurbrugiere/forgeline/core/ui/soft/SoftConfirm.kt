@@ -44,11 +44,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-/**
- * The ink button: an action that can't be taken back (deleting, unpublishing, merging against failed checks). Marigold
- * says "this is the way forward"; ink says "this is final", and is never the button a thumb lands on by habit. Not
- * [enabled], it goes quiet like the filled button.
- */
 @Composable
 fun SoftDangerButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val colors = Soft.colors
@@ -66,7 +61,6 @@ fun SoftDangerButton(label: String, onClick: () -> Unit, modifier: Modifier = Mo
     }
 }
 
-/** One choice among a few, in a sheet: a ring that fills in marigold for the one picked, its name, and a line about it. */
 @Composable
 fun SoftChoiceRow(title: String, selected: Boolean, onSelect: () -> Unit, modifier: Modifier = Modifier, summary: String? = null) {
     val colors = Soft.colors
@@ -93,11 +87,6 @@ fun SoftChoiceRow(title: String, selected: Boolean, onSelect: () -> Unit, modifi
     }
 }
 
-/**
- * Asks before something happens, from the foot of the screen where the thumb is: what it is, what it does, anything
- * to pick or write first ([content]), then a way out beside the way on. [danger] is for what can't be taken back: the
- * way on is then the ink button. Nothing happens while [confirmEnabled] is false, and the way out always works.
- */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SoftConfirmSheet(
@@ -137,7 +126,6 @@ fun SoftConfirmSheet(
     }
 }
 
-/** A checkbox among others in a sheet or a list: the square check, its name, and a line about it. */
 @Composable
 fun SoftCheckRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, summary: String? = null) {
     val colors = Soft.colors
@@ -159,7 +147,6 @@ fun SoftCheckRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> 
     }
 }
 
-/** A sheet from the foot of the screen: its title as a heading, then what it holds, scrolling when it is long. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SoftSheet(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
@@ -180,7 +167,6 @@ fun SoftSheet(title: String, onDismiss: () -> Unit, content: @Composable () -> U
     }
 }
 
-/** One choice among a few, picked in a sheet: picking it makes it, and the sheet closes on it. */
 @Composable
 fun SoftChoiceSheet(title: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit, onDismiss: () -> Unit) {
     SoftSheet(title, onDismiss) {
@@ -195,10 +181,6 @@ fun SoftChoiceSheet(title: String, options: List<String>, selected: Int, onSelec
     }
 }
 
-/**
- * The snackbar every screen raises: inverted, `ink` with `ground` text and 8dp corners, its action (Undo) in
- * [softSnackbarAction].
- */
 @Composable
 fun SoftSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
     val colors = Soft.colors
@@ -207,5 +189,4 @@ fun SoftSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
     }
 }
 
-/** A snackbar's action on its ink bar: marigold where it reads (light), the light theme's deep amber on the pale dark-theme bar. */
 fun softSnackbarAction(colors: SoftColors): Color = if (colors.isDark) SoftLight.accent else colors.thumb

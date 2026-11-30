@@ -10,10 +10,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Frame timing through the daily ritual on the minified release build. It also catches R8
- * breaking something at runtime (JSON parsing, reflection), which unit tests can't see.
- */
 @RunWith(AndroidJUnit4::class)
 class ScrollBenchmark {
     @get:Rule
@@ -35,7 +31,6 @@ class ScrollBenchmark {
         search("kotlin")
     }
 
-    /** The discovery screens of 0.10: First issues, the collections, a topic's page. */
     @Test
     fun discoverWithBaselineProfile() = rule.measureRepeated(
         packageName = PACKAGE_NAME,

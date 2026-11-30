@@ -23,19 +23,12 @@ import org.tangled.repo.ListReposOrder
 import org.tangled.repo.ListReposQueryParams
 import sh.christian.ozone.api.AtUri
 
-/**
- * A person or organisation on Tangled, by handle: their profile record, how many follow them and they follow, their
- * repositories and those they starred; and following them, once signed in ([follows]). Their activity isn't served yet:
- * Unsupported.
- */
 class TangledUserApi internal constructor(
     private val xrpc: TangledXrpc,
     private val identity: TangledIdentity,
     private val follows: TangledFollows?,
     private val forge: ForgeInstance = ForgeInstance.Tangled,
 ) : UnsupportedUserApi() {
-
-    /** Read-only: without an account, following answers Unsupported. */
     constructor(xrpc: TangledXrpc, identity: TangledIdentity) : this(xrpc, identity, null)
 
     override suspend fun isFollowing(token: String, login: String): ForgeResult<Boolean> =
@@ -44,10 +37,6 @@ class TangledUserApi internal constructor(
     override suspend fun setFollowing(token: String, login: String, follow: Boolean): ForgeResult<Unit> =
         follows?.setFollowing(token, login, follow) ?: super.setFollowing(token, login, follow)
 
-    /**
-     * Newest first, up to [STARRED]. A star names the repository by its DID: each is looked up for its owner and name,
-     * and one that is gone is left out.
-     */
     override suspend fun starred(token: String?, login: String): ForgeResult<List<RepoSummary>> = forgeCall {
         val did = when (val result = identity.did(login).then(::asDid)) {
             is ForgeResult.Failure -> return@forgeCall result
@@ -65,7 +54,6 @@ class TangledUserApi internal constructor(
         ForgeResult.Success(repos.filterNotNull())
     }
 
-    /** The repository [repoDid] names, as the index has it; null where it can't be found. */
     internal suspend fun repoByDid(repoDid: String): RepoSummary? {
         val (uri, record) = (
             forgeCall {
@@ -98,7 +86,6 @@ class TangledUserApi internal constructor(
             val followers = async { count { xrpc.index.countFollows(CountFollowsQueryParams(did)).toResult { it.count } } }
             val following = async { count { xrpc.index.countFollowsBy(CountFollowsByQueryParams(did)).toResult { it.count } } }
             val repos = async { count { xrpc.index.countRepos(CountReposQueryParams(did)).toResult { it.count } } }
-            // Someone who never wrote a profile has none: they're still someone, with their handle.
             val record = (profile.await() as? ForgeResult.Success)?.value ?: ProfileRecordJson()
             val links = record.links.filter { it.isNotBlank() }
             val avatar = identity.avatarOf(did.did, record.avatar?.link)
@@ -122,7 +109,6 @@ class TangledUserApi internal constructor(
         }
     }
 
-    /** Newest first. Tangled's list says neither stars nor forks: they are left unsaid. */
     override suspend fun repos(token: String?, login: String, mine: Boolean, organization: Boolean): ForgeResult<List<RepoSummary>> = forgeCall {
         val did = when (val result = identity.did(login).then(::asDid)) {
             is ForgeResult.Failure -> return@forgeCall result
@@ -150,6 +136,5 @@ class TangledUserApi internal constructor(
         const val REPOS = 100L
     }
 
-    /** A count Tangled keeps for the person; 0 where it couldn't say, which only leaves a number out. */
     private suspend fun count(ask: suspend () -> ForgeResult<Long>): Int = (forgeCall { ask() } as? ForgeResult.Success)?.value?.toInt() ?: 0
 }

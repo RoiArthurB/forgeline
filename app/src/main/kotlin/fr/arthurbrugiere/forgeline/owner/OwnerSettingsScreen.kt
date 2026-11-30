@@ -115,9 +115,7 @@ fun OwnerSettingsRoute(
     route: OwnerSettingsRoute,
     onBack: () -> Unit,
     onSignIn: () -> Unit,
-    /** The organisation has another login: its page is to be opened there instead. */
     onRenamed: (String) -> Unit = {},
-    /** The organisation is deleted, and that was read: nothing of it is left to show. */
     onDeleted: () -> Unit = {},
 ) {
     val forge = ForgeInstance.of(route.host)
@@ -127,7 +125,6 @@ fun OwnerSettingsRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    // The system's photo picker: nothing to allow, and only the picture picked is ever read.
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             scope.launch {
@@ -160,10 +157,8 @@ fun OwnerSettingsRoute(
     )
 }
 
-/** The groups the settings are read in, one at a time under the header; one with nothing in it isn't offered. */
 internal enum class OwnerTab { ABOUT, OPTIONS, MEMBERS, BLOCKED, DANGER }
 
-/** What is being written in a sheet. */
 private sealed interface Editing {
     data class Text(val field: OwnerText) : Editing
 
@@ -188,12 +183,6 @@ private sealed interface Editing {
     data class Member(val member: OrgMember) : Editing
 }
 
-/**
- * What a person sets on their own profile, or an organisation's owners on it, as far as its forge's API reaches: what
- * they say about themselves first, then what they switch on and pick. Words are written in a sheet and saved from it;
- * a switch or a choice is the forge's as soon as it is made, and can be taken back a few seconds. The rest is one tap
- * away on the forge's website.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OwnerSettingsScreen(
@@ -226,7 +215,6 @@ fun OwnerSettingsScreen(
     val webUrl = ownerSettingsUrl(state.forge, state.owner)
     val snackbar = remember { SnackbarHostState() }
     var editing by remember { mutableStateOf<Editing?>(null) }
-    // A sheet closes on the change it asked for, not on one a switch asked for before it opened.
     var closing by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(state.saved) {
         if (closing) editing = null
@@ -307,7 +295,6 @@ fun OwnerSettingsScreen(
                     onDismiss = dismiss,
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        // The name to write stays in sight above the field, which starts empty: a placeholder would look typed.
                         val fieldName = stringResource(R.string.repo_settings_delete_field, state.login)
                         Text(fieldName, style = Soft.type.label, color = colors.ink)
                         SoftTextField(typed, { typed = it }, placeholder = "", error = refusal, modifier = Modifier.semantics { contentDescription = fieldName })
@@ -395,7 +382,6 @@ fun OwnerSettingsScreen(
         if (tab == OwnerTab.MEMBERS) onLoadMembers()
     }
 
-    // The danger zone is read on the warm tint, as a repository's is.
     val page by animateColorAsState(if (tab == OwnerTab.DANGER) colors.fields[0] else colors.ground, label = "settings page")
     Box(modifier.fillMaxSize().background(page)) {
         val pullState = rememberPullToRefreshState()
@@ -507,7 +493,6 @@ fun OwnerSettingsScreen(
                                             SettingRow(stringResource(R.string.owner_settings_rename), state.login, onClick = { if (!state.working) editing = Editing.Rename })
                                         }
                                         if (state.deletes) {
-                                            // Deleting stands apart, below the rest, on the ink button of what can't be taken back.
                                             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                                 Text(stringResource(R.string.owner_settings_delete_summary), style = Soft.type.secondary, color = colors.inkMuted)
                                                 SoftDangerButton(stringResource(R.string.owner_settings_delete), onClick = { editing = Editing.Delete }, modifier = Modifier.fillMaxWidth())
@@ -598,7 +583,6 @@ fun OwnerSettingsScreen(
                                         }
                                         if (settings.texts.isEmpty() && settings.links == null) {
                                             Spacer(Modifier.size(12.dp))
-                                            // A GitLab profile's words are its administrators' to change through the API: the website has them.
                                             LeaveRow(stringResource(R.string.repo_settings_more, forgeName), stringResource(R.string.owner_settings_more_summary)) { onOpenUrl(webUrl) }
                                         }
                                     }
@@ -615,10 +599,8 @@ fun OwnerSettingsScreen(
     }
 }
 
-/** How long a change can be taken back from the snackbar that says it, as long as the Inbox's. */
 private const val UNDO_MILLIS = 5_000L
 
-/** "☕ Writing · Busy": what someone says they are up to, as their profile shows it; null for no status. */
 @Composable
 private fun statusSummary(status: OwnerStatus): String? {
     if (status.isEmpty) return null
@@ -626,13 +608,11 @@ private fun statusSummary(status: OwnerStatus): String? {
     return listOfNotNull(listOf(status.emoji, status.message).filter { it.isNotBlank() }.joinToString(" ").ifBlank { null }, busy.takeIf { status.busy }).joinToString(" · ")
 }
 
-/** A status written in a sheet: an emoji, a message, whether one is busy, and how long it shows. Saved, or cleared. */
 @Composable
 private fun StatusSheet(current: OwnerStatus, saving: Boolean, refusal: String?, onSave: (OwnerSettingsChange) -> Unit, onDismiss: () -> Unit) {
     var emoji by rememberSaveable { mutableStateOf(current.emoji) }
     var message by rememberSaveable { mutableStateOf(current.message) }
     var busy by rememberSaveable { mutableStateOf(current.busy) }
-    // Never, then GitLab's own choices, which GitHub takes as a time.
     val durations = listOf<StatusDuration?>(null) + StatusDuration.entries
     var clearAfter by rememberSaveable { mutableStateOf(0) }
     SoftSheet(stringResource(R.string.owner_settings_status), onDismiss) {
@@ -671,7 +651,6 @@ private val StatusDuration?.label: Int
         StatusDuration.DAY_30 -> R.string.owner_settings_status_30d
     }
 
-/** The repositories a profile shows first, picked among one's own, as many as the forge keeps, in the order picked. */
 @Composable
 private fun PinnedSheet(current: List<RepoId>, pinnable: List<RepoId>, max: Int, saving: Boolean, onSave: (List<RepoId>) -> Unit, onDismiss: () -> Unit) {
     var pinned by remember { mutableStateOf(current) }
@@ -687,7 +666,6 @@ private fun PinnedSheet(current: List<RepoId>, pinnable: List<RepoId>, max: Int,
     }
 }
 
-/** The other places to find someone, each written out, as many as the forge keeps. */
 @Composable
 private fun LinksSheet(current: List<String>, max: Int, saving: Boolean, refusal: String?, onSave: (List<String>) -> Unit, onDismiss: () -> Unit) {
     var links by rememberSaveable { mutableStateOf(current.ifEmpty { listOf("") }) }
@@ -710,7 +688,6 @@ private fun LinksSheet(current: List<String>, max: Int, saving: Boolean, refusal
     }
 }
 
-/** The forge's own page for what is set here, and what isn't. */
 internal fun ownerSettingsUrl(forge: ForgeInstance, owner: Owner): String = when (owner) {
     Owner.Me -> when (forge.type) {
         ForgeType.GITHUB -> "${forge.webUrl}/settings/profile"
@@ -735,7 +712,6 @@ internal fun OwnerTab.label(organization: Boolean): Int = when (this) {
     OwnerTab.DANGER -> R.string.repo_settings_danger
 }
 
-/** A role as the app says it: GitHub's and GitLab's by their names, a Forgejo team by its own. */
 @Composable
 internal fun roleLabel(forge: ForgeType, role: String, names: Map<String, String>): String {
     names[role]?.let { return it }
@@ -760,7 +736,6 @@ internal fun roleLabel(forge: ForgeType, role: String, names: Map<String, String
     return res?.let { stringResource(it) } ?: role
 }
 
-/** Someone asked to join, by login (or email where the forge takes one), as one of the roles they can be given. */
 @Composable
 private fun InviteSheet(members: OrgMembers, forge: ForgeType, onInvite: (invitee: String, role: String) -> Unit, onDismiss: () -> Unit) {
     var invitee by rememberSaveable { mutableStateOf("") }
@@ -783,7 +758,6 @@ private fun InviteSheet(members: OrgMembers, forge: ForgeType, onInvite: (invite
     }
 }
 
-/** One member: the role they have, to change where the forge does it here, and removing them, asked first. */
 @Composable
 private fun MemberSheet(member: OrgMember, members: OrgMembers, forge: ForgeType, onRole: (String) -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit) {
     var confirming by rememberSaveable { mutableStateOf(false) }
@@ -850,7 +824,6 @@ internal val OwnerSwitch.label: Int
         OwnerSwitch.SHOW_WHITESPACE -> R.string.owner_settings_whitespace
     }
 
-/** A line under a switch whose name doesn't say it all. */
 internal fun OwnerSwitch.summary(forge: ForgeType): Int? = when (this) {
     OwnerSwitch.HIREABLE -> R.string.owner_settings_hireable_summary
     OwnerSwitch.HIDE_ACTIVITY -> R.string.owner_settings_hide_activity_summary
@@ -875,7 +848,6 @@ private val OwnerChoice.label: Int
         OwnerChoice.INTERACTION_LIMIT_DURATION -> R.string.owner_settings_interaction_limit_duration
     }
 
-/** An option as the app says it; one a later forge adds is shown as the forge names it. */
 @Composable
 internal fun choiceLabel(choice: OwnerChoice, value: String): String {
     val res = when (value) {

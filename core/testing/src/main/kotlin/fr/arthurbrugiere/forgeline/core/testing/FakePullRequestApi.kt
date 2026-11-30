@@ -29,36 +29,28 @@ import fr.arthurbrugiere.forgeline.core.model.ThreadComment
 import fr.arthurbrugiere.forgeline.core.model.countChanges
 import java.time.Instant
 
-/** Records every call as "method:owner/name#number:extra". Pages of files and of history are numbered from 1. */
 class FakePullRequestApi(
     override val verdicts: Set<ReviewVerdict> = ReviewVerdict.entries.toSet(),
     override val supportsBlame: Boolean = true,
 ) : PullRequestApi {
     val calls: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
 
-    /** When set, every read fails with it. */
     var failure: ForgeError? = null
 
-    /** When set, every write fails with it. */
     var writeFailure: ForgeError? = null
 
-    /** How long a write takes to be answered, off the caller's thread as a real forge's is; recorded once it is. */
     var writeLatencyMillis: Long = 0
 
-    /** How long a read takes to be answered, off the caller's thread as a real forge's is. */
     var readLatencyMillis: Long = 0
 
-    /** Each entry is a page. */
     var files: List<List<ChangedFile>> = emptyList()
     var commits: List<Commit> = emptyList()
     var checks: List<Check> = emptyList()
 
-    /** Each commit's checks, by sha; null answers Unsupported, as a forge that can't say does. */
     var commitChecks: Map<String, CheckState>? = null
     val checkReports = mutableMapOf<Long, CheckReport>()
     var mergeInfo = MergeInfo(mergeable = true, canMerge = true, methods = listOf(MergeMethod.MERGE, MergeMethod.SQUASH))
 
-    /** Each entry is a page. */
     var history: List<List<Commit>> = emptyList()
     val commitDetails = mutableMapOf<String, CommitDetails>()
     var created = 100
@@ -107,7 +99,6 @@ class FakePullRequestApi(
             if (whenChecksPass) mergeInfo = mergeInfo.copy(mergesWhenChecksPass = true)
         }
 
-    /** The threads on the change, as the forge would answer them. */
     var reviewThreads: List<ReviewThread> = emptyList()
 
     override var resolvesThreads: Boolean = true
@@ -124,7 +115,6 @@ class FakePullRequestApi(
 
     override var reactsToThreadComments: Boolean = true
 
-    /** Counts the reaction once, and takes it back the second time, as the same reader. */
     override suspend fun toggleThreadReaction(token: String, login: String, ref: IssueRef, thread: ReviewThread, comment: ThreadComment, reaction: Reaction) =
         write("threadReaction:${ref.name()}:${comment.id}:$reaction:$login") {
             val mine = "${comment.id}:$reaction:$login"
@@ -147,7 +137,6 @@ class FakePullRequestApi(
 
     override var marksFilesViewed: Boolean = true
 
-    /** The files the reader has viewed. */
     var viewed: MutableSet<String> = mutableSetOf()
 
     override suspend fun viewedFiles(token: String, ref: IssueRef) = read("viewedFiles:${ref.name()}") { viewed.toSet() }
@@ -172,7 +161,6 @@ class FakePullRequestApi(
             }
         }
 
-    /** A thread goes with its last remark, as on a forge. */
     override suspend fun deleteThreadComment(token: String, ref: IssueRef, thread: ReviewThread, comment: ThreadComment) =
         write("deleteThreadComment:${ref.name()}:${thread.id}:${comment.id}") {
             reviewThreads = reviewThreads.mapNotNull { t ->
@@ -186,7 +174,6 @@ class FakePullRequestApi(
 
     override var appliesSuggestions: Boolean = true
 
-    /** A suggestion committed leaves its thread on code that has moved on, as on a forge. */
     override suspend fun applySuggestion(token: String, ref: IssueRef, thread: ReviewThread, suggestion: List<String>, message: String) =
         write("suggestion:${ref.name()}:${thread.id}:${suggestion.joinToString("|")}:$message") {
             reviewThreads = reviewThreads.map { if (it.id == thread.id) it.copy(outdated = true) else it }
@@ -202,7 +189,6 @@ class FakePullRequestApi(
         mergeInfo = mergeInfo.copy(deletedBranch = null)
     }
 
-    /** The pull request a revert opens is numbered [created]. */
     override suspend fun revert(token: String, ref: IssueRef) = write("revert:${ref.name()}") { IssueRef(ref.repo, created, isPullRequest = true) }
 
     override suspend fun cancelMergeWhenChecksPass(token: String, ref: IssueRef) = write("cancelMergeWhenChecksPass:${ref.name()}") {
@@ -218,7 +204,6 @@ class FakePullRequestApi(
             IssueRef(repo, created, isPullRequest = true)
         }
 
-    /** The pull request templates every repository offers; listed without their text where [templateTexts] has it, as GitLab does. */
     var templates = emptyList<IssueTemplate>()
     var templateTexts = emptyMap<String, String>()
 
@@ -246,7 +231,6 @@ class FakePullRequestApi(
 fun commit(sha: String, message: String = "Commit $sha", author: String = "octocat", date: String = "2026-09-26T08:00:00Z") =
     Commit(sha, message, author, fr.arthurbrugiere.forgeline.core.model.ForgeUser(author, null, null), Instant.parse(date))
 
-/** A changed file whose counts are those of its [patch]. */
 fun changedFile(path: String, patch: String? = "@@ -1,2 +1,2 @@\n context\n-old\n+new", change: FileChange = FileChange.MODIFIED, previousPath: String? = null): ChangedFile {
     val (added, removed) = patch?.let(::countChanges) ?: (0 to 0)
     return ChangedFile(path, previousPath, change, added, removed, patch)

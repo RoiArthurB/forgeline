@@ -25,10 +25,8 @@ class FakeInboxRepository : InboxRepository {
 
     override fun observe(): Flow<InboxSnapshot> = snapshot
 
-    /** Whether each sync waited for its follow-ups, as a background check does. */
     val waitedForFollowUps = mutableListOf<Boolean>()
 
-    /** Whether each sync settled for "nothing new", as a background check does. */
     val onlyIfNew = mutableListOf<Boolean>()
 
     override suspend fun sync(force: Boolean, waitForFollowUps: Boolean, onlyIfNew: Boolean): SyncResult {
@@ -46,7 +44,6 @@ class FakeInboxRepository : InboxRepository {
         return ForgeResult.Success(Unit)
     }
 
-    // Actions are logged by thread id alone ("read:1"); the account only matters when two share an id.
     private fun NotificationThread.isThread(accountId: String, threadId: String) = id == threadId && this.accountId == accountId
 
     override suspend fun markRead(accountId: String, threadId: String) =
@@ -61,7 +58,6 @@ class FakeInboxRepository : InboxRepository {
     override suspend fun unsubscribe(accountId: String, threadId: String) =
         act("unsubscribe", threadId) { list -> list.filterNot { it.isThread(accountId, threadId) } }
 
-    /** The actions held and not yet answered or undone, by thread key. */
     val held = java.util.concurrent.ConcurrentHashMap<String, InboxAction>()
 
     override suspend fun hold(keys: List<String>, action: InboxAction) {

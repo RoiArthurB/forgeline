@@ -16,7 +16,6 @@ import fr.arthurbrugiere.forgeline.core.model.OwnerText
 import fr.arthurbrugiere.forgeline.core.model.UserSummary
 import fr.arthurbrugiere.forgeline.core.model.with
 
-/** A profile as GitHub's would read: the texts it keeps, whether its person is for hire, and two links. */
 fun ownerSettings(): OwnerSettings = OwnerSettings(
     texts = linkedMapOf(
         OwnerText.NAME to "Mona Lisa", OwnerText.BIO to "Builds tools", OwnerText.COMPANY to "", OwnerText.LOCATION to "Paris",
@@ -27,14 +26,12 @@ fun ownerSettings(): OwnerSettings = OwnerSettings(
     maxLinks = 4,
 )
 
-/** An organisation's, with a choice and a rule for its members. */
 fun organizationSettings(): OwnerSettings = OwnerSettings(
     texts = linkedMapOf(OwnerText.NAME to "Octo", OwnerText.BIO to "We make tools", OwnerText.WEBSITE to "", OwnerText.EMAIL to ""),
     switches = linkedMapOf(OwnerSwitch.MEMBERS_CREATE_PUBLIC_REPOS to true),
     choices = linkedMapOf(OwnerChoice.DEFAULT_REPO_PERMISSION to OwnerChoiceValue("read", listOf("none", "read", "write", "admin"))),
 )
 
-/** Keeps one person's [profile] and their organisations' settings, and makes each change; records every call. */
 class FakeOwnerSettingsApi(
     var profile: OwnerSettings = ownerSettings(),
     val organizations: MutableMap<String, OwnerSettings> = mutableMapOf("octo" to organizationSettings()),
@@ -44,13 +41,10 @@ class FakeOwnerSettingsApi(
     val calls: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
     val changes: MutableList<OwnerSettingsChange> = java.util.concurrent.CopyOnWriteArrayList()
 
-    /** When set, reading fails with it. */
     var failure: ForgeError? = null
 
-    /** When set, every change fails with it and nothing changes. */
     var writeFailure: ForgeError? = null
 
-    /** The organisations the signed-in person owns. */
     var administered: Set<String> = setOf("octo")
 
     private fun Owner.key() = when (this) {
@@ -81,7 +75,6 @@ class FakeOwnerSettingsApi(
         return ForgeResult.Success(changed)
     }
 
-    /** Who each owner blocks, by its key (`me`, or the organisation's login). */
     val blocks: MutableMap<String, MutableList<UserSummary>> = mutableMapOf("me" to mutableListOf(UserSummary("spammer", null, false)))
 
     override fun blocksSupported(owner: Owner): Boolean = true
@@ -123,7 +116,6 @@ class FakeOwnerSettingsApi(
 
     override fun avatarRemovable(owner: Owner) = true
 
-    /** The pictures sent, by owner key; null for one taken away. */
     val avatars: MutableList<Pair<String, ByteArray?>> = java.util.concurrent.CopyOnWriteArrayList()
 
     override suspend fun setAvatar(token: String, owner: Owner, image: ByteArray, mimeType: String): ForgeResult<Unit> {
@@ -140,7 +132,6 @@ class FakeOwnerSettingsApi(
         return ForgeResult.Success(Unit)
     }
 
-    /** Each organisation's members, by login. */
     val members: MutableMap<String, OrgMembers> = mutableMapOf(
         "octo" to OrgMembers(
             members = listOf(OrgMember("mona", "mona", null, "admin"), OrgMember("hubot", "hubot", null, "member")),

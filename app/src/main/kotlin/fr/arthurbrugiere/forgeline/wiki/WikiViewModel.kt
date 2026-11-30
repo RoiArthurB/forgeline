@@ -21,10 +21,8 @@ import kotlinx.coroutines.launch
 
 data class WikiUiState(
     val repo: RepoId,
-    /** The page shown, by its key. */
     val key: String,
     val page: WikiPage? = null,
-    /** Every page of the wiki, where its forge lists them; null until known, and where it can't. */
     val pages: List<WikiPageSummary>? = null,
     val isLoading: Boolean = true,
     val error: ForgeError? = null,
@@ -32,14 +30,12 @@ data class WikiUiState(
     val webUrl: String get() = page?.webUrl ?: "${repo.wikiBaseUrl}$key"
 }
 
-/** A page of a repository's wiki, [page] or its first one, read with the list of the others beside it. */
 @HiltViewModel(assistedFactory = WikiViewModel.Factory::class)
 class WikiViewModel @AssistedInject constructor(
     @Assisted private val repo: RepoId,
     @Assisted page: String?,
     private val repos: RepoRepository,
 ) : ViewModel() {
-
     @AssistedFactory
     interface Factory {
         fun create(repo: RepoId, page: String?): WikiViewModel
@@ -50,14 +46,12 @@ class WikiViewModel @AssistedInject constructor(
 
     init {
         refresh()
-        // The list is asked once: it changes far less than the page read.
         viewModelScope.launch {
             val pages = (repos.wikiPages(repo) as? ForgeResult.Success)?.value
             _state.update { it.copy(pages = pages) }
         }
     }
 
-    /** Reads the page again. What was read stays on screen meanwhile, and when the forge can't be asked. */
     fun refresh() {
         _state.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {

@@ -28,10 +28,6 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/**
- * Loads the Feed in the background, and what its first rows show (a repository's details, a release's picture and
- * notes), so the Feed opens on what is new instead of waiting for it.
- */
 class FeedSyncWorker(
     context: Context,
     params: WorkerParameters,
@@ -39,8 +35,6 @@ class FeedSyncWorker(
     private val previews: FeedPreviewRepository,
     private val settings: UserSettingsRepository,
 ) : CoroutineWorker(context, params) {
-
-    // WorkManager's default factory uses this constructor.
     @Suppress("unused")
     constructor(context: Context, params: WorkerParameters) : this(
         context,
@@ -51,7 +45,6 @@ class FeedSyncWorker(
     )
 
     override suspend fun doWork(): Result {
-        // Read only when due, and only for changes: what the Feed itself does when it opens.
         val result = feed.refresh(force = false)
         if (result is ForgeResult.Failure) return if (result.error is ForgeError.Network) Result.retry() else Result.success()
         val chosen = settings.settings.first()
@@ -72,15 +65,12 @@ class FeedSyncWorker(
     }
 
     companion object {
-        /** About two screens of rows: what opening the Feed shows before scrolling far. */
         const val ROWS_AHEAD = 20
     }
 }
 
-/** Keeps the background Feed load in line with the chosen interval, while an account is signed in. */
 @Singleton
 class FeedSyncScheduler @Inject constructor(
-    // Lazy: WorkManager must initialize on the background collector, not in Application.onCreate.
     private val workManager: Lazy<WorkManager>,
     private val settings: UserSettingsRepository,
     private val accounts: AccountRepository,

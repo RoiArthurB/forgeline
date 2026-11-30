@@ -92,7 +92,6 @@ def main():
                     contributes = json.load(f).get("contributes", {})
                 for grammar in contributes.get("grammars", []):
                     scope = grammar["scopeName"]
-                    # A grammar several languages share (YAML for Docker Compose, INI for properties) is kept once.
                     if scope not in grammars:
                         grammars[scope] = {
                             "scopeName": scope,
@@ -108,7 +107,6 @@ def main():
                         merge_list(entry, key, language.get(key))
                     if language.get("firstLine") and "firstLine" not in entry:
                         entry["firstLine"] = language["firstLine"]
-                # Credit where an extension's grammars come from; its other components aren't shipped.
                 manifest = os.path.join(extension, "cgmanifest.json")
                 if contributes.get("grammars") and os.path.exists(manifest):
                     with open(manifest, encoding="utf-8") as f:
@@ -123,14 +121,12 @@ def main():
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
-    # Only what this script writes is replaced: the themes beside it are the app's own.
     shutil.rmtree(os.path.join(OUT, "grammars"), ignore_errors=True)
     os.makedirs(os.path.join(OUT, "grammars"))
     for grammar in grammars.values():
         with open(os.path.join(OUT, grammar["file"]), "w", encoding="utf-8") as f:
             json.dump(grammar.pop("content"), f, separators=(",", ":"), ensure_ascii=False)
 
-    # A language without a grammar (plain text, a log format VS Code only names) has nothing to color.
     known = sorted((l for l in languages.values() if "scopeName" in l), key=lambda l: l["id"])
     index = {
         "languages": known,

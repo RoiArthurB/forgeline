@@ -63,7 +63,6 @@ class RepoSettingsViewModelTest {
         assertThat(viewModel.state.value.error).isEqualTo(ForgeError.Network)
         assertThat(viewModel.state.value.settings).isNull()
 
-        // Nothing is changed in what was never read.
         viewModel.change(RepoSettingsChange.Description("x"))
         advanceUntilIdle()
         assertThat(api.changes).isEmpty()
@@ -115,7 +114,6 @@ class RepoSettingsViewModelTest {
         advanceUntilIdle()
 
         viewModel.change(RepoSettingsChange.Switch(RepoSwitch.WIKI, true))
-        // Tapped while the first is on its way: it waits for another tap.
         viewModel.change(RepoSettingsChange.Switch(RepoSwitch.ISSUES, false))
         advanceUntilIdle()
         viewModel.change(RepoSettingsChange.Description(api.settings.description))
@@ -260,7 +258,6 @@ class RepoSettingsViewModelTest {
 
         assertThat(viewModel.state.value.pages).isNull()
         assertThat(api.pagesChanges).isEmpty()
-        // The settings themselves are read all the same.
         assertThat(viewModel.state.value.settings).isNotNull()
     }
 
@@ -276,7 +273,6 @@ class RepoSettingsViewModelTest {
         advanceUntilIdle()
         assertThat(viewModel.state.value.mayDelete).isFalse()
 
-        // Signed in again meanwhile: the answer is not kept from the time before.
         api.mayDelete = true
         viewModel.checkDelete()
         assertThat(viewModel.state.value.mayDelete).isNull()
@@ -312,7 +308,6 @@ class RepoSettingsViewModelTest {
 
         assertThat(api.changes).containsExactly(RepoSettingsChange.Switch(RepoSwitch.ISSUES, false), RepoSettingsChange.Switch(RepoSwitch.ISSUES, true)).inOrder()
         assertThat(viewModel.state.value.settings!!.switches[RepoSwitch.ISSUES]).isTrue()
-        // The way back is said too, with no way back from it.
         assertThat(viewModel.state.value.applied!!.undo).isNull()
     }
 

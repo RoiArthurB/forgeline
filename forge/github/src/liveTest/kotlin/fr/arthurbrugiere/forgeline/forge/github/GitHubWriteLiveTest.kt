@@ -33,12 +33,6 @@ import kotlinx.serialization.json.put
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
-/**
- * Changes a repository's settings on the real GitHub. Never in CI: it runs on one's own machine, with a token that
- * may write and `GITHUB_LIVE_WRITES=1`. Everything happens in a private scratch repository this test creates and
- * deletes; it touches nothing else of the account. A token without `delete_repo` can't delete it: the test then says
- * so, having checked that the refusal is told apart, and the repository is left to be deleted by hand.
- */
 class GitHubWriteLiveTest {
     private val token = System.getenv("LIVE_TEST_PAT").orEmpty()
     private val http = gitHubHttpClient(OkHttp.create())
@@ -71,7 +65,6 @@ class GitHubWriteLiveTest {
             val read = settings.settings(token, repo).value("settings")
             System.err.println("GITHUB scratch settings: $read")
             check(read.visibility == RepoVisibility.PRIVATE && !read.archived) { "as created: $read" }
-            // Whoever administers the repository is told how it merges.
             check(RepoSwitch.MERGE_COMMIT in read.switches && RepoSwitch.DELETE_BRANCH_ON_MERGE in read.switches) { "merging: $read" }
 
             suspend fun change(change: RepoSettingsChange) = settings.change(token, repo, change).value("$change")
@@ -86,7 +79,6 @@ class GitHubWriteLiveTest {
             check(change(RepoSettingsChange.Switch(RepoSwitch.TEMPLATE, false)).switches[RepoSwitch.TEMPLATE] == false)
             check(change(RepoSettingsChange.DefaultBranch(read.defaultBranch)).defaultBranch == read.defaultBranch)
 
-            // A free account publishes from public repositories only: seen by everyone for the time of the site's calls.
             check(change(RepoSettingsChange.Visibility(RepoVisibility.PUBLIC)).visibility == RepoVisibility.PUBLIC)
             val none = settings.pages(token, repo).value("pages")
             check(none != null && !none.published && none.canPublish) { "pages before: $none" }
@@ -96,7 +88,6 @@ class GitHubWriteLiveTest {
             check(published.published && published.build == branch && published.url != null) { "published: $published" }
             val rebuilt = settings.changePages(token, repo, PagesChange.Publish(PagesBuild.Workflow)).value("build with a workflow")
             check(rebuilt.build == PagesBuild.Workflow) { "source changed: $rebuilt" }
-            // HTTPS waits for the site's certificate: whether GitHub takes it or says why not, the answer is read.
             System.err.println("GITHUB pages https: ${settings.changePages(token, repo, PagesChange.Https(true))}")
             val unpublished = settings.changePages(token, repo, PagesChange.Unpublish).value("unpublish")
             check(!unpublished.published) { "unpublished: $unpublished" }
@@ -113,7 +104,6 @@ class GitHubWriteLiveTest {
 
             val deletion = settings.delete(token, repo)
             System.err.println("GITHUB deletion: $deletion")
-            // A token never given `delete_repo` is told to sign in again, not that the forge failed.
             check(deletion == ForgeResult.Success(RepoDeletion.DELETED) || deletion == ForgeResult.Failure(ForgeError.Unauthorized)) { "deletion: $deletion" }
             left = deletion is ForgeResult.Failure
         } finally {
@@ -121,10 +111,6 @@ class GitHubWriteLiveTest {
         }
     }
 
-    /**
-     * A pull request in a private scratch repository: merged with its branch deleted, the branch offered back and made
-     * again where it stood, then the merge reverted by a new pull request.
-     */
     @Test
     fun a_merged_pull_request_s_branch_is_restored_and_the_merge_reverted() = runBlocking<Unit> {
         assumeTrue("LIVE_TEST_PAT not set", token.isNotBlank())
@@ -196,11 +182,6 @@ class GitHubWriteLiveTest {
         }
     }
 
-    /**
-     * A discussion in a private scratch repository with discussions turned on: a reaction given to its text and to a
-     * comment, read back as the reader's, then taken back; an upvote given to the comment and taken back; the comment and
-     * the discussion rewritten, then deleted.
-     */
     @Test
     fun a_discussion_and_its_comment_are_reacted_to_upvoted_rewritten_and_deleted() = runBlocking<Unit> {
         assumeTrue("LIVE_TEST_PAT not set", token.isNotBlank())
@@ -257,13 +238,11 @@ class GitHubWriteLiveTest {
             val unvoted = repos.upvoteInDiscussion(token, comment, give = false).value("take the upvote back")
             check(!unvoted.given && unvoted.count == 0) { "taken back: $unvoted" }
 
-            // Started by the reader, they follow it: left, then followed again.
             check(discussion.subscribed == true) { "not followed: $discussion" }
             repos.setDiscussionSubscribed(token, subject, subscribed = false).value("leave")
             check(repos.discussion(token, repo, number).value("read left").subscribed == false) { "still followed" }
             repos.setDiscussionSubscribed(token, subject, subscribed = true).value("follow")
 
-            // The reader's own: rewritten, then deleted; the discussion's title and text rewritten, then it deleted.
             check(discussion.canEdit && discussion.canDelete && discussion.comments.single().let { it.canEdit && it.canDelete }) { "rights: $discussion" }
             repos.editDiscussionComment(token, comment, "Rewritten.").value("rewrite the comment")
             repos.editDiscussion(token, subject, "Scratch, renamed", "Rewritten too.").value("rewrite the discussion")
@@ -282,10 +261,6 @@ class GitHubWriteLiveTest {
         }
     }
 
-    /**
-     * A release in a private scratch repository: given a heart, read back with it, then the heart taken back; a
-     * thumbs down, which GitHub refuses on a release, is never sent.
-     */
     @Test
     fun a_release_is_given_a_reaction_and_it_is_taken_back() = runBlocking<Unit> {
         assumeTrue("LIVE_TEST_PAT not set", token.isNotBlank())
@@ -316,7 +291,6 @@ class GitHubWriteLiveTest {
         val repo = RepoId(created.getValue("owner").jsonObject.getValue("login").jsonPrimitive.content, name)
         var left = true
         try {
-            // A tag with a slash, as monorepos name theirs: the tag is read part by part.
             val tag = "app/v0.0.1"
             send(HttpMethod.Post, "/repos/${repo.fullName}/releases", buildJsonObject { put("tag_name", tag); put("name", "Scratch") })
             val repos = GitHubRepoApi(http)

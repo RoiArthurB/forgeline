@@ -26,7 +26,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.time.Instant
 
-/** The last loaded state of a conversation: the issue or pull request and its first timeline page, as JSON. */
 @Entity(tableName = "conversations", primaryKeys = ["host", "owner", "name", "number", "isPullRequest"])
 data class ConversationEntity(
     val host: String,
@@ -36,7 +35,6 @@ data class ConversationEntity(
     val isPullRequest: Boolean = false,
     val issue: String?,
     val firstPage: String?,
-    /** When it was last loaded, by opening it or ahead of time. */
     val viewedAtMillis: Long,
 )
 
@@ -54,7 +52,6 @@ interface ConversationDao {
     @Query("DELETE FROM conversations WHERE host = :host AND owner = :owner AND name = :name AND number = :number AND isPullRequest = :isPullRequest")
     suspend fun delete(host: String, owner: String, name: String, number: Int, isPullRequest: Boolean = false)
 
-    /** Keeps the [keep] most recently viewed conversations. */
     @Query("DELETE FROM conversations WHERE viewedAtMillis < (SELECT MIN(viewedAtMillis) FROM (SELECT viewedAtMillis FROM conversations ORDER BY viewedAtMillis DESC LIMIT :keep))")
     suspend fun prune(keep: Int)
 }
@@ -68,7 +65,6 @@ internal fun IssueDetails.encode(): String = json.encodeToString(StoredIssue.of(
 
 internal fun TimelinePage.encode(): String = json.encodeToString(StoredPage(items.map(StoredItem::of), nextPage, lastPage))
 
-/** Null when stored by an app version this one can't read: the network answer replaces it. */
 internal fun decodeIssue(text: String): IssueDetails? = runCatching { json.decodeFromString<StoredIssue>(text).toModel() }.getOrNull()
 
 internal fun decodePage(text: String): TimelinePage? = runCatching {
@@ -154,7 +150,6 @@ private data class StoredIssue(
     }
 }
 
-/** A conversation an event names, kept as its forge, repository and number. */
 @Serializable
 private data class StoredRef(val host: String, val owner: String, val name: String, val number: Int, val isPullRequest: Boolean? = null) {
     fun toModel() = IssueRef(RepoId(owner, name, ForgeInstance.of(host)), number, isPullRequest)

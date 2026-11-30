@@ -32,7 +32,6 @@ class PrivatePicturesTest {
 
     @Test
     fun the_account_acting_on_a_forge_reads_its_pictures_first() {
-        // Regression: with two accounts on GitHub, the first signed in read every private picture, the other's 404'd.
         val work = fr.arthurbrugiere.forgeline.core.model.Account("work@GitHub", ForgeInstance.GitHub, fr.arthurbrugiere.forgeline.core.model.ForgeUser("work", null, null))
         val mine = fr.arthurbrugiere.forgeline.core.model.Account("me@GitHub", ForgeInstance.GitHub, fr.arthurbrugiere.forgeline.core.model.ForgeUser("me", null, null))
         val codeberg = fr.arthurbrugiere.forgeline.core.model.Account("me@Codeberg", ForgeInstance.Codeberg, fr.arthurbrugiere.forgeline.core.model.ForgeUser("me", null, null))
@@ -61,7 +60,6 @@ class PrivatePicturesTest {
                 "Bearer gl",
             ),
         )
-        // A server signed in to, with its own token.
         assertThat(authenticatedPicture("https://git.example.org/team/app/-/raw/dev/logo.svg", access)?.value).isEqualTo("Bearer self")
     }
 
@@ -75,7 +73,6 @@ class PrivatePicturesTest {
             "http://raw.githubusercontent.com/me/secret/main/shot.png",
             "https://evil.example/raw.githubusercontent.com/me/secret/main/shot.png",
         ).forEach { assertThat(authenticatedPicture(it, access)).isNull() }
-        // Signed in nowhere: nothing is asked again.
         assertThat(authenticatedPicture("https://raw.githubusercontent.com/me/secret/main/shot.png", emptyList())).isNull()
     }
 
@@ -102,7 +99,6 @@ class PrivatePicturesTest {
 
     @Test
     fun a_private_repository_s_picture_comes_once_asked_again_with_the_token() {
-        // Regression: README pictures and image files of private repositories never showed: no token went with them.
         val (shown, asked) = load("https://raw.githubusercontent.com/me/secret/main/shot.png", access) { authorized -> authorized }
 
         assertThat(shown).isTrue()
@@ -114,10 +110,7 @@ class PrivatePicturesTest {
 
     @Test
     fun a_private_picture_comes_with_the_disk_cache_on_as_the_app_has_it() = runBlocking<Unit> {
-        // Regression: Coil kept the first answer, a 404, on disk under the picture's address, and the retry with the
-        // token, kept under the same address, read that 404 back instead of asking: no private picture ever showed.
         val url = "https://raw.githubusercontent.com/me/secret/main/cached.svg"
-        // Drawn by Coil itself: Robolectric can't decode a PNG read from a file.
         val picture = """<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4"/></svg>"""
         val asked = CopyOnWriteArrayList<String>()
         val engine = MockEngine { request ->
@@ -127,14 +120,12 @@ class PrivatePicturesTest {
         }
         val context = ApplicationProvider.getApplicationContext<Context>()
         val loader = forgeImageLoader(context, engine) { access }
-        // The disk cache outlives a test run: start from none of this picture.
         loader.diskCache?.remove(url)
 
         val shown = loader.execute(ImageRequest.Builder(context).data(url).size(Size.ORIGINAL).build())
 
         assertThat(shown).isInstanceOf(SuccessResult::class.java)
         assertThat(asked).containsExactly(url, "$url (token gh)").inOrder()
-        // Kept under the address asked, so the next time it comes from the disk at once.
         loader.diskCache!!.openSnapshot(url).use { assertThat(it).isNotNull() }
         loader.diskCache?.remove(url)
     }

@@ -100,13 +100,10 @@ class GitHubRepoApi(
     private val httpClient: HttpClient,
     private val apiBaseUrl: String = "https://api.github.com",
 ) : RepoApi {
-
     override suspend fun repo(token: String?, id: RepoId): ForgeResult<RepoDetails> = repoAndRights(token, id).map { it.first }
 
     override suspend fun repoAndRights(token: String?, id: RepoId): ForgeResult<Pair<RepoDetails, RepoRights?>> = forgeCall {
         coroutineScope {
-            // Asked alongside: GitHub counts open issues and pull requests as one number, and only says how many of
-            // them are pull requests through their list. Signed out, that request is saved: there are sixty an hour.
             val openPulls = async { if (token == null) null else openPulls(token, id) }
             get(token, "repos", id.owner, id.name).toResult {
                 val answer = bodyAsText()
@@ -115,18 +112,15 @@ class GitHubRepoApi(
         }
     }
 
-    /** How many pull requests are open, from the last page of a list of one per page; null when it can't be told. */
     private suspend fun openPulls(token: String, id: RepoId): Int? = try {
         val response = get(token, "repos", id.owner, id.name, "pulls", query = mapOf("state" to "open", "per_page" to "1"))
         if (response.status != HttpStatusCode.OK) null else response.lastPage() ?: response.body<List<JsonElement>>().size
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        // A count is a nicety: the repository opens without it.
         null
     }
 
-    /** Bytes of code by language, as GitHub's linguist counts them. */
     override suspend fun languages(token: String?, id: RepoId): ForgeResult<List<RepoLanguage>> = forgeCall {
         get(token, "repos", id.owner, id.name, "languages").toResult { languageShares(body<Map<String, Double>>()) }
     }
@@ -141,12 +135,10 @@ class GitHubRepoApi(
     }
 
     override suspend fun refs(token: String?, id: RepoId): ForgeResult<GitRefs> = forgeCall {
-        // matching-refs answers every ref at once, where /branches and /tags stop at 100 a page.
         val names = listOf("heads", "tags").map { kind ->
             val response = get(token, "repos", id.owner, id.name, "git", "matching-refs", kind)
             when (response.status) {
                 HttpStatusCode.OK -> response.body<List<GitRefResponse>>().map { it.ref.removePrefix("refs/$kind/") }
-                // An empty repository has no git database yet.
                 HttpStatusCode.Conflict -> emptyList()
                 else -> return@forgeCall response.failure()
             }
@@ -171,18 +163,15 @@ class GitHubRepoApi(
     override suspend fun fileText(token: String?, id: RepoId, path: String, ref: String): ForgeResult<String> = forgeCall {
         val response = get(token, "repos", id.owner, id.name, "contents", *path.segments(), query = mapOf("ref" to ref))
         if (response.status != HttpStatusCode.OK) return@forgeCall response.failure()
-        // Files over 1 MB come back without content: the contents API can't serve them.
         response.body<ContentResponse>().decodedText()?.let { ForgeResult.Success(it) }
             ?: ForgeResult.Failure(ForgeError.Http(413, "File too large to preview"))
     }
 
-    // Search, not /issues: that endpoint mixes in pull requests, which crowd issues out on busy repos.
     override suspend fun issues(token: String?, id: RepoId, query: IssueQuery): ForgeResult<List<IssueSummary>> = forgeCall {
         search(token, id, query, isPullRequest = false)
     }
 
     override suspend fun pullRequests(token: String?, id: RepoId, query: IssueQuery): ForgeResult<List<IssueSummary>> = forgeCall {
-        // The pulls endpoint says which are drafts, but can't look for words: those go through search.
         if (query.text.isNotBlank()) return@forgeCall search(token, id, query, isPullRequest = true)
         get(token, "repos", id.owner, id.name, "pulls", query = mapOf("state" to if (query.open) "open" else "closed", "per_page" to "${IssueQuery.PAGE_SIZE}", "page" to "${query.page}"))
             .toResult { body<List<IssueResponse>>().map { it.toModel(isPullRequest = true) } }
@@ -192,16 +181,13 @@ class GitHubRepoApi(
         val words = query.text.trim()
         val q = listOf("repo:${id.fullName}", if (isPullRequest) "is:pr" else "is:issue", if (query.open) "is:open" else "is:closed", words)
             .filter { it.isNotEmpty() }.joinToString(" ")
-        // Newest first; with words, GitHub's best match first.
         val order = if (words.isEmpty()) mapOf("sort" to "created", "order" to "desc") else emptyMap()
         return get(token, "search", "issues", query = mapOf("q" to q) + order + mapOf("per_page" to "${IssueQuery.PAGE_SIZE}", "page" to "${query.page}"))
             .toResult { body<SearchResponse>().items.map { it.toModel(isPullRequest) } }
     }
 
-    /** Only GitHub's GraphQL API knows which issues are pinned, and it answers nobody signed out. */
     override suspend fun pinnedIssues(token: String?, id: RepoId): ForgeResult<List<IssueSummary>> {
         if (token == null) return ForgeResult.Success(emptyList())
-        // A repository the token can't see has nothing pinned for it.
         return forgeCall {
             httpClient.gitHubOperation(apiBaseUrl, token, PinnedQuery(id.owner, id.name), partial = true).map { data ->
                 data.repository?.pinnedIssues?.nodes.orEmpty().filterNotNull().map { it.issue.toModel() }
@@ -209,7 +195,6 @@ class GitHubRepoApi(
         }
     }
 
-    /** Discussions are in GitHub's GraphQL API only, which answers nobody signed out. */
     private suspend fun <D : Operation.Data, T> discussionsQuery(token: String?, operation: Operation<D>, read: (D) -> T?): ForgeResult<T> {
         if (token == null) return ForgeResult.Failure(ForgeError.Unauthorized)
         return forgeCall {
@@ -245,7 +230,6 @@ class GitHubRepoApi(
                     canUpvote = found.viewerCanUpvote,
                     canEdit = found.viewerCanUpdate,
                     canDelete = found.viewerCanDelete,
-                    // Ignoring it, the reader hears of nothing, as unsubscribed.
                     subscribed = (found.viewerSubscription == SubscriptionState.SUBSCRIBED).takeIf { found.viewerCanSubscribe },
                 )
             }
@@ -284,7 +268,6 @@ class GitHubRepoApi(
             data.repository?.discussionCategories?.nodes?.filterNotNull()?.map { DiscussionCategory(it.id, it.name, it.description?.ifBlank { null }, it.isAnswerable) }
         }
 
-    /** GitHub names the repository by its id to start one there: it is asked with the categories. */
     override suspend fun startDiscussion(token: String, id: RepoId, categoryId: String, title: String, body: String): ForgeResult<Int> {
         val repository = when (val found = discussionsQuery(token, DiscussionCategoriesQuery(id.owner, id.name)) { it.repository?.id }) {
             is ForgeResult.Failure -> return found
@@ -331,10 +314,6 @@ class GitHubRepoApi(
         }
     }
 
-    /**
-     * GitHub's wikis have no API: a page written in Markdown is read as a file, from the wiki's own repository. One
-     * written otherwise (AsciiDoc, MediaWiki) isn't found there: 404, and its forge's site has it.
-     */
     override suspend fun wikiPage(token: String?, id: RepoId, key: String): ForgeResult<WikiPage> = forgeCall {
         httpClient.get("https://raw.githubusercontent.com/wiki/${id.owner}/${id.name}/${key.encodeURLPathPart()}.md") { if (token != null) bearerAuth(token) }
             .toResult { WikiPage(key, wikiTitleOf(key), bodyAsText(), "${id.wikiBaseUrl}$key") }
@@ -346,14 +325,11 @@ class GitHubRepoApi(
     }
 
     override suspend fun release(token: String?, id: RepoId, tag: String): ForgeResult<Release> = forgeCall {
-        // A tag may hold slashes: each part is its own path segment.
         get(token, "repos", id.owner, id.name, "releases", "tags", *tag.segments()).toResult { body<ReleaseResponse>().toModel(id) }
     }
 
-    /** GitHub takes six reactions on a release: neither thumbs down nor confused. */
     override val releaseReactions: List<Reaction> = listOf(Reaction.THUMBS_UP, Reaction.LAUGH, Reaction.HOORAY, Reaction.HEART, Reaction.ROCKET, Reaction.EYES)
 
-    /** A release takes reactions by its number, which its tag is first read for. */
     override suspend fun toggleReleaseReaction(token: String, id: RepoId, tag: String, reaction: Reaction): ForgeResult<Map<Reaction, Int>> = forgeCall {
         if (reaction !in releaseReactions) return@forgeCall ForgeResult.Failure(ForgeError.Unsupported)
         val found = get(token, "repos", id.owner, id.name, "releases", "tags", *tag.segments())
@@ -406,7 +382,6 @@ private data class RepoResponse(
     @SerialName("has_issues") val hasIssues: Boolean = true,
     @SerialName("has_discussions") val hasDiscussions: Boolean = false,
     @SerialName("has_wiki") val hasWiki: Boolean = false,
-    /** Issues and pull requests together: on GitHub a pull request is an issue. */
     @SerialName("open_issues_count") val openIssuesAndPulls: Int? = null,
 ) {
     fun toModel(openPulls: Int? = null) = RepoDetails(
@@ -418,7 +393,6 @@ private data class RepoResponse(
         forks = forks,
         watchers = watchers,
         language = language,
-        // GitHub reports unrecognized licenses as NOASSERTION.
         license = license?.spdxId?.takeUnless { it == "NOASSERTION" } ?: license?.name,
         defaultBranch = defaultBranch,
         ownerAvatarUrl = owner.avatarUrl,
@@ -472,7 +446,6 @@ private data class IssueResponse(
     val labels: List<LabelResponse> = emptyList(),
     val draft: Boolean = false,
     @SerialName("merged_at") val mergedAt: String? = null,
-    // Where search results say a pull request was merged.
     @SerialName("pull_request") val pullRequest: MergedResponse? = null,
 ) {
     fun toModel(isPullRequest: Boolean) = IssueSummary(
@@ -500,7 +473,6 @@ private data class SearchResponse(val items: List<IssueResponse>)
 
 private fun DiscussionFields.toSummary(comments: Int) = DiscussionSummary(
     number, title, author?.let { ForgeUser(it.login, null, it.avatarUrl) }, Instant.parse(createdAt), category.name, comments, upvoteCount,
-    // Null where the category takes no answer.
     isAnswered,
 )
 
@@ -521,7 +493,6 @@ private fun DiscussionCommentWithReplies.toModel() = discussionCommentFields.toM
     replyCount = replies.totalCount,
 ).copy(repliesAfter = replies.pageInfo.endCursor.takeIf { replies.pageInfo.hasNextPage })
 
-/** The kinds anyone gave, by how many (GraphQL lists every kind, most at zero), and the reader's own. */
 private fun ReactionTally?.toModel(): DiscussionReactions {
     val groups = this?.reactionGroups.orEmpty().mapNotNull { group -> Reaction.entries.firstOrNull { it.name == group.content.rawValue }?.let { it to group } }
     return DiscussionReactions(
@@ -565,7 +536,6 @@ private data class ReleaseResponse(
         isPrerelease = prerelease,
         author = author?.toModel(),
         assets = assets.map { ReleaseAsset(it.name, it.size, it.downloads, it.url) },
-        // The archive links the API sends need the API's headers; these are the ones the site offers.
         zipUrl = "https://github.com/${id.fullName}/archive/refs/tags/$tag.zip",
         tarUrl = "https://github.com/${id.fullName}/archive/refs/tags/$tag.tar.gz",
         webUrl = htmlUrl,

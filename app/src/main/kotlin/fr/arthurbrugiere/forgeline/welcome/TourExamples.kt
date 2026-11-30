@@ -27,15 +27,11 @@ import fr.arthurbrugiere.forgeline.inbox.InboxUiState
 import fr.arthurbrugiere.forgeline.inbox.SectionGroup
 import java.time.Instant
 
-// What the tour's Inbox and Feed show before anyone signs in: made-up projects and people, spread over the forges the app
-// reads, so the real screens can be seen and tried. The tour says they are examples; nothing here is sent anywhere.
-
 private val rocket = RepoId("acme", "rocket", ForgeInstance.GitHub)
 private val garden = RepoId("you", "garden", ForgeInstance.Codeberg)
 private val pipeline = RepoId("tools", "pipeline", ForgeInstance.GitLab)
 private val atlas = RepoId("maps", "atlas", ForgeInstance.Gitea)
 
-/** The example threads, each [minutesAgo] old next to [nowMillis], so their times read as just now. */
 internal fun exampleThreads(nowMillis: Long): List<NotificationThread> {
     fun ago(minutes: Long) = Instant.ofEpochMilli(nowMillis - minutes * 60_000)
     return listOf(
@@ -58,10 +54,6 @@ internal fun exampleThreads(nowMillis: Long): List<NotificationThread> {
     )
 }
 
-/**
- * The Inbox as it would list [threads]: what waits on you first, the rest under it. No hint card: the tour's own words
- * say what the swipes do, and the threads to try stay in sight.
- */
 internal fun exampleInbox(threads: List<NotificationThread>): InboxUiState {
     val needsYou = setOf(NotificationReason.REVIEW_REQUESTED, NotificationReason.MENTION)
     val (first, rest) = threads.partition { it.reason in needsYou }
@@ -76,7 +68,6 @@ internal fun exampleInbox(threads: List<NotificationThread>): InboxUiState {
     )
 }
 
-/** The example Feed: a release, a merge, a star and a new repository, from people one might follow. */
 internal fun exampleFeed(nowMillis: Long): FeedUiState {
     fun ago(minutes: Long) = Instant.ofEpochMilli(nowMillis - minutes * 60_000)
     val tools = RepoId("octo", "tools", ForgeInstance.GitHub)

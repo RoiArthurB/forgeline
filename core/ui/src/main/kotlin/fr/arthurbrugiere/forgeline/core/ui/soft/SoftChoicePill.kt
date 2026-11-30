@@ -36,12 +36,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/**
- * A secondary choice (which forge, which account) folded into its current value and a chevron that open a short menu.
- * It replaces a second row of tabs under a screen's main axis, so a header carries one axis in the open and the other
- * one tap away.
- * [name] says what is being chosen ("Forge", "Account") to screen readers; it reads "Forge, Codeberg".
- */
 @Composable
 fun SoftChoicePill(
     name: String,
@@ -49,14 +43,10 @@ fun SoftChoicePill(
     selected: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    /** Drawn before an option's label, in its color (a forge's logo). */
     leading: (@Composable (index: Int, color: Color) -> Unit)? = null,
-    /** Behind the value: nothing by default, so it reads as text on the band and on the page alike. */
     background: Color = Color.Transparent,
-    /** A shorter label for the choice itself (the menu and screen readers keep the full option). */
     shortLabel: (Int) -> String = { options[it] },
     maxWidth: Dp = 220.dp,
-    /** Shown as a tile with only the chosen option's glyph (an account's forge) beside a band's title, not as words. */
     tileOnly: Boolean = false,
 ) {
     val colors = Soft.colors

@@ -36,30 +36,16 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/**
- * What the Inbox lists. The first three are notifications; [YOURS] is what is the reader's to deal with whether or not
- * anything was said about it lately: the reviews asked of them, their open pull requests, what is assigned to them.
- */
 enum class InboxFilter { UNREAD, PARTICIPATING, ALL, YOURS }
 
-/**
- * The Inbox's two sections: what's waiting on you first, newest first; then everything else by owner (user or
- * organisation), then repository, each ordered by its newest activity, threads newest first.
- */
 enum class InboxSection { NEEDS_YOU, OTHERS }
 
-/**
- * Keeps things in the order they were first seen in. What is new takes its natural place among them; what leaves
- * and comes back (an Undo) finds its place again.
- */
 internal class StableOrder<K> {
     private val known = mutableListOf<K>()
 
-    /** [natural] as it would be ordered from scratch, rearranged so that nothing already placed moves. */
     fun arrange(natural: List<K>): List<K> {
         natural.forEachIndexed { index, key ->
             if (key in known) return@forEachIndexed
-            // Before the first one already placed that it would naturally come before.
             val next = natural.subList(index + 1, natural.size).firstOrNull { it in known }
             if (next == null) known += key else known.add(known.indexOf(next), key)
         }
@@ -70,12 +56,6 @@ internal class StableOrder<K> {
 
 data class SectionGroup(val section: InboxSection, val threads: List<NotificationThread>)
 
-/** The latest action that can still be undone. [serial] tells two identical actions apart. */
-
-/**
- * [key] is the thread's [NotificationThread.key]: its account and id. [others] are the threads the same gesture took
- * with it, a whole repository's: one Undo brings them all back.
- */
 data class PendingUndo(val key: String, val action: InboxAction, val serial: Long, val others: List<String> = emptyList()) {
     val keys: List<String> get() = listOf(key) + others
 }
@@ -87,34 +67,22 @@ data class InboxUiState(
     val isRefreshing: Boolean = false,
     val error: ForgeError? = null,
     val actionFailed: Boolean = false,
-    /** Whether the Inbox is checked in the background, which is when notifications matter. */
     val backgroundChecks: Boolean = false,
     val undo: PendingUndo? = null,
-    /**
-     * One tab per account, after an "All" tab, when the Inbox is split per forge (a setting, with several accounts);
-     * empty otherwise.
-     */
     val accountTabs: List<Account> = emptyList(),
-    /** The account whose tab is shown, when there are tabs. */
     val selectedAccountId: String? = null,
-    /** Rows say which forge they're from only when more than one forge is signed in. */
     val showForge: Boolean = false,
-    /** The forges shown, when none of them keeps notifications (Tangled, SourceHut): the Inbox can only say so. */
     val silentForges: List<ForgeInstance> = emptyList(),
-    /** The threads picked to be acted on together, by [NotificationThread.key]; empty when none is being picked. */
     val selected: Set<String> = emptySet(),
-    /** The word of help shown above the list, the first time it applies; null once put away. */
     val hint: Hint? = null,
 ) {
     val threads: List<NotificationThread> get() = groups.flatMap { it.threads }
 
     val selectedThreads: List<NotificationThread> get() = if (selected.isEmpty()) emptyList() else threads.filter { it.key in selected }
 
-    /** What is listed about an issue or a pull request that is over: closed, merged or not planned. */
     val finished: List<NotificationThread> get() = threads.filter { it.state in FINISHED }
 }
 
-/** The states of a conversation that is over. */
 private val FINISHED = setOf(SubjectState.MERGED, SubjectState.CLOSED, SubjectState.NOT_PLANNED)
 
 @HiltViewModel
@@ -125,7 +93,6 @@ class InboxViewModel @Inject constructor(
     accounts: AccountRepository,
     @param:BackgroundScope private val appScope: CoroutineScope,
 ) : ViewModel() {
-
     private val filter = savedState.getStateFlow(FILTER_KEY, InboxFilter.UNREAD)
     private val selectedAccount = savedState.getStateFlow<String?>(ACCOUNT_KEY, null)
 
@@ -133,9 +100,7 @@ class InboxViewModel @Inject constructor(
 
     private val split = combine(accounts.accounts, settings.settings, selectedAccount) { signedIn, chosen, selected ->
         val tabs = if (chosen.separateInboxPerForge && signedIn.size > 1) signedIn else emptyList()
-        // Nothing selected is "All": the unified list stays the default, even split.
         val shown = selected?.takeIf { id -> tabs.any { it.id == id } }
-        // Where every account shown is on a forge without notifications, the Inbox says so rather than "caught up".
         val silent = signedIn.filter { shown == null || it.id == shown }.map { it.forge }.distinct().takeIf { forges -> forges.none { it.type.hasNotifications } }.orEmpty()
         Split(tabs, shown, signedIn.map { it.forge }.distinct().size > 1, silent)
     }
@@ -143,23 +108,15 @@ class InboxViewModel @Inject constructor(
 
     private data class Status(val isRefreshing: Boolean = false, val error: ForgeError? = null, val actionFailed: Boolean = false)
 
-    /** Actions shown as done but still undoable, by thread, with the timer that sends them. */
     private val pending = MutableStateFlow<Map<String, InboxAction>>(emptyMap())
     private val timers = mutableMapOf<String, Job>()
 
-    /** The repository keeping each held action, by thread: what is sent or undone waits for it. */
     private val holding = mutableMapOf<String, Job>()
     private val undo = MutableStateFlow<PendingUndo?>(null)
     private var serial = 0L
 
-    /** How long an action can be taken back, as chosen in Settings. */
     private val undoDelay = settings.settings.map { it.undoDelay }.stateIn(viewModelScope, SharingStarted.Eagerly, UndoDelay.SEC_5)
 
-    /**
-     * Where each owner and repository stands under Everything else, per list (a filter, an account). Regression:
-     * they were ordered by their newest thread each time, so marking that thread done sent its repository down the
-     * list, under the finger. They now stay put until the list is refreshed.
-     */
     private val placed = mutableMapOf<Pair<InboxFilter, String?>, Pair<StableOrder<Pair<ForgeInstance, String>>, StableOrder<RepoId>>>()
     private val refreshes = MutableStateFlow(0)
     private val selected = MutableStateFlow<Set<String>>(emptySet())
@@ -179,7 +136,6 @@ class InboxViewModel @Inject constructor(
             backgroundChecks = chosen.inboxCheckInterval != InboxCheckInterval.OFF,
             filter = filter,
             groups = groups,
-            // Only what is listed can be picked: a thread that left the list (done elsewhere, another filter) is let go.
             selected = if (selected.isEmpty()) selected else groups.flatMapTo(HashSet()) { group -> group.threads.map { it.key } }.intersect(selected),
             accountTabs = split.tabs,
             selectedAccountId = split.selected,
@@ -197,7 +153,6 @@ class InboxViewModel @Inject constructor(
         sync(force = false)
     }
 
-    /** The hint shown is read: it's never shown again. */
     fun hintSeen(hint: Hint) {
         appScope.launch { settings.update { it.copy(hintsSeen = it.hintsSeen + hint) } }
     }
@@ -207,22 +162,16 @@ class InboxViewModel @Inject constructor(
         savedState[FILTER_KEY] = filter
     }
 
-    /** Shows one account's threads; null shows every account's. */
     fun selectAccount(accountId: String?) {
         savedState[ACCOUNT_KEY] = accountId
     }
 
     fun refresh() {
-        // Asked for: the list is drawn up afresh, newest activity first.
         placed.clear()
         refreshes.update { it + 1 }
         sync(force = true)
     }
 
-    /**
-     * The Inbox is on screen again: what was read or done somewhere else since is asked for, quietly, and no more
-     * often than the forge allows.
-     */
     fun shown() {
         viewModelScope.launch { inbox.sync(force = false) }
     }
@@ -233,31 +182,22 @@ class InboxViewModel @Inject constructor(
 
     fun markRead(thread: NotificationThread) = hold(listOf(thread), InboxAction.READ)
 
-    /** Back among the unread ones: for later, or read by mistake. */
     fun markUnread(thread: NotificationThread) = hold(listOf(thread), InboxAction.UNREAD)
 
     fun markDone(thread: NotificationThread) = hold(listOf(thread), InboxAction.DONE)
 
-    /** Marks [threads] done in one go: a repository's, swiped away by its heading. */
     fun markAllDone(threads: List<NotificationThread>) = hold(threads, InboxAction.DONE)
 
-    /**
-     * Marks done every thread listed about a conversation that is over, in one go with one Undo: the forge's own
-     * inbox keeps them, and they have nothing left to ask (#29).
-     */
     fun markFinishedDone() = hold(state.value.finished, InboxAction.DONE)
 
     fun unsubscribe(thread: NotificationThread) = hold(listOf(thread), InboxAction.UNSUBSCRIBE)
 
-    /** Picks [thread], or lets it go: the first one picked starts the selection, the last one let go ends it. */
     fun toggleSelected(thread: NotificationThread) = selected.update { if (thread.key in it) it - thread.key else it + thread.key }
 
-    /** Picks these threads, by key, and lets every other go: a long press drawn along the list. */
     fun setSelected(keys: Set<String>) {
         selected.value = keys
     }
 
-    /** Picks every thread listed, under the filter and account shown. */
     fun selectAll() {
         selected.value = state.value.threads.mapTo(HashSet()) { it.key }
     }
@@ -266,7 +206,6 @@ class InboxViewModel @Inject constructor(
         selected.value = emptySet()
     }
 
-    /** Does [action] to every thread picked, in one go with one Undo, and ends the selection. */
     fun actOnSelected(action: InboxAction) {
         val picked = state.value.selectedThreads.filter {
             when (action) {
@@ -279,9 +218,7 @@ class InboxViewModel @Inject constructor(
         hold(picked, action)
     }
 
-    /** Takes back [undo]'s action before it reaches the forge: the thread comes back as it was. */
     fun undo(undo: PendingUndo) {
-        // Those already sent are with the forge; the others come back.
         val held = undo.keys.filter { timers.remove(it)?.apply { cancel() } != null }
         if (held.isEmpty()) return
         pending.update { it - held.toSet() }
@@ -294,7 +231,6 @@ class InboxViewModel @Inject constructor(
     }
 
     override fun onCleared() {
-        // Leaving the Inbox doesn't cancel what the user asked for: every held action is sent now.
         timers.keys.toList().forEach { id -> timers.remove(id)?.cancel(); pending.value[id]?.let { send(id, it) } }
     }
 
@@ -310,20 +246,13 @@ class InboxViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Shows [action] as done right away but holds it for the delay chosen in Settings ([UNDO_MILLIS] untouched), so an accidental swipe can be taken back
-     * (the forge has no way to undo "done"). Several actions can wait at once; Undo offers the latest.
-     */
     private fun hold(threads: List<NotificationThread>, action: InboxAction) {
         val keys = threads.map { it.key }.distinct()
         if (keys.isEmpty()) return
-        // Kept by the repository too: an app closed before the forge was told tells it at its next sync. Regression:
-        // threads marked done in the last seconds before the app was swiped away came back at the next start.
         val kept = appScope.launch { inbox.hold(keys, action) }
         keys.forEach { holding[it] = kept }
         val wait = undoDelay.value.millis
         if (wait == 0L) {
-            // Nothing to take back: each one goes to the forge now, shown as done until the forge has answered.
             pending.update { it + keys.associateWith { action } }
             keys.forEach { key -> timers.remove(key)?.cancel(); send(key, action) }
             return
@@ -331,7 +260,6 @@ class InboxViewModel @Inject constructor(
         val next = PendingUndo(keys.first(), action, ++serial, keys.drop(1))
         pending.update { it + keys.associateWith { action } }
         undo.value = next
-        // Each thread waits on its own: a later action on one of them replaces only that one's.
         keys.forEach { key ->
             timers.remove(key)?.cancel()
             timers[key] = viewModelScope.launch {
@@ -343,7 +271,6 @@ class InboxViewModel @Inject constructor(
         }
     }
 
-    /** [key] is a [NotificationThread.key]: the account, then the thread's id. */
     private fun send(key: String, action: InboxAction) {
         val accountId = key.substringBefore('|')
         val threadId = key.substringAfter('|')
@@ -356,8 +283,6 @@ class InboxViewModel @Inject constructor(
                 InboxAction.DONE -> inbox.markDone(accountId, threadId)
                 InboxAction.UNSUBSCRIBE -> inbox.unsubscribe(accountId, threadId)
             }
-            // The repository now reflects the outcome (or restored the thread), so stop overriding it, unless a
-            // newer action on the same thread is waiting.
             viewModelScope.launch {
                 if (key !in timers) pending.update { it - key }
                 if (result is ForgeResult.Failure) status.update { it.copy(actionFailed = true) }
@@ -375,10 +300,6 @@ class InboxViewModel @Inject constructor(
             }
         }
 
-    /**
-     * Swipes are told of once there is a thread to swipe and a swipe does something; each filter that isn't plain
-     * notifications says what it lists the first time it is picked.
-     */
     private fun hintFor(filter: InboxFilter, chosen: UserSettings, listed: Boolean): Hint? = when (filter) {
         InboxFilter.UNREAD, InboxFilter.ALL ->
             Hint.INBOX_SWIPES.takeIf { listed && (chosen.inboxSwipeRight != SwipeAction.NONE || chosen.inboxSwipeLeft != SwipeAction.NONE) }
@@ -390,12 +311,9 @@ class InboxViewModel @Inject constructor(
         InboxFilter.UNREAD -> thread.unread
         InboxFilter.PARTICIPATING -> thread.isParticipating
         InboxFilter.ALL -> true
-        // Not notifications: listed from the forges' searches, by the screen.
         InboxFilter.YOURS -> false
     }
 
-    // Threads arrive newest first, so grouping keeps that order: an owner's (or repo's) first thread is its newest,
-    // and it places the whole group, the first time. Owners are compared case-insensitively, as the forge does.
     private fun List<NotificationThread>.bySection(
         placed: Pair<StableOrder<Pair<ForgeInstance, String>>, StableOrder<RepoId>>,
     ): List<SectionGroup> =

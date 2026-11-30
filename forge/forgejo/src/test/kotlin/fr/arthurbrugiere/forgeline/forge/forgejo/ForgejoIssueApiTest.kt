@@ -62,8 +62,6 @@ class ForgejoIssueApiTest {
 
     @Test
     fun reviews_that_can_t_be_read_never_take_the_timeline_with_them() = runTest {
-        // Regression: the reviews are asked alongside the timeline; an unreadable answer arriving first failed the
-        // whole conversation. Here it always arrives first: the timeline's answer waits for it.
         val reviewsAnswered = kotlinx.coroutines.CompletableDeferred<Unit>()
         val api = with(codeberg) {
             ForgejoIssueApi(
@@ -73,7 +71,6 @@ class ForgejoIssueApiTest {
                         json("not json").also { reviewsAnswered.complete(Unit) }
                     } else {
                         reviewsAnswered.await()
-                        // Let the failed reviews reach their scope before the timeline comes back.
                         kotlinx.coroutines.yield()
                         if (path.endsWith("/timeline")) json(fixture("timeline.json")) else json("null")
                     }
@@ -87,8 +84,6 @@ class ForgejoIssueApiTest {
 
     @Test
     fun an_issue_closed_by_a_commit_says_which_and_what_it_said() = runTest {
-        // dnkl/foot#2467 (2026-09-18): the commit's reference, then the close, in the same second; and a commit that
-        // only mentioned the issue, earlier, told apart as GitHub's "referenced" events are.
         val entries = """[
           {"id":1,"type":"commit_ref","body":"<a href=\"/dnkl/foot/commit/0123456789abcdef\">Mention it &amp; move on</a>","ref_commit_sha":"0123456789abcdef","user":{"id":1,"login":"dnkl"},"created_at":"2026-09-17T10:00:00+02:00"},
           {"id":2,"type":"commit_ref","body":"<a href=\"/dnkl/foot/commit/f3226bc5eba53ce4b0306546e99f5928198526c3\">ime: ignore enter events with a NULL surface</a>","ref_commit_sha":"f3226bc5eba53ce4b0306546e99f5928198526c3","user":{"id":1,"login":"dnkl"},"created_at":"2026-09-18T07:51:39+02:00"},
@@ -145,7 +140,6 @@ class ForgejoIssueApiTest {
         assertThat(items.map { it::class.simpleName }).containsExactly(
             "Event", "Event", "Event", "Event", "Event", "Labeled", "Review", "Comment", "StateChanged", "CommitReferenced", "Event", "Event",
         ).inOrder()
-        // The backport bot pushed one commit, then asked four reviewers.
         val asked = items.take(5).map { it as TimelineItem.Event }
         assertThat(asked.map { it.event to it.subject }).containsExactly(
             ConversationEvent.PUSHED to "1",
@@ -155,12 +149,10 @@ class ForgejoIssueApiTest {
             ConversationEvent.REVIEW_REQUESTED to "mfenniak",
         ).inOrder()
         assertThat(asked.map { it.actor?.login }.distinct()).containsExactly("forgejo-backport-action")
-        // The merge commit references it: its page is the commit's on Codeberg.
         val reference = items[9] as TimelineItem.CommitReferenced
         assertThat(reference.commit.sha).isEqualTo("c4d05ee1a971aed25c575b995de3eaf0f8a11d26")
         assertThat(reference.commit.webUrl).isEqualTo("https://codeberg.org/forgejo/forgejo/commit/c4d05ee1a971aed25c575b995de3eaf0f8a11d26")
         assertThat(reference.commit.message).startsWith("[v17.")
-        // After the merge, its branch was deleted, then the release bot filed it under the release it shipped in.
         assertThat((items[10] as TimelineItem.Event).event).isEqualTo(ConversationEvent.BRANCH_DELETED)
         assertThat((items[10] as TimelineItem.Event).subject).isEqualTo("bp-v17.0/forgejo-5175a75")
         assertThat(items[11]).isEqualTo(
@@ -169,7 +161,6 @@ class ForgejoIssueApiTest {
         assertThat((items[11] as TimelineItem.Event).actor?.login).isEqualTo("forgejo-release-notes-assistant")
         assertThat((items[5] as TimelineItem.Labeled).added).isTrue()
         assertThat((items[5] as TimelineItem.Labeled).label.name).isEqualTo("test/present")
-        // The review entry doesn't say it approved: the pull request's reviews do.
         assertThat((items[6] as TimelineItem.Review).state).isEqualTo(ReviewState.APPROVED)
         assertThat((items[7] as TimelineItem.Comment).author?.login).isEqualTo("forgejo-actions")
         assertThat((items[8] as TimelineItem.StateChanged).change).isEqualTo(StateChange.MERGED)
@@ -177,8 +168,6 @@ class ForgejoIssueApiTest {
 
     @Test
     fun what_forgejo_and_gitea_record_beside_comments_is_told() = runTest {
-        // Forgejo's comment types (models/issues/comment.go, read 2026-11-05) in the API's shapes, and Gitea's estimate;
-        // pull_scheduled_merge as Codeberg/pages-server#543 has it.
         fun entry(type: String, extra: String = "") = """{"type":"$type","user":{"login":"maintainer"},"created_at":"2026-10-02T04:20:00+02:00"$extra}"""
         val timeline = listOf(
             entry("pull_push", ""","body":"{\"is_force_push\":true,\"commit_ids\":[\"aaaaaaa1111\",\"bbbbbbb2222\"]}""""),
@@ -224,7 +213,6 @@ class ForgejoIssueApiTest {
 
         assertThat(issue.pullRequest).isNull()
         assertThat(issue.state).isEqualTo(IssueState.OPEN)
-        // The pull request call went out alongside (it can't be known before): its 404 is ignored.
         assertThat(issue.pullRequest).isNull()
     }
 
@@ -239,9 +227,7 @@ class ForgejoIssueApiTest {
 
     @Test
     fun a_pull_requests_details_are_asked_alongside_the_issue_not_after() = runTest {
-        // Regression: the details waited for the issue to say it's a pull request, a round trip each to a far forge.
         val bothAsked = CompletableDeferred<Unit>()
-        // The two requests arrive on two threads: a set that takes both at once, so each adds itself, then sees the other.
         val asked = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
         val issues = with(codeberg) {
             ForgejoIssueApi(
@@ -288,7 +274,6 @@ class ForgejoIssueApiTest {
                 client {
                     val path = it.url.encodedPath
                     when {
-                        // The pull request call hangs: a plain issue must not wait for it.
                         path.contains("/pulls/") -> { never.await(); json("{}") }
                         path.endsWith("/reactions") -> json("[]")
                         else -> json(first)
@@ -298,7 +283,6 @@ class ForgejoIssueApiTest {
             )
         }
 
-        // Real time: the fake server answers on its own thread, and virtual time would skip straight to the timeout.
         val issue = withContext(Dispatchers.Default) { withTimeout(5_000) { issues.issue(null, IssueRef(pull.repo, 14601)) } }
 
         assertThat(issue.value().pullRequest).isNull()
@@ -306,7 +290,6 @@ class ForgejoIssueApiTest {
 
     @Test
     fun review_states_are_asked_alongside_the_timeline_not_after() = runTest {
-        // Regression: the reviews waited for the timeline to show a review, a round trip each to a far forge.
         val arrived = java.util.concurrent.atomic.AtomicInteger()
         val both = CompletableDeferred<Unit>()
         suspend fun meet() {
@@ -341,14 +324,11 @@ class ForgejoIssueApiTest {
             )
         }
 
-        // Real time, for the same reason.
         val page = withContext(Dispatchers.Default) { withTimeout(5_000) { issues.timeline(null, pull, page = 1) } }
 
         assertThat(page.value().items).isEmpty()
     }
 
-    // The answer below follows Forgejo's API description for a created comment: posting can't be captured from a
-    // real account in tests.
     private val created = """{"id":9001,"user":{"login":"me","full_name":"","avatar_url":"https://codeberg.org/avatars/abc"},
         "body":"Works for me on 16.0","created_at":"2026-10-01T11:30:00+02:00","updated_at":"2026-10-01T11:30:00+02:00"}"""
 
@@ -376,8 +356,6 @@ class ForgejoIssueApiTest {
         assertThat(posting.comment("tok", pull, "Hello")).isEqualTo(ForgeResult.Failure(ForgeError.Http(403, "issue is locked")))
     }
 
-    // The answer below follows Forgejo's API description for a created issue: opening one can't be captured from a
-    // real account in tests.
     private val opened = """{"id":77001,"number":9321,"title":"Crash when the list is empty","body":"Steps:\n1. Open it","state":"open",
         "user":{"login":"me","full_name":"","avatar_url":"https://codeberg.org/avatars/abc"},"labels":[],"comments":0,
         "created_at":"2026-10-02T04:20:00+02:00","updated_at":"2026-10-02T04:20:00+02:00","closed_at":null,"pull_request":null}"""
@@ -441,14 +419,12 @@ class ForgejoIssueApiTest {
 
     @Test
     fun closing_and_reopening_change_the_state_of_the_issue_or_pull_request() = runTest {
-        // The answer is the issue as Forgejo keeps it (201); only its success is read.
         val changing = with(codeberg) { ForgejoIssueApi(client { json(opened, HttpStatusCode.Created) }, ForgeInstance.Codeberg) }
 
         assertThat(changing.setOpen("tok", pull, open = false)).isEqualTo(ForgeResult.Success(Unit))
         assertThat(changing.setOpen("tok", pull, open = true)).isEqualTo(ForgeResult.Success(Unit))
 
         assertThat(codeberg.requests.map { it.method }).containsExactly(HttpMethod.Patch, HttpMethod.Patch)
-        // A pull request goes through the issue endpoint too.
         assertThat(codeberg.requests.map { it.url.toString() }.distinct()).containsExactly("https://codeberg.org/api/v1/repos/forgejo/forgejo/issues/14597")
         assertThat(codeberg.requests.map { (it.body as TextContent).text }).containsExactly("""{"state":"closed"}""", """{"state":"open"}""").inOrder()
         assertThat(codeberg.requests.first().headers[HttpHeaders.Authorization]).isEqualTo("token tok")
@@ -468,14 +444,12 @@ class ForgejoIssueApiTest {
         }
 
         assertThat(asking(admin = true, push = true).access("tok", pull.repo).value().access).isEqualTo(RepoAccess.ADMIN)
-        // Forgejo has no triage role: pushing is what manages conversations.
         assertThat(asking(admin = false, push = true).access("tok", pull.repo).value().access).isEqualTo(RepoAccess.WRITE)
         assertThat(asking(admin = false, push = false).access("tok", pull.repo).value().access).isEqualTo(RepoAccess.NONE)
         assertThat(codeberg.requests.first().url.toString()).isEqualTo("https://codeberg.org/api/v1/repos/forgejo/forgejo")
         assertThat(codeberg.requests.first().headers[HttpHeaders.Authorization]).isEqualTo("token tok")
     }
 
-    // The answers below follow Forgejo's API description (Codeberg, 16.0): no captured conversation holds these.
     private fun triaged(issueFields: String, timeline: String) = with(codeberg) {
         ForgejoIssueApi(
             client {
@@ -504,7 +478,6 @@ class ForgejoIssueApiTest {
 
     @Test
     fun an_issue_nobody_triaged_has_neither() = runTest {
-        // Nobody assigned and no milestone both answer null.
         val details = triaged(""","is_locked":false,"assignees":null,"milestone":null""", "[]").issue(null, IssueRef(pull.repo, 7)).value()
 
         assertThat(details.isLocked).isFalse()
@@ -579,7 +552,6 @@ class ForgejoIssueApiTest {
             }
         }
 
-        // A name both have is the repository's.
         assertThat(api.labels("tok", pull.repo).value())
             .containsExactly(Label("bug", "d73a4a"), Label("question", "d876e3"), Label("Kind/Bug", "ee0701")).inOrder()
         assertThat(sent).containsExactly("GET /api/v1/repos/forgejo/forgejo/labels", "GET /api/v1/orgs/forgejo/labels")
@@ -627,7 +599,6 @@ class ForgejoIssueApiTest {
             "PATCH /api/v1/repos/forgejo/forgejo/issues/7",
             "PATCH /api/v1/repos/forgejo/forgejo/issues/7",
         ).inOrder()
-        // Labels go by name, and no milestone is said with 0.
         assertThat(bodies).containsExactly(
             """{"labels":["bug","Kind/Bug"]}""", """{"assignees":["me"]}""", """{"milestone":9000}""", """{"milestone":0}""",
         ).inOrder()
@@ -644,7 +615,6 @@ class ForgejoIssueApiTest {
     fun reviewers_are_asked_and_let_off_by_who_changes_only() = runTest {
         val api = answering { with(codeberg) { if (it.method == HttpMethod.Get) json(fixture("pull.json")) else json("[]", HttpStatusCode.Created) } }
 
-        // Gusted stays asked, the three others are let off, alice is asked.
         assertThat(api.setReviewers("tok", pull, listOf("gusted", "alice"))).isEqualTo(ForgeResult.Success(Unit))
 
         assertThat(sent).containsExactly(
@@ -663,7 +633,6 @@ class ForgejoIssueApiTest {
         assertThat(api.setDraft("tok", seven, draft = true)).isEqualTo(ForgeResult.Success(Unit))
         pullAnswer = """{"title":"[WIP] Retry uploads","draft":true,"merged":false,"base":{"ref":"main"},"head":{"ref":"retry"}}"""
         assertThat(api.setDraft("tok", seven, draft = false)).isEqualTo(ForgeResult.Success(Unit))
-        // Already ready: nothing more is sent.
         pullAnswer = """{"title":"Retry uploads","draft":false,"merged":false,"base":{"ref":"main"},"head":{"ref":"retry"}}"""
         assertThat(api.setDraft("tok", seven, draft = false)).isEqualTo(ForgeResult.Success(Unit))
 
@@ -702,7 +671,6 @@ class ForgejoIssueApiTest {
 
     @Test
     fun a_subscription_is_checked_and_changed_in_the_signed_in_user_s_name() = runTest {
-        // Codeberg's answer for forgejo/forgejo#14885, 2026-10-24.
         val check = """{"subscribed":false,"ignored":true,"reason":null,"created_at":"2026-10-17T15:38:45+02:00","url":"https://codeberg.org/api/v1/repos/forgejo/forgejo/pulls/14885/subscriptions"}"""
         val api = answering { with(codeberg) { if (it.method == HttpMethod.Get) json(check) else json("", HttpStatusCode.Created) } }
 
@@ -719,7 +687,6 @@ class ForgejoIssueApiTest {
 
     @Test
     fun a_form_template_becomes_the_markdown_its_issue_would_have() = runTest {
-        // forgejo/forgejo's first two templates, 2026-10-24: both forms.
         val captured = requireNotNull(javaClass.getResource("/codeberg/issue_templates.json")).readText()
         val api = answering { with(codeberg) { json(captured) } }
 
@@ -731,7 +698,6 @@ class ForgejoIssueApiTest {
         assertThat(templates[0].labels).containsExactly("problem", "impact/unknown").inOrder()
         assertThat(templates[1].labels).containsExactly("enhancement/feature")
         val body = templates[0].body!!
-        // What only the form shows is left out; what the issue keeps is in, in order.
         assertThat(body).doesNotContain("security@forgejo.org")
         assertThat(body).startsWith("### Does your problem still exist on the latest Forgejo version?\n\n<!-- Please try reproducing")
         assertThat(body).contains("\n- Yes, the problem still exists (tested on a next instance)\n")
@@ -754,7 +720,6 @@ class ForgejoIssueApiTest {
         assertThat(reproduce.required).isTrue()
         assertThat(reproduce.options).hasSize(3)
         assertThat(fields[6].required).isFalse()
-        // Forgejo says where each shows: the form's own words, or what the issue keeps.
         assertThat(fields[0].inIssue).isFalse()
         assertThat(fields[0].inForm).isTrue()
         assertThat(fields[9].inIssue).isTrue()
@@ -773,7 +738,6 @@ class ForgejoIssueApiTest {
 
     @Test
     fun a_repository_s_issue_config_says_blank_issues_are_off_and_where_else_to_go() = runTest {
-        // forgejo/forgejo's issue_config, 2026-10-25.
         val captured = requireNotNull(javaClass.getResource("/codeberg/issue_config.json")).readText()
 
         val chooser = answering { with(codeberg) { json(captured) } }.issueChooser("tok", seven.repo).value()
@@ -782,7 +746,6 @@ class ForgejoIssueApiTest {
         assertThat(chooser.links.map { it.name }).containsExactly(
             "🔓 Security Reports", "💬 Matrix Chat Room", "💬 Matrix Space", "📚 Documentation", "❓ Frequently Asked Questions",
         ).inOrder()
-        // An address to write to is a link too.
         assertThat(chooser.links[0].url).isEqualTo("mailto:security@forgejo.org")
         assertThat(chooser.links[3].about).isEqualTo("Documentation about Forgejo.")
         assertThat(sent).containsExactly("GET /api/v1/repos/forgejo/forgejo/issue_config")
@@ -827,7 +790,6 @@ class ForgejoIssueApiTest {
 
     @Test
     fun a_repository_s_settings_switch_time_tracking_and_dependencies_off() = runTest {
-        // forgejo/forgejo's own settings (2026-10-02): no time tracker, dependencies on.
         assertThat(rights(push = true, tracker(time = false, contributorsOnly = true, dependencies = true)).access("tok", pull.repo).value().switchedOff)
             .containsExactly(ConversationAction.TIME_TRACKING)
         assertThat(rights(push = true, tracker(time = true, contributorsOnly = true, dependencies = false)).access("tok", pull.repo).value().switchedOff)
@@ -839,7 +801,6 @@ class ForgejoIssueApiTest {
     fun time_tracking_kept_to_contributors_is_off_for_everyone_else() = runTest {
         assertThat(rights(push = false, tracker(time = true, contributorsOnly = true, dependencies = true)).access("tok", pull.repo).value().switchedOff)
             .containsExactly(ConversationAction.TIME_TRACKING)
-        // Open to anyone: a passer-by can track time too.
         assertThat(rights(push = false, tracker(time = true, contributorsOnly = false, dependencies = true)).access("tok", pull.repo).value().switchedOff).isEmpty()
     }
 
@@ -851,9 +812,7 @@ class ForgejoIssueApiTest {
 
     @Test
     fun the_day_an_issue_is_due_is_read_whichever_way_it_was_set() = runTest {
-        // Set through the API, Forgejo answers the end of that day in its own zone, which is already the next day there.
         assertThat(triaged(""","due_date":"2026-10-11T01:59:59+02:00"""", "[]").issue(null, seven).value().dueDate).isEqualTo(LocalDate.parse("2026-10-10"))
-        // Set on the site: the end of the day there.
         assertThat(triaged(""","due_date":"2026-10-10T23:59:59+02:00"""", "[]").issue(null, seven).value().dueDate).isEqualTo(LocalDate.parse("2026-10-10"))
         assertThat(triaged(""","due_date":null""", "[]").issue(null, seven).value().dueDate).isNull()
     }
@@ -958,7 +917,6 @@ class ForgejoIssueApiTest {
     fun deadlines_time_and_dependencies_are_part_of_the_conversation() = runTest {
         fun entry(id: Int, type: String, extra: String = "") =
             """{"id":$id,"type":"$type","user":{"login":"maintainer"},"created_at":"2026-10-02T05:00:00+02:00"$extra}"""
-        // The dependency entries follow what Codeberg sends (seen on forgejo/forgejo, 2026-10-02); the others its API description.
         val timeline = listOf(
             entry(1, "added_deadline", ""","body":"2026-10-10""""),
             entry(2, "modified_deadline", ""","body":"2026-10-12|2026-10-10""""),
@@ -975,13 +933,11 @@ class ForgejoIssueApiTest {
             ConversationEvent.TRACKING_STARTED, ConversationEvent.TRACKING_STOPPED, ConversationEvent.TIME_ADDED,
             ConversationEvent.DEPENDENCY_ADDED, ConversationEvent.DEPENDENCY_REMOVED,
         ).inOrder()
-        // A changed date names the new one; a dependency in another repository names it.
         assertThat(events.map { it.subject }).containsExactly("2026-10-10", "2026-10-12", null, null, null, "10m", "#3 Schema first", "dzeuros/website#106 Website copy").inOrder()
     }
 
     @Test
     fun a_deleted_branch_is_part_of_the_conversation_by_its_name() = runTest {
-        // As Codeberg sent it after a merge (forgejo/forgejo#15069, 2026-10-28).
         val timeline = """[{"id":1,"type":"delete_branch","user":{"login":"mfenniak"},"created_at":"2026-10-28T17:55:08+01:00","old_ref":"bp-v17.0/forgejo-cff8e88","new_ref":""}]"""
 
         val event = triaged("", timeline).timeline(null, seven, 1).value().items.single() as TimelineItem.Event
@@ -997,9 +953,7 @@ class ForgejoIssueApiTest {
             ForgejoIssueApi(client { json("[]", headers = mapOf("X-Total-Count" to "120")) }, ForgeInstance.Codeberg)
         }
 
-        // 120 entries, 50 a page: the pages after the first can be asked together.
         assertThat(counted.timeline(null, pull, page = 1).value().lastPage).isEqualTo(3)
-        // A forge that doesn't count leaves it unknown: pages are then asked one after the other.
         assertThat(api.timeline(null, pull, page = 1).value().lastPage).isNull()
     }
 
@@ -1046,8 +1000,6 @@ class ForgejoIssueApiTest {
         assertThat((request.body as TextContent).text).isEqualTo("""{"title":"Crash when the list is empty","body":""}""")
     }
 
-    // The list follows Forgejo's API description (each reaction with who gave it); "null" for none was read on
-    // Codeberg on 2026-09-29. Giving and taking back were not tried on a real server.
     private fun reacting(listed: String) = with(codeberg) {
         ForgejoIssueApi(client { if (it.method == HttpMethod.Get) json(listed) else json("""{"content":"+1"}""", HttpStatusCode.Created) }, ForgeInstance.Codeberg)
     }
@@ -1075,7 +1027,6 @@ class ForgejoIssueApiTest {
 
         val counts = reacting(listed).toggleReaction("tok", "me", pull, 9001, fr.arthurbrugiere.forgeline.core.model.Reaction.ROCKET).value()
 
-        // The last rocket is gone: it is no longer counted at all.
         assertThat(counts).containsExactly(fr.arthurbrugiere.forgeline.core.model.Reaction.THUMBS_UP, 2)
         assertThat(codeberg.requests.last().method).isEqualTo(HttpMethod.Delete)
         assertThat((codeberg.requests.last().body as TextContent).text).isEqualTo("""{"content":"rocket"}""")
@@ -1094,7 +1045,6 @@ class ForgejoIssueApiTest {
 
     @Test
     fun reactions_the_app_has_no_name_for_are_left_out_of_the_counts() = runTest {
-        // A server can allow its own (":gitea:"): they are neither counted nor mistaken for the one asked.
         val listed = """[{"user":{"login":"me"},"content":"gitea"}]"""
 
         val counts = reacting(listed).toggleReaction("tok", "me", pull, 9001, fr.arthurbrugiere.forgeline.core.model.Reaction.HEART).value()
@@ -1113,7 +1063,6 @@ class ForgejoIssueApiTest {
             .isEqualTo(ForgeResult.Failure(ForgeError.Http(403, "issue is locked")))
     }
 
-    // The answer follows Forgejo's API description for an attachment; uploading was not tried on a real server.
     private val attached = """{"id":12,"name":"screen shot.png","size":3,"uuid":"0a1b","browser_download_url":"https://codeberg.org/attachments/0a1b"}"""
 
     @Test

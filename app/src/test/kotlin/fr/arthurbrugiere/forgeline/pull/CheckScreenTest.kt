@@ -100,7 +100,6 @@ class CheckScreenTest {
 
         composeRule.onNodeWithText("This check left no report here.").assertIsDisplayed()
         composeRule.onNodeWithText("Passed").assertIsDisplayed()
-        // Without a name for what ran it, the repository says where this is.
         composeRule.onNodeWithText("octo/tools").assertIsDisplayed()
         composeRule.onNode(hasText("Open on", substring = true)).assertDoesNotExist()
     }
@@ -112,7 +111,6 @@ class CheckScreenTest {
         composeRule.onNode(hasText("health") and isHeading()).assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Open on GitHub").performClick()
 
-        // Before the forge says where the check's page is, it is where GitHub keeps them.
         assertThat(events).containsExactly("url:https://github.com/octo/tools/runs/4242")
     }
 

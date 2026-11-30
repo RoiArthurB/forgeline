@@ -8,7 +8,6 @@ import fr.arthurbrugiere.forgeline.core.model.Owner
 import fr.arthurbrugiere.forgeline.core.model.OwnerSettings
 import fr.arthurbrugiere.forgeline.core.model.OwnerSettingsChange
 
-/** Offers the settings of the logins in [offered], and keeps [api]'s for them. */
 class FakeOwnerSettingsRepository(
     var offered: Set<String> = emptySet(),
     private val api: FakeOwnerSettingsApi = FakeOwnerSettingsApi(),

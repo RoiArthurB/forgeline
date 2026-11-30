@@ -40,7 +40,6 @@ class GitHubFeedApi(
     private val httpClient: HttpClient,
     private val apiBaseUrl: String = "https://api.github.com",
 ) : FeedApi {
-
     override suspend fun receivedEvents(token: String?, login: String, page: Int, ifModifiedSince: String?): ForgeResult<FeedPage> = forgeCall {
         val response = httpClient.request {
             method = HttpMethod.Get
@@ -64,15 +63,7 @@ class GitHubFeedApi(
         }
     }
 
-    /**
-     * GitHub's events never mention starred repositories. Asking for every star's releases and discussions in one
-     * GraphQL request is too heavy (100 repositories: 7 s for releases alone, HTTP 504 with discussions, measured
-     * 2026-10-01), so this goes in two steps: the stars are listed over REST, every page at once, then only those pushed
-     * to since [since] are asked about, [BATCH] repositories per request, all requests together.
-     */
     override suspend fun starredActivity(token: String, since: Instant): ForgeResult<List<FeedEvent>> = coroutineScope {
-        // GitHub's events no longer say when someone creates a repository (checked 2026-10-16: none in the whole public
-        // stream), though github.com's own dashboard still shows it: asked apart, and losing it never loses the rest.
         val created = async { (forgeCall { newRepositories(token, since) } as? ForgeResult.Success)?.value.orEmpty() }
         when (val starred = starredReleases(token, since)) {
             is ForgeResult.Success -> ForgeResult.Success(starred.value + created.await())
@@ -80,16 +71,10 @@ class GitHubFeedApi(
         }
     }
 
-    /**
-     * The repositories the people [token]'s owner follows and the organisations they belong to created since [since],
-     * forks left out (their own events say those), in one GraphQL request for the first [FOLLOWING_PAGE] people. An
-     * organisation's repository is signed by the organisation: GitHub doesn't say which member created it.
-     */
     private suspend fun newRepositories(token: String, since: Instant): ForgeResult<List<FeedEvent>> {
         val events = mutableListOf<FeedEvent>()
         var after: String? = null
         repeat(MAX_FOLLOWING_PAGES) { page ->
-            // An organisation that hides its members' repositories (SAML) leaves the others'.
             val result = forgeCall {
                 httpClient.gitHubGraphQl(
                     apiBaseUrl, token, if (page == 0) NEW_REPOSITORIES else NEW_REPOSITORIES_FOLLOWING,
@@ -126,7 +111,6 @@ class GitHubFeedApi(
         }
         val last = (first.second ?: 1).coerceAtMost(MAX_STARRED_PAGES)
         val stars = first.first + coroutineScope {
-            // A later page that fails only loses its own stars.
             (2..last).map { page -> async { (forgeCall { starredPage(token, page) } as? ForgeResult.Success)?.value?.first.orEmpty() } }.awaitAll().flatten()
         }
         val active = stars.filter { star -> !star.archived && (star.pushedAt?.let { runCatching { Instant.parse(it) }.getOrNull() }?.let { it >= since } ?: true) }
@@ -139,13 +123,11 @@ class GitHubFeedApi(
     override suspend fun details(token: String, keys: List<FeedDetailKey>): ForgeResult<Map<FeedDetailKey, FeedDetail>> =
         httpClient.gitHubFeedDetails(apiBaseUrl, token, keys)
 
-    /** One page of stars, and the last page's number when GitHub announces it. */
     private suspend fun starredPage(token: String, page: Int): ForgeResult<Pair<List<StarJson>, Int?>> {
         val response = httpClient.gitHubApi(apiBaseUrl, token, "user", "starred", query = mapOf("per_page" to "100", "page" to page.toString()))
         return if (response.status == HttpStatusCode.OK) ForgeResult.Success(response.body<List<StarJson>>() to response.lastPage()) else response.failure()
     }
 
-    /** The latest release of each repository in [batch], and the newest discussions where there are any; empty when the request fails. */
     private suspend fun published(token: String, batch: List<StarJson>, since: Instant): List<FeedEvent> {
         val params = batch.indices.joinToString(", ") { "\$o$it: String!, \$n$it: String!" }
         val fields = batch.withIndex().joinToString(" ") { (i, star) ->
@@ -157,7 +139,6 @@ class GitHubFeedApi(
                 put("n$i", star.fullName.substringAfter('/'))
             }
         }
-        // A repository unstarred or deleted since leaves the others'.
         val result = forgeCall { httpClient.gitHubGraphQl(apiBaseUrl, token, "query Published($params) { $fields }", variables, partial = true) }
         val data = (result as? ForgeResult.Success)?.value ?: return emptyList()
         return batch.withIndex().flatMap { (i, star) ->
@@ -167,26 +148,20 @@ class GitHubFeedApi(
     }
 
     private companion object {
-        /** People asked per request: their three newest repositories each stay far within GraphQL's limits. */
         const val FOLLOWING_PAGE = 100
 
-        /** 500 people followed at most: beyond that, the last ones followed are left out. */
         const val MAX_FOLLOWING_PAGES = 5
         const val NEWEST = "repositories(first: 3, orderBy: {field: CREATED_AT, direction: DESC}, isFork: false) { nodes { name description createdAt } }"
         const val FOLLOWING = "following(first: $FOLLOWING_PAGE, after: \$after) { pageInfo { hasNextPage endCursor } nodes { login avatarUrl $NEWEST } }"
 
-        /** The first page also asks for the organisations, whose private repositories a member can see. */
         const val NEW_REPOSITORIES = "query NewRepositories(\$after: String) { viewer { $FOLLOWING organizations(first: 100) { nodes { login avatarUrl $NEWEST } } } }"
         const val NEW_REPOSITORIES_FOLLOWING = "query NewRepositories(\$after: String) { viewer { $FOLLOWING } }"
 
-        /** 1,000 starred repositories at most: beyond that, the oldest stars are left out. */
         const val MAX_STARRED_PAGES = 10
 
-        /** Repositories per GraphQL request: 20 answer in about 3 s, far from GitHub's 10 s limit. */
         const val BATCH = 20
         const val RELEASES = "releases(first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { tagName name publishedAt isPrerelease isDraft author { login avatarUrl } } }"
 
-        /** Enough discussions to find an announcement behind a few newer questions. */
         const val DISCUSSIONS = "discussions(first: 5, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { number title createdAt category { slug } author { login avatarUrl } } }"
     }
 }
@@ -223,7 +198,6 @@ private data class StarJson(
 
 @Serializable
 private data class PublishedActorJson(val login: String, val avatarUrl: String? = null) {
-    /** Null for automation ("github-actions[bot]"): a bot's name says nothing, so the repository's owner signs instead. */
     fun toModel(): ForgeUser? = if (login.endsWith("[bot]")) null else ForgeUser(login, null, avatarUrl)
 }
 
@@ -260,7 +234,6 @@ private data class PublishedJson(
     fun events(star: StarJson, since: Instant): List<FeedEvent> {
         val (ownerLogin, name) = star.fullName.split('/').takeIf { it.size == 2 } ?: return emptyList()
         val repo = RepoId(ownerLogin, name)
-        // A release made by automation has no author, or a bot: the repository's owner signs it.
         val owner = ForgeUser(star.owner.login, null, star.owner.avatarUrl)
         val release = releases.nodes.firstOrNull()?.takeIf { !it.isDraft }?.let { json ->
             val at = json.publishedAt?.let { runCatching { Instant.parse(it) }.getOrNull() }?.takeIf { it >= since } ?: return@let null
@@ -274,7 +247,6 @@ private data class PublishedJson(
         }
         val announcements = discussions.nodes.filter { it.category?.slug == ANNOUNCEMENTS }.mapNotNull { json ->
             val at = runCatching { Instant.parse(json.createdAt) }.getOrNull()?.takeIf { it >= since } ?: return@mapNotNull null
-            // Posted with the release (many projects automate it): the release row already says it.
             if (release != null && kotlin.math.abs(at.epochSecond - release.createdAt.epochSecond) <= WITH_RELEASE_SECONDS) return@mapNotNull null
             FeedEvent("announcement:${star.fullName}:${json.number}", json.author?.toModel() ?: owner, repo, FeedAction.Announced(json.number, json.title), at)
         }
@@ -282,7 +254,6 @@ private data class PublishedJson(
     }
 }
 
-// Not in a companion: a private companion on a @Serializable class hides the serializer generated beside it.
 private const val ANNOUNCEMENTS = "announcements"
 private const val WITH_RELEASE_SECONDS = 300L
 
@@ -309,7 +280,6 @@ private data class FeedEventJson(
 
     private inline fun <reified T> payload(): T = ForgeJson.decodeFromJsonElement(payload)
 
-    /** Null for activity the Feed doesn't show: label changes, wiki edits, unknown future events. */
     private fun action(): FeedAction? = when (type) {
         "WatchEvent" -> FeedAction.Starred
         "ForkEvent" -> payload<FeedForkPayload>().forkee.fullName.toRepoId()?.let { FeedAction.Forked(it) }

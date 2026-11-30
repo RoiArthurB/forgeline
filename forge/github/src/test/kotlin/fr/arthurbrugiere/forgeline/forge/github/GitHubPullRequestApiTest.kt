@@ -34,7 +34,6 @@ import org.junit.Test
 import java.time.Instant
 import java.util.Base64
 
-/** Answers are cut down from api.github.com's, in the shape its documentation gives (REST, version 2022-11-28). */
 class GitHubPullRequestApiTest {
     private val requests = java.util.concurrent.CopyOnWriteArrayList<HttpRequestData>()
     private val repo = RepoId("octo", "tools")
@@ -72,7 +71,6 @@ class GitHubPullRequestApiTest {
         assertThat(files.files[0].additions to files.files[0].deletions).isEqualTo(2 to 1)
         assertThat(files.files[0].patch).startsWith("@@ -1,2 +1,3 @@")
         assertThat(files.files[2].previousPath).isEqualTo("old/Name.kt")
-        // A file that isn't text comes without a patch.
         assertThat(files.files[3].patch).isNull()
         assertThat(files.nextPage).isEqualTo(3)
         assertThat(requests.single().path).isEqualTo("/repos/octo/tools/pulls/88/files")
@@ -92,7 +90,6 @@ class GitHubPullRequestApiTest {
         assertThat(commits[0].description).isEqualTo("On slow links.")
         assertThat(commits[0].author).isEqualTo(ForgeUser("octocat", null, "https://a/1"))
         assertThat(commits[0].date).isEqualTo(Instant.parse("2026-09-26T08:00:00Z"))
-        // An email no account claims: the name written in the commit is all there is.
         assertThat(commits[1].author).isNull()
         assertThat(commits[1].authorName).isEqualTo("Someone Else")
         assertThat(requests.single().path).isEqualTo("/repos/octo/tools/pulls/88/commits")
@@ -119,7 +116,6 @@ class GitHubPullRequestApiTest {
             Check("build", CheckState.SUCCESS, "Built", "https://github.com/octo/tools/actions/runs/777/job/1", runId = 777),
             Check("test", CheckState.PENDING, null, "https://github.com/octo/tools/actions/runs/777/job/2", runId = 777),
             Check("lint", CheckState.FAILURE, null, "https://github.com/octo/tools/actions/runs/778/job/3", runId = 778),
-            // Another service's check is no run the app can show: it has a report, by its id, and a page.
             Check("deploy", CheckState.SKIPPED, null, "https://ci.example/9", checkId = 4242),
             Check("coverage/total", CheckState.PENDING, "Waiting", "https://cov.example/1"),
         ).inOrder()
@@ -209,7 +205,6 @@ class GitHubPullRequestApiTest {
         assertThat(requests.single().sent).isEqualTo("""{"merge_method":"squash"}""")
     }
 
-    /** A pull request from a branch of the repository itself, as GitHub describes both ends. */
     private val ownBranch = """{"head":{"sha":"abc123","ref":"fix/retry","repo":{"full_name":"octo/tools"}},"base":{"sha":"def","ref":"main","repo":{"full_name":"octo/tools"}},"mergeable":true,"node_id":"PR_88"}"""
 
     @Test
@@ -234,7 +229,6 @@ class GitHubPullRequestApiTest {
 
         assertThat(fromFork.deleteBranch).isNull()
         assertThat(deletesAnyway.deleteBranch).isNull()
-        // Not allowed by the repository: no auto-merge.
         assertThat(deletesAnyway.canMergeWhenChecksPass).isFalse()
     }
 
@@ -278,9 +272,7 @@ class GitHubPullRequestApiTest {
         assertThat(branchThere.deletedBranch).isNull()
         assertThat(reader.deletedBranch).isNull()
         assertThat(reader.canRevert).isFalse()
-        // Nobody asked after a branch they couldn't make again.
         assertThat(requests.map { it.path }).doesNotContain("/repos/octo/tools/branches/fix/retry")
-        // An open pull request has nothing to restore: its branch isn't asked after.
         requests.clear()
         api { request -> if (request.path.endsWith("/pulls/88")) json(ownBranch) else json("""{"permissions":{"push":true}}""") }.mergeInfo("tok", pull)
         assertThat(requests.map { it.path }).doesNotContain("/repos/octo/tools/branches/fix/retry")
@@ -350,7 +342,6 @@ class GitHubPullRequestApiTest {
         assertThat(mutations[0]).contains(""""operationName":"EnableAutoMerge"""")
         assertThat(mutations[0]).contains(""""variables":{"id":"PR_88","method":"SQUASH"}""")
         assertThat(mutations[1]).contains(""""operationName":"DisableAutoMerge"""")
-        // Nothing merged now.
         assertThat(requests.none { it.path.endsWith("/merge") }).isTrue()
     }
 
@@ -408,7 +399,6 @@ class GitHubPullRequestApiTest {
             )
         }.commitChecks("tok", pull).value()
 
-        // A commit nothing ran on has no roll-up and no badge.
         assertThat(states).containsExactly(
             "a1", CheckState.SUCCESS,
             "b2", CheckState.FAILURE,
@@ -468,11 +458,9 @@ class GitHubPullRequestApiTest {
         }.mergeInfo("tok", pull).value()
 
         assertThat(info.blockers).containsExactly(MergeBlocker.OTHER)
-        // Blocked isn't refused: whoever may bypass the rules can still merge.
         assertThat(info.mergeable).isTrue()
     }
 
-    // Real answers for gama-platform/gama#1265, captured 2026-10-23: five threads by a review bot, two answered.
     private fun captured(name: String) = requireNotNull(javaClass.getResource("/github/pull/$name")) { name }.readText()
 
     private val gama = IssueRef(RepoId("gama-platform", "gama"), 1265, isPullRequest = true)
@@ -485,13 +473,11 @@ class GitHubPullRequestApiTest {
         val first = threads.first()
         assertThat(first.id).isEqualTo("PRRT_kwDOLUle7M6vdxgm")
         assertThat(first.path).isEqualTo("gama.core/src/gama/core/topology/graph/FloydWarshallShortestPathsGAMA.java")
-        // The code moved on: placed where it was.
         assertThat(first.line).isEqualTo(265)
         assertThat(first.outdated).isTrue()
         assertThat(first.onOldSide).isFalse()
         assertThat(first.hunk).startsWith("@@")
         assertThat(first.comments.map { it.author?.login }).containsExactly("copilot-pull-request-reviewer", "copilot-swe-agent").inOrder()
-        // Past what a 32-bit id holds, as GitHub's comment ids now are: read from fullDatabaseId, which carries them whole.
         assertThat(first.comments.first().id).isEqualTo(4355905017)
         assertThat(first.canResolve).isTrue()
         assertThat(threads.map { it.resolved }).containsExactly(false, true, true, false, true).inOrder()
@@ -527,7 +513,6 @@ class GitHubPullRequestApiTest {
             )
         }.threads("tok", gama).value()
 
-        // Past what a 32-bit id holds, like the timeline's review ids.
         assertThat(threads.single().reviewId).isEqualTo(5623670757L)
         assertThat(requests.single().sent).contains("pullRequestReview")
     }
@@ -552,9 +537,7 @@ class GitHubPullRequestApiTest {
         assertThat(threads.map { it.comments.size }).containsExactly(2, 1, 1, 2, 1).inOrder()
         assertThat(threads[0].comments[1].id).isEqualTo(4356030362)
         assertThat(threads[0].line).isEqualTo(265)
-        // Each under the review that started it, not those its replies came with.
         assertThat(threads.map { it.reviewId }.toSet()).containsExactly(5623670757L)
-        // Nothing to resolve without an account, nor anything said about it.
         assertThat(threads.none { it.canResolve || it.resolved }).isTrue()
         assertThat(requests.single().path).isEqualTo("/repos/gama-platform/gama/pulls/1265/comments")
     }
@@ -596,7 +579,6 @@ class GitHubPullRequestApiTest {
 
     @Test
     fun a_remark_on_a_line_carries_its_reactions_and_takes_one_where_review_comments_keep_them() = runTest {
-        // The counts as GraphQL groups them: every kind, most at zero (gama-platform/gama#1265, counts set for the test).
         val thread = api { json(captured("review_threads.json")) }.threads("tok", gama).value().first()
         val comment = thread.comments.first()
         assertThat(comment.reactions).containsExactly(Reaction.THUMBS_UP, 2, Reaction.EYES, 1)
@@ -623,7 +605,6 @@ class GitHubPullRequestApiTest {
     fun a_reaction_already_given_to_a_remark_is_taken_back() = runTest {
         val thread = api { json(captured("review_threads.json")) }.threads("tok", gama).value().first()
         requests.clear()
-        // GitHub answers 200, not 201, for one the reader had given: it is then deleted by its id.
         val acting = api { request ->
             when (request.method) {
                 HttpMethod.Post -> json("""{"id":9,"content":"+1"}""")
@@ -639,7 +620,6 @@ class GitHubPullRequestApiTest {
 
     @Test
     fun the_files_the_reader_has_viewed_are_read_page_by_page_and_marked_by_the_pull_request_s_id() = runTest {
-        // As GraphQL answered for gama-platform/gama#1265 (2026-10-25), in two pages here.
         val first = """{"data":{"repository":{"pullRequest":{"id":"PR_kwDOLUle7M8AAAABKK38FQ","files":{"pageInfo":{"hasNextPage":true,"endCursor":"c1"},""" +
             """"nodes":[{"path":"a/GamaQuadTree.java","viewerViewedState":"VIEWED"},{"path":"b/Floyd.java","viewerViewedState":"UNVIEWED"}]}}}}}"""
         val second = """{"data":{"repository":{"pullRequest":{"id":"PR_kwDOLUle7M8AAAABKK38FQ","files":{"pageInfo":{"hasNextPage":false,"endCursor":null},""" +
@@ -653,7 +633,6 @@ class GitHubPullRequestApiTest {
         }
 
         assertThat(api.marksFilesViewed).isTrue()
-        // Viewed before the file changed since ("DISMISSED") is to be viewed again.
         assertThat(api.viewedFiles("tok", gama).value()).containsExactly("a/GamaQuadTree.java", "d/Topology.java")
         requests.clear()
         assertThat(api.setFileViewed("tok", gama, "b/Floyd.java", viewed = true)).isEqualTo(ForgeResult.Success(Unit))
@@ -715,7 +694,6 @@ class GitHubPullRequestApiTest {
             "POST /repos/octo/tools/pulls/88/reviews", "GET /repos/octo/tools/pulls/88", "POST /repos/octo/tools/pulls/88/comments",
         ).inOrder()
         assertThat(requests[0].sent).contains("""{"path":"src/Upload.kt","line":14,"side":"RIGHT","start_line":12,"start_side":"RIGHT","body":"These three"}""")
-        // A review's remarks are on lines only: the one on the file is its own comment, on the commit the change ends at.
         assertThat(requests[0].sent).doesNotContain("Split this file?")
         assertThat(requests[2].sent).isEqualTo("""{"body":"Split this file?","commit_id":"cb7511a","path":"src/Upload.kt","subject_type":"file"}""")
     }
@@ -800,7 +778,6 @@ class GitHubPullRequestApiTest {
         val coAuthors = page.commits.first().coAuthors
         assertThat(coAuthors.map { it.label to it.avatarUrl }).containsExactly("claude" to "https://a/claude", "Jane" to "https://a/jane").inOrder()
         assertThat(page.commits.last().coAuthors).isEmpty()
-        // Asked once, for the one commit written together.
         val asked = requests.filter { it.path == "/graphql" }
         assertThat(asked).hasSize(1)
         assertThat(asked.single().sent).contains("""c0: object(oid: \"$coAuthored\")""")
@@ -848,7 +825,6 @@ class GitHubPullRequestApiTest {
 
     @Test
     fun blame_is_for_signed_in_users_and_a_file_that_is_not_there_is_a_404() = runTest {
-        // GitHub's GraphQL API takes no anonymous call: nothing is sent.
         assertThat(api { json("{}") }.blame(null, repo, "main", "a.kt")).isEqualTo(ForgeResult.Failure(ForgeError.Unauthorized))
         assertThat(requests).isEmpty()
 
@@ -858,7 +834,6 @@ class GitHubPullRequestApiTest {
 
     @Test
     fun a_repository_s_pull_request_template_comes_with_its_text() = runTest {
-        // GitHub's answer for facebook/react, 2026-10-24.
         val captured = requireNotNull(javaClass.getResource("/github/pull_request_templates.json")).readText()
 
         val templates = api { json(captured) }.pullRequestTemplates("tok", repo, "main").value()
@@ -876,13 +851,11 @@ class GitHubPullRequestApiTest {
         assertThat(templates).isEmpty()
     }
 
-    /** A remark on lines 2 and 3 of `src/Upload.kt`, with the change around them. */
     private val suggestedOn = ReviewThread(
         id = "PRRT_1", path = "src/Upload.kt", line = 3, onOldSide = false, hunk = "@@ -1,2 +1,3 @@\n val a = 1\n-val b = 2\n+val b = 3\n+val c = 4",
         comments = emptyList(), resolved = false, canResolve = true, startLine = 2,
     )
 
-    /** GitHub wraps a file's base64 every 60 characters. */
     private fun encoded(text: String) = Base64.getEncoder().encodeToString(text.encodeToByteArray()).chunked(60).joinToString("\\n")
 
     private fun decoded(sent: String) = Base64.getDecoder().decode(Regex("\"content\":\"([^\"]*)\"").find(sent)!!.groupValues[1]).decodeToString()
@@ -901,7 +874,6 @@ class GitHubPullRequestApiTest {
         }.applySuggestion("tok", pull, suggestedOn, listOf("val bc = 34"), "Apply suggestion from code review")
 
         assertThat(result).isEqualTo(ForgeResult.Success(Unit))
-        // Read and written in the fork, on the pull request's branch.
         assertThat(requests[1].path).isEqualTo("/repos/ana/tools/contents/src/Upload.kt")
         assertThat(requests[1].url.parameters["ref"]).isEqualTo("fix/upload")
         val write = requests[2]

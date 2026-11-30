@@ -23,20 +23,15 @@ data class ArtifactUiState(
     val repo: RepoId,
     val runId: Long,
     val artifact: RunArtifact,
-    /** The files to read the artifact holds; null until read. */
     val documents: List<ArtifactDocument>? = null,
     val isLoading: Boolean = true,
     val error: ForgeError? = null,
-    /** The files to pick from: those no other leads to. */
     val listed: List<ArtifactDocument> = documents.orEmpty().entryPoints(),
-    /** The files opened one from another, the last the one shown; empty where the artifact opens. */
     val trail: List<String> = emptyList(),
 ) {
-    /** The file shown: the one opened, or the only one to pick; null while they are listed. */
     val shown: ArtifactDocument? get() = if (trail.isEmpty()) listed.singleOrNull() else documents?.firstOrNull { it.path == trail.last() }
 }
 
-/** A run's artifact, read for the report a workflow wrote: GitHub's API can't give the run's summary itself. */
 @HiltViewModel(assistedFactory = ArtifactViewModel.Factory::class)
 class ArtifactViewModel @AssistedInject constructor(
     @Assisted private val repo: RepoId,
@@ -44,7 +39,6 @@ class ArtifactViewModel @AssistedInject constructor(
     @Assisted private val artifact: RunArtifact,
     private val actions: ActionsRepository,
 ) : ViewModel() {
-
     @AssistedFactory
     interface Factory {
         fun create(repo: RepoId, runId: Long, artifact: RunArtifact): ArtifactViewModel
@@ -74,7 +68,6 @@ class ArtifactViewModel @AssistedInject constructor(
         }
     }
 
-    /** Opens [path], from the list or from another page; a page opened before is gone back to. */
     fun select(path: String) = _state.update { state ->
         val opened = state.trail.indexOf(path)
         state.copy(
@@ -86,6 +79,5 @@ class ArtifactViewModel @AssistedInject constructor(
         )
     }
 
-    /** Back to the page this one was opened from, or to the list. */
     fun selectBack() = _state.update { it.copy(trail = it.trail.dropLast(1)) }
 }

@@ -9,7 +9,6 @@ import fr.arthurbrugiere.forgeline.core.model.RepoSettingsChange
 import fr.arthurbrugiere.forgeline.core.model.RepoSwitch
 import fr.arthurbrugiere.forgeline.core.model.with
 
-/** Keeps one repository's [settings] and makes each change to them; records every call as "method:owner/name". */
 class FakeRepoSettingsApi(
     var settings: RepoSettings = RepoSettings(
         description = "Tools for octocats",
@@ -22,16 +21,12 @@ class FakeRepoSettingsApi(
     val calls: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
     val changes: MutableList<RepoSettingsChange> = java.util.concurrent.CopyOnWriteArrayList()
 
-    /** When set, reading fails with it. */
     var failure: ForgeError? = null
 
-    /** When set, every change fails with it and nothing changes. */
     var writeFailure: ForgeError? = null
 
-    /** How long a rename takes to be answered, as a real forge's does: what waits for it must wait for its answer. */
     var renameDelayMillis: Long = 0
 
-    /** How long a change takes to be answered, off the caller's thread as a real forge's is; recorded once it is. */
     var writeLatencyMillis: Long = 0
 
     override suspend fun settings(token: String, repo: RepoId): ForgeResult<RepoSettings> {
@@ -48,7 +43,6 @@ class FakeRepoSettingsApi(
         return ForgeResult.Success(settings)
     }
 
-    /** Whether the sign-in may delete repositories at all. */
     var mayDelete = true
 
     override suspend fun mayDelete(token: String): ForgeResult<Boolean> {
@@ -56,7 +50,6 @@ class FakeRepoSettingsApi(
         return failure?.let { ForgeResult.Failure(it) } ?: ForgeResult.Success(mayDelete)
     }
 
-    /** What deleting answers with. */
     var deletion = fr.arthurbrugiere.forgeline.core.model.RepoDeletion.DELETED
     val renamed = mutableListOf<String>()
     val deleted = mutableListOf<RepoId>()
@@ -76,11 +69,9 @@ class FakeRepoSettingsApi(
         return ForgeResult.Success(deletion)
     }
 
-    /** The repository's website; null for a forge that sets nothing about one. */
     var pages: fr.arthurbrugiere.forgeline.core.model.PagesSite? = fr.arthurbrugiere.forgeline.core.model.PagesSite(published = false, canPublish = true)
     val pagesChanges = mutableListOf<fr.arthurbrugiere.forgeline.core.model.PagesChange>()
 
-    /** How long the site is in coming, off the caller's thread: it is read beside the settings, and may come after them. */
     var pagesReadLatencyMillis: Long = 0
 
     override suspend fun pages(token: String, repo: RepoId): ForgeResult<fr.arthurbrugiere.forgeline.core.model.PagesSite?> {

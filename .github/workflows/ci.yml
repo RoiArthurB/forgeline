@@ -31,7 +31,6 @@ jobs:
       - name: Check
         id: check
         run: ./gradlew testDebugUnitTest lintDebug assembleDebug --continue
-      # What the run found, as its summary and as an artifact Forgeline opens (tools/reports/report.py).
       - name: Write the report
         if: ${{ !cancelled() }}
         run: >-
@@ -60,7 +59,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api-level: [31, 32, 33, 34, 35, 36] # From Android 12 to 16
+        api-level: [31, 32, 33, 34, 35, 36]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -80,12 +79,10 @@ jobs:
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api-level }}
-          # Automated Test Device image: headless-optimized, no launcher to ANR and steal focus.
           target: aosp_atd
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          # A stuck test fails after 2 minutes instead of eating the whole job.
           script: |
             adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
             adb logcat -c

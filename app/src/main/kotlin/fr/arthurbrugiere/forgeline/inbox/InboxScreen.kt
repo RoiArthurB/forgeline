@@ -94,16 +94,13 @@ fun InboxRoute(
         InboxSignedOut(session, onSignIn, onBrowseTrending)
         return
     }
-    // Keyed by account so switching accounts never shows the previous inbox's state.
     val viewModel = hiltViewModel<InboxViewModel>(key = session.account.id)
     val state by viewModel.state.collectAsStateWithLifecycle()
     val notifications = rememberNotificationPrompt()
-    // Coming back to the app is when the forge's own site may have been used in between.
     LifecycleResumeEffect(viewModel) {
         viewModel.shown()
         onPauseOrDispose {}
     }
-    // Asked of the forges only once "Yours" is looked at: it costs each of them three searches.
     val work = if (state.filter == InboxFilter.YOURS) hiltViewModel<WorkViewModel>(key = "work-${session.account.id}") else null
     val workState = work?.state?.collectAsStateWithLifecycle()?.value
     InboxScreen(
@@ -158,9 +155,6 @@ private fun InboxSignedOut(session: SessionState, onSignIn: () -> Unit, onBrowse
     }
 }
 
-/** The Inbox's tinted field: the title, search and, once signed in, the filter switch (each filter its own tint). */
-
-/** How many listed threads are about a conversation that is over, and the way to be done with them all. */
 @Composable
 private fun FinishedRow(count: Int, onMarkDone: () -> Unit, modifier: Modifier = Modifier) {
     Row(
@@ -177,7 +171,6 @@ private fun FinishedRow(count: Int, onMarkDone: () -> Unit, modifier: Modifier =
     }
 }
 
-/** Whether rows name their forge: only when accounts span more than one. */
 internal val LocalShowForge = staticCompositionLocalOf { false }
 
 @Composable
@@ -187,7 +180,6 @@ private fun InboxHeader(filter: InboxFilter?, onSelectFilter: (InboxFilter) -> U
     SoftHeader(
         title = stringResource(R.string.tab_inbox),
         actions = {
-            // A tile, beside search: it takes the same room at every font size, so "Inbox" never breaks.
             accountPicker?.invoke()
             if (openSearch != null) {
                 SoftIconButton(onClick = openSearch) {
@@ -223,25 +215,19 @@ fun InboxScreen(
     notificationPrompt: NotificationPrompt? = null,
     onAllowNotifications: () -> Unit = {},
     onUndo: (PendingUndo) -> Unit = {},
-    /** A repository's heading was swiped away: every thread listed under it is done. */
     onMarkAllDone: (List<NotificationThread>) -> Unit = {},
-    /** Every thread listed about a conversation that is over is done. */
     onMarkFinishedDone: () -> Unit = {},
     onSelectAccount: (String?) -> Unit = {},
     onMarkUnread: (NotificationThread) -> Unit = {},
-    /** A long press picks a thread; from then on a tap picks or lets go, and the bar at the bottom acts on them all. */
     onToggleSelected: (NotificationThread) -> Unit = {},
-    /** A long press drawn on along the list: what is picked now, by thread key. */
     onSetSelected: (Set<String>) -> Unit = {},
     onSelectAll: () -> Unit = {},
     onClearSelection: () -> Unit = {},
     onActOnSelected: (InboxAction) -> Unit = {},
-    /** What is listed under [InboxFilter.YOURS]; null until that filter is looked at. */
     work: WorkUiState? = null,
     onRefreshWork: () -> Unit = {},
     onWorkErrorShown: () -> Unit = {},
     onOpenIssue: (IssueRef) -> Unit = {},
-    /** The hint shown was put away. */
     onDismissHint: (Hint) -> Unit = {},
     nowMillis: Long = rememberNow(state.groups),
 ) = CompositionLocalProvider(LocalShowForge provides state.showForge) {
@@ -264,8 +250,6 @@ fun InboxScreen(
             onErrorShown()
         }
     }
-    // Every swipe or menu action waits a moment before reaching the forge; this is the way back. The view model
-    // clears [undo] when time is up, which ends this effect and takes the snackbar away with it.
     val undoMessages = mapOf(
         InboxAction.READ to stringResource(R.string.inbox_undo_read),
         InboxAction.UNREAD to stringResource(R.string.inbox_undo_unread),
@@ -276,7 +260,6 @@ fun InboxScreen(
     val resources = LocalResources.current
     LaunchedEffect(state.undo) {
         val undo = state.undo ?: return@LaunchedEffect
-        // A repository swiped away, or a selection, says how many threads went with it.
         val many = when (undo.action) {
             InboxAction.DONE -> R.plurals.inbox_undo_done_many
             InboxAction.READ -> R.plurals.inbox_undo_read_many
@@ -299,19 +282,15 @@ fun InboxScreen(
     }
 
     val selecting = state.selected.isNotEmpty()
-    // Back lets the selection go before it leaves the Inbox.
     BackHandler(selecting) { onClearSelection() }
     val listState = rememberLazyListState()
     val drag = remember { DragPick() }
     val picking = Picking(state.selected, onToggleSelected, onDragStart = { drag.start(it.key, state.selected) })
-    // Everything else reads owner by owner, then repository by repository: grouped once per list, not each time the
-    // screen recomposes (a refresh starting or ending, an undo offered).
     val owners = remember(state.groups) {
         state.groups.filter { it.section != InboxSection.NEEDS_YOU }.associate { it.section to it.threads.byOwnerAndRepo() }
     }
     Box(modifier.fillMaxSize().background(colors.ground)) {
         val pullState = rememberPullToRefreshState()
-        // Under "Yours" pulling asks the forges for the work again, not for the notifications.
         val refreshing = if (yours) work?.isLoading == true && work.work != null else state.isRefreshing
         PullToRefreshBox(
             isRefreshing = refreshing,
@@ -331,7 +310,6 @@ fun InboxScreen(
             LazyColumn(
                 state = listState,
                 horizontalAlignment = Alignment.CenterHorizontally,
-                // Room for the selection bar, so the last threads can still be reached under it.
                 contentPadding = PaddingValues(bottom = listBottomPadding() + if (selecting) 64.dp else 0.dp),
                 modifier = Modifier.fillMaxSize().sideSafeArea().dragToPick(listState, drag, onSetSelected),
             ) {
@@ -341,7 +319,6 @@ fun InboxScreen(
                         onSelectFilter,
                         accountPicker = if (state.accountTabs.isNotEmpty()) {
                             {
-                                // "All" first, then one per account, each naming its forge (two can share a login).
                                 val allAccounts = stringResource(R.string.inbox_all_accounts)
                                 SoftChoicePill(
                                     name = stringResource(R.string.choice_account),
@@ -349,8 +326,6 @@ fun InboxScreen(
                                         state.accountTabs.map { "${fr.arthurbrugiere.forgeline.ui.handleOf(it.user.login)} · ${it.forge.displayName}" },
                                     selected = state.accountTabs.indexOfFirst { it.id == state.selectedAccountId } + 1,
                                     onSelect = { onSelectAccount(state.accountTabs.getOrNull(it - 1)?.id) },
-                                    // Beside the title, a tile with the chosen account's forge (or every account's glyph); the menu
-                                    // and screen readers say the full "@login · Forge".
                                     tileOnly = true,
                                     leading = { index, color ->
                                         val account = state.accountTabs.getOrNull(index - 1)
@@ -385,7 +360,6 @@ fun InboxScreen(
                         )
                     }
                 }
-                // The threads about what is over, done at once: not while some are being picked, one thing at a time.
                 val finished = state.finished.size
                 if (!yours && finished > 0 && state.selected.isEmpty()) {
                     item(key = "finished") {
@@ -404,7 +378,6 @@ fun InboxScreen(
                             onAction = onRefresh,
                         )
                     }
-                    // Nothing to wait for: the forge has no notifications to give.
                     !hasThreads && state.silentForges.isNotEmpty() -> item(key = "silent") {
                         SoftNotice(
                             stringResource(R.string.inbox_silent_title),
@@ -418,7 +391,6 @@ fun InboxScreen(
                         SoftNotice(
                             stringResource(if (state.filter == InboxFilter.UNREAD) R.string.inbox_caught_up_title else R.string.inbox_empty_title),
                             stringResource(if (state.filter == InboxFilter.UNREAD) R.string.inbox_caught_up_body else R.string.inbox_empty_body),
-                            // Caught up is the Inbox's goal reached; a filter showing nothing is no event.
                             icon = if (state.filter == InboxFilter.UNREAD) Icons.Outlined.DoneAll else null,
                         )
                     }
@@ -429,7 +401,6 @@ fun InboxScreen(
                         if (group.section == InboxSection.NEEDS_YOU) {
                             threadItems(group.threads, group.section, nowMillis, picking, onOpen, onMarkRead, onMarkUnread, onMarkDone, onUnsubscribe)
                         } else {
-                            // An owner with a single repository gets one combined heading; one with several heads them all.
                             owners.getValue(group.section).forEach { (forgeOwner, repos) ->
                                 if (repos.size > 1) {
                                     item(key = "owner-${forgeOwner.first.host}-${forgeOwner.second}", contentType = "owner") {

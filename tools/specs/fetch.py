@@ -19,12 +19,10 @@ import urllib.request
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 USER_AGENT = "Forgeline specs (+https://github.com/RoiArthurB/forgeline)"
 
-# tangled.org/core, the repository holding Tangled's lexicons, read through Tangled's own index.
 TANGLED_INDEX = "https://api.tangled.org/xrpc"
 TANGLED_CORE_DID = "did:plc:j5hmlfdrwkvtxm7cjmu7j2is"
 TANGLED_REF = "master"
 
-# The AT Protocol lexicons the Tangled client calls on a person's own server (their PDS) and on Bluesky's AppView.
 ATPROTO_REF = "main"
 ATPROTO_LEXICONS = [
     "com/atproto/identity/resolveHandle.json",
@@ -78,15 +76,12 @@ def tangled() -> None:
         folder = pending.pop()
         for entry in tangled_tree(folder):
             child = f"{folder}/{entry['name']}"
-            # Git modes, in octal: 040000 is a folder (Tangled writes it 0040000).
             if int(str(entry.get("mode", "0")), 8) & 0o170000 == 0o040000:
                 pending.append(child)
             elif child.endswith(".json"):
                 data = tangled_blob(child)
-                json.loads(data)  # A page of HTML instead of a lexicon stops here.
+                json.loads(data)
                 write(target / child.removeprefix("lexicons/"), data)
-    # The git lexicons of the index's mirror of every knot (`sh.tangled.git.*`), which diffs a fork's pull request:
-    # kept in lexicons/git, written here where their id puts them.
     pending = ["lexicons/git"]
     while pending:
         folder = pending.pop()

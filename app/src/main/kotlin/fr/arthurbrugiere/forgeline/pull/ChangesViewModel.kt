@@ -34,7 +34,6 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** Whose change is read: a pull request's, or one commit's. */
 sealed interface ChangesTarget {
     val repo: RepoId
 
@@ -45,11 +44,9 @@ sealed interface ChangesTarget {
     data class OfCommit(override val repo: RepoId, val sha: String) : ChangesTarget
 }
 
-/** A changed file with its change read into hunks; none for a file that isn't text or whose change the forge left out. */
 data class FileDiff(val file: ChangedFile, val hunks: List<DiffHunk>) {
     val lines: Int get() = hunks.sumOf { it.lines.size }
 
-    /** A change long enough to start folded: opening a pull request shouldn't mean scrolling past a lock file. */
     val isLarge: Boolean get() = lines > LARGE_LINES
 
     companion object {
@@ -57,54 +54,37 @@ data class FileDiff(val file: ChangedFile, val hunks: List<DiffHunk>) {
     }
 }
 
-/** The line a remark is being written on. */
-
-/**
- * What a remark is being written about: [line] of the file at [path], or the whole file when it is null. [above] are the
- * lines it can reach up over, nearest first: those of its hunk above it, on its side of the change.
- */
 data class LineTarget(
     val path: String,
     val line: DiffLine?,
     val above: List<DiffLine> = emptyList(),
-    /** The remark kept earlier that this rewrites, when one is being changed: its words and reach start the sheet. */
     val editing: LineComment? = null,
 ) {
-    /** How many of the lines [above] the remark being changed reached up over. */
     val reach: Int
         get() = editing?.let { remark -> above.indexOfFirst { it.oldNumber == remark.startOldLine && it.newNumber == remark.startNewLine } + 1 } ?: 0
 }
 
 data class ChangesUiState(
     val target: ChangesTarget,
-    /** Null until the first page is in. */
     val files: List<FileDiff>? = null,
-    /** The commit itself, when the change is one commit's. */
     val commit: Commit? = null,
     val nextPage: Int? = null,
     val isLoading: Boolean = true,
     val isLoadingMore: Boolean = false,
     val error: ForgeError? = null,
-    /** The files folded or unfolded by hand, against how they start ([FileDiff.isLarge] ones folded). */
     val toggled: Set<String> = emptySet(),
-    /** Whether a review can be written: a pull request's change, by someone signed in on its forge. */
     val canReview: Boolean = false,
     val verdicts: Set<ReviewVerdict> = emptySet(),
-    /** Whether the reader can mark files as viewed on this forge, and those they have viewed: they start folded. */
     val marksFilesViewed: Boolean = false,
     val viewed: Set<String> = emptySet(),
-    /** Whether a remark can cover several lines, and be on a whole file, on this forge. */
     val remarksOnRanges: Boolean = false,
     val remarksOnFiles: Boolean = false,
-    /** The remarks on lines written so far; they go with the review. */
     val comments: List<LineComment> = emptyList(),
-    /** What was said on lines of a pull request's change already, by anyone: shown on the lines it is about. */
     val threads: List<ReviewThread> = emptyList(),
     val drafting: LineTarget? = null,
     val isReviewOpen: Boolean = false,
     val isSending: Boolean = false,
     val reviewError: ForgeError? = null,
-    /** Set once a review went through, until the screen has said so. */
     val reviewSent: Boolean = false,
 ) {
     fun isExpanded(diff: FileDiff): Boolean = (diff.isLarge || diff.file.path in viewed) == (diff.file.path in toggled)
@@ -117,7 +97,6 @@ class ChangesViewModel @AssistedInject constructor(
     private val accounts: AccountRepository,
     private val drafts: DraftStore,
 ) : ViewModel() {
-
     @AssistedFactory
     interface Factory {
         fun create(target: ChangesTarget): ChangesViewModel
@@ -134,7 +113,6 @@ class ChangesViewModel @AssistedInject constructor(
     )
     val state: StateFlow<ChangesUiState> = _state.asStateFlow()
 
-    /** Where the remarks not sent yet are kept: going back to the conversation, or the app ending, doesn't lose them. */
     private val draftKey = (target as? ChangesTarget.Pull)?.let { reviewDraftKey(it.ref) }
 
     init {
@@ -145,7 +123,6 @@ class ChangesViewModel @AssistedInject constructor(
                 _state.update { it.copy(comments = decodeRemarks(kept.body)) }
             } else {
                 viewModelScope.launch {
-                    // Remarks written while it was read come after the kept ones.
                     drafts.read(draftKey)?.let { read -> _state.update { it.copy(comments = decodeRemarks(read.body) + it.comments) } }
                 }
             }
@@ -155,7 +132,6 @@ class ChangesViewModel @AssistedInject constructor(
                 accounts.accounts.collect { signedIn ->
                     val canReview = signedIn.any { account -> account.forge == target.repo.forge }
                     _state.update { it.copy(canReview = canReview) }
-                    // Which files the reader viewed is theirs: known once signed in.
                     if (canReview && _state.value.marksFilesViewed) {
                         (repository.viewedFiles(target.ref) as? ForgeResult.Success)?.let { read -> _state.update { it.copy(viewed = read.value) } }
                     }
@@ -169,7 +145,6 @@ class ChangesViewModel @AssistedInject constructor(
         viewModelScope.launch {
             when (target) {
                 is ChangesTarget.Pull -> {
-                    // The threads come with the files; without them, the change still reads.
                     val threads = async { (repository.threads(target.ref) as? ForgeResult.Success)?.value }
                     when (val result = repository.files(target.ref)) {
                         is ForgeResult.Failure -> _state.update { it.copy(isLoading = false, error = result.error) }
@@ -189,7 +164,6 @@ class ChangesViewModel @AssistedInject constructor(
         }
     }
 
-    /** Reads the next page of files, when the list's end comes in sight. */
     fun loadMore() {
         val current = _state.value
         val page = current.nextPage ?: return
@@ -197,7 +171,6 @@ class ChangesViewModel @AssistedInject constructor(
         _state.update { it.copy(isLoadingMore = true) }
         viewModelScope.launch {
             when (val result = repository.files(target.ref, page)) {
-                // The end stays where it is: it is asked again when it next comes in sight.
                 is ForgeResult.Failure -> _state.update { it.copy(isLoadingMore = false, error = result.error) }
                 is ForgeResult.Success -> _state.update {
                     it.copy(isLoadingMore = false, files = it.files.orEmpty() + result.value.files.map(::read), nextPage = result.value.nextPage)
@@ -208,10 +181,6 @@ class ChangesViewModel @AssistedInject constructor(
 
     fun errorShown() = _state.update { it.copy(error = null) }
 
-    /**
-     * Marks the file at [path] viewed, or no longer: it folds, or opens, at once, as on GitHub, and goes back as it was
-     * when the forge refuses.
-     */
     fun toggleViewed(path: String) {
         val state = _state.value
         if (!state.canReview || !state.marksFilesViewed || target !is ChangesTarget.Pull) return
@@ -225,30 +194,25 @@ class ChangesViewModel @AssistedInject constructor(
         }
     }
 
-    /** Folds the file at [path], or unfolds it. */
     fun toggle(path: String) = _state.update { it.copy(toggled = if (path in it.toggled) it.toggled - path else it.toggled + path) }
 
-    /** Starts a remark on [line] of the file at [path]. */
     fun startComment(path: String, line: DiffLine) {
         val state = _state.value
         if (!state.canReview) return
         _state.update { it.copy(drafting = LineTarget(path, line, if (state.remarksOnRanges) linesAbove(path, line) else emptyList())) }
     }
 
-    /** Starts a remark on the whole file at [path], where the forge takes one. */
     fun startFileComment(path: String) {
         val state = _state.value
         if (state.canReview && state.remarksOnFiles) _state.update { it.copy(drafting = LineTarget(path, null)) }
     }
 
-    /** The lines of [line]'s hunk above it, nearest first, that are on its side: the file it is in has them too. */
     private fun linesAbove(path: String, line: DiffLine): List<DiffLine> {
         val hunk = _state.value.files.orEmpty().firstOrNull { it.file.path == path }?.hunks?.firstOrNull { line in it.lines } ?: return emptyList()
         val other = if (line.kind == DiffLineKind.REMOVED) DiffLineKind.ADDED else DiffLineKind.REMOVED
         return hunk.lines.subList(0, hunk.lines.indexOf(line)).filter { it.kind != other }.reversed()
     }
 
-    /** Opens a remark kept earlier to be rewritten, or reach over other lines. */
     fun editComment(comment: LineComment) {
         if (comment !in _state.value.comments) return
         if (comment.onFile) {
@@ -263,10 +227,6 @@ class ChangesViewModel @AssistedInject constructor(
 
     fun cancelComment() = _state.update { it.copy(drafting = null) }
 
-    /**
-     * Keeps what was written about the line being remarked on, from [start] when it covers lines above it, or about the
-     * whole file: it is sent with the review, not before.
-     */
     fun addComment(body: String, start: DiffLine? = null) {
         val drafting = _state.value.drafting ?: return
         if (body.isBlank()) return
@@ -278,7 +238,6 @@ class ChangesViewModel @AssistedInject constructor(
             val from = start?.takeIf { it in drafting.above }
             LineComment(drafting.path, line.oldNumber, line.newNumber, body.trim(), file?.previousPath, startOldLine = from?.oldNumber, startNewLine = from?.newNumber)
         }
-        // A remark rewritten keeps its place among the others.
         val editing = drafting.editing
         setComments { comments -> if (editing != null && editing in comments) comments.map { if (it == editing) comment else it } else comments + comment }
         _state.update { it.copy(drafting = null) }
@@ -301,7 +260,6 @@ class ChangesViewModel @AssistedInject constructor(
         _state.update { it.copy(isSending = true, reviewError = null) }
         viewModelScope.launch {
             when (val result = repository.review(target.ref, verdict, body.trim(), current.comments)) {
-                // What was written stays, to be sent again.
                 is ForgeResult.Failure -> _state.update { it.copy(isSending = false, reviewError = result.error) }
                 is ForgeResult.Success -> {
                     setComments { emptyList() }
@@ -316,7 +274,6 @@ class ChangesViewModel @AssistedInject constructor(
     private fun read(file: ChangedFile) = FileDiff(file, file.patch?.let(::parsePatch).orEmpty())
 }
 
-/** A remark as kept among the drafts, until its review is sent. */
 @Serializable
 private data class StoredRemark(
     val path: String,
@@ -331,7 +288,6 @@ private data class StoredRemark(
 
 private val remarkJson = Json { ignoreUnknownKeys = true }
 
-/** The remarks as one draft's text; none is no draft at all. */
 private fun encodeRemarks(comments: List<LineComment>): String = if (comments.isEmpty()) {
     ""
 } else {

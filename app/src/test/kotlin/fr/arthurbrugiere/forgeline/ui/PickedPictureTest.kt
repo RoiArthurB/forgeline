@@ -19,7 +19,6 @@ class PickedPictureTest {
 
     private val resolver = ApplicationProvider.getApplicationContext<Context>().contentResolver
 
-    /** A picture as the picker hands it over: an address that says nothing, its bytes behind it. */
     private fun picked(address: String, bytes: ByteArray): Uri = Uri.parse(address).also { uri ->
         shadowOf(resolver).registerInputStreamSupplier(uri) { ByteArrayInputStream(bytes) }
     }
@@ -41,7 +40,6 @@ class PickedPictureTest {
         val tooLarge = readPicture(resolver, picked("file:///pictures/b.png", ByteArray(9)), maxBytes = 8)!!
 
         assertThat(allowed.bytes).hasLength(8)
-        // Named still, so it can be said which one; its bytes are not held.
         assertThat(tooLarge.bytes).isNull()
         assertThat(tooLarge.name).isEqualTo("b.png")
     }
@@ -66,7 +64,6 @@ class PickedPictureTest {
     fun a_picture_of_no_known_kind_is_still_sent_as_a_file() {
         val picture = readPicture(resolver, picked("file:///pictures/thing", byteArrayOf(1)))!!
 
-        // Its name is its own, with at most the extension the system gives a file of no known kind.
         assertThat(picture.name).startsWith("thing")
         assertThat(picture.mimeType).isEqualTo("application/octet-stream")
     }

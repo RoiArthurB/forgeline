@@ -42,7 +42,6 @@ class SearchRepositoryTest {
 
     @Test
     fun signed_in_to_github_alone_still_searches_the_other_public_forges() = runTest {
-        // Regression: signing in to GitHub left Codeberg and gitlab.com out of Search.
         accounts.signIn(ForgeInstance.GitHub, ForgeUser("me", null, null), "t-me")
 
         assertThat(repository.forges.first()).containsExactly(ForgeInstance.GitHub, ForgeInstance.Codeberg, ForgeInstance.GitLab).inOrder()
@@ -81,7 +80,6 @@ class SearchRepositoryTest {
         assertThat(first.totalCount).isEqualTo(4)
         assertThat(first.forges).containsExactly(ForgeInstance.GitHub, ForgeInstance.Codeberg, ForgeInstance.GitLab).inOrder()
         assertThat(codebergApi.tokens).containsExactly("t-codeberg")
-        // Only GitHub has more: the next page asks it alone.
         assertThat(first.next).isEqualTo(SearchCursor(mapOf(ForgeInstance.GitHub to 2)))
 
         val second = (repository.repositories("tool", first.next) as ForgeResult.Success).value
@@ -104,7 +102,6 @@ class SearchRepositoryTest {
 
     @Test
     fun a_forge_failing_where_the_others_found_nothing_says_why() = runTest {
-        // Signed out: GitHub's limit reached, and Codeberg and gitlab.com without a match, isn't "nothing found".
         api.failure = ForgeError.RateLimited(null)
 
         assertThat(repository.repositories("tool")).isEqualTo(ForgeResult.Failure(ForgeError.RateLimited(null)))
@@ -163,8 +160,6 @@ class SearchRepositoryTest {
         assertThat(api.calls).isEmpty()
     }
 
-    // Codeberg turns signed-out repository searches away (2026-11-12): the other forges' results come, Codeberg is named.
-
     @Test
     fun a_forge_turning_a_signed_out_search_away_is_named_not_a_failure() = runTest {
         api.repositories = listOf(repoSummary("a/gh1"))
@@ -216,7 +211,6 @@ class SearchRepositoryTest {
         val first = (repository.repositories("tool", sort = SearchSort.STARS) as ForgeResult.Success).value
 
         assertThat(api.calls).containsExactly("repos:tool@1~STARS")
-        // GitHub's next page may hold anything under 50 stars: Codeberg's 10 waits for it.
         assertThat(first.items.map { it.stars }).containsExactly(100, 80, 50).inOrder()
         assertThat(first.next).isNotNull()
 
@@ -224,7 +218,6 @@ class SearchRepositoryTest {
 
         assertThat(second.items.map { it.stars }).containsExactly(10, 5).inOrder()
         assertThat(second.next).isNull()
-        // Codeberg had sent everything: it isn't asked again.
         assertThat(codebergApi.calls).containsExactly("repos:tool@1~STARS")
     }
 

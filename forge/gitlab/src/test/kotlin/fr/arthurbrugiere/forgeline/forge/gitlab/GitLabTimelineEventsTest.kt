@@ -22,11 +22,6 @@ import org.junit.Test
 import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
 
-/**
- * What GitLab tells of a conversation beside its comments. `captured/system_notes.json` holds one real system note of
- * each kind, read on gitlab.com on 2026-11-05 from gitlab-org/gitlab, gitlab-org/gitlab-runner, inkscape/inkscape and
- * fdroid/fdroiddata; `captured/issue_*_events.json` gitlab-org/gitlab#373997's resource events.
- */
 class GitLabTimelineEventsTest {
     private val requests = CopyOnWriteArrayList<HttpRequestData>()
     private val home = RepoId("gitlab-org", "gitlab", ForgeInstance.GitLab)
@@ -90,7 +85,6 @@ class GitLabTimelineEventsTest {
             "REMOVED_FROM_MERGE_QUEUE",
             "AUTO_MERGE_ENABLED",
             "TIME_ADDED 33m 20s",
-            // A ticked checklist item and approvals reset by a push are noise, as on GitLab's own page they are folded.
         )
     }
 
@@ -102,7 +96,6 @@ class GitLabTimelineEventsTest {
         assertThat(events.first { it.event == ConversationEvent.MOVED_AWAY }.target).isEqualTo(IssueRef(RepoId("gitlab-org", "rfp", home.forge), 4733, isPullRequest = false))
         assertThat(events.first { it.event == ConversationEvent.RELATED_ADDED }.target)
             .isEqualTo(IssueRef(RepoId("gitlab-org/release", "tasks", home.forge), 4893, isPullRequest = false))
-        // A group's own work item (its parent epic here) isn't a project's: nothing opens.
         assertThat(events.first { it.event == ConversationEvent.PARENT_ADDED }.target).isNull()
         val commit = items().filterIsInstance<TimelineItem.CommitReferenced>().first()
         assertThat(commit.commit).isEqualTo(
@@ -127,7 +120,6 @@ class GitLabTimelineEventsTest {
             ConversationEvent.WEIGHT_SET to "4",
         ).inOrder()
         assertThat(events.last().actor?.login).isEqualTo("vitallium")
-        // Weights and iterations are issues' only: a merge request doesn't ask.
         requests.clear()
         items(IssueRef(home, 1, isPullRequest = true), notes = "[]")
         assertThat(requests.map { it.url.encodedPath.substringAfterLast('/') }).containsNoneOf("resource_weight_events", "resource_iteration_events")
@@ -136,7 +128,6 @@ class GitLabTimelineEventsTest {
 
     @Test
     fun documented_notes_and_events_no_capture_holds_are_told() = runTest {
-        // GitLab's own wording (app/services/system_notes, read 2026-11-05), and the documented shapes of the events.
         val sentences = listOf(
             "assigned to @alice and @bob and unassigned @carol",
             "requested review from @dave and removed review request for @erin",

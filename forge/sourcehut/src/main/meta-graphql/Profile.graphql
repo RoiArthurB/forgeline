@@ -1,4 +1,3 @@
-# The signed-in person's profile on meta.sr.ht, and changing it (the PROFILE scope, read and write).
 query Profile {
   me {
     username

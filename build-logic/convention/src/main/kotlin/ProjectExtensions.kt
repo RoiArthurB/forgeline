@@ -43,7 +43,6 @@ internal fun Project.configureKotlinCompile() {
 
 internal fun Project.configureUnitTests() {
     tasks.withType<Test>().configureEach {
-        // Robolectric's Android 16 sandbox reflects into JDK internals.
         jvmArgs(
             "--add-exports=java.base/jdk.internal.access=ALL-UNNAMED",
             "--add-opens=java.base/jdk.internal.access=ALL-UNNAMED",

@@ -1,8 +1,5 @@
 name: Live API contract
 
-# Checks the real GitHub still behaves as the fixtures say (the trending page has no API
-# and can change any day), and that Codeberg still behaves as docs/CODEBERG.md assumes.
-# A failure here means: update the client (or the design) and refresh fixtures.
 on:
   workflow_dispatch:
   schedule:
@@ -25,23 +22,13 @@ jobs:
       - name: Run live contract tests
         id: live
         env:
-          # Only the read checks run here: the write ones need *_LIVE_WRITES=1 and run from a developer's machine.
-          # A person's GitHub token (classic, read:project). Not the workflow's own GITHUB_TOKEN: that one is an app's, and
-          # GitHub answers it 403 for /user, notifications and stars. Without it the signed-in GitHub checks are skipped.
           LIVE_TEST_PAT: ${{ secrets.LIVE_TEST_PAT }}
-          # Optional: a read-only Codeberg token. Without it the signed-in Codeberg checks are skipped.
           CODEBERG_LIVE_TOKEN: ${{ secrets.CODEBERG_LIVE_TOKEN }}
-          # Optional too: a read-only gitlab.com token (read_api). Without it the GitLab checks are skipped.
           GITLAB_LIVE_TOKEN: ${{ secrets.GITLAB_LIVE_TOKEN }}
-          # Optional too: a SourceHut personal access token (read-only). SourceHut answers nothing without one, so
-          # without it the SourceHut checks are skipped.
           SOURCEHUT_LIVE_TOKEN: ${{ secrets.SOURCEHUT_LIVE_TOKEN }}
-          # Optional too: a Tangled account's handle and an app password, for the Feed, which Tangled's index answers
-          # only signed in. Without them the signed-in Tangled check is skipped.
           TANGLED_LIVE_HANDLE: ${{ secrets.TANGLED_LIVE_HANDLE }}
           TANGLED_LIVE_APP_PASSWORD: ${{ secrets.TANGLED_LIVE_APP_PASSWORD }}
         run: ./gradlew :forge:github:liveTest :forge:forgejo:liveTest :forge:gitlab:liveTest :forge:tangled:liveTest :forge:sourcehut:liveTest --continue
-      # What the run found, as its summary and as an artifact Forgeline opens (tools/reports/report.py).
       - name: Write the report
         if: ${{ !cancelled() }}
         run: python3 tools/reports/report.py tests "Live API contract" report.md --step "Live tests=${{ steps.live.outcome }}" forge

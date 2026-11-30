@@ -6,10 +6,6 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Upsert
 
-/**
- * Where reading a list stopped: the item read furthest ([itemKey]) and how far that is ([position]: a rank down
- * Trending, a time up the Feed). Only moves further; one mark per list ([list]).
- */
 @Entity(tableName = "reading_marks")
 data class ReadingMarkEntity(
     @PrimaryKey val list: String,
@@ -27,7 +23,6 @@ interface ReadingMarkDao {
     suspend fun upsert(mark: ReadingMarkEntity)
 }
 
-/** Moves [list]'s mark to [itemKey] if that is further than the mark, or the mark is older than [maxAgeMillis]. */
 suspend fun ReadingMarkDao.advance(list: String, itemKey: String, position: Long, nowMillis: Long, maxAgeMillis: Long = Long.MAX_VALUE) {
     val current = get(list)?.takeIf { nowMillis - it.markedAtMillis < maxAgeMillis }
     if (current == null || position > current.position) upsert(ReadingMarkEntity(list, itemKey, position, nowMillis))

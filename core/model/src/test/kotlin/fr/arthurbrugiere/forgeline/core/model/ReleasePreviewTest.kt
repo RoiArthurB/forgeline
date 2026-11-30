@@ -3,7 +3,6 @@ package fr.arthurbrugiere.forgeline.core.model
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
-/** Release notes below are real, as their projects published them in October 2026. */
 class ReleasePreviewTest {
     @Test
     fun a_release_is_measured_by_the_first_number_that_changed() {
@@ -11,10 +10,8 @@ class ReleasePreviewTest {
         assertThat(releaseJump("v1.25.0-pre", "v1.24.2")).isEqualTo(ReleaseJump.MINOR)
         assertThat(releaseJump("v2.0.0", "v1.9.4")).isEqualTo(ReleaseJump.MAJOR)
         assertThat(releaseJump("12.2", "v12.1")).isEqualTo(ReleaseJump.MINOR)
-        // A calendar version: a new month reads as minor, a fix within it as a patch.
         assertThat(releaseJump("2026.11.0", "2026.10.3")).isEqualTo(ReleaseJump.MINOR)
         assertThat(releaseJump("2026.10.1", "2026.10.0")).isEqualTo(ReleaseJump.PATCH)
-        // A missing trailing number is a zero.
         assertThat(releaseJump("v1.3", "v1.2.9")).isEqualTo(ReleaseJump.MINOR)
         assertThat(releaseJump("release-4.1", "release-4.0")).isEqualTo(ReleaseJump.MINOR)
     }
@@ -25,7 +22,6 @@ class ReleasePreviewTest {
         assertThat(releaseJump("0.13.1", "0.13.0")).isEqualTo(ReleaseJump.MINOR)
         assertThat(releaseJump("v0.81.1", "v0.81.0")).isEqualTo(ReleaseJump.MINOR)
         assertThat(releaseJump("v0.13", "v0.12.6")).isEqualTo(ReleaseJump.MAJOR)
-        // Leaving 0 is the first stable release, a major one.
         assertThat(releaseJump("v1.0.0", "v0.13.2")).isEqualTo(ReleaseJump.MAJOR)
     }
 
@@ -149,14 +145,12 @@ class ReleasePreviewTest {
             .isEqualTo("https://example.org/map.png")
         assertThat(firstImage("<p align=\"center\"><img width=\"600\" src=\"https://example.org/hero.webp\"></p>\n![x](https://example.org/later.png)"))
             .isEqualTo("https://example.org/hero.webp")
-        // Only pictures that load over https: a relative path means nothing outside the forge's page.
         assertThat(firstImage("![logo](./docs/logo.png)")).isNull()
         assertThat(firstImage(null)).isNull()
     }
 
     @Test
     fun a_badge_is_not_the_notes_picture() {
-        // A badge is a line of text drawn as a picture: cropped to the row's width it says nothing.
         assertThat(
             firstImage(
                 "[![CI](https://img.shields.io/badge/ci-passing-green)](https://ci.example.org) " +

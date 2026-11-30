@@ -44,7 +44,6 @@ class LineRemarkSheetTest {
     @Test
     @Config(qualifiers = "w360dp-h560dp-xhdpi", fontScale = 2.0f)
     fun at_large_text_a_remark_s_sheet_scrolls_to_its_button() {
-        // Regression: at 2x, "Add to the review" was below the screen, out of reach.
         val line = DiffLine(DiffLineKind.ADDED, "    retry { send(file) }", oldNumber = null, newNumber = 3)
         setContent(line, above = listOf(DiffLine(DiffLineKind.CONTEXT, "fun upload() {", oldNumber = 1, newNumber = 1), DiffLine(DiffLineKind.CONTEXT, "    val tries = 3", oldNumber = 2, newNumber = 2)))
 
@@ -71,7 +70,6 @@ class LineRemarkSheetTest {
         composeRule.onNodeWithText("Suggest a change").performClick()
         composeRule.onNodeWithText("Add to the review").performClick()
 
-        // It goes after what was written, on a line of its own; the line itself is there to be rewritten.
         assertThat(added).containsExactly("Three times:\n```suggestion\n    retry { send(file) }\n```\n")
     }
 
@@ -89,7 +87,6 @@ class LineRemarkSheetTest {
 
     @Test
     fun a_remark_reaches_up_over_the_lines_above_and_its_suggestion_holds_them_all() {
-        // The lines above, nearest first.
         setContent(third, above = listOf(second, first))
 
         composeRule.onNodeWithText("One more line above").performClick()

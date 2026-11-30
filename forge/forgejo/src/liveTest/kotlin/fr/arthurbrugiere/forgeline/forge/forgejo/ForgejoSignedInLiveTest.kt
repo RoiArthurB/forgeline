@@ -12,18 +12,12 @@ import org.junit.Test
 import java.time.Duration
 import java.time.Instant
 
-/**
- * Forgeline's Forgejo client against the real Codeberg, signed in. It only ever reads (no star, follow, mark-read or
- * write of any kind), and is skipped without CODEBERG_LIVE_TOKEN. What it prints names no private data beyond counts
- * and public repository names.
- */
 class ForgejoSignedInLiveTest {
     private val token = System.getenv("CODEBERG_LIVE_TOKEN").orEmpty()
     private val http = forgejoHttpClient(OkHttp.create())
 
     private fun <T> ForgeResult<T>.value(): T = (this as? ForgeResult.Success)?.value ?: error("$this")
 
-    /** Read only: nothing is changed on Codeberg from here. */
     @Test
     fun a_repository_s_settings_read() = runBlocking {
         assumeTrue("CODEBERG_LIVE_TOKEN not set", token.isNotBlank())
@@ -68,7 +62,6 @@ class ForgejoSignedInLiveTest {
         assertWithMessage("starred: $starred").that(starred).isInstanceOf(ForgeResult.Success::class.java)
         System.err.println("CODEBERG starred: ${starred.value().size} releases in ${System.currentTimeMillis() - started} ms")
         starred.value().sortedByDescending { it.createdAt }.take(8).forEach { System.err.println("CODEBERG ${it.createdAt} ${it.repo.fullName} ${it.action} by ${it.actor.login}") }
-        // Whatever shows is recent, on Codeberg, and a release.
         assertWithMessage("forge").that(starred.value().all { it.repo.forge == ForgeInstance.Codeberg }).isTrue()
     }
 
@@ -93,14 +86,12 @@ class ForgejoSignedInLiveTest {
             val found = search.work(token, me.login, kind)
             assertWithMessage("$kind: ${(found as? ForgeResult.Failure)?.error}").that(found).isInstanceOf(ForgeResult.Success::class.java)
             System.err.println("CODEBERG work $kind: ${found.value().size} in ${System.currentTimeMillis() - started} ms")
-            // Whatever shows is open, on Codeberg, and a pull request where only those are asked for.
             assertWithMessage("$kind open").that(found.value().all { it.issue.state == IssueState.OPEN }).isTrue()
             assertWithMessage("$kind forge").that(found.value().all { it.repo.forge == ForgeInstance.Codeberg }).isTrue()
             if (kind != WorkKind.ASSIGNED) assertWithMessage("$kind pull requests").that(found.value().all { it.issue.isPullRequest }).isTrue()
         }
     }
 
-    /** Read only: the profile and an organisation's settings are read, never written. */
     @Test
     fun a_profile_s_and_an_organisation_s_settings_read() = runBlocking {
         assumeTrue("CODEBERG_LIVE_TOKEN not set", token.isNotBlank())
@@ -110,18 +101,15 @@ class ForgejoSignedInLiveTest {
         check(fr.arthurbrugiere.forgeline.core.model.OwnerText.NAME in profile.texts) { "profile: $profile" }
         check(fr.arthurbrugiere.forgeline.core.model.OwnerSwitch.HIDE_EMAIL in profile.switches) { "profile: $profile" }
         check(fr.arthurbrugiere.forgeline.core.model.OwnerChoice.DIFF_STYLE in profile.choices) { "profile: $profile" }
-        // The account's organisations, if any: one it owns reads its settings, and says it owns it.
         val orgs = ForgejoUserApi(http, ForgeInstance.Codeberg).organizations(token).value()
         for (org in orgs.take(2)) {
             val owns = api.administers(token, org.login).value()
             val settings = api.settings(token, fr.arthurbrugiere.forgeline.core.model.Owner.Organization(org.login)).value()
             check(fr.arthurbrugiere.forgeline.core.model.OwnerChoice.VISIBILITY in settings.choices) { "${org.login}: $settings" }
-            // Its members and teams, read only.
             val members = api.members(token, org.login).value()
             check(members.members.isNotEmpty() && members.roles.isNotEmpty()) { "${org.login} members: ${members.members.size}, teams: ${members.roles.size}" }
             System.err.println("CODEBERG organisation owned: $owns, ${settings.texts.size} texts")
         }
-        // Who is blocked: read, never changed.
         val blocked = api.blocked(token, fr.arthurbrugiere.forgeline.core.model.Owner.Me).value()
         System.err.println("CODEBERG profile: ${profile.texts.size} texts, ${profile.switches.size} switches, ${blocked.size} blocked")
     }

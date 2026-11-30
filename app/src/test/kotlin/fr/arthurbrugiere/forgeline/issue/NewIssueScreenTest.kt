@@ -103,7 +103,6 @@ class NewIssueScreenTest {
         composeRule.onNodeWithText("Platform (required)").assertExists()
         composeRule.onNodeWithText("I searched (required)").assertExists()
         composeRule.onNodeWithText("I'd like to fix it").assertExists()
-        // What the form keeps for the issue alone, and the description box, aren't shown.
         composeRule.onNodeWithText("Only in the issue.").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Description").assertDoesNotExist()
     }
@@ -160,7 +159,6 @@ class NewIssueScreenTest {
 
     @Test
     fun a_form_s_fields_and_actions_are_large_enough_to_tap() {
-        // Short enough to show whole: one of each control, and the actions under them.
         val small = listOf(
             FormField("input", "Version"),
             FormField("dropdown", "Platform", options = listOf("Android", "Web")),
@@ -303,7 +301,6 @@ class NewIssueScreenTest {
         composeRule.onAllNodes(hasSetTextAction())[0].performTextInput("Crash")
         composeRule.onAllNodes(hasSetTextAction())[1].performTextInput("Steps")
 
-        // The field is fed back what the screen holds (nothing, here), so only what was typed is looked for.
         assertThat(events).containsAtLeast("title:Crash", "body:Steps").inOrder()
     }
 
@@ -383,7 +380,6 @@ class NewIssueScreenTest {
         composeRule.onNode(hasText("Edit issue") and isHeading()).assertIsDisplayed()
         composeRule.onNodeWithText("Crash on start").assertIsDisplayed()
         composeRule.onNodeWithText("Steps").assertIsDisplayed()
-        // Nothing is opened: the action saves.
         composeRule.onNodeWithText("Save changes").assertIsEnabled().performClick()
         assertThat(events).containsExactly("send")
     }
@@ -404,7 +400,6 @@ class NewIssueScreenTest {
 
     @Test
     fun changes_that_weren_t_saved_say_why_in_their_own_words() {
-        // Not "you can't open an issue here": none is being opened.
         setContent(editing.copy(error = fr.arthurbrugiere.forgeline.core.forge.ForgeError.Http(403, "no")))
         composeRule.onNodeWithText("You can't change this. Your sign-in may not allow it.").assertIsDisplayed()
 
@@ -422,7 +417,6 @@ class NewIssueScreenTest {
 
         composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasText("Open it", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         assertThat(previews()).isEqualTo(1)
-        // Only the description is Markdown: the title is still written.
         assertThat(composeRule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes()).hasSize(1)
         composeRule.onNodeWithText("Open issue").assertIsEnabled()
 
@@ -456,8 +450,6 @@ class NewIssueScreenTest {
         composeRule.assertEveryTargetIsAtLeast48dp()
     }
 
-    // Issue #11: conversations named by number, found while typed.
-
     @Test
     fun a_reference_typed_in_the_description_says_which() {
         setContent()
@@ -482,7 +474,6 @@ class NewIssueScreenTest {
 
     @Test
     fun a_title_takes_no_reference() {
-        // A forge links none there.
         setContent()
 
         composeRule.onAllNodes(hasSetTextAction())[0].performTextInput("Like #12")
@@ -492,7 +483,6 @@ class NewIssueScreenTest {
 
     @Test
     fun typing_in_the_middle_of_a_description_keeps_the_cursor_where_it_is() {
-        // Regression guard: the field now holds its own cursor, which a description coming back from the state must not move.
         setContent(empty.copy(body = "Hello world"))
         composeRule.onAllNodes(hasSetTextAction())[1].performTextInputSelection(androidx.compose.ui.text.TextRange(5))
         composeRule.onAllNodes(hasSetTextAction())[1].performTextInput(",")

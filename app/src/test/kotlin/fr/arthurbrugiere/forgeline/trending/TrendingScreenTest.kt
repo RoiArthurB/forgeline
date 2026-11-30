@@ -41,7 +41,6 @@ class TrendingScreenTest {
     private val events = mutableListOf<String>()
     private val paperclip = trendingRepo("paperclipai/paperclip", stars = 85_955, periodStars = 2_109)
 
-    /** What Settings holds for the test; every default unless it says otherwise. */
     private var userSettings = fr.arthurbrugiere.forgeline.core.model.UserSettings()
 
     private fun setContent(state: TrendingUiState) {
@@ -170,12 +169,8 @@ class TrendingScreenTest {
         assertThat(events).containsExactly("refresh")
     }
 
-    // Robolectric measures text far narrower than a device, so this can't prove a fit. It checks the period labels
-    // aren't clipped and every stat is on screen; crowding itself (the language once vanished and the stats ran
-    // together at 2x) is only visible with real text metrics, so the trending_font_* screenshot goldens guard it.
     @Test
     @Config(qualifiers = "w360dp-h800dp-xhdpi", fontScale = 2.0f)
-    // Real text widths: the tabs measure at their natural width, which Robolectric's fake fonts misreport as overflow.
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     fun labels_and_stats_stay_whole_at_large_font_scales_on_a_small_phone() {
         val repo = paperclip.copy(language = "TypeScript", forks = 4_210)
@@ -184,8 +179,6 @@ class TrendingScreenTest {
         for (stat in listOf("TypeScript", "85.9k stars", "4.2k forks")) {
             composeRule.onNodeWithText(stat, useUnmergedTree = true).assertIsDisplayed()
         }
-        // The tabs keep every label whole on one line at its natural width, all three on a level; when they don't fit,
-        // the row scrolls rather than cutting a word, and the chosen one is in full view.
         val centres = listOf("Today", "This week", "This month").map { label ->
             composeRule.onNodeWithText(label, useUnmergedTree = true).getUnclippedBoundsInRoot().let { (it.top + it.bottom) / 2 }
         }
@@ -215,7 +208,6 @@ class TrendingScreenTest {
 
     @Test
     fun descriptions_keep_one_line_normally_and_all_of_their_text_when_fonts_are_enlarged() {
-        // One line keeps the browse compact (about seven rows a screen); enlarged text still loses nothing.
         assertThat(descriptionMaxLines(1f)).isEqualTo(1)
         assertThat(descriptionMaxLines(1.3f)).isEqualTo(Int.MAX_VALUE)
         assertThat(descriptionMaxLines(2f)).isEqualTo(Int.MAX_VALUE)
@@ -226,7 +218,6 @@ class TrendingScreenTest {
         val zig = trendingRepo("ziglang/zig", forge = ForgeInstance.Codeberg).copy(language = "Zig", languageColor = null)
         setContent(TrendingUiState(items = listOf(TrendingItem(paperclip, null), TrendingItem(zig, null)), showForge = true))
 
-        // The forge's logo badges each row's tile; the logo is the only place it shows, so screen readers hear its name there.
         composeRule.onNodeWithContentDescription("Codeberg").assertExists()
         composeRule.onNodeWithContentDescription("GitHub").assertExists()
         composeRule.onNodeWithText("Codeberg").assertDoesNotExist()
@@ -252,7 +243,6 @@ class TrendingScreenTest {
 
     @Test
     fun the_same_name_on_two_forges_is_two_rows() {
-        // Regression: rows were keyed by owner/name, and a repository trending on both forges crashed the list.
         val onCodeberg = paperclip.copy(id = paperclip.id.copy(forge = ForgeInstance.Codeberg))
         setContent(TrendingUiState(items = listOf(TrendingItem(paperclip, null), TrendingItem(onCodeberg, null)), showForge = true))
 
@@ -271,7 +261,6 @@ class TrendingScreenTest {
             )
         }
 
-        // One pill says which forge is shown; its menu names every forge.
         composeRule.onNode(hasContentDescription("Forge") and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "All forges")).assertIsDisplayed()
         composeRule.onNodeWithText("GitHub").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Forge").performClick()
@@ -283,7 +272,6 @@ class TrendingScreenTest {
 
     @Test
     fun a_second_forge_does_not_push_the_list_down() {
-        // Regression: a second strip of forge chips in the header pushed the first row ~56dp further down.
         var forges by mutableStateOf(listOf(ForgeInstance.GitHub))
         composeRule.setContent {
             TrendingScreen(
@@ -303,7 +291,6 @@ class TrendingScreenTest {
 
     @Test
     fun an_empty_list_names_the_forge_it_came_from() {
-        // Regression: the notice blamed GitHub on every forge.
         setContent(TrendingUiState(updatedAtMillis = 0L, forges = listOf(ForgeInstance.GitHub, ForgeInstance.Codeberg), onlyForge = ForgeInstance.Codeberg))
 
         composeRule.onNodeWithText("Codeberg returned an empty list", substring = true).assertIsDisplayed()
@@ -317,7 +304,6 @@ class TrendingScreenTest {
         composeRule.onNodeWithText("GitHub returned", substring = true).assertDoesNotExist()
     }
 
-    /** On a screen tall enough to hold it all: a target cut by the edge of a shorter one measures as less than it is. */
     @Test
     @Config(qualifiers = "w411dp-h2400dp-xhdpi")
     fun every_target_is_48dp_at_least() {

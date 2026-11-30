@@ -63,7 +63,6 @@ class RunViewModelTest {
 
     private fun reads() = api.calls.filter { it.startsWith("artifactDocuments") }
 
-    /** As Forgeline's Trending run 46354070255 keeps them: the site, too large to be a report, and the report. */
     private fun trendingRun() {
         api.runs[7] = workflowRun(7)
         api.jobs[7] = listOf(job)
@@ -238,7 +237,6 @@ class RunViewModelTest {
 
     @Test
     fun a_server_that_cant_list_jobs_shows_the_run_without_an_error() = test {
-        // Regression: an older Forgejo answered the run but not its jobs, and the run screen only showed an error.
         val codeberg = RepoId("me", "tool", ForgeInstance(ForgeType.FORGEJO, "git.example.org"))
         val forgejo = object : ActionsApi by FakeActionsApi(supportsRerun = false) {
             override suspend fun run(token: String?, id: RepoId, runId: Long) = ForgeResult.Success(workflowRun(runId))

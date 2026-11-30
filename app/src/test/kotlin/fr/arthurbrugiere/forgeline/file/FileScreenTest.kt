@@ -63,7 +63,6 @@ class FileScreenTest {
 
     @Test
     fun a_file_leads_on_to_its_repository() {
-        // Regression: a file opened from a link named its repository without a way there.
         setContent(state("src/Main.kt", Loadable.Loaded(FileContent.Text("fun main() {}\n"))), onOpenRepo = { events += "repo" })
 
         composeRule.onNodeWithText("octo/repo").performClick()
@@ -83,7 +82,6 @@ class FileScreenTest {
 
     @Test
     fun blame_is_not_offered_where_the_forge_has_none_nor_for_a_file_that_is_not_text() {
-        // Forgejo's API serves no blame: the button would lead to nothing.
         setContent(state("src/Main.kt", Loadable.Loaded(FileContent.Text("fun main() {}\n"))))
         composeRule.onNodeWithText("History").assertExists()
         composeRule.onNodeWithText("Blame").assertDoesNotExist()
@@ -118,7 +116,6 @@ class FileScreenTest {
         val text = (1..400).joinToString("\n") { "val line$it = $it" }
         setContent(state("src/Main.kt", Loadable.Loaded(FileContent.Text(text))), lines = 300..302)
 
-        // Opened there, not at the top: the first lines aren't laid out at all.
         composeRule.onNodeWithText("val line300 = 300").assertIsDisplayed()
         assertThat(composeRule.onAllNodesWithText("val line1 = 1").fetchSemanticsNodes()).isEmpty()
         assertThat(composeRule.onAllNodesWithTag(CODE_LINKED_LINE_TAG).fetchSemanticsNodes()).hasSize(3)
@@ -209,7 +206,6 @@ class FileScreenTest {
 
     @Test
     fun a_picture_is_shown_and_a_double_tap_brings_it_closer_then_back() = withPictures(loads = true) {
-        // Regression: a picture in the code only said "Binary file".
         setContent(picture)
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag(PICTURE_TAG).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithText("Binary file").assertDoesNotExist()
@@ -265,7 +261,6 @@ class FileScreenTest {
         com.google.common.truth.Truth.assertThat(fr.arthurbrugiere.forgeline.ui.sharedLink()).isEqualTo("https://github.com/octo/repo/blob/main/src/Main.kt" to "Main.kt")
     }
 
-    /** On a screen tall enough to hold it all: a target cut by the edge of a shorter one measures as less than it is. */
     @Test
     @Config(qualifiers = "w411dp-h2400dp-xhdpi")
     fun every_target_is_48dp_at_least() {

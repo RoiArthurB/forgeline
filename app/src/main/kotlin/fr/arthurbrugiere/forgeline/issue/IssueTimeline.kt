@@ -84,7 +84,6 @@ import java.time.LocalDate
 
 internal val TimelineGutter = 40.dp
 
-/** The reviews that say yes or no to a pull request. */
 private val VERDICTS = setOf(ReviewState.APPROVED, ReviewState.CHANGES_REQUESTED)
 
 @Composable
@@ -96,11 +95,8 @@ internal fun TimelineEntry(
     onOpenIssue: (IssueRef) -> Unit,
     onLinkClick: (String) -> Unit,
     editor: (@Composable () -> Unit)? = null,
-    /** Dismisses a review that gave a verdict, by its id; null for whoever may not. */
     onDismissReview: ((Long) -> Unit)? = null,
-    /** The branch a pull request came from, for the events that don't name it. */
     headRef: String? = null,
-    /** The conversation's repository: a reference to another names its repository. */
     here: RepoId? = null,
     menuFor: (TimelineItem.Comment) -> CommentMenu? = { null },
 ) {
@@ -108,7 +104,6 @@ internal fun TimelineEntry(
     val time = item.createdAt?.let { relative(it, nowMillis) }.orEmpty()
     when (item) {
         is TimelineItem.Comment -> {
-            // A hidden comment folds to a line that says why, and opens when asked; its menu still offers to unhide it.
             var shown by rememberSaveable(item.id) { mutableStateOf(false) }
             val reason = item.hidden
             if (reason != null && !shown) {
@@ -131,7 +126,6 @@ internal fun TimelineEntry(
             }
             EventLine(icon, "$text $time", badge = if (item.state == ReviewState.APPROVED) colors.fields[2] else colors.surface)
             item.body?.let { Comment(item.author, it, null, emptyMap(), context, nowMillis, onOpenUser, onLinkClick) }
-            // Only a verdict can be dismissed: a review that only commented has none.
             if (onDismissReview != null && item.state in VERDICTS) {
                 SoftTonalButton(stringResource(R.string.review_dismiss), onClick = { onDismissReview(item.id) }, modifier = Modifier.padding(start = TimelineGutter, top = 4.dp))
             }
@@ -154,12 +148,10 @@ internal fun TimelineEntry(
                 StateChange.CLOSED -> Icons.Outlined.CheckCircleOutline to colors.fields[0]
             }
             EventLine(icon, text, badge = badge)
-            // The commit that closed it, as a pushed commit reads in a pull request.
             item.commit?.let { CommitLine(it, onLinkClick) }
         }
         is TimelineItem.Labeled -> {
             val who = item.actor?.login ?: stringResource(R.string.deleted_account)
-            // The chip goes inside the line: next to a full-width EventLine it was squeezed to nothing.
             EventLine(Icons.AutoMirrored.Outlined.Label, stringResource(if (item.added) R.string.issue_labeled_event else R.string.issue_unlabeled_event, who)) {
                 LabelChip(item.label)
             }
@@ -167,12 +159,9 @@ internal fun TimelineEntry(
         is TimelineItem.Renamed -> EventLine(Icons.Outlined.Edit, stringResource(R.string.issue_renamed_event, item.actor?.login ?: stringResource(R.string.deleted_account), item.from, item.to))
         is TimelineItem.CrossReferenced -> EventLine(
             Icons.Outlined.Link,
-            // GitLab doesn't title the conversation that mentioned it: its reference says which, as GitLab writes it.
             if (item.sourceTitle.isBlank()) {
                 stringResource(R.string.issue_referenced_untitled_event, item.actor?.login ?: stringResource(R.string.deleted_account), item.source.reference(here), time)
             } else {
-                // Named as the reference reads, another repository's and a merge request's included, and when, as the
-                // untitled one is. Regression: always "#42", whatever it was, and no time.
                 stringResource(R.string.issue_referenced_event, item.actor?.login ?: stringResource(R.string.deleted_account), item.source.reference(here), item.sourceTitle, time)
             },
             onClick = { onOpenIssue(item.source) },
@@ -194,7 +183,6 @@ internal fun TimelineEntry(
     }
 }
 
-/** A commit a conversation tells of, as a pushed commit reads in a pull request: its page opens. */
 @Composable
 private fun CommitLine(commit: ClosingCommit, onLinkClick: (String) -> Unit) = EventLine(
     Icons.Outlined.Commit,
@@ -203,10 +191,6 @@ private fun CommitLine(commit: ClosingCommit, onLinkClick: (String) -> Unit) = E
     onClick = { onLinkClick(commit.webUrl) },
 )
 
-/**
- * What an event says, and its icon. [headRef] names the pull request's branch for the events that don't. A subject the
- * forge didn't give reads without it, never as a blank.
- */
 @Composable
 private fun eventWords(item: TimelineItem.Event, time: String, headRef: String?): Pair<ImageVector, String> {
     val who = item.actor?.login ?: stringResource(R.string.deleted_account)
@@ -238,7 +222,6 @@ private fun eventWords(item: TimelineItem.Event, time: String, headRef: String?)
         ConversationEvent.TRANSFERRED -> Icons.Outlined.SwapHoriz to either(R.string.issue_transferred_from_event, R.string.issue_transferred_event)
         ConversationEvent.MOVED_AWAY -> Icons.Outlined.SwapHoriz to either(R.string.issue_moved_away_event, R.string.issue_moved_away_unnamed_event)
         ConversationEvent.CLONED -> Icons.Outlined.ContentCopy to either(R.string.issue_cloned_event, R.string.issue_cloned_unnamed_event)
-        // The day is kept as written (ISO); anything else is shown as it came.
         ConversationEvent.DEADLINE_SET -> Icons.Outlined.Event to stringResource(
             R.string.issue_deadline_set_event, who, runCatching { formatDay(LocalDate.parse(subject)) }.getOrDefault(subject), time,
         )
@@ -282,7 +265,6 @@ private fun eventWords(item: TimelineItem.Event, time: String, headRef: String?)
         ConversationEvent.FORCE_PUSHED -> Icons.Outlined.Commit to either(R.string.issue_force_pushed_event, R.string.issue_force_pushed_unnamed_event)
         ConversationEvent.READY_FOR_REVIEW -> Icons.Outlined.RateReview to stringResource(R.string.issue_ready_for_review_event, who, time)
         ConversationEvent.CONVERTED_TO_DRAFT -> Icons.Outlined.EditNote to stringResource(R.string.issue_converted_to_draft_event, who, time)
-        // The board's name is the subject, or its place where GitHub names it apart (to a sign-in that may read it).
         ConversationEvent.ADDED_TO_PROJECT -> Icons.Outlined.ViewKanban to when (val board = named ?: item.place) {
             null -> stringResource(R.string.issue_added_to_a_project_event, who, time)
             else -> stringResource(R.string.issue_added_to_project_event, who, board, time)
@@ -321,17 +303,12 @@ private fun eventWords(item: TimelineItem.Event, time: String, headRef: String?)
     }
 }
 
-/**
- * How a conversation is named where its title isn't told: "#12", "!12" for a GitLab merge request, with its repository
- * in front when it isn't [here].
- */
 internal fun IssueRef.reference(here: RepoId?): String {
     val sign = if (repo.forge.type.numbersMergeRequestsApart && isPullRequest == true) "!" else "#"
     val elsewhere = if (here == null || repo == here) "" else repo.fullName
     return "$elsewhere$sign$number"
 }
 
-/** How GitHub's reasons to lock a conversation read; null for none, or one it may add later. */
 private fun lockReason(reason: String?): Int? = when (reason?.lowercase()?.replace('_', '-')?.replace(' ', '-')) {
     "off-topic" -> R.string.lock_reason_off_topic
     "too-heated" -> R.string.lock_reason_too_heated
@@ -340,7 +317,6 @@ private fun lockReason(reason: String?): Int? = when (reason?.lowercase()?.repla
     else -> null
 }
 
-/** A small event on the conversation's timeline: a tile in the avatar column, then one muted line. */
 @Composable
 private fun EventLine(
     icon: ImageVector,
@@ -383,7 +359,6 @@ internal fun TimelineItem.key(index: Int): String = when (this) {
     else -> "event-$index"
 }
 
-/** How a reason to hide a comment reads. */
 internal val HideReason.label: Int
     get() = when (this) {
         HideReason.OFF_TOPIC -> R.string.hide_off_topic

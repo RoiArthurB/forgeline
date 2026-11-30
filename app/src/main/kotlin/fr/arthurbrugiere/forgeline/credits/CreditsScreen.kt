@@ -80,7 +80,6 @@ private fun AppLicenseHeader(onOpenLicense: () -> Unit) {
         Text(stringResource(R.string.app_name), style = Soft.type.name, color = colors.ink)
         Text(stringResource(R.string.credits_app_license), style = Soft.type.body, color = colors.inkMuted)
         SoftTonalButton(stringResource(R.string.credits_read_license), onOpenLicense, Modifier.padding(top = 4.dp))
-        // The fonts ship in the app under the SIL Open Font License; the library list only covers Gradle dependencies.
         Text(stringResource(R.string.credits_fonts), style = Soft.type.secondary, color = colors.inkMuted, modifier = Modifier.padding(top = 8.dp))
         Text(stringResource(R.string.credits_icons), style = Soft.type.secondary, color = colors.inkMuted, modifier = Modifier.padding(top = 8.dp))
         Text(

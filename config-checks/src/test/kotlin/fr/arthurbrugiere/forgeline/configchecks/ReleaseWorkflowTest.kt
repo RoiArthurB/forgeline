@@ -5,10 +5,6 @@ import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
 import java.io.File
 
-/**
- * Release notes are hand-written: GitHub's generated ones list pull requests, and this repo commits straight to main,
- * so they came out empty. The version code comes from the tag, so F-Droid, which builds from source, can know it.
- */
 class ReleaseWorkflowTest {
     private val release = Repo.text(".github/workflows/release.yml")
 
@@ -33,7 +29,6 @@ class ReleaseWorkflowTest {
 
     @Test
     fun a_release_republishes_the_landing_page_once_it_is_up() {
-        // A release made with the workflow's own token starts no other workflow, so the page has to be asked for.
         val republish = release.indexOf("gh workflow run trending.yml")
         assertThat(republish).isGreaterThan(release.indexOf("action-gh-release"))
         assertThat(release).contains("-f republish=true")
@@ -49,7 +44,6 @@ class ReleaseWorkflowTest {
 
     @Test
     fun every_derived_code_is_above_the_run_numbers_the_first_releases_used() {
-        // v0.1.0 to v0.11.0 were coded with the workflow's run number, which had reached 10.
         val (_, output) = version("v0.12.0")
         assertThat(output.lines().first { it.startsWith("versionCode=") }.substringAfter('=').toInt()).isGreaterThan(10)
     }
@@ -68,13 +62,11 @@ class ReleaseWorkflowTest {
         assertThat(derive).isLessThan(release.indexOf("assembleRelease"))
         assertThat(release).contains("-Pforgeline.versionCode=\"\$versionCode\"")
         assertThat(release).doesNotContain("run_number")
-        // F-Droid's update check reads it from the latest release: docs/DISTRIBUTION.md.
         assertThat(release).containsMatch("""files: \|\s+forgeline-\*\.apk\s+version\.txt""")
     }
 
     @Test
     fun f_droids_recipe_can_rewrite_the_version_lines_of_gradle_properties() {
-        // Its prebuild step replaces these two lines with the release's version: docs/DISTRIBUTION.md.
         val properties = Repo.text("gradle.properties")
         assertThat(properties).containsMatch("""(?m)^forgeline\.versionName=""")
         assertThat(properties).containsMatch("""(?m)^forgeline\.versionCode=""")

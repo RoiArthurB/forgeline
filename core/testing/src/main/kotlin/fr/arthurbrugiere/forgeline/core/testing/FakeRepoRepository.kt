@@ -33,7 +33,6 @@ class FakeRepoRepository : RepoRepository {
 
     override fun observe(id: RepoId): Flow<RepoSnapshot> = snapshot
 
-    /** Holds every refresh until completed, like a far forge's answer. */
     var refreshGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
 
     override suspend fun refresh(id: RepoId, force: Boolean): RefreshResult {
@@ -60,10 +59,8 @@ class FakeRepoRepository : RepoRepository {
         return files[path] ?: ForgeResult.Success("")
     }
 
-    /** What a list other than the default one answers, by "closed" or its words; [issues] and [pulls] otherwise. */
     val answers = mutableMapOf<IssueQuery, ForgeResult<List<IssueSummary>>>()
 
-    /** When set, lists wait for it: a slow forge. */
     var gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
 
     override suspend fun issues(id: RepoId, query: IssueQuery): ForgeResult<List<IssueSummary>> {
@@ -78,7 +75,6 @@ class FakeRepoRepository : RepoRepository {
         return answers[query] ?: pulls.takeIf { query.page == 1 } ?: ForgeResult.Success(emptyList())
     }
 
-    /** The pages of discussions, by what asks for each (null for the first); a failure for those not given. */
     val discussionPages = mutableMapOf<String?, ForgeResult<fr.arthurbrugiere.forgeline.core.model.DiscussionPage>>()
     val discussions = mutableMapOf<Int, ForgeResult<fr.arthurbrugiere.forgeline.core.model.Discussion>>()
     val seenDiscussions = mutableMapOf<Int, fr.arthurbrugiere.forgeline.core.model.DiscussionSummary>()
@@ -97,7 +93,6 @@ class FakeRepoRepository : RepoRepository {
 
     override fun rememberedDiscussion(id: RepoId, number: Int) = seenDiscussions[number]
 
-    /** Discussions kept from an earlier read, and the ones read ahead (recorded in [calls]). */
     val cachedDiscussions = mutableMapOf<Int, fr.arthurbrugiere.forgeline.core.model.Discussion>()
 
     override fun cachedDiscussion(id: RepoId, number: Int) = cachedDiscussions[number]
@@ -107,7 +102,6 @@ class FakeRepoRepository : RepoRepository {
         return true
     }
 
-    /** A wiki's pages, and each page by its key; a 404 for a page not given. */
     var wikiPages: ForgeResult<List<fr.arthurbrugiere.forgeline.core.model.WikiPageSummary>> = ForgeResult.Failure(fr.arthurbrugiere.forgeline.core.forge.ForgeError.Unsupported)
     val wikiPageByKey = mutableMapOf<String, ForgeResult<fr.arthurbrugiere.forgeline.core.model.WikiPage>>()
 
@@ -123,7 +117,6 @@ class FakeRepoRepository : RepoRepository {
         return wikiPageByKey[key] ?: ForgeResult.Failure(fr.arthurbrugiere.forgeline.core.forge.ForgeError.Http(404, "Not Found"))
     }
 
-    /** The pages of comments and of replies, by the cursor that asks for each; a failure for those not given. */
     val discussionCommentPages = mutableMapOf<String, ForgeResult<fr.arthurbrugiere.forgeline.core.model.DiscussionCommentPage>>()
     val discussionReplyPages = mutableMapOf<String, ForgeResult<fr.arthurbrugiere.forgeline.core.model.DiscussionCommentPage>>()
 
@@ -139,7 +132,6 @@ class FakeRepoRepository : RepoRepository {
         return discussionReplyPages[after] ?: ForgeResult.Failure(fr.arthurbrugiere.forgeline.core.forge.ForgeError.Network)
     }
 
-    /** What a write to a discussion answers, once recorded in [calls]; it goes through when null. */
     var discussionWriteFailure: fr.arthurbrugiere.forgeline.core.forge.ForgeError? = null
 
     override suspend fun commentOnDiscussion(id: RepoId, discussion: fr.arthurbrugiere.forgeline.core.model.Discussion, body: String, replyTo: String?): ForgeResult<Unit> {
@@ -148,10 +140,8 @@ class FakeRepoRepository : RepoRepository {
         return discussionWriteFailure?.let { ForgeResult.Failure(it) } ?: ForgeResult.Success(Unit)
     }
 
-    /** Where a discussion may be filed; a failure until given. */
     var discussionCategories: ForgeResult<List<fr.arthurbrugiere.forgeline.core.model.DiscussionCategory>> = ForgeResult.Failure(fr.arthurbrugiere.forgeline.core.forge.ForgeError.Network)
 
-    /** The number a discussion started answers. */
     var startedDiscussion = 42
 
     override suspend fun discussionCategories(id: RepoId): ForgeResult<List<fr.arthurbrugiere.forgeline.core.model.DiscussionCategory>> {
@@ -205,7 +195,6 @@ class FakeRepoRepository : RepoRepository {
         return ForgeResult.Success(fr.arthurbrugiere.forgeline.core.model.DiscussionUpvotes(count.coerceAtLeast(0), given = give, canGive = true))
     }
 
-    /** What a reaction answers, by what it was given to; the reaction alone, counted once, when not given. */
     val discussionReactions = mutableMapOf<String, fr.arthurbrugiere.forgeline.core.model.DiscussionReactions>()
 
     override suspend fun reactInDiscussion(id: RepoId, subjectId: String, reaction: fr.arthurbrugiere.forgeline.core.model.Reaction, give: Boolean): ForgeResult<fr.arthurbrugiere.forgeline.core.model.DiscussionReactions> {
@@ -224,7 +213,6 @@ class FakeRepoRepository : RepoRepository {
         return discussionWriteFailure?.let { ForgeResult.Failure(it) } ?: ForgeResult.Success(Unit)
     }
 
-    /** What the session remembers of each list, by the call that would ask for it. */
     val remembered = mutableMapOf<String, Any>()
 
     override fun rememberedIssues(id: RepoId, query: IssueQuery) = remembered["issues${query.suffix}"] as List<IssueSummary>?
@@ -243,13 +231,10 @@ class FakeRepoRepository : RepoRepository {
 
     var languages: ForgeResult<List<fr.arthurbrugiere.forgeline.core.model.RepoLanguage>> = ForgeResult.Success(emptyList())
 
-    /** Not in [calls]: a plain read asked beside the details, which tests of the order of loading needn't list. */
     override suspend fun languages(id: RepoId) = languages
 
-    /** Releases already seen this session, by tag. */
     val seenReleases = mutableMapOf<String, Release>()
 
-    /** What loading one release answers, by tag; 404 otherwise. */
     val releaseAnswers = mutableMapOf<String, ForgeResult<Release>>()
 
     override fun cachedRelease(id: RepoId, tag: String): Release? = seenReleases[tag]
@@ -260,10 +245,8 @@ class FakeRepoRepository : RepoRepository {
         return releaseAnswers[tag] ?: ForgeResult.Failure(fr.arthurbrugiere.forgeline.core.forge.ForgeError.Http(404, "Not Found"))
     }
 
-    /** The reactions a release takes, signed in: none unless a test says. */
     var releaseReactions: List<fr.arthurbrugiere.forgeline.core.model.Reaction> = emptyList()
 
-    /** What giving a release a reaction answers; it is recorded in [calls] either way. */
     var releaseReactionAnswer: ForgeResult<Map<fr.arthurbrugiere.forgeline.core.model.Reaction, Int>> = ForgeResult.Success(emptyMap())
 
     override suspend fun releaseReactions(forge: fr.arthurbrugiere.forgeline.core.model.ForgeInstance) = releaseReactions
@@ -280,7 +263,6 @@ class FakeRepoRepository : RepoRepository {
 
     override fun blobBaseUrl(id: RepoId, ref: String) = "https://blob.example/${id.fullName}/$ref/"
 
-    /** What the forge offers; everything unless a test says otherwise. */
     var history = true
     var settings = true
 

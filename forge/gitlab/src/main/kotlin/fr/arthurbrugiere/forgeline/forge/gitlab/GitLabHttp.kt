@@ -35,10 +35,6 @@ import java.time.OffsetDateTime
 
 fun gitlabHttpClient(engine: HttpClientEngine): HttpClient = forgeHttpClient(engine)
 
-/**
- * A call to a GitLab instance's API (`https://host/api/v4/...`); path segments are encoded one by one, slashes too, so
- * a project's path (`gitlab-org/gitlab`) or a file's is passed as it is.
- */
 internal suspend fun HttpClient.gitlabApi(
     forge: ForgeInstance,
     token: String?,
@@ -49,7 +45,6 @@ internal suspend fun HttpClient.gitlabApi(
     patienceMillis: Long? = null,
 ): HttpResponse = request { gitlab(forge, token, segments, method, query, body, patienceMillis) }
 
-/** A GraphQL [query] to the forge, for what its REST API doesn't tell (a reader's saved replies). */
 internal suspend fun HttpClient.gitlabGraphQl(forge: ForgeInstance, token: String, query: String): HttpResponse = request {
     method = HttpMethod.Post
     url { takeFrom("${forge.webUrl}/api/graphql") }
@@ -59,7 +54,6 @@ internal suspend fun HttpClient.gitlabGraphQl(forge: ForgeInstance, token: Strin
     setBody(kotlinx.serialization.json.buildJsonObject { put("query", kotlinx.serialization.json.JsonPrimitive(query)) })
 }
 
-/** Like [gitlabApi], for an answer read as it comes (a job's trace): run it with `execute`. */
 internal suspend fun HttpClient.gitlabStatement(
     forge: ForgeInstance,
     token: String?,
@@ -67,7 +61,6 @@ internal suspend fun HttpClient.gitlabStatement(
     more: HttpRequestBuilder.() -> Unit = {},
 ): HttpStatement = prepareRequest {
     gitlab(forge, token, segments, HttpMethod.Get, emptyMap(), null, null)
-    // Read as it comes (a log runs to tens of thousands of lines): never kept with the answers.
     header(HttpHeaders.CacheControl, "no-store")
     more()
 }
@@ -112,10 +105,6 @@ internal suspend fun HttpResponse.failure(): ForgeResult.Failure {
     return ForgeResult.Failure(error)
 }
 
-/**
- * GitLab says what went wrong under `message` (a line, a list of lines, or lines by field) or under `error`.
- * Regression: the whole answer was the message, so the app showed `{"message":"405 Method Not Allowed"}`.
- */
 private fun errorMessage(answer: JsonElement): String? {
     val fields = answer as? JsonObject ?: return null
     return lines(fields["message"])?.takeIf { it.isNotBlank() } ?: (fields["error"] as? JsonPrimitive)?.contentOrNull
@@ -124,12 +113,10 @@ private fun errorMessage(answer: JsonElement): String? {
 private fun lines(value: JsonElement?): String? = when (value) {
     is JsonPrimitive -> value.contentOrNull
     is JsonArray -> value.mapNotNull { lines(it) }.joinToString(", ")
-    // By field: `{"title":["can't be blank"]}` reads "title can't be blank"; `base` is about the whole thing.
     is JsonObject -> value.entries.mapNotNull { (field, said) -> lines(said)?.let { if (field == "base") it else "$field $it" } }.joinToString(", ")
     else -> null
 }
 
-/** Parses ISO timestamps with offset or Z. */
 internal fun gitlabInstant(value: String?): Instant? = value?.let {
     runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull()
         ?: runCatching { Instant.parse(it) }.getOrNull()
@@ -139,7 +126,6 @@ internal fun HttpResponse.nextPage(): Int? =
     headers["X-Next-Page"]?.takeIf { it.isNotBlank() }?.toIntOrNull()
         ?: nextLinkedPage()
 
-/** The last page there is, which GitLab says with every paged answer (`X-Total-Pages`). */
 internal fun HttpResponse.lastPage(): Int? = headers["X-Total-Pages"]?.toIntOrNull()
 
 internal fun HttpResponse.totalCount(): Int? =

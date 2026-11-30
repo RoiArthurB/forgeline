@@ -21,10 +21,6 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.util.Base64
 
-/**
- * Tangled's issues, read from its index and written to the repository's knot. The answers are api.tangled.org's own,
- * captured 2026-11-17 from tangled.org/core (`src/test/resources/tangled`).
- */
 class TangledIssueApiTest {
     private fun <T> ForgeResult<T>.value(): T = (this as? ForgeResult.Success)?.value ?: error("$this")
 
@@ -39,7 +35,6 @@ class TangledIssueApiTest {
             enc.encodeToString("""{"scope":"com.atproto.appPass","sub":"$me","iat":${now.epochSecond},"exp":${now.epochSecond + 7_200}}""".toByteArray()) + ".c2ln"
     }
 
-    /** The people the fixtures name, by their DID documents. */
     private val people = mapOf(
         me to "me.example",
         OWNER_DID to "tangled.org",
@@ -93,7 +88,6 @@ class TangledIssueApiTest {
 
     @Test
     fun closed_pull_requests_are_those_closed_and_those_merged() = runTest {
-        // The index calls a merged pull request `completed`, and refuses the `merged` its lexicon names (2026-11-18).
         val fake = read(mapOf("org.tangled.repo.listPulls" to { r -> if (r.url.parameters["status"] == "completed") fixture("listPulls.json") else """{"items":[]}""" }))
 
         val pulls = apis(fake).repos.pullRequests(null, core, IssueQuery(open = false)).value()
@@ -120,7 +114,6 @@ class TangledIssueApiTest {
 
         val found = apis(fake).repos.issues(null, core, IssueQuery(open = false, text = "editorconfig")).value()
 
-        // The search can't filter by state: each hit says where it stands, completed being closed for an issue.
         assertThat(found.map { it.number }).contains(3085)
         assertThat(found.all { it.state != IssueState.OPEN }).isTrue()
         assertThat(fake.asked.single { it.startsWith("org.tangled.search.query") }).contains("kind=issue")
@@ -162,7 +155,6 @@ class TangledIssueApiTest {
         assertThat(Tid.encode(comments.first().id)).isEqualTo("3n2ghbgtk3equ")
     }
 
-    /** The knot answers the writes; the person's own server signs them for it and keeps their attestation. */
     private fun writes(extra: Map<String, (HttpRequestData) -> String?> = emptyMap()) = read(
         mapOf<String, (HttpRequestData) -> String?>(
             "com.atproto.server.getServiceAuth" to { """{"token":"service-jwt"}""" },
@@ -194,7 +186,6 @@ class TangledIssueApiTest {
         assertThat(sent.text).contains(""""collection":"org.tangled.feed.comment"""")
         assertThat(sent.text).contains(""""uri":"at://$REPO_DID/org.tangled.track.ticket/4780","cid":"bafycurrent"""")
         assertThat(sent.text).contains(""""text":"Looks good"""")
-        // What was written is attested on the person's own server.
         val attestation = fake.to("com.atproto.repo.createRecord").single { it.url.host == "pds.example" }
         assertThat(attestation.text).contains(""""collection":"org.tangled.graph.attestation"""")
         assertThat(attestation.text).contains(""""uri":"at://$REPO_DID/org.tangled.feed.comment/3n2jaaaaaaaaa"""")
@@ -230,7 +221,6 @@ class TangledIssueApiTest {
         assertThat(sent.url.host).isEqualTo("knot1.tangled.sh")
         assertThat(sent.text).contains(""""state":"closed"""")
         assertThat(sent.text).contains(""""swapRecord":"bafycurrent"""")
-        // Who wrote the version read is the knot's to say, not part of the record.
         assertThat(sent.text).doesNotContain("x-tngl-editor")
     }
 
@@ -253,7 +243,6 @@ class TangledIssueApiTest {
                 "com.atproto.server.getServiceAuth" to { """{"token":"service-jwt"}""" },
                 "com.atproto.repo.getRecord" to { """{"uri":"at://$REPO_DID/org.tangled.track.ticket/4780","cid":"bafycurrent","value":{"state":"open"}}""" },
             ),
-            // As an AT Protocol server refuses a swap: the record is no longer the version named.
             status = { method -> if (method == "com.atproto.repo.putRecord") 400 else null },
             failure = { """{"error":"InvalidSwap","message":"Record was at bafyother"}""" },
         )
@@ -292,7 +281,6 @@ class TangledIssueApiTest {
         assertThat(sent.text).contains(""""title":{"${'$'}type":"org.tangled.markup.markdown#inline","text":"Tabs render as 8 spaces"}""")
         assertThat(sent.text).contains(""""text":"See editorconfig"""")
         assertThat(sent.text).contains(""""state":"open"""")
-        // A label is named by its key, matched whatever its case; one the repository doesn't define is left out.
         assertThat(sent.text).contains(""""tangledLabels":[{"${'$'}type":"org.tangled.label.defs#labelToken","key":"performance"}]""")
         assertThat(sent.text).doesNotContain("unknown")
         assertThat(sent.text).doesNotContain("targetBranch")
@@ -308,7 +296,6 @@ class TangledIssueApiTest {
 
         val issue = apis(fake).issues.create(token, core, "Just a title", " ", labels = emptyList()).value()
 
-        // The knot refuses an empty body.
         assertThat(fake.to("com.atproto.repo.createRecord").first { it.url.host == "knot1.tangled.sh" }.text).doesNotContain(""""body"""")
         assertThat(issue.body).isNull()
     }
@@ -326,7 +313,6 @@ class TangledIssueApiTest {
         assertThat(sent).contains(""""title":{"${'$'}type":"org.tangled.markup.markdown#inline","text":"PR diff view with 500+ commits"}""")
         assertThat(sent).contains(""""body":{"${'$'}type":"org.tangled.markup.markdown","text":"Now 500"}""")
         assertThat(sent).contains(""""swapRecord":"bafycurrent"""")
-        // What isn't edited stays as it was.
         assertThat(sent).contains(""""state":"open"""")
     }
 
@@ -429,5 +415,4 @@ class TangledIssueApiTest {
 internal const val BOLTLESS = "did:plc:xasnlahkri4ewmbuzly2rlc5"
 internal const val ETI = "did:plc:xu5apv6kmu5jp7g5hwdnej42"
 
-/** A captured answer of Tangled's, from `src/test/resources/tangled`. */
 internal fun fixture(name: String): String = requireNotNull(FakeTangled::class.java.getResource("/tangled/$name")) { name }.readText()

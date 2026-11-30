@@ -51,12 +51,10 @@ class ArtifactScreenTest {
 
     @Test
     fun a_report_reads_as_markdown_under_the_artifact_s_name() {
-        // GAMA-GC-Benchmark's report, its first heading and a row of its first table.
         val markdown = "# GAMA garbage-collector benchmark\n\n| config | sim time |\n|---|---|\n| `serial` | x0.927 |\n"
         setContent(read(ArtifactDocument("report/report.md", markdown)))
 
         composeRule.onNodeWithText("report").assertIsDisplayed()
-        // The Markdown is read off the main thread first.
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText("GAMA garbage-collector benchmark").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithText("GAMA garbage-collector benchmark").assertIsDisplayed()
         composeRule.onNodeWithText("report/report.md").assertIsDisplayed()
@@ -105,7 +103,6 @@ class ArtifactScreenTest {
     private fun awaitText(text: String) = composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
 
     private fun clickLink(text: String) {
-        // As read, not the Markdown shown until it is.
         awaitText("LiveTest Lost Gradle")
         composeRule.onNodeWithText("LiveTest Lost Gradle").performFirstLinkClick { it.start == "LiveTest Lost Gradle".indexOf(text) }
     }

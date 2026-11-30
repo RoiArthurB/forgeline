@@ -15,7 +15,6 @@ import okhttp3.Cache
 import java.io.File
 import javax.inject.Singleton
 
-/** The forges' answers kept on the phone, one cache for every forge's client: a folder can hold only one. */
 @Module
 @InstallIn(SingletonComponent::class)
 object HttpCacheModule {
@@ -23,11 +22,6 @@ object HttpCacheModule {
     @Singleton
     fun provideHttpCache(@ApplicationContext context: Context): Cache = Cache(File(context.cacheDir, "forge-http"), HTTP_CACHE_BYTES)
 
-    /**
-     * What goes at sign-out: the forges' answers, and the pictures. Some of each were read with the account's token (a
-     * private repository's pictures, kept under their address), and would still show once it was gone. Regression:
-     * the pictures stayed.
-     */
     @Provides
     fun provideResponseCache(cache: Cache, @ApplicationContext context: Context): ResponseCache = ResponseCache {
         withContext(Dispatchers.IO) {
@@ -37,7 +31,6 @@ object HttpCacheModule {
     }
 }
 
-/** Forgets every picture this loader kept, in memory and on disk. */
 internal fun ImageLoader.forgetPictures() {
     memoryCache?.clear()
     diskCache?.clear()

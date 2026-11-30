@@ -169,7 +169,6 @@ class ScreenshotTest {
 
     private fun defaultTabFor(name: String): TopLevelDestination? = when {
         name.startsWith("app_shell_") ||
-            // The welcome stands before the app's shell: no navigation under it.
             name.startsWith("welcome_") ||
             name.startsWith("dispatch_form_") ||
             name.startsWith("issue_manage_") ||
@@ -191,13 +190,11 @@ class ScreenshotTest {
         awaitTag: String? = null,
         awaitGoneTag: String? = null,
         beforeCapture: () -> Unit = {},
-        // Sheets and dialogs live in their own window, which only a whole-screen capture includes.
         wholeScreen: Boolean = false,
         tab: TopLevelDestination? = defaultTabFor(name),
         content: @Composable () -> Unit,
     ) {
         composeRule.setContent {
-            // Top-level screens get their search action and bottom navigation bar as they do inside the app shell.
             CompositionLocalProvider(LocalOpenSearch provides {}) {
                 ForgelineTheme(darkTheme = darkTheme, amoledBlack = amoledBlack) {
                     if (tab != null) {
@@ -208,7 +205,6 @@ class ScreenshotTest {
                 }
             }
         }
-        // Content parsed off the main thread (READMEs) must be on screen before capturing.
         awaitText?.let { text ->
             composeRule.waitUntil(10_000) { composeRule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty() }
         }
@@ -360,7 +356,6 @@ class ScreenshotTest {
         )
     }
 
-    /** Repositories one reaches, shaped like the owner's own (public ones, 2026-10-16), and whose they are. */
     private fun yourRepos(forge: ForgeInstance = ForgeInstance.GitHub, codeberg: Boolean = false): fr.arthurbrugiere.forgeline.core.model.YourRepos {
         fun repo(full: String, language: String?, pushed: String, private: Boolean = false, on: ForgeInstance = forge): RepoSummary {
             val (owner, name) = full.split('/')
@@ -376,8 +371,6 @@ class ScreenshotTest {
             repo("gama-platform/gama.docker", "Dockerfile", "2026-09-12T03:13:00Z"),
             repo("benoitgaudou/V_fusion_zada_app", "GAML", "2026-09-20T08:00:00Z"),
         ).map {
-            // As GitHub says: organisations own most, a person shared one. projet-tango isn't in the forge's list of
-            // organisations (no read:org): its repository says it is one.
             it.copy(ownerIsOrganization = it.id.owner != "octocat" && it.id.owner != "benoitgaudou")
         } + listOf(repo("projet-tango/gama-models", "GAML", "2026-09-10T07:03:00Z").copy(ownerIsOrganization = true)) + if (codeberg) listOf(repo("octocat/dotfiles", "Shell", "2026-09-27T08:00:00Z", on = ForgeInstance.Codeberg)) else emptyList()
         val orgs = listOf("ACROSS-Lab", "project-SIMPLE", "gama-platform").map { fr.arthurbrugiere.forgeline.core.model.UserSummary(it, null, true, forge) }
@@ -426,7 +419,6 @@ class ScreenshotTest {
         YouScreen(SessionState.SignedIn(octocat, listOf(octocat, codeberg, home)), onSignIn = {}, onOpenSettings = {}, nowMillis = java.time.Instant.parse("2026-09-27T10:00:00Z").toEpochMilli(), repos = youRepos(codeberg = true))
     }
 
-    // Synthetic list: plausible names, languages and counts, not real GitHub data.
     private val trendingState = TrendingUiState(
         items = listOf(
             TrendingItem(
@@ -468,7 +460,6 @@ class ScreenshotTest {
             when (index) {
                 1 -> item.copy(repo = item.repo.copy(id = item.repo.id.copy(forge = ForgeInstance.Codeberg)))
                 3 -> item.copy(repo = item.repo.copy(id = item.repo.id.copy(forge = ForgeInstance.GitLab)))
-                // Tangled's own pick, under its owner's handle as Tangled names repositories.
                 4 -> item.copy(
                     repo = trendingRepo("tangled.org/core", stars = 640, periodStars = 38, forge = ForgeInstance.Tangled)
                         .copy(description = "Tangled's own code: the app view, knots and spindles.", language = "Go", languageColor = "#00ADD8", forks = 92),
@@ -502,13 +493,11 @@ class ScreenshotTest {
 
     @Test
     fun trending_mixed_forges_light() = snapshot("trending_mixed_forges_light", darkTheme = false) {
-        // GitHub, Codeberg, gitlab.com and Tangled on one page: every row wears its forge's logo, and one forge can be picked.
         TrendingPreview(mixedTrendingState)
     }
 
     @Test
     fun topic_mixed_forges_light() = snapshot("topic_mixed_forges_light", darkTheme = false) {
-        // A topic's page: the most starred of each forge, mixed, each row naming its own.
         fun repo(fullName: String, stars: Int, description: String, language: String, forge: ForgeInstance) =
             fr.arthurbrugiere.forgeline.core.testing.repoSummary(fullName, stars, description, forge).copy(language = language)
         fr.arthurbrugiere.forgeline.topic.TopicScreen(
@@ -531,7 +520,6 @@ class ScreenshotTest {
 
     @Test
     fun first_issues_light() = snapshot("first_issues_light", darkTheme = false) {
-        // Issues marked for a first contribution, from your stars and today's Trending, on every forge.
         val now = java.time.Instant.parse("2026-11-17T10:00:00Z")
         fun first(repo: RepoId, number: Int, title: String, label: Label, hoursAgo: Long, comments: Int, source: fr.arthurbrugiere.forgeline.core.model.FirstIssueSource) =
             fr.arthurbrugiere.forgeline.core.model.FirstIssue(
@@ -562,7 +550,6 @@ class ScreenshotTest {
     fun trending_two_digit_ranks_font_2_0_light() = snapshot(
         "trending_two_digit_ranks_font_2_0_light",
         darkTheme = false,
-        // Rank 10 and beyond, where a fixed-width rank column used to wrap its digits.
         beforeCapture = { composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(11) },
     ) {
         val items = (1..25).map { TrendingItem(trendingRepo("owner$it/project$it", stars = 1_000 * it, periodStars = 300 - it), null) }
@@ -638,7 +625,6 @@ class ScreenshotTest {
     @Test
     fun trending_empty_light() = snapshot("trending_empty_light", darkTheme = false) { TrendingPreview(TrendingUiState(updatedAtMillis = 0L)) }
 
-    // Large font scales on a small phone: labels grow or shrink to fit, nothing is cut off.
     @Test
     @Config(qualifiers = "w360dp-h800dp-xhdpi", fontScale = 1.3f)
     fun trending_font_1_3_light() = snapshot("trending_font_1_3_light", darkTheme = false) { TrendingPreview() }
@@ -698,7 +684,6 @@ class ScreenshotTest {
         readme = Readme("README.md", "# Paperclip\n\nOpen-source orchestration for **teams of AI agents**.\n\n```bash\nnpx paperclip init\n```"),
         readmeContext = ReadmeContext("https://raw.example/", "https://blob.example/"),
         starred = true,
-        // paperclipai/paperclip's own split, rounded, with a language Linguist doesn't colour among the rest.
         languages = listOf(
             fr.arthurbrugiere.forgeline.core.model.RepoLanguage("TypeScript", 0.812),
             fr.arthurbrugiere.forgeline.core.model.RepoLanguage("Python", 0.091),
@@ -714,7 +699,6 @@ class ScreenshotTest {
         "repo_readme_light",
         darkTheme = false,
         awaitText = "teams of AI agents",
-        // Code blocks are highlighted off the main thread: wait until the code carries its colors.
         beforeCapture = { awaitHighlighted("npx paperclip init") },
     ) {
         RepoPreview(repoState.copy(watching = true))
@@ -722,7 +706,6 @@ class ScreenshotTest {
 
     @Test
     fun repo_many_topics_light() = snapshot("repo_many_topics_light", darkTheme = false, awaitText = "teams of AI agents") {
-        // Topics on one line that scrolls sideways past the edge, under a finger-tall website line.
         val details = repoState.details!!.copy(
             homepage = "https://paperclip.ing",
             topics = listOf("agents", "orchestration", "typescript", "ai", "llm", "automation", "workflow", "agent-framework", "cli", "developer-tools"),
@@ -941,10 +924,8 @@ class ScreenshotTest {
         )
     }
 
-    /** Where the long conversation below is sent once it is on screen. */
     private val jump = androidx.compose.runtime.mutableStateOf<fr.arthurbrugiere.forgeline.issue.ScrollTarget?>(null)
 
-    /** In the middle of a long conversation: both ends are one tap away. */
     @Composable
     private fun LongIssue() {
         val ref = IssueRef(RepoId("paperclipai", "paperclip"), 14127)
@@ -961,11 +942,6 @@ class ScreenshotTest {
         )
     }
 
-    /**
-     * Sends the conversation to its 15th remark and lets the list settle there. Time passes frame by frame and no
-     * faster than a real clock, the main thread taking what other threads have finished in between, as on a device:
-     * a test clock that runs ahead is done holding the list in place before the comments have been laid out.
-     */
     private fun jumpAndSettle() {
         composeRule.mainClock.autoAdvance = false
         jump.value = fr.arthurbrugiere.forgeline.issue.ScrollTarget.Item(14)
@@ -982,7 +958,6 @@ class ScreenshotTest {
     @Test
     fun issue_jump_dark() = snapshot("issue_jump_dark", darkTheme = true, awaitText = "Remark 1:", awaitGoneTag = MARKDOWN_PENDING_TAG, beforeCapture = ::jumpAndSettle) { LongIssue() }
 
-    /** A short conversation, so the comment box that closes it is on screen. */
     @Composable
     private fun IssueWithComposer(state: (IssueUiState) -> IssueUiState, canComment: Boolean = true, suggestions: fr.arthurbrugiere.forgeline.issue.ReferenceOffer = fr.arthurbrugiere.forgeline.issue.ReferenceOffer()) {
         val ref = IssueRef(RepoId("paperclipai", "paperclip"), 14127)
@@ -1005,7 +980,6 @@ class ScreenshotTest {
     fun issue_reference_suggestions_light() = snapshot("issue_reference_suggestions_light", darkTheme = false, awaitText = "Same here on 2026.9", awaitGoneTag = MARKDOWN_PENDING_TAG) {
         IssueWithComposer(
             { it.copy(items = listOf(comment(1, "Same here on 2026.9, like #14120.", login = "hubot")), draft = "Fixed by #inst") },
-            // The recent ones that match show while the forge is searched.
             suggestions = fr.arthurbrugiere.forgeline.issue.ReferenceOffer(
                 listOf(issueSummary(14129, "Keep install flags on retry", isPullRequest = true), issueSummary(13990, "Installer ignores the proxy setting")),
                 isLoading = true,
@@ -1073,7 +1047,6 @@ class ScreenshotTest {
     @Config(qualifiers = "w360dp-h800dp-xhdpi", fontScale = 2.0f)
     fun issue_close_font_2_0_light() = snapshot(
         "issue_close_font_2_0_light", darkTheme = false, awaitText = "Same here on 2026.9", awaitGoneTag = MARKDOWN_PENDING_TAG,
-        // The actions at the foot of the composer, where the close button and the send tile sit at large text.
         beforeCapture = {
             composeRule.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToNode(hasContentDescription("Comment"))
         },
@@ -1113,7 +1086,6 @@ class ScreenshotTest {
             supported = fr.arthurbrugiere.forgeline.core.model.ConversationAction.entries.toSet(),
             manage = ManageUiState(Loadable.Loaded(labels), Loadable.Loaded(people), Loadable.Loaded(listOf(milestone)), pinned = false),
         )
-        // The sheet's own ground, without the sheet: its content is what is drawn here.
         androidx.compose.foundation.layout.Box(
             androidx.compose.ui.Modifier.fillMaxSize().background(fr.arthurbrugiere.forgeline.core.ui.soft.Soft.colors.ground).padding(top = androidx.compose.ui.unit.Dp(24f)),
         ) {
@@ -1121,7 +1093,6 @@ class ScreenshotTest {
         }
     }
 
-    // The calendar rings today's date: a month far from now keeps these pictures the same from one day to the next.
     private val farDueDate = java.time.LocalDate.parse("2031-03-14")
 
     @Test
@@ -1228,8 +1199,6 @@ class ScreenshotTest {
         tag = "v2026.916.1",
         name = "September: heartbeats that recover on their own",
         body = "## What's new\n\n- Heartbeat recovery waits three beats before paging\n- The installer honours the proxy setting\n\nSee the [upgrade guide](docs/UPGRADE.md).",
-        // The same time of day as the "now" these pictures are taken at: "4 days ago" counts calendar days, which a
-        // release published late in the evening would make 4 in one time zone and 5 in another.
         publishedAt = java.time.Instant.parse("2026-09-22T10:00:00Z"),
         isPrerelease = false,
         author = ForgeUser("cryppadotta", null, null),
@@ -1290,7 +1259,6 @@ class ScreenshotTest {
     @Config(qualifiers = "w360dp-h800dp-xhdpi", fontScale = 2.0f)
     fun repo_settings_font_2_0_light() = snapshot("repo_settings_font_2_0_light", darkTheme = false) { RepoSettingsPreview() }
 
-    // A chip off the edge of the strip at large text is scrolled to first, as a thumb would.
     private fun settingsTab(name: String): () -> Unit = { composeRule.onNodeWithText(name).performScrollTo().performClick() }
 
     @Test
@@ -1420,7 +1388,6 @@ class ScreenshotTest {
 
     private fun openRow(text: String): () -> Unit = {
         settingsTab("Danger zone")()
-        // At large text the last of the danger zone is below the fold.
         composeRule.onNode(androidx.compose.ui.test.hasScrollToIndexAction()).performScrollToNode(hasText(text))
         composeRule.onNodeWithText(text).performClick()
     }
@@ -1569,7 +1536,6 @@ class ScreenshotTest {
         )
     }
 
-    /** A year of weekdays busier than weekends, and a quiet August, the same at every run. */
     private val shotContributions = run {
         val random = java.util.Random(7)
         val today = java.time.LocalDate.now()
@@ -1855,20 +1821,14 @@ class ScreenshotTest {
         }
     }
 
-    /**
-     * Pictures as the Feed would load them, drawn here: a project's card (a wide picture) and logos (squares, one
-     * color per project). Screenshots never reach the network.
-     */
     @OptIn(coil3.annotation.DelicateCoilApi::class)
     private fun withFeedPictures(block: () -> Unit) {
         val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val answer = coil3.intercept.Interceptor { chain ->
             val url = chain.request.data.toString()
-            // People's faces stay as their initials, as in every other screenshot.
             if ("example.org" !in url) return@Interceptor coil3.request.ErrorResult(null, chain.request, IllegalStateException("offline"))
             val bitmap = when {
                 "card" in url -> standInCard()
-                // Some projects draw a round logo on a transparent square (Sonarr): nothing should show behind it.
                 "round" in url -> standInLogo(url.hashCode(), round = true)
                 else -> standInLogo(url.hashCode())
             }
@@ -1911,7 +1871,6 @@ class ScreenshotTest {
         return bitmap
     }
 
-    /** Releases as they reach the Feed: with the project's picture, without one, a pre-release, and still loading. */
     @Composable
     private fun FeedReleasesPreview() {
         val immich = RepoId("immich-app", "immich")
@@ -1973,7 +1932,6 @@ class ScreenshotTest {
 
     @Test
     fun feed_starred_repositories_light() = snapshot("feed_starred_repositories_light", darkTheme = false) {
-        // What starred repositories publish: a pre-release, a stable release with a name, and an announcement.
         val events = listOf(
             feedEvent("s1", actor = "alextran", repo = "immich-app/immich", createdAt = "2026-09-27T09:50:00Z", action = FeedAction.Released("v3.3.0-rc.1", null, prerelease = true)),
             feedEvent("s2", actor = "netbirdio", repo = "netbirdio/netbird", createdAt = "2026-09-27T09:30:00Z", action = FeedAction.Released("v0.80.0", "Faster peer sync", prerelease = false)),
@@ -1994,12 +1952,10 @@ class ScreenshotTest {
             .let { it.copy(repo = it.repo.copy(forge = ForgeInstance.Codeberg)) }
         val onSelfHosted = feedEvent("19", actor = "carol", repo = "octo/tools", createdAt = "2026-09-27T09:40:00Z", action = FeedAction.Released("v2.0.0", "Tools 2.0: faster everything", prerelease = false))
             .let { it.copy(repo = it.repo.copy(forge = ForgeInstance(ForgeType.FORGEJO, "git.example.org"))) }
-        // On gitlab.com, in a nested group as its projects often are, and what a real account's Feed is made of: a push.
         val onGitLab = feedEvent("18", actor = "dana", repo = "x/y", createdAt = "2026-09-27T09:35:00Z", action = FeedAction.Commented(7, "Keep install flags on retry", isPullRequest = true))
             .let { it.copy(repo = RepoId("gitlab-org/ci-cd", "runner-tools", ForgeInstance.GitLab)) }
         val pushedOnGitLab = feedEvent("17", actor = "dana", repo = "x/y", createdAt = "2026-09-27T09:30:00Z", action = FeedAction.Pushed("main"))
             .let { it.copy(repo = RepoId("gitlab-org/ci-cd/release-tooling/pipelines", "runner-tools-and-helpers", ForgeInstance.GitLab)) }
-        // As seen on a phone: an owner and a name, long enough to take the line by themselves.
         val longOnGitLab = feedEvent("16", actor = "erin", repo = "x/y", createdAt = "2026-09-27T09:25:00Z", action = FeedAction.Issue(IssueAction.OPENED, 1, "Heartbeat recovery escalates too early"))
             .let { it.copy(repo = RepoId("RoiArthurB", "forgeline-scratch-deletion_scheduled-87209551", ForgeInstance.GitLab)) }
         val longOnGitHub = feedEvent("15", actor = "frank", repo = "gama-platform/gama.docker", createdAt = "2026-09-27T09:20:00Z", action = FeedAction.PullRequest(PullRequestAction.OPENED, 58, "Fix the headless container startup"))
@@ -2126,7 +2082,6 @@ class ScreenshotTest {
 
     @Composable
     private fun SearchMixedPreview() {
-        // Several forges searched: every result wears its forge's logo; a self-hosted server adds its host.
         val codeberg = ForgeInstance.Codeberg
         val selfHosted = ForgeInstance(ForgeType.FORGEJO, "git.example.org")
         SearchScreen(
@@ -2208,7 +2163,6 @@ class ScreenshotTest {
                         ),
                         fr.arthurbrugiere.forgeline.core.testing.discussionComment("c2", "Same question here.", login = "carol"),
                     ),
-                    // Read by its author: it can be commented on, and its answer taken back.
                     id = "D_412",
                 ).let { it.copy(comments = listOf(it.comments[0].copy(canUnmarkAnswer = true), it.comments[1])) },
                 isLoading = false,
@@ -2358,7 +2312,6 @@ class ScreenshotTest {
         val issue = issueDetails(ref, "Retry uploads on slow links")
             .copy(pullRequest = fr.arthurbrugiere.forgeline.core.model.PullRequestInfo(false, false, "main", "retry-uploads", 5, 1, 3, 2))
         androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(fr.arthurbrugiere.forgeline.core.ui.soft.Soft.colors.ground).padding(androidx.compose.ui.unit.Dp(20f))) {
-            // The decisions on the row of actions the reader's turn ends on.
             androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(androidx.compose.ui.unit.Dp(12f))) {
                 fr.arthurbrugiere.forgeline.pull.PullRequestDecisions(
                     issue,
@@ -2514,7 +2467,6 @@ class ScreenshotTest {
 
     @Composable
     private fun RunReportShot() {
-        // Forgeline's own Trending run 46354070255 (2026-11-30), its report as the job writes it.
         val artifact = fr.arthurbrugiere.forgeline.core.model.RunArtifact(2, "trending-report", 1_024, expired = false)
         val words = """
             # Trending
@@ -2546,7 +2498,6 @@ class ScreenshotTest {
 
     @Composable
     private fun HtmlReportShot() {
-        // Forgeline's own nightly live report, as Gradle writes it (2026-11-29).
         val html = """
             <h1>All Results</h1><ul class="tabLinks"><li><a href="#">Failed</a></li></ul><h2>Gradle Test Run :forge:github:liveTest</h2>
             <table><tr><td><div>37</div><p>tests</p></td><td><div>2</div><p>failures</p></td><td><div>28</div><p>skipped</p></td></tr></table>
@@ -2572,7 +2523,6 @@ class ScreenshotTest {
     @Test
     fun picture_dark() = snapshot("picture_dark", darkTheme = true, awaitText = "Couldn't load the picture") { PictureShot() }
 
-    /** The picture comes off the network, which a capture has none of: what is drawn is what is said when it can't be loaded. */
     @Composable
     private fun PictureShot() {
         fr.arthurbrugiere.forgeline.ui.PictureScreen(

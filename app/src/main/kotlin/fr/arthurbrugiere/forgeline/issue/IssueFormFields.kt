@@ -26,11 +26,6 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTextField
 import fr.arthurbrugiere.forgeline.ui.Markdown
 import fr.arthurbrugiere.forgeline.ui.conversationContext
 
-/**
- * An issue form, filled field by field as on the forge's site: its own words, a line or a box of text to write, one
- * choice or several to pick, boxes to tick. What must be answered says so. [enabled] is false while the issue is on
- * its way: nothing changes then.
- */
 @Composable
 internal fun IssueFormFields(
     fields: List<FormField>,
@@ -41,7 +36,6 @@ internal fun IssueFormFields(
     onLinkClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Links and pictures relative to the repository resolve as they will in the issue.
     val context = remember(repo) { repo.conversationContext() }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         fields.forEachIndexed { index, field ->
@@ -63,7 +57,6 @@ internal fun IssueFormFields(
                         singleLine = field.type == "input",
                         minLines = if (field.type == "input") 1 else 4,
                         readOnly = !enabled,
-                        // Code is written as it is, not as a sentence.
                         keyboardOptions = KeyboardOptions(capitalization = if (field.render != null) KeyboardCapitalization.None else KeyboardCapitalization.Sentences),
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -79,7 +72,6 @@ internal fun IssueFormFields(
                                 val named = if (place in field.requiredOptions) stringResource(R.string.issue_form_required, option) else option
                                 SoftCheckRow(named, picked, { on -> answer(answer.copy(picked = if (on) answer.picked + place else answer.picked - place)) })
                             } else {
-                                // One choice: picking the one picked again leaves nothing picked, where nothing is required.
                                 SoftChoiceRow(option, picked, { answer(answer.copy(picked = if (picked && !field.required) emptySet() else setOf(place))) })
                             }
                         }
@@ -90,7 +82,6 @@ internal fun IssueFormFields(
     }
 }
 
-/** What a field says about itself, written in Markdown as the forge shows it: it may link to where to look. */
 @Composable
 private fun Help(text: String, context: fr.arthurbrugiere.forgeline.core.markdown.ReadmeContext, onLinkClick: (String) -> Unit) {
     Column(Modifier.padding(bottom = 2.dp)) { Markdown(text.trim(), context, onLinkClick) }

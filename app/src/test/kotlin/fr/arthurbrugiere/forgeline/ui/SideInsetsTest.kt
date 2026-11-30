@@ -18,7 +18,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** In landscape the navigation bar (or a camera cutout) sits on a side: content must keep clear of it. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w640dp-h360dp-land-xhdpi")
 class SideInsetsTest {
@@ -30,7 +29,7 @@ class SideInsetsTest {
         val activity = composeRule.activity
         composeRule.runOnUiThread { WindowCompat.setDecorFitsSystemWindows(activity.window, false) }
         composeRule.setContent { ForgelineTheme(darkTheme = false) { YouScreen(SessionState.SignedOut, onSignIn = {}, onOpenSettings = {}) } }
-        val left = 48 // dp: a three-button navigation bar on the left edge, as on a phone turned clockwise
+        val left = 48
         composeRule.runOnUiThread {
             val px = (left * activity.resources.displayMetrics.density).toInt()
             val insets = WindowInsetsCompat.Builder()

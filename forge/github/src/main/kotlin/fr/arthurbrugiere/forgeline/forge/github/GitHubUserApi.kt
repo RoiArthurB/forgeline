@@ -42,20 +42,14 @@ class GitHubUserApi(
     private val httpClient: HttpClient,
     private val apiBaseUrl: String = "https://api.github.com",
 ) : UserApi {
-
-    // Only GraphQL has the lists. A list's repositories come a hundred at a time; one holding more is read on, to
-    // a thousand.
     override suspend fun starLists(token: String): ForgeResult<List<StarList>> = forgeCall {
         readStarLists(token).map { lists ->
-            // A list's name keeps the emoji codes it was typed with (":goggles: Oculus Quest stuff"); GitHub's site
-            // draws them, so they are written here as the emoji they stand for.
             if (lists.none { EMOJI_CODE.containsMatchIn(it.name) }) return@map lists
             val emojis = emojis(token)
             lists.map { it.copy(name = withEmojis(it.name, emojis)) }
         }
     }
 
-    /** GitHub's emoji codes and the characters they stand for; empty when they can't be read now. */
     private suspend fun emojis(token: String): Map<String, String> = runCatching {
         httpClient.gitHubApi(apiBaseUrl, token, "emojis").takeIf { it.status == HttpStatusCode.OK }?.body<Map<String, String>>()
     }.getOrNull().orEmpty().mapNotNull { (code, image) -> emojiOfImage(image)?.let { code to it } }.toMap()
@@ -78,7 +72,6 @@ class GitHubUserApi(
         }
     }
 
-    // Only GraphQL has the calendar, and GraphQL wants a token: signed out, GitHub's profiles show none.
     override suspend fun contributions(token: String?, login: String): ForgeResult<Contributions> {
         if (token == null) return ForgeResult.Failure(fr.arthurbrugiere.forgeline.core.forge.ForgeError.Unauthorized)
         return forgeCall {
@@ -89,7 +82,6 @@ class GitHubUserApi(
         }
     }
 
-    /** The profile, and beside it the social accounts the person listed (organisations have none to list). */
     override suspend fun user(token: String?, login: String): ForgeResult<UserProfile> = forgeCall {
         coroutineScope {
             val social = async {
@@ -105,10 +97,6 @@ class GitHubUserApi(
         }
     }
 
-    /**
-     * GitHub's list of someone's repositories holds only the public ones, even for that person. One's own come from
-     * `/user/repos`, an organisation's from `/orgs/…/repos`, which add the private ones the token may see.
-     */
     override suspend fun repos(token: String?, login: String, mine: Boolean, organization: Boolean): ForgeResult<List<RepoSummary>> = forgeCall {
         val query = mapOf("sort" to "updated", "per_page" to "30")
         val response = when {
@@ -119,7 +107,6 @@ class GitHubUserApi(
         response.toResult { body<List<RepoJson>>().map { it.toModel() } }
     }
 
-    /** Own, organisations' and shared repositories, by last push; the pages after the first are asked all at once. */
     override suspend fun reachableRepos(token: String): ForgeResult<List<RepoSummary>> = forgeCall {
         val query = mapOf("affiliation" to "owner,collaborator,organization_member", "sort" to "pushed", "per_page" to "100")
         val first = httpClient.gitHubApi(apiBaseUrl, token, "user", "repos", query = query + ("page" to "1"))
@@ -128,7 +115,6 @@ class GitHubUserApi(
         val rest = coroutineScope {
             (2..last).map { page ->
                 async {
-                    // A later page that fails only loses its own repositories.
                     runCatching {
                         httpClient.gitHubApi(apiBaseUrl, token, "user", "repos", query = query + ("page" to "$page"))
                             .takeIf { it.status == HttpStatusCode.OK }?.body<List<RepoJson>>()
@@ -150,7 +136,6 @@ class GitHubUserApi(
     }
 
     override suspend fun isFollowing(token: String, login: String): ForgeResult<Boolean> = forgeCall {
-        // Answered by status code alone: 204 follows, 404 doesn't.
         val response = httpClient.gitHubApi(apiBaseUrl, token, "user", "following", login)
         when (response.status) {
             HttpStatusCode.NoContent -> ForgeResult.Success(true)
@@ -168,7 +153,6 @@ class GitHubUserApi(
 @Serializable
 private data class OrgJson(val login: String, @SerialName("avatar_url") val avatarUrl: String? = null)
 
-/** Ten pages of a hundred: past a thousand repositories, those left alone longest are left out. */
 private const val MAX_REACHABLE_PAGES = 10
 
 @Serializable
@@ -191,7 +175,6 @@ private data class ProfileJson(
     val email: String? = null,
     @SerialName("twitter_username") val twitterUsername: String? = null,
 ) {
-    /** The public email, the social accounts, then the X name GitHub keeps apart (once, if also listed). */
     fun links(social: List<SocialAccountJson>): List<ProfileLink> = (
         listOfNotNull(ProfileLink.email(email)) +
             social.mapNotNull { ProfileLink.of(it.url, mastodon = it.provider == "mastodon") } +
@@ -236,10 +219,8 @@ private data class RepoJson(
     }
 }
 
-/** Ten pages of a hundred: a list longer than that is cut there. */
 private const val MAX_LIST_PAGES = 10
 
-/** A list's repositories, the only things a list holds today. */
 private fun ListItems.repos(): List<RepoSummary> = nodes.orEmpty().mapNotNull { it?.onRepository }.mapNotNull { repo ->
     val (owner, name) = repo.nameWithOwner.split('/').takeIf { it.size == 2 } ?: return@mapNotNull null
     RepoSummary(
@@ -250,15 +231,9 @@ private fun ListItems.repos(): List<RepoSummary> = nodes.orEmpty().mapNotNull { 
 
 private val EMOJI_CODE = Regex(":([a-z0-9_+-]+):")
 
-/** [name] with each emoji code GitHub knows written as its emoji; a code it doesn't know (or its own, like `:octocat:`) stays. */
 internal fun withEmojis(name: String, emojis: Map<String, String>): String =
     EMOJI_CODE.replace(name) { match -> emojis[match.groupValues[1]] ?: match.value }
 
-/**
- * The emoji an image of GitHub's names in its file (`.../unicode/1f9d1-1f3ed.png`): its code points, which GitHub
- * writes without the zero-width joiner a sequence needs. Flags, keycaps and skin tones join without one; any other
- * sequence (a person and a job, a heart on fire) gets it back. An image of GitHub's own (`octocat.png`) is no emoji.
- */
 internal fun emojiOfImage(image: String): String? {
     val name = image.substringAfter("/unicode/", "").substringBefore('.').takeIf { it.isNotEmpty() } ?: return null
     val points = name.split('-').map { it.toIntOrNull(16) ?: return null }

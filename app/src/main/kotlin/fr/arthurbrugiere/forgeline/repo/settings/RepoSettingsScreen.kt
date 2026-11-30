@@ -113,11 +113,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 fun RepoSettingsRoute(
     route: RepoSettingsRoute,
     onBack: () -> Unit,
-    /** The repository has another name: its page is to be opened there instead. */
     onRenamed: (RepoId) -> Unit,
-    /** The repository is deleted, and that was read: nothing of it is left to show. */
     onDeleted: () -> Unit,
-    /** Opens signing in, for a sign-in that must be made again before it may delete. */
     onSignIn: () -> Unit,
 ) {
     val repo = route.repo
@@ -144,13 +141,8 @@ fun RepoSettingsRoute(
     )
 }
 
-/** What is being edited in a sheet. */
 private enum class Editing { DESCRIPTION, WEBSITE, TOPICS, BRANCH, RENAME, DELETE, PAGES_SOURCE, PAGES_DOMAIN, MERGE_STYLE, DEFAULT_MERGE }
 
-/**
- * The groups the settings are read in, one at a time under the header. What can't be taken back comes last, and is
- * never the one that opens first.
- */
 internal enum class SettingsTab(val label: Int) {
     ABOUT(R.string.repo_settings_about),
     FEATURES(R.string.repo_settings_features),
@@ -159,15 +151,8 @@ internal enum class SettingsTab(val label: Int) {
     DANGER(R.string.repo_settings_danger),
 }
 
-/** What is asked to be confirmed in a dialog. */
 private enum class Confirming { VISIBILITY, ARCHIVE, UNPUBLISH }
 
-/**
- * What a repository's owner sets on it: what it says about itself, what it has switched on, how it merges. A switch
- * or a choice is the forge's as soon as it is made here; words are written in a sheet and saved from it. What the
- * forge's API doesn't reach is one tap away on its website. What can't be taken back lightly (who sees it, archiving,
- * its name, deleting it) stands apart at the end, and each asks before it happens.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RepoSettingsScreen(
@@ -181,12 +166,10 @@ fun RepoSettingsScreen(
     onErrorShown: () -> Unit,
     modifier: Modifier = Modifier,
     onChangePages: (PagesChange) -> Unit = {},
-    /** Takes the change just said back. */
     onUndo: () -> Unit = {},
     onAppliedShown: () -> Unit = {},
     onRename: (String) -> Unit = {},
     onDelete: () -> Unit = {},
-    /** Asks whether this sign-in may delete at all, as the sheet for it opens. */
     onCheckDelete: () -> Unit = {},
     onSignIn: () -> Unit = {},
     onRenamed: (RepoId) -> Unit = {},
@@ -197,7 +180,6 @@ fun RepoSettingsScreen(
     val forgeName = state.repo.forge.displayName
     val snackbar = remember { SnackbarHostState() }
     var editing by rememberSaveable { mutableStateOf<Editing?>(null) }
-    // A sheet closes on the change it asked for, not on one a switch asked for before it opened.
     var closing by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(state.saved) {
         if (closing) editing = null
@@ -215,9 +197,7 @@ fun RepoSettingsScreen(
             onErrorShown()
         }
     }
-    // A sheet says itself what the forge refused of it; a switch has only the screen to say so.
     val refusal = state.refused?.let { error ->
-        // The forge's own words when it gave some: they say what to put right.
         stringResource(R.string.repo_settings_refused, (error as? ForgeError.Http)?.message ?: stringResource(error.message))
     }
     var confirming by rememberSaveable { mutableStateOf<Confirming?>(null) }
@@ -285,7 +265,6 @@ fun RepoSettingsScreen(
             }
             Editing.DELETE -> DeleteSheet(
                 state.repo, state.working, state.mayDelete,
-                // Signed in again since the sheet opened and still refused: said in the forge's place.
                 refusal = if (state.refused == ForgeError.Unauthorized) stringResource(R.string.repo_settings_delete_sign_in, forgeName) else refusal,
                 onDelete = onDelete,
                 onSignIn = {
@@ -301,7 +280,6 @@ fun RepoSettingsScreen(
                 confirming = null
                 onChange(RepoSettingsChange.Visibility(it))
             }
-            // The website goes down for whoever follows a link to it: the ink button.
             Confirming.UNPUBLISH -> SoftConfirmSheet(
                 title = stringResource(R.string.repo_pages_unpublish_title),
                 body = stringResource(R.string.repo_pages_unpublish_body),
@@ -314,7 +292,6 @@ fun RepoSettingsScreen(
                 },
                 onDismiss = { confirming = null },
             )
-            // Archiving is undone by unarchiving: asked about, and no more than that.
             Confirming.ARCHIVE -> SoftConfirmSheet(
                 title = stringResource(if (settings.archived) R.string.repo_settings_unarchive_title else R.string.repo_settings_archive_title),
                 body = stringResource(if (settings.archived) R.string.repo_settings_unarchive_body else R.string.repo_settings_archive_body),
@@ -333,7 +310,6 @@ fun RepoSettingsScreen(
     val none = stringResource(R.string.manage_none)
     val forgeType = state.repo.forge.type
     val site = state.pages
-    // A site its forge publishes by itself has nothing to set until it is there.
     val hasPages = site != null && (site.published || site.canPublish)
     val tabs = settings?.let {
         buildList {
@@ -346,11 +322,9 @@ fun RepoSettingsScreen(
     }.orEmpty()
     var picked by rememberSaveable { mutableStateOf(SettingsTab.ABOUT) }
     val tab = picked.takeIf { it in tabs } ?: SettingsTab.ABOUT
-    // Each group keeps where it was read to, the way back from another.
     val listStates = remember { mutableMapOf<SettingsTab, LazyListState>() }
     val listState = listStates.getOrPut(tab) { LazyListState() }
 
-    // What the forge took is said once; a switch or a choice can be taken back for a few seconds.
     val appliedText = state.applied?.let { appliedText(it, settings, forgeType) }
     val undoLabel = stringResource(R.string.inbox_undo)
     LaunchedEffect(state.applied?.id) {
@@ -365,7 +339,6 @@ fun RepoSettingsScreen(
         }
     }
 
-    // The danger zone is read on the warm tint of what can't be taken back, so it never passes for the others.
     val page by animateColorAsState(tab.page(colors), label = "settings page")
     Box(modifier.fillMaxSize().background(page)) {
         val pullState = rememberPullToRefreshState()
@@ -392,7 +365,6 @@ fun RepoSettingsScreen(
                     modifier = Modifier.fillMaxSize().sideSafeArea(),
                 ) {
                     item(key = "header") {
-                        // The repository's own warm field: these are its settings, and the page under it is its page.
                         SoftHeader(
                             onBack = onBack,
                             backDescription = stringResource(R.string.navigate_up),
@@ -447,7 +419,6 @@ fun RepoSettingsScreen(
                                             onLoadBranches()
                                             editing = Editing.BRANCH
                                         }
-                                        // Where to look when the app doesn't have the setting.
                                         Spacer(Modifier.size(12.dp))
                                         LeaveRow(stringResource(R.string.repo_settings_more, forgeName), stringResource(R.string.repo_settings_more_summary)) { onOpenUrl(state.repo.settingsUrl) }
                                     }
@@ -485,14 +456,12 @@ fun RepoSettingsScreen(
                                             site.customDomain?.let { domain ->
                                                 EditRow(stringResource(R.string.repo_pages_domain), domain.ifBlank { none }) { editing = Editing.PAGES_DOMAIN }
                                             }
-                                            // Asks first, from its own sheet: no glyph promises more than that.
                                             SettingRow(stringResource(R.string.repo_pages_unpublish), stringResource(R.string.repo_pages_unpublish_summary), onClick = { confirming = Confirming.UNPUBLISH })
                                         }
                                     }
                                 }
                                 SettingsTab.DANGER -> item(key = "danger") {
                                     Column(Modifier.widthIn(max = SoftTokens.MaxReadingWidth).fillMaxWidth()) {
-                                        // Each asks before it happens; none of them is one more tap through.
                                         SettingRow(stringResource(R.string.repo_settings_visibility), stringResource(settings.visibility.label), onClick = { confirming = Confirming.VISIBILITY })
                                         SettingRow(
                                             stringResource(if (settings.archived) R.string.repo_settings_unarchive else R.string.repo_settings_archive),
@@ -500,7 +469,6 @@ fun RepoSettingsScreen(
                                             onClick = { confirming = Confirming.ARCHIVE },
                                         )
                                         SettingRow(stringResource(R.string.repo_settings_rename), state.repo.name, onClick = { editing = Editing.RENAME })
-                                        // Deleting stands apart, below the rest, on the ink button of what can't be taken back.
                                         Column(
                                             Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp),
                                             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -529,25 +497,20 @@ fun RepoSettingsScreen(
     }
 }
 
-/** The page a group is read on: the ground, and the warm meaning tint under the danger zone. */
 internal fun SettingsTab.page(colors: SoftColors): Color = if (this == SettingsTab.DANGER) colors.fields[0] else colors.ground
 
-/** How long a change can be taken back from the snackbar that says it, as long as the Inbox's. */
 private const val UNDO_MILLIS = 5_000L
 
-/** A row that opens an editor for what it shows: the chevron says so. */
 @Composable
 internal fun EditRow(title: String, summary: String, onClick: () -> Unit) {
     SettingRow(title, summary, onClick = onClick, trailing = { Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = Soft.colors.inkMuted, modifier = Modifier.size(18.dp)) })
 }
 
-/** A row that leaves the app for the forge's website or the repository's site: the open-in-new glyph says so. */
 @Composable
 internal fun LeaveRow(title: String, summary: String, onClick: () -> Unit) {
     SettingRow(title, summary, onClick = onClick, trailing = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, tint = Soft.colors.inkMuted, modifier = Modifier.size(18.dp)) })
 }
 
-/** "kotlin, tools, android +2": three topics and how many more. */
 @Composable
 private fun topicsSummary(topics: List<String>): String? = when {
     topics.isEmpty() -> null
@@ -555,7 +518,6 @@ private fun topicsSummary(topics: List<String>): String? = when {
     else -> stringResource(R.string.repo_settings_topics_more, topics.take(3).joinToString(", "), topics.size - 3)
 }
 
-/** What the forge just took, in a few words: "Wiki switched off", "How it merges set to Fast-forward". */
 @Composable
 private fun appliedText(applied: Applied, settings: RepoSettings?, forge: ForgeType): String? {
     applied.pages?.let { change ->
@@ -589,7 +551,6 @@ private fun SwitchRow(switch: RepoSwitch, on: Boolean, settings: RepoSettings, f
     )
 }
 
-/** What a switch is called, in its forge's own words where they differ. */
 internal fun RepoSwitch.label(forge: ForgeType): Int = when (this) {
     RepoSwitch.ISSUES -> R.string.repo_switch_issues
     RepoSwitch.PULL_REQUESTS -> if (forge == ForgeType.GITLAB) R.string.repo_switch_merge_requests else R.string.repo_switch_pull_requests
@@ -624,7 +585,6 @@ private val MergeMethod.label: Int
         MergeMethod.REBASE -> R.string.merge_method_rebase
     }
 
-/** Words to write and save; what the forge refuses of them is said here, and they stay to be put right. */
 @Composable
 internal fun TextSheet(title: String, current: String, singleLine: Boolean, saving: Boolean, refusal: String?, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var text by rememberSaveable { mutableStateOf(current) }
@@ -675,7 +635,6 @@ private fun TopicsSheet(current: List<String>, saving: Boolean, refusal: String?
     }
 }
 
-/** The branches, the default one checked; picking another makes it the default at once. */
 @Composable
 private fun BranchSheet(current: String, branches: Loadable<List<String>>, onSelect: (String) -> Unit, onRetry: () -> Unit, onDismiss: () -> Unit) {
     val colors = Soft.colors
@@ -715,7 +674,6 @@ private val RepoVisibility.summary: Int
         RepoVisibility.PRIVATE -> R.string.repo_visibility_private_summary
     }
 
-/** Who may see the repository, picked among what its forge offers; nothing changes before it is confirmed. */
 @Composable
 private fun VisibilitySheet(current: RepoVisibility, offered: List<RepoVisibility>, onDismiss: () -> Unit, onConfirm: (RepoVisibility) -> Unit) {
     var picked by rememberSaveable { mutableStateOf(current) }
@@ -724,7 +682,6 @@ private fun VisibilitySheet(current: RepoVisibility, offered: List<RepoVisibilit
         body = stringResource(R.string.repo_settings_visibility_warning),
         confirm = stringResource(R.string.repo_settings_visibility_confirm),
         cancel = stringResource(R.string.cancel),
-        // Opening it to everyone shows its whole history, and closing it can cost its forks and stars.
         danger = true,
         confirmEnabled = picked != current,
         onConfirm = { onConfirm(picked) },
@@ -736,10 +693,6 @@ private fun VisibilitySheet(current: RepoVisibility, offered: List<RepoVisibilit
     }
 }
 
-/**
- * Deleting asks for the repository's full name, written out in a field that starts empty: a tap alone can't do it.
- * A sign-in that may not delete is told so before anything is written, with the way to make it again.
- */
 @Composable
 private fun DeleteSheet(repo: RepoId, working: Boolean, mayDelete: Boolean?, refusal: String?, onDelete: () -> Unit, onSignIn: () -> Unit, onDismiss: () -> Unit) {
     val forgeName = repo.forge.displayName
@@ -766,7 +719,6 @@ private fun DeleteSheet(repo: RepoId, working: Boolean, mayDelete: Boolean?, ref
         onDismiss = onDismiss,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            // The name to write stays in sight above the field, which starts empty: a placeholder would look typed.
             val fieldName = stringResource(R.string.repo_settings_delete_field, repo.fullName)
             Text(fieldName, style = Soft.type.label, color = Soft.colors.ink)
             SoftTextField(typed, { typed = it }, placeholder = "", error = refusal, modifier = Modifier.semantics { contentDescription = fieldName })
@@ -774,14 +726,12 @@ private fun DeleteSheet(repo: RepoId, working: Boolean, mayDelete: Boolean?, ref
     }
 }
 
-/** "GitHub Actions", or the branch and the folder a site is made of: "main, /docs". */
 @Composable
 private fun PagesBuild.label(): String = when (this) {
     PagesBuild.Workflow -> stringResource(R.string.repo_pages_source_workflow)
     is PagesBuild.Branch -> stringResource(R.string.repo_pages_source_branch_value, branch, folder)
 }
 
-/** What the site is built from: what a workflow uploads, or a folder of a branch. Publishes a site that isn't yet. */
 @Composable
 private fun PagesSourceSheet(
     site: PagesSite?,
@@ -804,7 +754,6 @@ private fun PagesSourceSheet(
             SoftChoiceRow(stringResource(R.string.repo_pages_source_branch), !workflow, { workflow = false }, summary = stringResource(R.string.repo_pages_source_branch_summary))
         }
         if (!workflow) {
-            // The branches once read; the default one meanwhile, and whichever the site is on already.
             val offered = ((branches as? Loadable.Loaded)?.value.orEmpty() + branch + defaultBranch).filter { it.isNotEmpty() }.distinct()
             Text(stringResource(R.string.repo_pages_branch), style = Soft.type.label, color = Soft.colors.inkMuted)
             Column(Modifier.selectableGroup()) { offered.forEach { name -> SoftChoiceRow(name, name == branch, { branch = name }) } }

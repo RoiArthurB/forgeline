@@ -54,20 +54,10 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
 import fr.arthurbrugiere.forgeline.core.ui.soft.rowHairline
 import fr.arthurbrugiere.forgeline.core.ui.soft.softPressable
 
-// List rows shared by the repo, profile and search screens: edge to edge between hairlines, led by a tile.
-
 private val RowModifier = Modifier.widthIn(max = SoftTokens.MaxReadingWidth).fillMaxWidth()
 
-/** Where a row's text starts past its tile: the 16dp gutter, the 32dp tile and a 12dp gap. Hairlines start there. */
 private val RowTextStart = 60.dp
 
-/**
- * A repository in a list: its owner's avatar (a user or organisation; left out where every row shares the owner, as
- * on someone's own repositories), `owner/` muted and the name, a two-line description, then its language with the
- * linguist color and its stars.
- */
-
-/** [forge] shows the repository's forge (its logo), for lists mixing several. */
 @Composable
 fun RepoSummaryRow(
     repo: RepoSummary,
@@ -75,7 +65,6 @@ fun RepoSummaryRow(
     showOwner: Boolean = true,
     forge: ForgeInstance? = null,
     highlight: String = "",
-    /** Set where a list is ordered by last push: each row then says when, and its stars only when it has some. */
     pushedNowMillis: Long? = null,
 ) {
     val colors = Soft.colors
@@ -102,7 +91,6 @@ fun RepoSummaryRow(
                 buildAnnotatedString {
                     withStyle(SpanStyle(color = colors.inkMuted)) { append("${repo.id.owner}/") }
                     append(repo.id.name)
-                    // What was typed to find it, marked where it shows in the name.
                     highlight.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.forEach { word ->
                         Regex(Regex.escape(word), RegexOption.IGNORE_CASE).findAll(repo.id.fullName).forEach { match ->
                             addStyle(SpanStyle(background = colors.accentSoft, color = colors.ink), match.range.first, match.range.last + 1)
@@ -125,7 +113,6 @@ fun RepoSummaryRow(
                 )
             }
             Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                // First, so a private repository is told from a public one before anything else.
                 if (repo.isPrivate) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         Icon(Icons.Outlined.Lock, contentDescription = null, tint = colors.inkMuted, modifier = Modifier.size(with(LocalDensity.current) { 13.sp.toDp() }))
@@ -141,7 +128,6 @@ fun RepoSummaryRow(
                         Text(language, style = Soft.type.meta, color = colors.inkMuted)
                     }
                 }
-                // Unsaid where the forge didn't say. Regression: Tangled's profiles read "0 stars" on every repository.
                 if (repo.starsKnown && (pushedNowMillis == null || repo.stars > 0)) {
                     Text(stringResource(R.string.trending_stars, compactCount(repo.stars)), style = Soft.type.meta, color = colors.inkMuted)
                 }
@@ -161,11 +147,9 @@ fun IssueSummaryRow(
     onOpen: (Int) -> Unit,
     repo: RepoId? = null,
     forge: ForgeInstance? = null,
-    /** Pinned above its repository's list: it wears a pin instead of its state. */
     pinned: Boolean = false,
 ) {
     val colors = Soft.colors
-    // Open ones wear their kind's color; a merged pull request the cool field; what was closed, or isn't ready, goes quiet.
     val quiet = issue.isDraft || issue.state == IssueState.CLOSED
     val badge = when {
         quiet -> colors.surface
@@ -184,7 +168,6 @@ fun IssueSummaryRow(
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            // Search results come from anywhere, so they name their repo.
             repo?.let {
                 Text(
                     it.fullName,

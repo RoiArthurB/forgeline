@@ -15,11 +15,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.time.Instant
 
-/**
- * Against real gitea.com answers for gitea/cli, captured on 2026-11-09 (repositories and steps trimmed). Gitea's runs
- * and jobs come in GitHub's shape, not Forgejo's. Regression: they were read as Forgejo's, so a run had no title and an
- * unknown state, and a run's jobs didn't read at all.
- */
 class GiteaActionsApiTest {
     private val server = Codeberg()
     private val cli = RepoId("gitea", "cli", ForgeInstance.Gitea)
@@ -47,7 +42,6 @@ class GiteaActionsApiTest {
         assertThat(run.actor?.login).isEqualTo("lunny")
         assertThat(run.createdAt).isEqualTo(Instant.parse("2026-11-09T00:29:04Z"))
         assertThat(run.startedAt).isEqualTo(Instant.parse("2026-11-09T00:29:06Z"))
-        // Gitea's pages name a run by its id.
         assertThat(run.webUrl).isEqualTo("https://gitea.com/gitea/cli/actions/runs/1217993")
     }
 
@@ -104,10 +98,6 @@ class GiteaActionsApiTest {
         assertThat(giteaState("unknown", null)).isEqualTo(RunStatus.OTHER to null)
     }
 
-    /**
-     * Regression: gitea.com asks for a token to list runs (seen 2026-11-09), but still shows each run, and its jobs
-     * ("tasks", each with its run's page), to anyone.
-     */
     @Test
     fun signed_out_where_the_run_list_is_refused_the_runs_come_from_the_jobs_list() = runTest {
         val runs = with(server) {
@@ -122,7 +112,6 @@ class GiteaActionsApiTest {
             }
         }.runs(null, cli).value()
 
-        // Five jobs of two runs: each run once, newest first.
         assertThat(runs.map { it.id }).containsExactly(1217993L, 1217896L).inOrder()
         assertThat(runs.map { it.runNumber }).containsExactly(564, 563).inOrder()
         assertThat(server.requests.count { it.url.encodedPath.endsWith("/actions/runs/1217993") }).isEqualTo(1)

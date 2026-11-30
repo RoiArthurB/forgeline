@@ -26,10 +26,8 @@ class ProfilePictureTest {
 
         assertThat(decoded.width).isEqualTo(ProfilePicture.SIZE)
         assertThat(decoded.height).isEqualTo(ProfilePicture.SIZE)
-        // Cut from the middle: both halves of the picture show in the square.
         assertThat(Color.red(decoded.getPixel(10, 256))).isGreaterThan(200)
         assertThat(Color.blue(decoded.getPixel(500, 256))).isGreaterThan(200)
-        // A JPEG, well under GitLab's 200 KB.
         assertThat(prepared.take(2)).containsExactly(0xFF.toByte(), 0xD8.toByte()).inOrder()
         assertThat(prepared.size).isLessThan(200_000)
     }

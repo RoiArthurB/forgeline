@@ -18,7 +18,6 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 interface UserRepository {
-    /** The last loaded profile of [login] on [forge] in this session, for an instant reopen. */
     fun cachedUser(forge: ForgeInstance, login: String): UserProfile?
 
     suspend fun user(forge: ForgeInstance, login: String): ForgeResult<UserProfile>
@@ -27,18 +26,14 @@ interface UserRepository {
 
     suspend fun starred(forge: ForgeInstance, login: String): ForgeResult<List<RepoSummary>>
 
-    /** What [login] did each day of the last year, as [forge] counts it. */
     suspend fun contributions(forge: ForgeInstance, login: String): ForgeResult<fr.arthurbrugiere.forgeline.core.model.Contributions>
 
-    /** The README [login] shows on their profile, null when they have none (or it can't be read now). */
     suspend fun profileReadme(forge: ForgeInstance, login: String, organization: Boolean): ProfileReadme?
 
-    /** Null when unknown: signed out on [forge], the lookup failed, or [login] is the signed-in user there. */
     suspend fun isFollowing(forge: ForgeInstance, login: String): Boolean?
 
     suspend fun setFollowing(forge: ForgeInstance, login: String, follow: Boolean): ForgeResult<Unit>
 
-    /** Forgets every profile kept from [forge]. */
     fun forget(forge: ForgeInstance)
 }
 
@@ -47,12 +42,10 @@ class DefaultUserRepository @Inject constructor(
     private val clients: ForgeClients,
     private val accounts: AccountRepository,
 ) : UserRepository {
-
     private val profiles = object : LinkedHashMap<String, UserProfile>(CACHE_SIZE, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, UserProfile>) = size > CACHE_SIZE
     }
 
-    // Logins are case-insensitive on every supported forge, and the same login on two forges is two people.
     private fun key(forge: ForgeInstance, login: String) = "${forge.host}/${login.lowercase()}"
 
     override fun cachedUser(forge: ForgeInstance, login: String): UserProfile? = synchronized(profiles) { profiles[key(forge, login)] }
@@ -66,7 +59,6 @@ class DefaultUserRepository @Inject constructor(
         synchronized(profiles) { profiles.keys.removeAll { it.startsWith("${forge.host}/") } }
     }
 
-    /** One's own repositories, and an organisation's, include the private ones the account may see. */
     override suspend fun repos(forge: ForgeInstance, login: String): ForgeResult<List<RepoSummary>> {
         val mine = accounts.accountOn(forge)?.user?.login.equals(login, ignoreCase = true)
         val organization = cachedUser(forge, login)?.isOrganization == true
@@ -77,11 +69,6 @@ class DefaultUserRepository @Inject constructor(
 
     override suspend fun contributions(forge: ForgeInstance, login: String) = clients.users(forge).contributions(accounts.tokenOn(forge), login)
 
-    /**
-     * Where each forge keeps a profile's README, tried in order: on GitHub a person's `login/login` and an
-     * organisation's `.github` (`.github-private` first, which GitHub shows its members); on Forgejo `login/.profile`
-     * for both; on GitLab a person's `login/login` and a group's `gitlab-profile`.
-     */
     override suspend fun profileReadme(forge: ForgeInstance, login: String, organization: Boolean): ProfileReadme? {
         val token = accounts.tokenOn(forge)
         val repos = clients.repos(forge)
@@ -101,7 +88,6 @@ class DefaultUserRepository @Inject constructor(
             }
             ForgeType.FORGEJO, ForgeType.GITEA -> root(".profile")
             ForgeType.GITLAB -> root(if (organization) "gitlab-profile" else login)
-            // Neither Tangled nor SourceHut has a profile README.
             ForgeType.TANGLED, ForgeType.SOURCEHUT -> null
         }
     }

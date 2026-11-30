@@ -1,6 +1,3 @@
-# What the app asks GitHub's GraphQL API of a repository, checked against schema.graphqls when it builds. Queries put
-# together at run time (one alias per repository asked at once) are written in Kotlin instead.
-
 query Viewer($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) {
     viewerHasStarred
@@ -53,7 +50,6 @@ query Discussions($owner: String!, $name: String!, $after: String) {
   }
 }
 
-# Up to 50 comments, and 30 replies to each: the forge's site has the rest.
 query Discussion($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     discussion(number: $number) {
@@ -162,7 +158,6 @@ fragment DiscussionCommentFields on DiscussionComment {
   ...ReactionTally
 }
 
-# Every kind is listed, most at zero.
 fragment ReactionTally on Reactable {
   viewerCanReact
   reactionGroups {

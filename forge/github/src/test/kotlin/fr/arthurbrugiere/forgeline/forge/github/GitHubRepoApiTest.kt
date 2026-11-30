@@ -28,7 +28,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.time.Instant
 
-/** Fixtures are real api.github.com responses for paperclipai/paperclip captured on 2026-09-26. */
 class GitHubRepoApiTest {
     private val requests = java.util.concurrent.CopyOnWriteArrayList<HttpRequestData>()
     private val paperclip = RepoId("paperclipai", "paperclip")
@@ -65,7 +64,6 @@ class GitHubRepoApiTest {
         assertThat(requests.single().url.toString()).isEqualTo("https://api.github.com/repos/paperclipai/paperclip")
     }
 
-    // Regression: opening a repository asked GitHub for it twice, once for its details and again for the account's rights.
     @Test
     fun what_the_account_may_do_comes_with_the_repository() = runTest {
         val permitted = fixture("repo.json").replaceFirst("{", """{"permissions":{"admin":false,"maintain":false,"push":true,"triage":true,"pull":true},""")
@@ -85,8 +83,6 @@ class GitHubRepoApiTest {
 
     @Test
     fun a_renamed_repo_reports_its_canonical_name() = runTest {
-        // GitHub redirects old names to the moved repo; its body carries the new owner/name,
-        // which callers must use afterwards (search rejects old names with 422).
         val moved = fixture("repo.json")
             .replace("\"full_name\":\"paperclipai/paperclip\"", "\"full_name\":\"newowner/paperclip\"")
             .replaceFirst("\"login\":\"paperclipai\"", "\"login\":\"newowner\"")
@@ -98,7 +94,6 @@ class GitHubRepoApiTest {
 
     @Test
     fun open_pull_requests_are_counted_from_their_list_and_taken_off_the_issues() = runTest {
-        // GitHub's open_issues_count (5735 here) holds the pull requests too: its own tabs show them apart.
         val api = api { request ->
             if (request.url.encodedPath.endsWith("/pulls")) {
                 respond(
@@ -138,14 +133,12 @@ class GitHubRepoApiTest {
         val repo = api.repo("ghp_token", paperclip).value()
 
         assertThat(repo.id).isEqualTo(paperclip)
-        // No guess: the one number GitHub gave holds both.
         assertThat(repo.openPulls).isNull()
         assertThat(repo.openIssues).isNull()
     }
 
     @Test
     fun signed_out_the_count_is_not_asked_for() = runTest {
-        // Sixty requests an hour without an account: not one of them goes to a number on a tab.
         val repo = api { json(fixture("repo.json")) }.repo(null, paperclip).value()
 
         assertThat(requests.map { it.url.encodedPath }).containsExactly("/repos/paperclipai/paperclip")
@@ -190,7 +183,6 @@ class GitHubRepoApiTest {
 
     @Test
     fun lists_every_branch_and_tag_in_one_request_each() = runTest {
-        // Fixtures are trimmed from real matching-refs answers (977 branches, 1664 tags on 2026-09-29).
         val refs = api {
             json(fixture(if (it.url.encodedPath.endsWith("/heads")) "matching_refs_heads.json" else "matching_refs_tags.json"))
         }.refs(null, paperclip).value()
@@ -202,7 +194,6 @@ class GitHubRepoApiTest {
             "PAP-10015-per-use-join-leave-projects-and-agents",
             "PAP-10026-team-s-based-paperclip-not-always-a-fixed-ceo",
         ).inOrder()
-        // Newest versions first, comparing numbers as numbers.
         assertThat(refs.tags).containsExactly(
             "v2026.916.1", "v2026.916.0", "v2026.831.1",
             "@paperclipai/adapter-claude-local@0.2.4", "@paperclipai/adapter-claude-local@0.2.3", "@paperclipai/adapter-claude-local@0.2.2",
@@ -224,7 +215,6 @@ class GitHubRepoApiTest {
 
     @Test
     fun an_empty_repository_has_no_refs() = runTest {
-        // GitHub answers 409 "Git Repository is empty" for the git database endpoints.
         val result = api { json("""{"message":"Git Repository is empty."}""", HttpStatusCode.Conflict) }.refs(null, paperclip)
 
         assertThat(result.value().branches).isEmpty()
@@ -330,8 +320,6 @@ class GitHubRepoApiTest {
         assertThat(api.blobBaseUrl(paperclip, "master")).isEqualTo("https://github.com/paperclipai/paperclip/blob/master/")
     }
 
-    // Regression: only network errors were caught, so an answer the app couldn't read crashed it.
-
     @Test
     fun an_answer_missing_what_the_api_promises_is_a_failure_not_a_crash() = runTest {
         val result = api { json("""{"name":"paperclip"}""") }.repo(null, paperclip)
@@ -369,7 +357,6 @@ class GitHubRepoApiTest {
         api { json(fixture("search_issues.json")) }.issues(null, paperclip, IssueQuery(text = "  heartbeat recovery "))
 
         assertThat(q).isEqualTo("repo:paperclipai/paperclip is:issue is:open heartbeat recovery")
-        // No sort: GitHub's own ranking of the match.
         assertThat(requests.last().url.parameters["sort"]).isNull()
         assertThat(requests.last().url.parameters["per_page"]).isEqualTo("30")
     }
@@ -387,7 +374,6 @@ class GitHubRepoApiTest {
 
     @Test
     fun words_among_pull_requests_go_through_search_which_says_merged_differently() = runTest {
-        // GitHub's search shape: a pull request carries its merge under "pull_request" (checked on cli/cli, 2026-10-02).
         val found = """{"items":[
             {"number":5143,"title":"Fix pager","state":"closed","user":{"login":"octocat"},"comments":3,"created_at":"2022-02-10T16:09:17Z","labels":[],
              "pull_request":{"merged_at":"2022-02-14T16:09:17Z"}},
@@ -402,7 +388,6 @@ class GitHubRepoApiTest {
         assertThat(q).isEqualTo("repo:paperclipai/paperclip is:pr is:closed pager")
     }
 
-    // Fixture: cli/cli's pinned issue, captured 2026-10-02.
     @Test
     fun pinned_issues_come_from_graphql() = runTest {
         val pinned = api { json(fixture("pinned.json")) }.pinnedIssues("tok", RepoId("cli", "cli")).value()
@@ -424,13 +409,11 @@ class GitHubRepoApiTest {
     @Test
     fun a_repository_that_pins_nothing_answers_none() = runTest {
         assertThat(api { json("""{"data":{"repository":{"pinnedIssues":{"nodes":[]}}}}""") }.pinnedIssues("tok", paperclip).value()).isEmpty()
-        // A repository GraphQL can't see answers no data at all.
         assertThat(api { json("""{"data":{"repository":null},"errors":[{"type":"NOT_FOUND","message":"no"}]}""") }.pinnedIssues("tok", paperclip).value()).isEmpty()
     }
 
     @Test
     fun signed_out_pinned_issues_are_not_asked_for() = runTest {
-        // GitHub's GraphQL API answers nobody without a token.
         assertThat(api { error("no request expected") }.pinnedIssues(null, paperclip).value()).isEmpty()
         assertThat(requests).isEmpty()
     }
@@ -444,7 +427,6 @@ class GitHubRepoApiTest {
         assertThat(asset.sizeBytes).isEqualTo(2329)
         assertThat(asset.downloads).isEqualTo(144)
         assertThat(asset.url).isEqualTo("https://github.com/paperclipai/paperclip/releases/download/v2026.916.1/feature-catalog.json")
-        // The site's archive links, which a browser can fetch; the API's own need its headers.
         assertThat(release.zipUrl).isEqualTo("https://github.com/paperclipai/paperclip/archive/refs/tags/v2026.916.1.zip")
         assertThat(release.tarUrl).isEqualTo("https://github.com/paperclipai/paperclip/archive/refs/tags/v2026.916.1.tar.gz")
         assertThat(release.webUrl).isEqualTo("https://github.com/paperclipai/paperclip/releases/tag/v2026.916.1")
@@ -469,7 +451,6 @@ class GitHubRepoApiTest {
 
         assertThat(release.tag).isEqualTo("v2026.916.1")
         assertThat(release.assets).isNotEmpty()
-        // Whether it is the latest is only known from the list.
         assertThat(release.isLatest).isFalse()
         assertThat(requests.map { it.url.encodedPath }).containsExactly(
             "/repos/paperclipai/paperclip/releases/tags/v2026.916.1", "/repos/paperclipai/paperclip/releases/tags/desktop/v1.2",
@@ -495,7 +476,6 @@ class GitHubRepoApiTest {
 
     @Test
     fun a_further_page_of_issues_and_of_pull_requests_is_asked_for_by_its_number() = runTest {
-        // Regression: the lists stopped at their first 30, with no way to the rest.
         api { json(fixture("search_issues.json")) }.issues(null, paperclip, IssueQuery(page = 3))
         assertThat(requests.last().url.parameters["page"]).isEqualTo("3")
         assertThat(requests.last().url.parameters["per_page"]).isEqualTo("30")
@@ -508,7 +488,6 @@ class GitHubRepoApiTest {
         assertThat(requests.last().url.parameters["page"]).isEqualTo("1")
     }
 
-    // The shapes GitHub's GraphQL API answered on 2026-10-08 (vercel/next.js), shortened.
     private val discussionList = """{"data":{"repository":{"discussions":{"pageInfo":{"hasNextPage":true,"endCursor":"Y3Vyc29y"},"nodes":[
         {"__typename":"Discussion","number":99839,"title":"Turbopack Error","createdAt":"2026-10-08T02:05:19Z","upvoteCount":1,"isAnswered":null,"category":{"name":"Turbopack Error Report"},"author":{"login":"Shaffan23","avatarUrl":"https://avatars.example/1"},"comments":{"totalCount":0}},
         {"__typename":"Discussion","number":99836,"title":"App Router PDF downloads","createdAt":"2026-10-07T22:12:26Z","upvoteCount":4,"isAnswered":false,"category":{"name":"Help"},"author":null,"comments":{"totalCount":12}}]}}}}"""
@@ -532,7 +511,6 @@ class GitHubRepoApiTest {
         val first = page.items[0]
         assertThat(first.category).isEqualTo("Turbopack Error Report")
         assertThat(first.author?.login).isEqualTo("Shaffan23")
-        // A category that takes no answer says nothing of one.
         assertThat(first.isAnswered).isNull()
         assertThat(page.items[1].isAnswered).isFalse()
         assertThat(page.items[1].comments).isEqualTo(12)
@@ -564,11 +542,9 @@ class GitHubRepoApiTest {
         assertThat(discussion.comments[0].isAnswer).isTrue()
         assertThat(discussion.comments[0].replies.single().body).isEqualTo("Thanks!")
         assertThat(discussion.comments[1].author).isNull()
-        // Forty replies, one read: the rest is on the forge's site.
         assertThat(discussion.comments[0].replyCount).isEqualTo(40)
         assertThat(discussion.isPartial).isTrue()
         assertThat(body()).contains("\"number\":7")
-        // What it is named by, to comment on it, and what the reader may pick as its answer.
         assertThat(discussion.id).isEqualTo("D_kwDOA")
         assertThat(discussion.locked).isFalse()
         assertThat(discussion.comments.map { it.canMarkAnswer to it.canUnmarkAnswer }).containsExactly(false to true, true to false).inOrder()
@@ -594,16 +570,13 @@ class GitHubRepoApiTest {
     fun a_discussion_and_its_comments_say_what_reactions_they_were_given_and_which_are_the_reader_s() = runTest {
         val discussion = api { json(oneDiscussion) }.discussion("tok", paperclip, 7).value()
 
-        // Kinds nobody gave are left out.
         assertThat(discussion.reactions).isEqualTo(DiscussionReactions(mapOf(Reaction.THUMBS_UP to 4, Reaction.HEART to 1), setOf(Reaction.THUMBS_UP), canReact = true))
         assertThat(discussion.comments[0].reactions).isEqualTo(DiscussionReactions(mapOf(Reaction.ROCKET to 2), setOf(Reaction.ROCKET), canReact = true))
-        // A comment GitHub said nothing of has none, and takes none from here.
         assertThat(discussion.comments[1].reactions).isEqualTo(DiscussionReactions())
     }
 
     @Test
     fun a_reaction_is_given_and_taken_back_and_answers_what_there_is_then() = runTest {
-        // As GitHub answers (2026-11-13): the subject with every kind.
         val given = api {
             json("""{"data":{"addReaction":{"subject":{"__typename":"DiscussionComment","viewerCanReact":true,"reactionGroups":[{"content":"HEART","viewerHasReacted":true,"reactors":{"totalCount":3}},{"content":"EYES","viewerHasReacted":false,"reactors":{"totalCount":0}}]}}}}""")
         }
@@ -623,13 +596,11 @@ class GitHubRepoApiTest {
 
         assertThat(discussion.upvoteTally).isEqualTo(DiscussionUpvotes(3, given = true, canGive = true))
         assertThat(discussion.comments[0].upvoteTally).isEqualTo(DiscussionUpvotes(5, given = false, canGive = true))
-        // A reply takes none on GitHub: it says so.
         assertThat(discussion.comments[0].replies.single().canUpvote).isFalse()
     }
 
     @Test
     fun an_upvote_is_given_and_taken_back_and_answers_the_count_then() = runTest {
-        // As GitHub answers (2026-11-13).
         val given = api { json("""{"data":{"addUpvote":{"subject":{"__typename":"DiscussionComment","upvoteCount":6,"viewerHasUpvoted":true,"viewerCanUpvote":true}}}}""") }
 
         assertThat(given.upvoteInDiscussion("tok", "c1", give = true).value()).isEqualTo(DiscussionUpvotes(6, given = true, canGive = true))
@@ -680,7 +651,6 @@ class GitHubRepoApiTest {
 
     @Test
     fun the_comments_after_the_first_are_asked_for_by_the_discussion_s_id_and_the_replies_by_their_comment_s() = runTest {
-        // As GitHub answers (2026-11-13), shortened.
         val comments = api {
             json(
                 """{"data":{"node":{"__typename":"Discussion","comments":{"pageInfo":{"hasNextPage":false,"endCursor":"ZW5k"},"nodes":[
@@ -712,7 +682,6 @@ class GitHubRepoApiTest {
     @Test
     fun a_discussion_says_whether_the_reader_follows_it_and_is_followed_or_left_by_its_id() = runTest {
         assertThat(api { json(oneDiscussion) }.discussion("tok", paperclip, 7).value().subscribed).isTrue()
-        // Ignored, the reader hears of nothing; one they can't follow says nothing of it.
         assertThat(api { json(oneDiscussion.replace("\"SUBSCRIBED\"", "\"IGNORED\"")) }.discussion("tok", paperclip, 7).value().subscribed).isFalse()
         assertThat(api { json(oneDiscussion.replace("\"viewerCanSubscribe\":true", "\"viewerCanSubscribe\":false")) }.discussion("tok", paperclip, 7).value().subscribed).isNull()
 
@@ -722,7 +691,6 @@ class GitHubRepoApiTest {
         assertThat(body()).contains("\"variables\":{\"id\":\"D_kwDOA\",\"state\":\"UNSUBSCRIBED\"}")
     }
 
-    // As GitHub answered on 2026-11-13 (vercel/next.js), shortened.
     private val categories = """{"data":{"repository":{"id":"R_kgDOA","discussionCategories":{"nodes":[
         {"id":"DIC_1","name":"Help","description":"Ask the community for help","isAnswerable":true},
         {"id":"DIC_2","name":"Feedback","description":"","isAnswerable":false}]}}}}"""
@@ -763,7 +731,6 @@ class GitHubRepoApiTest {
     @Test
     fun a_comment_github_refuses_says_why() = runTest {
         val discussion = api { json(oneDiscussion) }.discussion("tok", paperclip, 7).value()
-        // A locked discussion, as GitHub words it (an error with no data).
         val refused = api { json("""{"data":{"addDiscussionComment":null},"errors":[{"type":"FORBIDDEN","message":"Discussion is locked"}]}""") }
 
         assertThat(refused.commentOnDiscussion("tok", discussion, "Hello")).isEqualTo(ForgeResult.Failure(ForgeError.Http(403, "Discussion is locked")))
@@ -771,7 +738,6 @@ class GitHubRepoApiTest {
 
     @Test
     fun a_discussion_that_is_not_there_is_not_found() = runTest {
-        // GitHub answers 200 holding nothing, with the reason beside it: the reason is kept.
         val gone = """{"data":{"repository":{"discussion":null}},"errors":[{"type":"NOT_FOUND","message":"Could not resolve to a Discussion with the number of 9."}]}"""
 
         assertThat(api { json(gone) }.discussion("tok", paperclip, 9))
@@ -780,7 +746,6 @@ class GitHubRepoApiTest {
 
     @Test
     fun signed_out_discussions_are_not_asked_for() = runTest {
-        // GraphQL answers nobody signed out.
         assertThat(api { json(discussionList) }.discussions(null, paperclip)).isEqualTo(ForgeResult.Failure(ForgeError.Unauthorized))
         assertThat(api { json(oneDiscussion) }.discussion(null, paperclip, 7)).isEqualTo(ForgeResult.Failure(ForgeError.Unauthorized))
         assertThat(requests).isEmpty()
@@ -807,7 +772,6 @@ class GitHubRepoApiTest {
 
     @Test
     fun languages_are_bytes_turned_into_shares() = runTest {
-        // immich-app/immich's, cut short, on 2026-10-16.
         val languages = api { json("""{"TypeScript":6118914,"Dart":3277862,"Svelte":1421462}""") }.languages(null, paperclip).value()
 
         assertThat(requests.single().url.encodedPath).isEqualTo("/repos/paperclipai/paperclip/languages")
@@ -815,7 +779,6 @@ class GitHubRepoApiTest {
         assertThat(languages.first().share).isWithin(1e-3).of(0.565)
     }
 
-    // gama-platform/gama's wiki home, read on 2026-10-25 and cut to its first lines.
     private val gama = RepoId("gama-platform", "gama")
 
     @Test
@@ -839,7 +802,6 @@ class GitHubRepoApiTest {
         assertThat((api.wikiPage("tok", gama, "Written-in-AsciiDoc") as ForgeResult.Failure).error).isInstanceOf(ForgeError.Http::class.java)
     }
 
-    /** The newest of the recorded releases, alone, as its tag and its number answer it; [heart] hearts on top. */
     private fun recordedRelease(heart: Int = 0): String {
         val list = kotlinx.serialization.json.Json.parseToJsonElement(fixture("releases.json")) as kotlinx.serialization.json.JsonArray
         return list.first().toString().replace("\"heart\":0", "\"heart\":$heart")
@@ -894,7 +856,6 @@ class GitHubRepoApiTest {
         val api = reactingToARelease(alreadyThere = false)
 
         assertThat(api.releaseReactions).containsExactly(Reaction.THUMBS_UP, Reaction.LAUGH, Reaction.HOORAY, Reaction.HEART, Reaction.ROCKET, Reaction.EYES).inOrder()
-        // GitHub answers 422 for these on a release: they are never sent.
         for (refused in listOf(Reaction.THUMBS_DOWN, Reaction.CONFUSED)) {
             assertThat(api.toggleReleaseReaction("tok", paperclip, "v2026.916.1", refused)).isEqualTo(ForgeResult.Failure(ForgeError.Unsupported))
         }

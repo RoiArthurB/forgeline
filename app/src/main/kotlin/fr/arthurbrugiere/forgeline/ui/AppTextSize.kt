@@ -10,10 +10,6 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import fr.arthurbrugiere.forgeline.core.model.TextSize
 
-/**
- * The app's text at [size] next to the phone's own: every sp is multiplied before the phone turns it into pixels, so
- * the phone's curve for large text (which grows big text less than small) still applies on top.
- */
 @Composable
 fun AppTextSize(size: TextSize, content: @Composable () -> Unit) {
     if (size == TextSize.PHONE) return content()

@@ -16,11 +16,6 @@ import org.tangled.feed.ListStarsQueryParams
 import java.time.Clock
 import java.time.Duration
 
-/**
- * Tangled's own Trending (`org.tangled.actor.getTrending`): a handful of repositories, for no period in particular. What
- * each gained in the period asked is counted from its stars' dates (`org.tangled.feed.listStars`, newest first), so the
- * page can show it. The page's floors leave them be: Tangled already picked them.
- */
 class TangledTrendingApi(
     private val xrpc: TangledXrpc,
     private val identity: TangledIdentity,
@@ -35,7 +30,6 @@ class TangledTrendingApi(
         }
         val since = clock.instant().minus(period.length)
         val gained = coroutineScope { repos.map { async { starsSince(it.did.did, since) } }.awaitAll() }
-        // The index names an owner's picture by its blob's CID (rarely by an address): read as Tangled reads it.
         val avatars = coroutineScope {
             repos.map { repo -> async { repo.owner.avatar?.uri ?: identity.avatarOf(repo.owner.did.did, repo.owner.avatarCid?.cid) } }.awaitAll()
         }
@@ -59,7 +53,6 @@ class TangledTrendingApi(
         )
     }
 
-    /** Stars [repoDid] was given since [since], from the newest back: one page of up to [STARS_PAGE] tells it for most. */
     private suspend fun starsSince(repoDid: String, since: java.time.Instant): Int {
         var count = 0
         var cursor: String? = null

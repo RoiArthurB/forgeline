@@ -3,8 +3,6 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- A commit line with a branch: the "line" in Forgeline. Drawn on the ink of the header band, the newest commit
-         (the branch's head) in marigold: the accent used once, as the app uses it. -->
     <path
         android:pathData="M44,34 L44,74 M44,64 C44,52 66,56 66,44"
         android:strokeWidth="5"

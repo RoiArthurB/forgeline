@@ -99,7 +99,6 @@ fun UserRoute(
     onSignIn: () -> Unit,
     onOpenIssue: (IssueRef) -> Unit = {},
     onOpenUser: (String) -> Unit = {},
-    /** Opens the profile's settings, an organisation's when true. */
     onOpenSettings: (organization: Boolean) -> Unit = {},
 ) {
     val viewModel = hiltViewModel<UserViewModel, UserViewModel.Factory>(key = "${route.host}/${route.login.lowercase()}") {
@@ -148,7 +147,6 @@ fun UserScreen(
     onOpenUrl: (String) -> Unit,
     onFollowFailureShown: () -> Unit,
     modifier: Modifier = Modifier,
-    /** A link in the profile's README: one to a repository, a conversation or a person opens in the app. */
     onLinkClick: (String) -> Unit = onOpenUrl,
     onOpenSettings: () -> Unit = {},
 ) {
@@ -175,7 +173,6 @@ fun UserScreen(
                     onBack = onBack,
                     backDescription = stringResource(R.string.navigate_up),
                     actions = {
-                        // One's own profile, and an organisation one owns, are set from here.
                         if (state.offersSettings) {
                             SoftIconButton(onClick = onOpenSettings) {
                                 Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.owner_settings_open), tint = Soft.colors.ink)
@@ -209,7 +206,6 @@ fun UserScreen(
                 }
                 profile == null -> item(key = "loading") { SoftLoadingRows(stringResource(R.string.user_loading), rows = 3, leadingDot = false) }
                 else -> {
-                    // Nobody stars anything on SourceHut: no list of stars to show. Regression: the tab said the forge couldn't.
                     val tabs = UserTab.entries.filter { (it != UserTab.README || state.readme != null) && (it != UserTab.STARRED || state.forge.type.isSocial) }
                     stickyHeader(key = "tabs") {
                         SoftChipTabs(
@@ -243,7 +239,6 @@ fun UserScreen(
                     }
                     loadable(list, empty, onRetry) { repos ->
                         items(repos, key = { "repo-${it.id.fullName}" }) {
-                            // Someone's own repositories all share their avatar; starred ones show each owner's.
                             RepoSummaryRow(it, onOpenRepo, showOwner = state.tab == UserTab.STARRED)
                         }
                     }
@@ -262,10 +257,8 @@ private fun Header(
     following: Boolean?,
     signedIn: Boolean,
     onToggleFollow: () -> Unit,
-    /** Null on a forge the app can't sign in to: following isn't offered there. */
     onSignIn: (() -> Unit)?,
     onOpenUrl: (String) -> Unit,
-    /** Whether people follow each other on the forge: SourceHut shows neither counts nor a follow button. */
     social: Boolean = true,
 ) {
     val colors = Soft.colors
@@ -273,7 +266,6 @@ private fun Header(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Avatar(profile.avatarUrl, profile.login, size = 72.dp, placeholderColor = colors.surface, placeholderContentColor = colors.inkMuted)
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                // The name leads when there is one; otherwise the login is the page's heading.
                 profile.name?.let { Text(it, style = Soft.type.hero, color = colors.ink, modifier = Modifier.semantics { heading() }) }
                 Text(fr.arthurbrugiere.forgeline.ui.handleOf(profile.login), style = Soft.type.secondary, color = colors.inkMuted, modifier = if (profile.name == null) Modifier.semantics { heading() } else Modifier)
                 if (profile.isOrganization) SoftTag(stringResource(R.string.user_organization), background = colors.surface)
@@ -282,8 +274,6 @@ private fun Header(
         profile.bio?.let { Text(it, style = Soft.type.lead, color = colors.ink, modifier = Modifier.widthIn(max = SoftTokens.MaxMeasure)) }
         profile.company?.let { Detail(Icons.Outlined.Business, it) }
         profile.location?.let { Detail(Icons.Outlined.LocationOn, it) }
-        // Roomy, the links stand one under another, each as tall as a finger with no gap between: 20dp lines 10dp apart
-        // leave a tap between two of them to whichever is nearer. Compact, they keep those lines.
         val roomy = LocalUserSettings.current.roomyTargets
         if (profile.website != null || profile.links.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(if (roomy) 0.dp else 10.dp)) {
@@ -291,10 +281,7 @@ private fun Header(
                     val url = if (site.startsWith("http")) site else "https://$site"
                     Detail(Icons.Outlined.Link, site.removePrefix("https://").removePrefix("http://"), Modifier.linkRow(roomy) { onOpenUrl(url) }, link = true)
                 }
-                // Each other place by its logo and the way people write it ("@ana@mastodon.social"); the service's name is read
-                // out with it, since the logo is the only place it's written.
                 profile.links.forEach { link ->
-                    // The services go by their own names; an email and a website by the reader's words for them.
                     val kind = when (link.kind) {
                         LinkKind.EMAIL -> stringResource(R.string.user_link_email)
                         LinkKind.WEB -> stringResource(R.string.user_link_website)
@@ -328,13 +315,11 @@ private fun Header(
                 contentAlignment = Alignment.Center,
             ) { Text(stringResource(R.string.user_following), style = Soft.type.control, color = colors.ink) }
             following == false -> SoftButton(stringResource(R.string.user_follow), onToggleFollow, action)
-            // Unknown or own profile: no follow action.
             else -> Unit
         }
     }
 }
 
-/** A profile link's row, pressed as a pill around its words, which keep the whole width; as tall as a finger when [roomy]. */
 private fun Modifier.linkRow(roomy: Boolean, label: String? = null, onClick: () -> Unit): Modifier = clip(SoftTokens.Pill)
     .clickable(onClickLabel = label, role = Role.Button, onClick = onClick)
     .heightIn(min = if (roomy) 48.dp else 0.dp)

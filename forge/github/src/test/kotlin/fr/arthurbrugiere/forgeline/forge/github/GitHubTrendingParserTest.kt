@@ -6,7 +6,6 @@ import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.TrendingRepo
 import org.junit.Test
 
-/** Fixtures are real github.com/trending pages captured on 2026-09-26. */
 class GitHubTrendingParserTest {
     private fun fixture(name: String) = requireNotNull(javaClass.getResource("/github/$name")).readText()
 

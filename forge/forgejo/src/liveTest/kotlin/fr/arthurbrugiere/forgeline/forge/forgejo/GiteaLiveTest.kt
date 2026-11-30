@@ -10,15 +10,10 @@ import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
-/**
- * The Forgejo client against the real gitea.com, anonymously. Gitea was checked against its API description only
- * (v1.24 to v1.27): if these fail, Gitea answers differently from Forgejo where Forgeline assumed it doesn't.
- */
 class GiteaLiveTest {
     private val http = forgejoHttpClient(OkHttp.create())
     private val gitea = ForgeInstance.Gitea
 
-    // gitea/tea was archived on 2026-10-29 with every issue closed, and continues as gitea/cli.
     private val cli = RepoId("gitea", "cli", gitea)
     private val tea = RepoId("gitea", "tea", gitea)
 
@@ -26,8 +21,6 @@ class GiteaLiveTest {
 
     @Test
     fun gitea_com_tells_a_version_that_says_gitea_not_forgejo() = runBlocking<Unit> {
-        // What the sign-in screen's probe tells Gitea from Forgejo by: x.y.z, without Forgejo's "+gitea-" suffix. Not
-        // always 1.x: gitea.com answered "29.0.0+dev-160-g55186ca39b" on 2026-11-09.
         val version = http.get("https://gitea.com/api/v1/version").bodyAsText()
 
         assertThat(version).containsMatch(""""version":"\d+\.\d+\.\d+""")
@@ -53,8 +46,6 @@ class GiteaLiveTest {
 
     @Test
     fun the_trending_job_reads_gitea_com_signed_out() = runBlocking<Unit> {
-        // The daily job measures gitea.com as it does Codeberg, anonymously: one page of the stars ranking, in order,
-        // and one of the newest forks, each naming its parent (the tie-breaker). Checked by hand on 2026-11-17.
         val crawl = fr.arthurbrugiere.forgeline.forge.forgejo.trending.ForgejoTrendingCrawler(http, gitea, topPages = 1, forkPages = 1).crawl()
 
         assertThat(crawl.top).hasSize(fr.arthurbrugiere.forgeline.forge.forgejo.trending.ForgejoTrendingCrawler.PAGE_SIZE)
@@ -76,7 +67,6 @@ class GiteaLiveTest {
 
         val runs = actions.runs(null, cli).value()
         assertThat(runs).isNotEmpty()
-        // Read in Gitea's own shape: a run has its title, and a state the app knows.
         assertThat(runs.first().title).isNotEmpty()
         assertThat(runs.first().status).isNotEqualTo(fr.arthurbrugiere.forgeline.core.model.RunStatus.OTHER)
         assertThat(actions.jobs(null, cli, runs.first().id).value()).isNotEmpty()
@@ -84,7 +74,6 @@ class GiteaLiveTest {
         assertThat(actions.supportsCancel).isFalse()
     }
 
-    /** gitea/tea#1155 was pushed to, set to merge itself once its checks passed, merged and its branch deleted (checked 2026-11-05). */
     @Test
     fun a_pull_request_s_pushes_and_auto_merge_still_read() = runBlocking<Unit> {
         val items = ForgejoIssueApi(http, gitea).timeline(null, fr.arthurbrugiere.forgeline.core.model.IssueRef(tea, 1155), 1).value().items

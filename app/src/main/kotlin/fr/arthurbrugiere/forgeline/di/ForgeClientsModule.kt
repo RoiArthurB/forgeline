@@ -44,11 +44,6 @@ import javax.inject.Inject
 import javax.inject.Qualifier
 import javax.inject.Singleton
 
-/**
- * GitHub's clients come from [ForgeModule]; each Forgejo or GitLab instance gets its own [ForgeApis] from
- * `forge:forgejo` and `forge:gitlab`, built on first use. What comes from the build (which instance signs in through
- * which application, which has a published Trending) is decided here.
- */
 @Singleton
 class DefaultForgeClients @Inject constructor(
     @Forgejo private val forgejoHttp: HttpClient,
@@ -74,8 +69,6 @@ class DefaultForgeClients @Inject constructor(
     actions: ActionsApi,
     trending: TrendingApi,
 ) : ForgeClients {
-
-    /** github.com's, one of each: GitHub has its own Trending, nothing to measure. */
     private val gitHub = object : ForgeApis {
         override val repos = repos
         override val issues = issues
@@ -95,26 +88,20 @@ class DefaultForgeClients @Inject constructor(
 
     private val instances = ConcurrentHashMap<ForgeInstance, ForgeApis>()
 
-    // gitlab.com's daily list has the same format as Codeberg's.
     private val gitlabTrendingMeter = GitLabTrendingMeter(gitlabHttp)
 
     private fun apis(forge: ForgeInstance): ForgeApis = when (forge.type) {
         ForgeType.GITHUB -> gitHub
-        // Tangled's index is read without an account, and the person's own AT Protocol server written to with their
-        // session, by the same plain client as a Forgejo server's API.
         ForgeType.TANGLED -> instances.getOrPut(forge) { TangledApis(forgejoHttp) }
-        // So is git.sr.ht's GraphQL API, with the person's token on each call.
         ForgeType.SOURCEHUT -> instances.getOrPut(forge) { SourceHutApis(forgejoHttp) }
         ForgeType.FORGEJO, ForgeType.GITEA -> instances.getOrPut(forge) {
             ForgejoApis(
                 forgejoHttp, forge,
-                // Codeberg and gitea.com have Forgeline's registered OAuth application; self-hosted servers sign in with a token.
                 clientId = when (forge) {
                     ForgeInstance.Codeberg -> codebergClientId
                     ForgeInstance.Gitea -> giteaClientId
                     else -> ""
                 },
-                // Forgejo and Gitea have no Trending: Codeberg's and gitea.com's are measured by the daily job that publishes them.
                 trending = when (forge) {
                     ForgeInstance.Codeberg -> codebergTrendingUrl
                     ForgeInstance.Gitea -> giteaTrendingUrl
@@ -126,7 +113,6 @@ class DefaultForgeClients @Inject constructor(
             val gitlabCom = forge == ForgeInstance.GitLab
             GitLabApis(
                 gitlabHttp, forge,
-                // gitlab.com's application is Forgeline's own; a self-hosted server's is the one its owner created there.
                 clientId = { if (gitlabCom) gitlabClientId else hosts.oauthClientId(forge.host) },
                 trending = gitlabTrendingUrl.takeIf { gitlabCom && it.isNotBlank() }?.let { ForgejoTrendingApi(gitlabHttp, forge, it) },
                 trendingMeter = gitlabTrendingMeter.takeIf { gitlabCom },
@@ -163,47 +149,38 @@ class DefaultForgeClients @Inject constructor(
     override fun trendingMeter(forge: ForgeInstance) = apis(forge).trendingMeter
 }
 
-/** Codeberg's OAuth client ID, from `forgeline.codebergClientId`; blank without one. */
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class CodebergClientId
 
-/** GitLab's OAuth client ID, from `forgeline.gitlabClientId`; blank without one. */
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class GitLabClientId
 
-/** gitea.com's OAuth client ID, from `forgeline.giteaClientId`; blank without one. */
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class GiteaClientId
 
-/** Where Codeberg's Trending is published, from `forgeline.codebergTrendingUrl`; blank leaves Codeberg out. */
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class CodebergTrendingUrl
 
-/** Where gitlab.com's Trending is published, from `forgeline.gitlabTrendingUrl`; blank leaves GitLab out. */
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class GitLabTrendingUrl
 
-/** Where gitea.com's Trending is published, from `forgeline.giteaTrendingUrl`; blank leaves Gitea out. */
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class GiteaTrendingUrl
 
-/** github.com's HTTP client. */
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class GitHub
 
-/** Forgejo's HTTP client, shared by every instance. */
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class Forgejo
 
-/** GitLab's HTTP client, shared by every instance. */
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class GitLab
@@ -238,10 +215,6 @@ abstract class ForgeClientsModule {
     }
 }
 
-/**
- * The HTTP clients of the forges other than GitHub's. A module of its own, so app-level tests can keep them off the
- * network: signed out, a search asks Codeberg and gitlab.com too.
- */
 @Module
 @InstallIn(SingletonComponent::class)
 object ForgeHttpModule {
@@ -256,10 +229,6 @@ object ForgeHttpModule {
     fun provideGitLabHttpClient(cache: Cache): HttpClient = gitlabHttpClient(forgeEngine(cache))
 }
 
-/**
- * Where the daily job publishes the Trending lists everyone sees. A module of its own, so app-level tests can blank
- * the addresses and stay off the network: a blank address leaves the forge out of the page.
- */
 @Module
 @InstallIn(SingletonComponent::class)
 object PublishedTrendingModule {

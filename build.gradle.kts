@@ -18,8 +18,6 @@ plugins {
     alias(libs.plugins.spotless)
 }
 
-// One formatter for the whole repository: `./gradlew spotlessApply` fixes, `spotlessCheck` tells (CI). Its rules are
-// the Kotlin section of .editorconfig, read here since Spotless doesn't pick its ktlint switches up from the file.
 val kotlinStyle: Map<String, String> = rootProject.file(".editorconfig").readLines()
     .dropWhile { it.trim() != "[*.{kt,kts}]" }.drop(1)
     .takeWhile { !it.trim().startsWith("[") }

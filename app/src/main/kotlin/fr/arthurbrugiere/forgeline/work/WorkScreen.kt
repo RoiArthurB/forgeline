@@ -20,11 +20,6 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
 import fr.arthurbrugiere.forgeline.ui.IssueSummaryRow
 import fr.arthurbrugiere.forgeline.ui.message
 
-/**
- * What waits on the people signed in, across their accounts: the reviews asked of them first (someone else is
- * waiting), then their own open pull requests, then what is assigned to them. Listed in the Inbox, under its "Yours"
- * filter: it had a page of its own under the You tab, which read as a second inbox.
- */
 internal fun LazyListScope.workItems(state: WorkUiState, nowMillis: Long, onRefresh: () -> Unit, onOpenIssue: (IssueRef) -> Unit) {
     val work = state.work
     when {
@@ -38,7 +33,6 @@ internal fun LazyListScope.workItems(state: WorkUiState, nowMillis: Long, onRefr
         }
         work == null -> item(key = "loading") { SoftLoadingRows(stringResource(R.string.work_loading), rows = 4) }
         else -> {
-            // Nothing waiting where a forge could have said: where none could, the line below says why.
             if (work.isEmpty && work.failed.isEmpty() && work.pending.isEmpty() && work.unsupported.size < work.forges.size) {
                 item(key = "empty") { SoftNotice(stringResource(R.string.work_empty_title), stringResource(R.string.work_empty_body)) }
             }
@@ -46,19 +40,16 @@ internal fun LazyListScope.workItems(state: WorkUiState, nowMillis: Long, onRefr
                 val items = work.sections[kind].orEmpty()
                 if (items.isEmpty()) return@forEach
                 item(key = "title-$kind", contentType = "title") { SoftSectionTitle(stringResource(kind.title)) }
-                // Keyed by position: one conversation can be under two headings.
                 itemsIndexed(items, key = { index, _ -> "$kind-$index" }, contentType = { _, _ -> "row" }) { _, item ->
                     IssueSummaryRow(
                         item.issue,
                         nowMillis,
                         onOpen = { number -> onOpenIssue(IssueRef(item.repo, number, item.issue.isPullRequest)) },
                         repo = item.repo,
-                        // Which forge, once work comes from more than one.
                         forge = item.repo.forge.takeIf { work.forges.size > 1 },
                     )
                 }
             }
-            // A forge still to answer is named: its work isn't missing, only on its way.
             if (work.pending.isNotEmpty()) {
                 item(key = "pending") {
                     Text(
@@ -69,7 +60,6 @@ internal fun LazyListScope.workItems(state: WorkUiState, nowMillis: Long, onRefr
                     )
                 }
             }
-            // A forge with no way to tell is said too, apart: there is nothing to try again.
             if (work.unsupported.isNotEmpty()) {
                 item(key = "unsupported") {
                     Text(
@@ -80,7 +70,6 @@ internal fun LazyListScope.workItems(state: WorkUiState, nowMillis: Long, onRefr
                     )
                 }
             }
-            // A forge that couldn't be asked is said, so its silence isn't read as nothing to do.
             if (work.failed.isNotEmpty()) {
                 item(key = "failed") {
                     Text(

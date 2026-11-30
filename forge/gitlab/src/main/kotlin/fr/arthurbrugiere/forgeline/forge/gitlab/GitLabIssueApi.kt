@@ -54,7 +54,6 @@ class GitLabIssueApi(
     private val httpClient: HttpClient,
     private val forge: ForgeInstance = ForgeInstance.GitLab,
 ) : IssueApi {
-
     override val actions: Set<ConversationAction> = setOf(
         ConversationAction.LABELS,
         ConversationAction.ASSIGNEES,
@@ -67,15 +66,12 @@ class GitLabIssueApi(
         ConversationAction.DRAFT,
     )
 
-    /** Merge requests have no due date, and only issues are deleted from here. */
     override val issueOnly: Set<ConversationAction> = setOf(ConversationAction.DUE_DATE, ConversationAction.DELETE)
 
-    /** GitLab numbers merge requests apart from issues: a reference that doesn't say which is an issue, here as everywhere. */
     private fun targetKind(ref: IssueRef): String =
         if (ref.isPullRequest == true) "merge_requests" else "issues"
 
     override suspend fun issue(token: String?, ref: IssueRef): ForgeResult<IssueDetails> = forgeCall {
-        // No guessing: a merge request found where an issue was asked for would be read here and written to there.
         if (ref.isPullRequest == true) fetchMergeRequest(token, ref) else fetchIssue(token, ref)
     }
 
@@ -122,10 +118,6 @@ class GitLabIssueApi(
         return counts
     }
 
-    /**
-     * GitLab tells a close by commit twice: with its commit, then within a second without it (fdroid/fdroidserver#1355
-     * on gitlab.com, 2026-07-22). The second says nothing more.
-     */
     private fun withoutEchoes(changes: List<TimelineItem.StateChanged>): List<TimelineItem.StateChanged> =
         changes.filterIndexed { index, change ->
             val before = changes.getOrNull(index - 1)
@@ -135,7 +127,6 @@ class GitLabIssueApi(
                 )
         }
 
-    /** Each closing commit's message, asked of it, all at once: GitLab names the commit only. */
     private suspend fun withCommitMessages(token: String?, repo: RepoId, changes: List<TimelineItem.StateChanged>): List<TimelineItem.StateChanged> = coroutineScope {
         changes.map { change ->
             val commit = change.commit ?: return@map async { change }
@@ -152,8 +143,6 @@ class GitLabIssueApi(
     override suspend fun timeline(token: String?, ref: IssueRef, page: Int): ForgeResult<TimelinePage> = forgeCall {
         coroutineScope {
             val kind = targetKind(ref)
-            // Closing, reopening and merging, labels, milestones, weights and iterations are kept apart from the notes:
-            // asked alongside, not after. Weights and iterations are issues' only, and GitLab's paid tiers'.
             val stateEvents = async { resourceEvents<GitLabStateEventJson>(token, ref, kind, "resource_state_events") }
             val labelEvents = async { resourceEvents<GitLabLabelEventJson>(token, ref, kind, "resource_label_events") }
             val milestoneEvents = async { resourceEvents<GitLabMilestoneEventJson>(token, ref, kind, "resource_milestone_events") }
@@ -169,11 +158,9 @@ class GitLabIssueApi(
             }
             val notes = response.body<List<GitLabNoteJson>>().flatMap { it.toTimelineItems(ref.repo) }
             val nextPage = response.nextPage()
-            // Each page takes the changes of its own stretch of time: the first from the start, the last to the end.
             val from = if (page == 1) Instant.MIN else notes.firstOrNull()?.createdAt ?: Instant.MIN
             val until = if (nextPage == null) Instant.MAX else notes.lastOrNull()?.createdAt ?: Instant.MIN
             fun TimelineItem.inStretch() = createdAt.let { it != null && it >= from && it <= until }
-            // The notes are the conversation: changes that can't be had or read only leave it without them.
             val states = withCommitMessages(token, ref.repo, withoutEchoes(stateEvents.await().mapNotNull { it.toTimelineItem(ref.repo) }.filter { it.inStretch() }))
             val others = (
                 labelEvents.await().mapNotNull { it.toTimelineItem() } +
@@ -185,10 +172,6 @@ class GitLabIssueApi(
         }
     }
 
-    /**
-     * Every resource event of [kind] [ref] has, up to [RESOURCE_PAGES] pages of a hundred: none where they can't be
-     * had (a free tier's weights, an instance too old to keep them) or read.
-     */
     private suspend inline fun <reified T> resourceEvents(token: String?, ref: IssueRef, kind: String, segment: String): List<T> {
         val events = mutableListOf<T>()
         for (page in 1..RESOURCE_PAGES) {
@@ -204,7 +187,6 @@ class GitLabIssueApi(
     }
 
     private fun GitLabNoteJson.toTimelineItems(home: RepoId): List<TimelineItem> {
-        // A remark on a line belongs to its thread, shown apart from the conversation.
         if (type == "DiffNote") return emptyList()
         if (!system) return listOf(toComment())
         return systemNoteItems(id, body, author?.toForgeUser(), gitlabInstant(createdAt) ?: Instant.EPOCH, home)
@@ -239,7 +221,6 @@ class GitLabIssueApi(
         ).toResult { }
     }
 
-    /** GitLab calls the text of an issue or a merge request its description. */
     override suspend fun edit(token: String, ref: IssueRef, title: String, body: String): ForgeResult<Unit> = forgeCall {
         httpClient.gitlabApi(
             ref.repo.forge, token, "projects", ref.repo.fullName, targetKind(ref), ref.number.toString(),
@@ -251,10 +232,6 @@ class GitLabIssueApi(
         ).toResult { }
     }
 
-    /**
-     * GitLab lists each award with who gave it and its id: the reader's own is looked for there, then taken back by
-     * that id, or given. Giving one twice is refused (404, "Name has already been taken"), so it is never tried blind.
-     */
     override suspend fun toggleReaction(token: String, login: String, ref: IssueRef, commentId: Long?, reaction: Reaction): ForgeResult<Map<Reaction, Int>> = forgeCall {
         val target = listOfNotNull("projects", ref.repo.fullName, targetKind(ref), ref.number.toString(), commentId?.let { "notes" }, commentId?.toString(), "award_emoji").toTypedArray()
         val listed = httpClient.gitlabApi(ref.repo.forge, token, *target, query = mapOf("per_page" to "100"))
@@ -284,14 +261,8 @@ class GitLabIssueApi(
             Reaction.EYES -> "eyes"
         }
 
-    /** GitLab keeps uploads with the project, for whoever may comment there. */
     override val attachments: AttachmentRule = AttachmentRule.ANYONE
 
-    /**
-     * GitLab answers Markdown of its own, with an address relative to the project ("/uploads/..."), which only GitLab
-     * reads. The whole address is written instead ([GitLabUploadJson.fullPath] on the forge's host): it shows here,
-     * there, and in a notification's e-mail.
-     */
     override suspend fun attach(token: String, ref: IssueRef, name: String, mimeType: String, bytes: ByteArray): ForgeResult<String> = forgeCall {
         httpClient.post {
             url {
@@ -319,7 +290,6 @@ class GitLabIssueApi(
         }
     }
 
-    /** A GitLab template names its labels in its own text (`/label ~bug`): GitLab applies those itself. */
     override suspend fun create(token: String, repo: RepoId, title: String, body: String, labels: List<String>): ForgeResult<IssueDetails> = forgeCall {
         val payload = buildJsonObject {
             put("title", title)
@@ -333,7 +303,6 @@ class GitLabIssueApi(
         ).toResult { body<GitLabIssueJson>().toDetails(repo) }
     }
 
-    /** GitLab lists a project's templates (its own and those it inherits) by name only: each one's text is asked when picked. */
     override suspend fun issueTemplates(token: String, repo: RepoId): ForgeResult<List<IssueTemplate>> = forgeCall {
         httpClient.gitlabApi(repo.forge, token, "projects", repo.fullName, "templates", "issues", query = mapOf("per_page" to "100"))
             .toResult { body<List<GitLabTemplateJson>>().map { IssueTemplate(it.key, it.name) } }
@@ -368,7 +337,6 @@ class GitLabIssueApi(
 
     override val keepsSavedReplies: Boolean = true
 
-    /** The reader's own, as GitLab names them (name and content): only its GraphQL API tells them. */
     override suspend fun savedReplies(token: String): ForgeResult<List<SavedReply>> = forgeCall {
         httpClient.gitlabGraphQl(forge, token, "{ currentUser { savedReplies(first: 50) { nodes { name content } } } }").toResult {
             val nodes = ForgeJson.parseToJsonElement(bodyAsText()).let { it as? kotlinx.serialization.json.JsonObject }
@@ -380,7 +348,6 @@ class GitLabIssueApi(
         }
     }
 
-    /** An issue's closers: merge requests that close it once merged, perhaps in another project, named in full. */
     override suspend fun closingPulls(token: String?, ref: IssueRef): ForgeResult<List<LinkedIssue>> = forgeCall {
         httpClient.gitlabApi(ref.repo.forge, token, "projects", ref.repo.fullName, "issues", ref.number.toString(), "closed_by")
             .toResult { body<List<GitLabClosingMrJson>>().mapNotNull { it.toModel(ref.repo) } }
@@ -417,7 +384,6 @@ class GitLabIssueApi(
 
     override suspend fun setReviewers(token: String, ref: IssueRef, logins: List<String>): ForgeResult<Unit> = setPeople(token, ref, "reviewer_ids", logins)
 
-    /** GitLab takes people by their ids, which the project's members say: [field] is set to theirs, whole. */
     private suspend fun setPeople(token: String, ref: IssueRef, field: String, logins: List<String>): ForgeResult<Unit> = forgeCall {
         val kind = targetKind(ref)
         val membersRes = httpClient.gitlabApi(ref.repo.forge, token, "projects", ref.repo.fullName, "users", query = mapOf("per_page" to "100"))
@@ -435,10 +401,6 @@ class GitLabIssueApi(
         ).toResult { }
     }
 
-    /**
-     * GitLab's API has no switch for drafts: a merge request is one while its title starts with "Draft:" (or one of the
-     * older marks it still reads), so the title is rewritten. Nothing is sent when it already is what was asked.
-     */
     override suspend fun setDraft(token: String, ref: IssueRef, draft: Boolean): ForgeResult<Unit> = forgeCall {
         val current = httpClient.gitlabApi(ref.repo.forge, token, "projects", ref.repo.fullName, "merge_requests", ref.number.toString())
         if (current.status != HttpStatusCode.OK) return@forgeCall current.failure()
@@ -453,7 +415,6 @@ class GitLabIssueApi(
     }
 
     override suspend fun setBase(token: String, ref: IssueRef, branch: String): ForgeResult<Unit> = forgeCall {
-        // The issue with a merge request's number is another conversation: never written to.
         if (ref.isPullRequest != true) return@forgeCall ForgeResult.Failure(ForgeError.Unsupported)
         httpClient.gitlabApi(
             ref.repo.forge, token, "projects", ref.repo.fullName, "merge_requests", ref.number.toString(),
@@ -496,7 +457,6 @@ class GitLabIssueApi(
             .toResult { body<GitLabSubscribedJson>().subscribed }
     }
 
-    /** GitLab answers 304 when it was already so: that is done too. */
     override suspend fun setSubscribed(token: String, login: String, ref: IssueRef, subscribed: Boolean): ForgeResult<Unit> = forgeCall {
         val answer = httpClient.gitlabApi(
             ref.repo.forge, token, "projects", ref.repo.fullName, targetKind(ref), ref.number.toString(), if (subscribed) "subscribe" else "unsubscribe",
@@ -506,7 +466,6 @@ class GitLabIssueApi(
     }
 
     override suspend fun setDueDate(token: String, ref: IssueRef, date: LocalDate?): ForgeResult<Unit> = forgeCall {
-        // Only issues have one. The issue with a merge request's number is another conversation: never written to.
         if (ref.isPullRequest == true) return@forgeCall ForgeResult.Failure(ForgeError.Unsupported)
         val payload = buildJsonObject {
             put("due_date", date?.toString() ?: "")
@@ -547,15 +506,12 @@ class GitLabIssueApi(
     private companion object {
         const val NOTES_PER_PAGE = 30
 
-        /** How many pages of a hundred resource events of a kind are read: past that, the oldest are left out. */
         const val RESOURCE_PAGES = 5
 
-        /** How soon after a close by commit GitLab tells it again, without the commit. */
         val ECHO_WINDOW: Duration = Duration.ofSeconds(2)
     }
 }
 
-/** What a project's answer says the token's account may do there: the higher of its own access and its group's. */
 internal fun GitLabProjectJson.toRights(): RepoRights {
     val accessLevel = maxOf(permissions?.projectAccess?.accessLevel ?: 0, permissions?.groupAccess?.accessLevel ?: 0)
     return RepoRights(
@@ -568,10 +524,8 @@ internal fun GitLabProjectJson.toRights(): RepoRights {
     )
 }
 
-/** The marks a merge request's title starts with while it is a draft, as GitLab reads them, and the space after. */
 private val gitLabDraftMark = Regex("""^\s*(\[draft]|\(draft\)|draft:|draft\s+-|wip:|\[wip])\s*""", RegexOption.IGNORE_CASE)
 
-/** A merge request that closes an issue: "group/project!12" says where it is. */
 @kotlinx.serialization.Serializable
 private data class GitLabClosingMrJson(val iid: Int, val title: String = "", val state: String = "opened", val references: GitLabReferencesJson? = null) {
     fun toModel(home: RepoId): LinkedIssue? {

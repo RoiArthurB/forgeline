@@ -14,7 +14,6 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
-/** How the generated XRPC clients' answers read to the app: failures, and answers their lexicons don't allow. */
 class TangledXrpcTest {
     private val core = RepoId("tangled.org", "core", ForgeInstance.Tangled)
 
@@ -56,7 +55,6 @@ class TangledXrpcTest {
 
     @Test
     fun an_answer_its_lexicon_does_not_allow_is_unreadable_rather_than_a_crash() = runTest {
-        // getTrending promises at most four repositories, each with its creation time: this one has none.
         val fake = FakeTangled(
             mapOf("org.tangled.actor.getTrending" to { """{"people":[],"repos":[{"did":"$REPO_DID","owner":{"did":"$OWNER_DID","handle":"tangled.org"},"slug":"core"}]}""" }),
         )
@@ -68,7 +66,6 @@ class TangledXrpcTest {
 
     @Test
     fun a_repository_record_of_either_kind_tells_a_fork() = runTest {
-        // Former records name their source by address, current ones with an object.
         val forked: (String) -> (io.ktor.client.request.HttpRequestData) -> String? = { source ->
             {
                 """{"uri":"at://$OWNER_DID/sh.tangled.repo/3l","value":{"name":"core","repoDid":"$REPO_DID","source":$source},"git":{"defaultBranch":"master","isEmpty":false}}"""

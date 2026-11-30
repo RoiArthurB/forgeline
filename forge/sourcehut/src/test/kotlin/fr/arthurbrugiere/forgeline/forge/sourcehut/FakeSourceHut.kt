@@ -11,11 +11,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/**
- * A fake git.sr.ht: each query is answered by the first of [answers] whose key it holds (a field it asks for), with the
- * request's variables, shaped as git.sr.ht's schema and its resolvers (read 2026-11-02 from its source) answer. Content
- * addresses (`/query/blob/…`) answer [blobs]. Every request's token is kept in [tokens].
- */
 internal class FakeSourceHut(
     private val answers: List<Pair<String, (Request) -> String>>,
     private val blobs: Map<String, String> = emptyMap(),
@@ -26,7 +21,6 @@ internal class FakeSourceHut(
 
     val requests = java.util.concurrent.CopyOnWriteArrayList<Request>()
 
-    /** Those of [requests] that went to todo.sr.ht. */
     val tickets = java.util.concurrent.CopyOnWriteArrayList<Request>()
     val tokens = java.util.concurrent.CopyOnWriteArrayList<String?>()
 
@@ -49,5 +43,4 @@ internal class FakeSourceHut(
 
 internal const val TOKEN = "srht-token"
 
-/** `{ user { repository { … } } }`, around [repository]'s JSON. */
 internal fun inRepository(repository: String) = """{"data":{"user":{"repository":$repository}}}"""

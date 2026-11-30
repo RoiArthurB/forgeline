@@ -23,12 +23,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Test
 import java.time.OffsetDateTime
 
-/**
- * If one of these fails, Codeberg changed something docs/CODEBERG.md relies on: revisit the design
- * (and, once it exists, the Forgejo client). Everything here is public, so no account is needed, but for repository
- * search: Codeberg refuses it signed out, so it is asked with the live job's account ([codebergToken]) and skipped
- * without one.
- */
 class CodebergLiveContractTest {
     private val api = "https://codeberg.org/api/v1"
     private val client = HttpClient(OkHttp) {
@@ -40,7 +34,6 @@ class CodebergLiveContractTest {
 
     private suspend fun get(url: String): HttpResponse = client.get(url)
 
-    /** A repository search, signed in: Codeberg turns it away signed out (see [codebergToken]). */
     private suspend fun search(query: String): HttpResponse {
         org.junit.Assume.assumeTrue("Codeberg searches repositories only signed in: CODEBERG_LIVE_TOKEN not set", codebergToken != null)
         return client.get("$api/repos/search?$query") { header(HttpHeaders.Authorization, "token $codebergToken") }
@@ -60,7 +53,6 @@ class CodebergLiveContractTest {
     fun repository_search_pages_are_capped_at_50_and_announce_their_total() = runBlocking<Unit> {
         val (response, repos) = searchPage("mode=source&sort=stars&order=desc&limit=100")
 
-        // A larger limit is cut to 50: the Trending job's page budget depends on it.
         assertThat(repos).hasSize(50)
         assertThat(response.headers["X-Total-Count"]?.toIntOrNull()).isGreaterThan(0)
         assertThat(response.headers[HttpHeaders.Link]).contains("""rel="next"""")
@@ -74,12 +66,10 @@ class CodebergLiveContractTest {
         assertThat(stars).isInOrder(Comparator.reverseOrder<Int>())
         for (repo in repos) {
             val name = repo.string("full_name")
-            // Keyed by the numeric id, so renames don't break the star history.
             assertWithMessage("$name id").that(repo.getValue("id").jsonPrimitive.content.toLongOrNull()).isNotNull()
             assertWithMessage("$name forks_count").that(repo["forks_count"]).isNotNull()
             assertWithMessage("$name created_at").that(repo.string("created_at")).isNotNull()
             assertWithMessage("$name owner avatar").that(repo["owner"]?.jsonObject?.string("avatar_url")).isNotNull()
-            // mode=source leaves forks and mirrors out.
             assertWithMessage("$name fork").that(repo.getValue("fork").jsonPrimitive.content).isEqualTo("false")
             assertWithMessage("$name mirror").that(repo.getValue("mirror").jsonPrimitive.content).isEqualTo("false")
         }
@@ -102,13 +92,11 @@ class CodebergLiveContractTest {
 
     @Test
     fun the_rate_limit_is_announced_in_headers() = runBlocking<Unit> {
-        // Any public call carries them; search is not public any more.
         val response = get("$api/repos/forgejo/forgejo")
 
         val policy = requireNotNull(response.headers["RateLimit-Policy"]) { "no RateLimit-Policy header" }
         val quota = Regex("""q=(\d+)""").find(policy)?.groupValues?.get(1)?.toInt()
         val window = Regex("""w=(\d+)""").find(policy)?.groupValues?.get(1)?.toInt()
-        // docs/CODEBERG.md plans around 2000 requests per 10 minutes; a much tighter limit changes the plan.
         assertWithMessage(policy).that(quota).isAtLeast(500)
         assertWithMessage(policy).that(window).isAtMost(3600)
         assertThat(response.headers["RateLimit"]).isNotNull()
@@ -116,7 +104,6 @@ class CodebergLiveContractTest {
 
     @Test
     fun activity_content_carries_the_number_and_title_as_a_json_array() = runBlocking<Unit> {
-        // A busy repository: its latest activity always has issue and pull request events.
         val response = get("$api/repos/forgejo/forgejo/activities/feeds?limit=50")
         assertThat(response.status.value).isEqualTo(200)
         val activities = response.json().jsonArray.map { it.jsonObject }
@@ -140,7 +127,6 @@ class CodebergLiveContractTest {
 
     @Test
     fun a_users_own_activity_is_readable_without_an_account() = runBlocking<Unit> {
-        // The Feed fans out to each followed person's feed. dnkl (foot, fuzzel) is a long-standing, active account.
         val response = get("$api/users/dnkl/activities/feeds?only-performed-by=true&limit=5")
 
         assertThat(response.status.value).isEqualTo(200)
@@ -154,7 +140,6 @@ class CodebergLiveContractTest {
         val response = get("$api/repos/forgejo/forgejo/stargazers?limit=5")
 
         assertThat(response.status.value).isEqualTo(200)
-        // Without a star time, star history can't be rebuilt: Trending has to measure it daily.
         val keys = response.json().jsonArray.flatMap { it.jsonObject.keys }.toSet()
         assertThat(keys).containsNoneOf("starred_at", "starred")
     }
@@ -175,33 +160,28 @@ class CodebergLiveContractTest {
 
     @Test
     fun notifications_exist_and_need_a_token() = runBlocking<Unit> {
-        // 401, not 404: the endpoints are there, including the cheap "anything new?" check.
         assertThat(get("$api/notifications").status.value).isEqualTo(401)
         assertThat(get("$api/notifications/new").status.value).isEqualTo(401)
     }
 
     @Test
     fun the_signed_in_endpoints_keep_the_shape_the_inbox_design_assumes() = runBlocking<Unit> {
-        // Checked against Codeberg's own API description, since calling them needs an account.
         val spec = get("https://codeberg.org/swagger.v1.json").json().jsonObject
         val definitions = spec.getValue("definitions").jsonObject
         val paths = spec.getValue("paths").jsonObject
         fun queryParams(path: String, method: String = "get") = paths.getValue(path).jsonObject.getValue(method).jsonObject["parameters"]
             ?.jsonArray.orEmpty().map { it.jsonObject }.filter { it.string("in") == "query" }.mapNotNull { it.string("name") }
 
-        // No reason: "Needs you" is rebuilt from issue searches.
         val thread = definitions.getValue("NotificationThread").jsonObject.getValue("properties").jsonObject
         assertThat(thread.keys).containsAtLeast("id", "repository", "subject", "unread", "updated_at")
         assertThat(thread.keys).doesNotContain("reason")
         assertThat(queryParams("/repos/issues/search")).containsAtLeast("review_requested", "mentioned", "assigned", "created", "since")
 
-        // No done: a thread can only change status, so done is a local tombstone.
         val threadPath = paths.getValue("/notifications/threads/{id}").jsonObject
         assertThat(threadPath.keys).doesNotContain("delete")
         assertThat(queryParams("/notifications/threads/{id}", "patch")).contains("to-status")
         assertThat(queryParams("/notifications")).containsAtLeast("all", "since", "page", "limit")
 
-        // Unsubscribing goes through the issue's subscriptions.
         assertThat(paths.keys).contains("/repos/{owner}/{repo}/issues/{index}/subscriptions/{user}")
     }
 }

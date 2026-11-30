@@ -35,7 +35,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import javax.inject.Inject
 
-/** What is chosen in Settings, followed through the whole app: stored, read at launch, and acted on by the screens. */
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE, application = HiltTestApplication::class)
@@ -51,7 +50,6 @@ class SettingsFlowTest {
     @Before
     fun inject() {
         hiltRule.inject()
-        // These tests are about what comes after the welcome a first launch signed in nowhere opens on.
         runBlocking { settings.update { it.copy(welcomeSeen = true) } }
     }
 
@@ -96,13 +94,11 @@ class SettingsFlowTest {
             composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Share button"))
             composeRule.onNodeWithText("A tap shares, a long press copies the link").performClick()
             composeRule.onNodeWithText("A tap copies the link, a long press shares").performClick()
-            // The row says what is stored once it is. (Reading the store here would hold the main thread the write needs.)
             composeRule.waitUntil(5_000) {
                 composeRule.onAllNodes(hasText("A tap copies the link, a long press shares")).fetchSemanticsNodes().size == 1 &&
                     composeRule.onAllNodes(hasText("A tap shares, a long press copies the link")).fetchSemanticsNodes().isEmpty()
             }
 
-            // On a repository, the button now copies on a tap.
             tab("Trending").performClick()
             waitFor("paperclip")
             composeRule.onNodeWithText("paperclip").performClick()
@@ -112,14 +108,12 @@ class SettingsFlowTest {
             assertThat(copiedText()).isEqualTo("https://github.com/paperclipai/paperclip")
             assertThat(sharedLink()).isNull()
         }
-        // And it is what a later launch reads.
         assertThat(runBlocking { settings.settings.first().shareTap }).isEqualTo(ShareTap.COPY)
     }
 
     @Test
     fun with_open_at_what_is_new_switched_off_an_unread_conversation_opens_at_its_title() {
         runBlocking { settings.update { it.copy(openAtUnread = false) } }
-        // What a notification carries: the thread is unread, last read after its 30th remark.
         val intent = Intent(Intent.ACTION_VIEW, "https://github.com/paperclipai/paperclip/pull/14129".toUri())
             .setClass(ApplicationProvider.getApplicationContext(), MainActivity::class.java)
             .putExtra(fr.arthurbrugiere.forgeline.notifications.EXTRA_UNREAD, true)

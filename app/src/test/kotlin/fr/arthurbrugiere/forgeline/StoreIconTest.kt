@@ -14,11 +14,6 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import kotlin.math.abs
 
-/**
- * The stores' icon (F-Droid can't draw the launcher's vector icon) is the launcher icon drawn at 512 px: the 72dp a
- * launcher shows of the adaptive icon's 108dp, as a full square the store rounds itself. To redraw it after the
- * launcher icon changes: `FORGELINE_RECORD_STORE_ICON=1 ./gradlew :app:testDebugUnitTest --tests '*StoreIconTest' --rerun`.
- */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class StoreIconTest {
@@ -33,7 +28,6 @@ class StoreIconTest {
         assertWithMessage("${icon.path} is missing: run this test with FORGELINE_RECORD_STORE_ICON=1").that(icon.isFile).isTrue()
         val stored = BitmapFactory.decodeFile(icon.path)
         assertThat(stored.width to stored.height).isEqualTo(SIZE to SIZE)
-        // Anti-aliasing may differ by a shade between machines: the icon must match, not every edge pixel.
         var off = 0
         for (y in 0 until SIZE) for (x in 0 until SIZE) {
             val a = stored.getPixel(x, y)
@@ -49,7 +43,6 @@ class StoreIconTest {
         val bitmap = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(ContextCompat.getColor(context, R.color.launcher_ink))
-        // The foreground spans 108dp, of which the middle 72dp fill the icon.
         val bleed = SIZE * 18 / 72
         ContextCompat.getDrawable(context, R.drawable.ic_launcher_foreground)!!.apply {
             setBounds(-bleed, -bleed, SIZE + bleed, SIZE + bleed)

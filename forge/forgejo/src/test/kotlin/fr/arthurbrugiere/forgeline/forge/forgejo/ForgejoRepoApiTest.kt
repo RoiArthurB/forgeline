@@ -34,7 +34,6 @@ class ForgejoRepoApiTest {
         assertThat(repo.hasIssues).isFalse()
     }
 
-    // Regression: opening a repository asked Codeberg for it twice, once for its details and again for the account's rights.
     @Test
     fun what_the_account_may_do_comes_with_the_repository() = runTest {
         val pushing = with(codeberg) { fixture("repo.json") }.replace("\"permissions\":{\"admin\":false,\"push\":false", "\"permissions\":{\"admin\":false,\"push\":true")
@@ -42,7 +41,6 @@ class ForgejoRepoApiTest {
         val (repo, rights) = with(codeberg) { api { json(pushing) } }.repoAndRights("cb_token", forgejo).value()
 
         assertThat(repo.id).isEqualTo(forgejo)
-        // Codeberg's own tracker keeps time tracking off, and dependencies on.
         assertThat(rights).isEqualTo(RepoRights(RepoAccess.WRITE, setOf(ConversationAction.TIME_TRACKING)))
         assertThat(codeberg.requests).hasSize(1)
     }
@@ -57,7 +55,6 @@ class ForgejoRepoApiTest {
         val own = with(codeberg) { api { json(fixture("repo.json")) } }.repo(null, forgejo).value()
         assertThat(own.ownerAvatarUrl).isEqualTo("https://codeberg.org/repo-avatars/73144-c883a242dec5299fbc06bbe3ee71d8c6")
 
-        // Forgejo sends an empty address for a repository without one: its owner's then.
         val none = with(codeberg) { fixture("repo.json") }.replace("https://codeberg.org/repo-avatars/73144-c883a242dec5299fbc06bbe3ee71d8c6", "")
         assertThat(with(codeberg) { api { json(none) } }.repo(null, forgejo).value().ownerAvatarUrl).isEqualTo("https://codeberg.org/avatars/dae8ab126a96f6fbd6942cf08ab92382")
     }
@@ -76,7 +73,6 @@ class ForgejoRepoApiTest {
         assertThat(repo.pushedAt).isEqualTo(Instant.parse("2026-09-29T14:34:10Z"))
         assertThat(repo.hasActions).isTrue()
         assertThat(repo.hasIssues).isTrue()
-        // Forgejo counts the two apart, in the repository itself: no other request.
         assertThat(repo.openIssues).isEqualTo(1536)
         assertThat(repo.openPulls).isEqualTo(151)
         assertThat(codeberg.requests.single().url.toString()).isEqualTo("https://codeberg.org/api/v1/repos/forgejo/forgejo")
@@ -84,7 +80,6 @@ class ForgejoRepoApiTest {
 
     @Test
     fun the_readme_is_found_in_the_root_tree_and_read_raw() = runTest {
-        // Fixture: forgejo/forgejo's root tree, captured 2026-10-20.
         val api = with(codeberg) {
             api { path -> if ("/git/trees/" in path) json(fixture("tree_root.json")) else text(fixture("readme.md")) }
         }
@@ -111,7 +106,6 @@ class ForgejoRepoApiTest {
 
     @Test
     fun a_repository_without_readme_has_none() = runTest {
-        // A folder named like a README is no README.
         val tree = """{"sha":"a","tree":[{"path":"main.go","type":"blob","size":10},{"path":"readme","type":"tree","size":0}]}"""
         val readme = with(codeberg) { api { json(tree) } }.readme(null, forgejo).value()
 
@@ -142,7 +136,6 @@ class ForgejoRepoApiTest {
         assertThat(entries.take(firstFile).all { it.type == RepoFileType.DIR }).isTrue()
         assertThat(entries.first().name).isEqualTo(".devcontainer")
         assertThat(entries.first { it.name == ".air.toml" }).isEqualTo(RepoFile(".air.toml", ".air.toml", RepoFileType.FILE, 828))
-        // A folder's listing works out each file's last commit, which Codeberg takes up to 31 s for, or a 504 (2026-10-20).
         assertThat(codeberg.requests.single().url.toString()).isEqualTo("https://codeberg.org/api/v1/repos/forgejo/forgejo/git/trees/forgejo?per_page=1000&page=1")
     }
 
@@ -165,7 +158,6 @@ class ForgejoRepoApiTest {
 
     @Test
     fun a_big_folder_is_read_a_thousand_entries_at_a_time() = runTest {
-        // Forgejo says a page is "truncated" even when it is the last one: the total is what counts.
         val entry = { name: String -> """{"path":"$name","mode":"100644","type":"blob","size":1}""" }
         val api = with(codeberg) {
             api {
@@ -251,9 +243,6 @@ class ForgejoRepoApiTest {
         assertThat((result as ForgeResult.Failure).error).isInstanceOf(ForgeError.RateLimited::class.java)
     }
 
-    // Regression: only network errors were caught, so an answer the app couldn't read crashed it. A self-hosted
-    // server behind a proxy can answer its API paths with a web page.
-
     @Test
     fun a_web_page_where_data_was_expected_is_a_failure_not_a_crash() = runTest {
         val result = with(codeberg) { api { text("<html>Maintenance</html>") } }.repo(null, forgejo)
@@ -306,7 +295,6 @@ class ForgejoRepoApiTest {
 
     @Test
     fun words_among_pull_requests_go_through_the_issue_list_which_says_merged() = runTest {
-        // Forgejo's shape for a pull request in the issue list (checked on Codeberg, 2026-10-02).
         val found = """[{"number":14609,"title":"fix: Slack PR notifications","state":"closed","created_at":"2026-09-30T05:00:00+02:00",
             "pull_request":{"merged":true,"draft":false}},
             {"number":14599,"title":"fix: Slack again","state":"closed","created_at":"2026-09-30T03:00:00+02:00","pull_request":{"merged":false,"draft":false}}]"""
@@ -321,7 +309,6 @@ class ForgejoRepoApiTest {
         assertThat(asked.parameters["state"]).isEqualTo("closed")
     }
 
-    // Fixture: forgejo/forgejo's pinned issue, captured 2026-10-02 with its long description emptied.
     @Test
     fun pinned_issues_are_listed() = runTest {
         val pinned = with(codeberg) { api { json(fixture("pinned.json")) } }.pinnedIssues(null, forgejo).value()
@@ -384,7 +371,6 @@ class ForgejoRepoApiTest {
 
     @Test
     fun a_further_page_of_issues_and_of_pull_requests_is_asked_for_by_its_number() = runTest {
-        // Regression: the lists stopped at their first 30, with no way to the rest.
         with(codeberg) { api { json(fixture("issues.json")) } }.issues(null, forgejo, IssueQuery(page = 3))
         assertThat(asked.parameters["page"]).isEqualTo("3")
         assertThat(asked.parameters["limit"]).isEqualTo("30")
@@ -406,7 +392,6 @@ class ForgejoRepoApiTest {
 
     @Test
     fun a_repository_nothing_was_pushed_to_says_so() = runTest {
-        // Its tree answers as a branch that isn't there does ("sha not found", Codeberg 2026-10-25): only the flag tells.
         assertThat(with(codeberg) { api { json(fixture("repo.json")) } }.repo(null, forgejo).value().isEmpty).isFalse()
         val empty = with(codeberg) { api { json(fixture("repo.json").replace("\"empty\":false", "\"empty\":true")) } }.repo(null, forgejo).value()
         assertThat(empty.isEmpty).isTrue()
@@ -414,7 +399,6 @@ class ForgejoRepoApiTest {
 
     @Test
     fun languages_are_bytes_turned_into_shares() = runTest {
-        // forgejo/forgejo's, cut short, on 2026-10-16.
         val languages = with(codeberg) {
             api { path -> if (path.endsWith("/languages")) json("""{"Go":18410439,"go-html-template":2332759,"TypeScript":607109}""") else status(io.ktor.http.HttpStatusCode.NotFound) }
         }.languages(null, forgejo).value()
@@ -422,7 +406,6 @@ class ForgejoRepoApiTest {
         assertThat(languages.map { it.name }).containsExactly("Go", "go-html-template", "TypeScript").inOrder()
     }
 
-    // dnkl/foot's wiki on Codeberg, read on 2026-10-25 (committers' addresses taken out, the page cut to 40 lines).
     private val foot = RepoId("dnkl", "foot", ForgeInstance.Codeberg)
 
     @Test
@@ -448,7 +431,6 @@ class ForgejoRepoApiTest {
 
     @Test
     fun a_repository_without_a_wiki_has_no_page() = runTest {
-        // Codeberg's answer for forgejo/forgejo, which has none (2026-10-25).
         val none = with(codeberg) { api { json("""{"message":"The target couldn't be found.","url":"https://codeberg.org/api/swagger","errors":[]}""", io.ktor.http.HttpStatusCode.NotFound) } }
 
         assertThat((none.wikiPage(null, forgejo, "Home") as ForgeResult.Failure).error).isInstanceOf(fr.arthurbrugiere.forgeline.core.forge.ForgeError.Http::class.java)

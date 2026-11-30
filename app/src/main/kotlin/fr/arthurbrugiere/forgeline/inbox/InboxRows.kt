@@ -94,7 +94,6 @@ import fr.arthurbrugiere.forgeline.ui.LocalUserSettings
 import fr.arthurbrugiere.forgeline.ui.relative
 import kotlinx.coroutines.launch
 
-/** Threads by owner, then by repository, in list order. By forge too: "acme" on GitHub and on Codeberg are two owners. */
 internal fun List<NotificationThread>.byOwnerAndRepo(): List<Pair<Pair<ForgeInstance, String>, Map<RepoId, List<NotificationThread>>>> =
     groupBy { it.repo.forge to it.repo.owner.lowercase() }.map { (forgeOwner, owned) -> forgeOwner to owned.groupBy { it.repo } }
 
@@ -109,7 +108,6 @@ internal fun LazyListScope.threadItems(
     onMarkDone: (NotificationThread) -> Unit,
     onUnsubscribe: (NotificationThread) -> Unit,
 ) {
-    // Keyed by account and id: two forges can use the same thread id, and duplicate keys crash the list.
     items(threads, key = { THREAD_ITEM_PREFIX + it.key }, contentType = { "thread" }) { thread ->
         ThreadRow(
             thread, section, nowMillis, picking, onOpen, onMarkRead, onMarkUnread, onMarkDone, onUnsubscribe,
@@ -118,7 +116,6 @@ internal fun LazyListScope.threadItems(
     }
 }
 
-/** An owner (user or organisation) with several repositories under Everything else: its avatar and login. */
 @Composable
 internal fun OwnerHeading(thread: NotificationThread, modifier: Modifier = Modifier) {
     Row(
@@ -135,23 +132,16 @@ internal fun OwnerHeading(thread: NotificationThread, modifier: Modifier = Modif
     }
 }
 
-/**
- * A repository under Everything else. Alone under its owner: the owner's avatar, `owner/` muted and the name. Under an
- * owner heading: just the name, lined up with the threads below it. Swiped away like a thread, it takes every thread
- * listed under it: all done at once.
- */
 @Composable
 internal fun RepoHeading(thread: NotificationThread, showOwner: Boolean, onMarkAllDone: () -> Unit, modifier: Modifier = Modifier) {
     val colors = Soft.colors
     val markAllDone = stringResource(R.string.inbox_mark_all_done)
     val swipes = LocalUserSettings.current
-    // Not saved, like a thread's: a heading brought back by Undo starts settled.
     val threshold = SwipeToDismissBoxDefaults.positionalThreshold
     val swipe = remember { SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, threshold) }
     SwipeToDismissBox(
         state = swipe,
         modifier = modifier.padding(top = if (showOwner) 10.dp else 4.dp),
-        // A repository is swiped away toward the side that means "done" for a thread, if one does.
         enableDismissFromStartToEnd = swipes.inboxSwipeRight == SwipeAction.DONE,
         enableDismissFromEndToStart = swipes.inboxSwipeLeft == SwipeAction.DONE,
         backgroundContent = { SwipeBackground(swipe.dismissDirection, SwipeAction.DONE) },
@@ -161,11 +151,9 @@ internal fun RepoHeading(thread: NotificationThread, showOwner: Boolean, onMarkA
             Modifier
                 .fillMaxWidth()
                 .background(colors.ground)
-                // Under an owner heading, the name lines up with its threads' titles, past their tiles.
                 .padding(start = if (showOwner) 16.dp else ThreadTextStart, end = 16.dp, top = 4.dp, bottom = 2.dp)
                 .semantics(mergeDescendants = true) {
                     heading()
-                    // Swipes are invisible to screen readers: the same action as an accessibility action.
                     customActions = listOf(CustomAccessibilityAction(markAllDone) { onMarkAllDone(); true })
                 },
             verticalAlignment = Alignment.CenterVertically,
@@ -190,10 +178,6 @@ internal fun RepoHeading(thread: NotificationThread, showOwner: Boolean, onMarkA
     }
 }
 
-/**
- * Which forge a heading's repositories live on, once accounts span several forges: said to screen readers only, since
- * every thread under it carries the forge's badge on its tile.
- */
 @Composable
 private fun HeadingForge(thread: NotificationThread) {
     if (!LocalShowForge.current) return
@@ -201,7 +185,6 @@ private fun HeadingForge(thread: NotificationThread) {
     Spacer(Modifier.semantics { contentDescription = forge })
 }
 
-/** The repository owner's avatar (a user or an organisation), its initial on the soft surface until it loads. */
 @Composable
 private fun OwnerAvatar(thread: NotificationThread, size: Dp) {
     val colors = Soft.colors
@@ -215,7 +198,6 @@ private fun OwnerAvatar(thread: NotificationThread, size: Dp) {
     )
 }
 
-/** A section's title over its threads, pinned while they scroll; the unread count ticks as it changes. */
 @Composable
 internal fun SectionHeading(section: InboxSection, unread: Int, modifier: Modifier = Modifier) {
     val colors = Soft.colors
@@ -277,14 +259,11 @@ private fun ThreadRow(
     val haptics = LocalHapticFeedback.current
     val unreadState = stringResource(R.string.inbox_unread_state)
     val colors = Soft.colors
-    // Not saved: a thread brought back by Undo keeps its list key, so a saved swipe state would come back dismissed
-    // and mark it done again at once. A returning row always starts settled.
     val threshold = SwipeToDismissBoxDefaults.positionalThreshold
     val swipe = remember { SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, threshold) }
     val scope = rememberCoroutineScope()
     val markReadLabel = stringResource(R.string.inbox_mark_read)
     val markUnreadLabel = stringResource(R.string.inbox_mark_unread)
-    // The same swipe, menu entry and action for both: what it does depends on where the thread stands.
     val toggleRead = { if (thread.unread) onMarkRead(thread) else onMarkUnread(thread) }
     val toggleReadLabel = if (thread.unread) markReadLabel else markUnreadLabel
     val doneLabel = stringResource(R.string.inbox_mark_done)
@@ -292,13 +271,10 @@ private fun ThreadRow(
     val animations = animationsEnabled()
     val toEnd = LocalUserSettings.current.inboxSwipeRight
     val toStart = LocalUserSettings.current.inboxSwipeLeft
-    // Whether a read swipe is on its way back into place. Not read by the composition: nothing is drawn from it.
     val returning = remember { mutableStateOf(false) }
     SwipeToDismissBox(
         state = swipe,
         modifier = modifier,
-        // Each side does what Settings says. The read swipe always has something to do: read threads go back to unread.
-        // While threads are being picked nothing swipes: the bar acts on them all.
         enableDismissFromStartToEnd = toEnd != SwipeAction.NONE && !selecting,
         enableDismissFromEndToStart = toStart != SwipeAction.NONE && !selecting,
         backgroundContent = {
@@ -306,9 +282,6 @@ private fun ThreadRow(
         },
         onDismiss = { direction ->
             when (if (direction == SwipeToDismissBoxValue.StartToEnd) toEnd else toStart) {
-                // One swipe, one turn. The row stays, so it is brought back into place, and until it is there the swipe
-                // still counts as made: asked again meanwhile (the thread just changed under it), it would mark the
-                // thread back, and that one back again, each turn cutting short the return of the one before.
                 SwipeAction.MARK_READ -> if (!returning.value) {
                     returning.value = true
                     toggleRead()
@@ -327,7 +300,6 @@ private fun ThreadRow(
         },
     ) {
         var menuOpen by rememberSaveable(thread.id) { mutableStateOf(false) }
-        // Reading a thread eases its title from ink to muted rather than snapping.
         val titleColor by animateColorAsState(
             if (thread.unread) colors.ink else colors.inkMuted,
             tween(if (animations) 300 else 0),
@@ -347,9 +319,7 @@ private fun ThreadRow(
                     },
                     onLongClickLabel = selectLabel,
                 ) { if (selecting) picking.onToggle(thread) else onOpen(thread) }
-                // Swipes are invisible to screen readers: the same actions as accessibility actions.
                 .semantics {
-                    // The dot and the bolder title are visual only: say it.
                     if (thread.unread) stateDescription = unreadState
                     if (selecting) selected = picked
                     customActions = buildList {
@@ -362,8 +332,6 @@ private fun ThreadRow(
                 .padding(start = 16.dp, top = 9.dp, bottom = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // The tile says what it is at a glance; marigold when it waits on you, its state's tint otherwise. The dot pops
-            // in while it is unread, and the forge's logo sits on its corner once more than one forge is signed in.
             SoftTile(
                 background = when {
                     picked -> colors.thumb
@@ -383,8 +351,6 @@ private fun ThreadRow(
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                // Why it waits on you (or what it is), where, then when: on the right where times line up, or at the end
-                // of the line at a large font, where a column for it would squeeze the place out of sight.
                 val large = LocalDensity.current.fontScale > 1.3f
                 val time = relative(thread.updatedAt, nowMillis, abbreviated = true)
                 val source = buildAnnotatedString {
@@ -422,7 +388,6 @@ private fun ThreadRow(
                     modifier = Modifier.padding(top = 1.dp),
                 )
             }
-            // The menu acts on one thread: it steps aside, keeping its room, while several are being picked.
             if (selecting) Spacer(Modifier.size(48.dp)) else Box {
                 SoftIconButton(onClick = { menuOpen = true }) {
                     Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.inbox_more), tint = colors.inkMuted, modifier = Modifier.size(20.dp))
@@ -442,13 +407,8 @@ private fun ThreadRow(
     }
 }
 
-/** Where a thread's text starts: past the 16dp gutter, its 32dp tile and a 12dp gap. Headings and hairlines line up on it. */
 private val ThreadTextStart = 60.dp
 
-/**
- * What a swipe does, shown on a tint under the row, on the side the row leaves: fresh to mark read (or unread
- * again, for a thread already read), warm for done, cool to unsubscribe.
- */
 @Composable
 private fun SwipeBackground(direction: SwipeToDismissBoxValue, action: SwipeAction, unread: Boolean = true) {
     val colors = Soft.colors

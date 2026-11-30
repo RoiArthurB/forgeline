@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
-/** Collections in memory: each a name and its repositories, the latest added first. */
 class FakeCollectionsRepository : CollectionsRepository {
     private data class Held(val name: String, val repos: List<RepoSummary> = emptyList())
 

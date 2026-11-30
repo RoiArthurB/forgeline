@@ -44,7 +44,6 @@ class FeedItemsTest {
         assertThat(items.map { it.key }).containsExactly("5", "4", "1").inOrder()
         assertThat(items[0].actors.map { it.login }).containsExactly("alice", "bob").inOrder()
         assertThat(items[0].createdAt.toString()).isEqualTo("2026-09-27T09:00:00Z")
-        // Starring a different repo is a different event.
         assertThat(items[2].actors.map { it.login }).containsExactly("dave")
     }
 
@@ -76,7 +75,6 @@ class FeedItemsTest {
 
     @Test
     fun a_comment_without_its_conversations_title_asks_for_it_issue_or_pull_request() {
-        // GitHub's comment events name the issue; Codeberg's carry the comment instead, so the title is fetched.
         val onIssue = feedItems(listOf(feedEvent("1", action = FeedAction.Commented(12, null, isPullRequest = false))), FeedKind.entries.toSet()).single()
         val onPull = feedItems(listOf(feedEvent("2", action = FeedAction.Commented(13, null, isPullRequest = true))), FeedKind.entries.toSet()).single()
         val named = feedItems(listOf(feedEvent("3", action = FeedAction.Commented(14, "Launch fails", isPullRequest = false))), FeedKind.entries.toSet()).single()
@@ -93,10 +91,8 @@ class FeedItemsTest {
 
         assertThat(keysOf(FeedAction.Starred)).containsExactly(FeedDetailKey.Repo(rocket))
         assertThat(keysOf(FeedAction.CreatedRepo("A fresh idea"))).containsExactly(FeedDetailKey.Repo(rocket))
-        // A release's summary, picture and reactions; an issue's labels and comments, even with its title known.
         assertThat(keysOf(FeedAction.Released("v2.0.0", null, prerelease = false))).containsExactly(FeedDetailKey.Release(ReleaseRef(rocket, "v2.0.0")))
         assertThat(keysOf(FeedAction.Issue(IssueAction.OPENED, 8, "Has a title"))).containsExactly(FeedDetailKey.Conversation(IssueRef(rocket, 8, isPullRequest = false)))
-        // A pull request's size, even where its event carries the title (Forgejo).
         assertThat(keysOf(FeedAction.PullRequest(PullRequestAction.MERGED, 9, "Titled"))).containsExactly(FeedDetailKey.Conversation(IssueRef(rocket, 9, isPullRequest = true)))
         assertThat(keysOf(FeedAction.Pushed("main"))).isEmpty()
     }

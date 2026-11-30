@@ -9,22 +9,11 @@ import fr.arthurbrugiere.forgeline.core.model.ReviewState
 import fr.arthurbrugiere.forgeline.core.model.TimelineItem
 import java.time.Instant
 
-/**
- * What a GitLab system note says happened. GitLab writes them as sentences, in English whatever the reader's language
- * (read on gitlab.com, 2026-11-05, from gitlab-org/gitlab, gitlab-org/gitlab-runner, inkscape/inkscape and
- * fdroid/fdroiddata): "assigned to @alice", "changed title from ... to ...", "mentioned in merge request !12",
- * "marked this issue as blocking #3", "set status to **In dev**"... One note may tell several things ("requested review
- * from @a and removed review request for @b"). A note it doesn't know, or that is noise (a checklist item ticked, a
- * Duo session), tells nothing.
- *
- * Labels, milestones, weights and iterations aren't notes: they are resource events, read apart.
- */
 internal fun systemNoteItems(id: Long, body: String, actor: ForgeUser?, at: Instant, home: RepoId): List<TimelineItem> {
     val text = withoutHtml(body.lineSequence().first()).trim()
 
     fun event(event: ConversationEvent, subject: String? = null, target: IssueRef? = null) = listOf(TimelineItem.Event(event, actor, subject, at, target))
 
-    /** An event naming a conversation by its reference ("#12", "!3", "group/project#7"), which opens it where it can be told. */
     fun linked(event: ConversationEvent, reference: String): List<TimelineItem> {
         val named = reference.trim().trimEnd('.')
         return event(event, named, gitLabReference(named, home))
@@ -40,18 +29,15 @@ internal fun systemNoteItems(id: Long, body: String, actor: ForgeUser?, at: Inst
         text.startsWith("subtracted ") && " of time spent" in text -> event(ConversationEvent.TIME_REMOVED)
         text.startsWith("deleted ") && " of spent time" in text -> event(ConversationEvent.TIME_REMOVED)
         text.startsWith("removed time spent") -> event(ConversationEvent.TIME_REMOVED)
-        // "added time estimate of 1h", "changed time estimate to 2h from 1h", "removed time estimate of 1h".
         text.startsWith("added time estimate of ") -> event(ConversationEvent.ESTIMATE_SET, text.removePrefix("added time estimate of "))
         text.startsWith("changed time estimate to ") -> event(ConversationEvent.ESTIMATE_SET, text.removePrefix("changed time estimate to ").substringBefore(" from "))
         text.startsWith("removed time estimate") -> event(ConversationEvent.ESTIMATE_REMOVED)
-        // Older GitLab wrote milestones as notes; newer keeps them as resource events.
         text.startsWith("changed milestone to ") -> event(ConversationEvent.MILESTONED, text.removePrefix("changed milestone to ").removePrefix("%"))
         text.startsWith("removed milestone") -> event(ConversationEvent.DEMILESTONED, text.removePrefix("removed milestone").trim().removePrefix("%").ifBlank { null })
         text.startsWith("changed title from ") -> renamed(body, actor, at)
         text == "changed the description" -> event(ConversationEvent.DESCRIPTION_CHANGED)
         text.startsWith("mentioned in commit ") -> mentionedInCommit(text.removePrefix("mentioned in commit "), actor, at, home)
         text.startsWith("mentioned in merge request ") -> mentionedIn(text.removePrefix("mentioned in merge request "), true, actor, at, home)
-        // An issue, or a work item of another kind; an epic is a group's, which Forgeline doesn't open.
         MENTIONED_IN_ITEM.matches(text) -> mentionedIn(MENTIONED_IN_ITEM.find(text)!!.groupValues[1], false, actor, at, home)
         text.startsWith("created merge request ") && text.endsWith(" to address this issue") ->
             linked(ConversationEvent.LINKED, text.removePrefix("created merge request ").removeSuffix(" to address this issue"))
@@ -61,7 +47,6 @@ internal fun systemNoteItems(id: Long, body: String, actor: ForgeUser?, at: Inst
         text.startsWith("removed the relation with ") -> linked(ConversationEvent.RELATED_REMOVED, text.removePrefix("removed the relation with "))
         BLOCKING.matches(text) -> linked(ConversationEvent.BLOCKING_ADDED, BLOCKING.find(text)!!.groupValues[1])
         BLOCKED_BY.matches(text) -> linked(ConversationEvent.DEPENDENCY_ADDED, BLOCKED_BY.find(text)!!.groupValues[1])
-        // "made the issue confidential", or the task, the epic...
         text.startsWith("made the ") && text.endsWith(" confidential") -> event(ConversationEvent.CONFIDENTIAL)
         text.startsWith("made the ") && text.endsWith(" visible to everyone") -> event(ConversationEvent.NOT_CONFIDENTIAL)
         text.startsWith("moved to ") -> linked(ConversationEvent.MOVED_AWAY, text.removePrefix("moved to "))
@@ -72,7 +57,6 @@ internal fun systemNoteItems(id: Long, body: String, actor: ForgeUser?, at: Inst
         PARENT_REMOVED.matches(text) -> linked(ConversationEvent.PARENT_REMOVED, PARENT_REMOVED.find(text)!!.groupValues[1])
         CHILD_ADDED.matches(text) -> linked(ConversationEvent.SUB_ISSUE_ADDED, CHILD_ADDED.find(text)!!.groupValues[1])
         CHILD_REMOVED.matches(text) -> linked(ConversationEvent.SUB_ISSUE_REMOVED, CHILD_REMOVED.find(text)!!.groupValues[1])
-        // "changed type from issue to incident", or "changed type to Task".
         text.startsWith("changed type ") -> event(ConversationEvent.TYPE_SET, withoutMarks(text.substringAfterLast(" to ")).replaceFirstChar { it.uppercase() })
         text == "approved this merge request" -> listOf(TimelineItem.Review(id, actor, ReviewState.APPROVED, null, at))
         text == "requested changes" -> listOf(TimelineItem.Review(id, actor, ReviewState.CHANGES_REQUESTED, null, at))
@@ -82,7 +66,6 @@ internal fun systemNoteItems(id: Long, body: String, actor: ForgeUser?, at: Inst
         text.startsWith("marked this merge request as **ready**") || text.startsWith("unmarked as a **Work In Progress**") -> event(ConversationEvent.READY_FOR_REVIEW)
         COMMITS_ADDED.matches(text) -> event(ConversationEvent.PUSHED, COMMITS_ADDED.find(text)!!.groupValues[1])
         text.startsWith("changed target branch from ") -> event(ConversationEvent.BASE_CHANGED, text.substringAfterLast(" to ").trim('`', ' '))
-        // "deleted the `old` branch. This merge request now targets the `new` branch": its target went, it took another.
         text.startsWith("deleted the `") && "now targets the `" in text -> event(ConversationEvent.BASE_CHANGED, text.substringAfter("now targets the `").substringBefore('`'))
         text.startsWith("deleted source branch ") -> event(ConversationEvent.BRANCH_DELETED, text.removePrefix("deleted source branch ").trim('`', ' '))
         text.startsWith("restored source branch ") -> event(ConversationEvent.BRANCH_RESTORED, text.removePrefix("restored source branch ").trim('`', ' '))
@@ -96,24 +79,18 @@ internal fun systemNoteItems(id: Long, body: String, actor: ForgeUser?, at: Inst
     }
 }
 
-/**
- * Where a GitLab reference points: "#12" and "!3" in [home], "project#12" beside it in its namespace, "group/project#12"
- * by its full path. One that names a group's work item ("group#12", as a parent epic) points nowhere Forgeline opens.
- */
 internal fun gitLabReference(reference: String, home: RepoId): IssueRef? {
     val match = REFERENCE.matchEntire(reference.trim()) ?: return null
     val (path, sign, number) = match.destructured
     val repo = when {
         path.isEmpty() -> home
         '/' in path -> RepoId(path.substringBeforeLast('/'), path.substringAfterLast('/'), home.forge)
-        // A bare name is a project of the same namespace, unless it is that namespace's own group.
         path.equals(home.owner.substringBefore('/'), ignoreCase = true) -> return null
         else -> RepoId(home.owner, path, home.forge)
     }
     return IssueRef(repo, number.toIntOrNull() ?: return null, isPullRequest = sign == "!")
 }
 
-/** "assigned to @a and @b and unassigned @c": one event for each. */
 private fun assignments(text: String, actor: ForgeUser?, at: Instant): List<TimelineItem> {
     val assigned = text.substringAfter("assigned to ", "").substringBefore("unassigned ").takeIf { text.startsWith("assigned to ") }.orEmpty()
     val unassigned = text.substringAfter("unassigned ", "")
@@ -121,7 +98,6 @@ private fun assignments(text: String, actor: ForgeUser?, at: Instant): List<Time
         logins(unassigned).map { TimelineItem.Event(ConversationEvent.UNASSIGNED, actor, it, at) }
 }
 
-/** "requested review from @a and @b and removed review request for @c" (and "... and removed approval"). */
 private fun reviewRequests(text: String, actor: ForgeUser?, at: Instant): List<TimelineItem> {
     val asked = text.substringAfter("requested review from ", "").substringBefore("removed review request for ").takeIf { text.startsWith("requested review from ") }.orEmpty()
     val removed = text.substringAfter("removed review request for ", "")
@@ -131,10 +107,6 @@ private fun reviewRequests(text: String, actor: ForgeUser?, at: Instant): List<T
 
 private fun logins(text: String): List<String> = LOGIN.findAll(text).map { it.groupValues[1] }.toList()
 
-/**
- * "changed title from **{-Old-}** to **{+New+}**" in Markdown, or GitLab's HTML of it (`<code class="idiff">` around
- * each title, `<span>`s marking what changed): the whole titles, without the marks.
- */
 private fun renamed(body: String, actor: ForgeUser?, at: Instant): List<TimelineItem> {
     val line = body.lineSequence().first()
     val (from, to) = if ("</code> to <code" in line) {
@@ -148,7 +120,6 @@ private fun renamed(body: String, actor: ForgeUser?, at: Instant): List<Timeline
     return listOf(TimelineItem.Renamed(from, to, actor, at))
 }
 
-/** "mentioned in commit 2e5d38f0", or "omnibus-gitlab@1bcfe113" when it is another project's. */
 private fun mentionedInCommit(reference: String, actor: ForgeUser?, at: Instant, home: RepoId): List<TimelineItem> {
     val path = reference.substringBefore('@', "")
     val sha = reference.substringAfter('@').trim().takeIf { SHA.matches(it) } ?: return emptyList()
@@ -160,13 +131,11 @@ private fun mentionedInCommit(reference: String, actor: ForgeUser?, at: Instant,
     return listOf(TimelineItem.CommitReferenced(ClosingCommit(sha, null, "${repo.webUrl}/-/commit/$sha"), actor, at))
 }
 
-/** "mentioned in issue #12" or "merge request group/project!3": GitLab doesn't say its title here. */
 private fun mentionedIn(reference: String, mergeRequest: Boolean, actor: ForgeUser?, at: Instant, home: RepoId): List<TimelineItem> {
     val ref = gitLabReference(reference, home) ?: return emptyList()
     return listOf(TimelineItem.CrossReferenced(ref.copy(isPullRequest = mergeRequest), "", mergeRequest, actor, at))
 }
 
-/** GitLab's emphasis and inline-diff marks taken off a value: "**{-Old-}**" reads "Old". */
 private fun withoutMarks(text: String) = text.replace("**", "").replace("{-", "").replace("-}", "").replace("{+", "").replace("+}", "").trim()
 
 private fun withoutHtml(text: String) = TAG.replace(text, "")

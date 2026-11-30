@@ -93,7 +93,6 @@ class WorkRepositoryTest {
 
     @Test
     fun a_forge_that_can_t_tell_is_not_called_a_failure() = runTest {
-        // Regression: SourceHut and Tangled were "couldn't be asked, pull down to try again", which never helps.
         signInToGitHub()
         signInToCodeberg()
         gitHub.work[WorkKind.ASSIGNED] = listOf(found("octo/a", 1, pull = false))
@@ -140,7 +139,6 @@ class WorkRepositoryTest {
         val reading = launch { repository.stream().collect { seen += (it as ForgeResult.Success).value } }
         testScheduler.runCurrent()
 
-        // GitHub's is there, and Codeberg is said to be on its way rather than to have nothing.
         assertThat(seen.single().sections[WorkKind.ASSIGNED]).containsExactly(found("octo/a", 1, pull = false))
         assertThat(seen.single().pending).containsExactly(ForgeInstance.Codeberg)
         assertThat(seen.single().forges).containsExactly(ForgeInstance.GitHub, ForgeInstance.Codeberg)
@@ -159,7 +157,6 @@ class WorkRepositoryTest {
         signInToCodeberg()
         gitHub.work[WorkKind.ASSIGNED] = listOf(found("octo/a", 1, pull = false))
         codeberg.work[WorkKind.ASSIGNED] = listOf(found("alice/b", 7, ForgeInstance.Codeberg, pull = false))
-        // This time GitHub is the slow one.
         gitHub.workGate = kotlinx.coroutines.CompletableDeferred()
         val seen = mutableListOf<Work>()
 

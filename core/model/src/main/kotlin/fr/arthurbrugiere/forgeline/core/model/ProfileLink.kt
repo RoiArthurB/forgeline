@@ -2,7 +2,6 @@ package fr.arthurbrugiere.forgeline.core.model
 
 import java.net.URI
 
-/** Where a person or organisation can also be found, as their forge profile lists it. */
 enum class LinkKind(val displayName: String) {
     EMAIL("Email"),
     MASTODON("Mastodon"),
@@ -27,14 +26,8 @@ enum class LinkKind(val displayName: String) {
     WEB("Website"),
 }
 
-/** A link of a profile: what it is, where it goes, and how people write it ("@ana@mastodon.social"). */
 data class ProfileLink(val kind: LinkKind, val url: String, val label: String) {
     companion object {
-        /**
-         * A link as a profile lists it, recognised from its address: GitHub files Matrix, Signal and XMPP links as
-         * "generic", so the address says more than the forge does. [mastodon] when the forge says it's a Mastodon
-         * account (GitHub does), whatever its server is called. Null for what isn't a link at all.
-         */
         fun of(raw: String, mastodon: Boolean = false): ProfileLink? {
             val text = raw.trim().takeIf { it.isNotEmpty() } ?: return null
             if (text.startsWith("mailto:", ignoreCase = true)) return email(text.substringAfter(':'))
@@ -64,9 +57,7 @@ data class ProfileLink(val kind: LinkKind, val url: String, val label: String) {
                 host == "github.com" -> ProfileLink(LinkKind.GITHUB, url, first.ifEmpty { "GitHub" })
                 host == "gitlab.com" -> ProfileLink(LinkKind.GITLAB, url, first.ifEmpty { "GitLab" })
                 host == "codeberg.org" -> ProfileLink(LinkKind.CODEBERG, url, first.ifEmpty { "Codeberg" })
-                // A fediverse account: "https://server/@name", on any server.
                 mastodon || (path.startsWith("@") && !path.contains('/')) -> {
-                    // "/@ana" on most servers, "/users/ana" on some: the name is the last part.
                     val name = path.substringAfterLast('/').removePrefix("@")
                     ProfileLink(LinkKind.MASTODON, url, if (name.isEmpty()) host else "@$name@$host")
                 }
@@ -74,7 +65,6 @@ data class ProfileLink(val kind: LinkKind, val url: String, val label: String) {
             }
         }
 
-        /** A public address, not one of the forge's own that only hides the real one (`…@users.noreply.github.com`). */
         fun email(address: String?): ProfileLink? {
             val text = address?.trim()?.takeIf { '@' in it } ?: return null
             if (text.substringAfter('@').contains("noreply", ignoreCase = true)) return null
@@ -83,5 +73,4 @@ data class ProfileLink(val kind: LinkKind, val url: String, val label: String) {
     }
 }
 
-/** [links] without repeats: the same place said twice (an X handle and an X link) shows once, first kept. */
 fun List<ProfileLink>.distinctPlaces(): List<ProfileLink> = distinctBy { it.kind to it.label.lowercase() }

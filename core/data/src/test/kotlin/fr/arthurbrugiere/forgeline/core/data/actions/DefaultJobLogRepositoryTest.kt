@@ -38,7 +38,6 @@ class DefaultJobLogRepositoryTest {
 
     private fun at(time: String) = Instant.parse("2026-10-17T${time}Z")
 
-    /** A GitHub job: setup, a build of 60,000 lines (3 MB) that fails, an upload skipped, and the cleanup in the build's last second. */
     private val buildLog = buildString {
         fun line(time: String, text: String) = append("2026-10-17T").append(time).append("Z ").append(text).append('\n')
         line("10:00:00.1000000", "Current runner version: '2.337.0'")
@@ -74,7 +73,6 @@ class DefaultJobLogRepositoryTest {
 
         assertThat(steps.map { it.title }).containsExactly("Set up job", "Build", "Upload reports", "Post Run actions/checkout@v7", "Complete job").inOrder()
         assertThat(steps.map { it.conclusion }).containsExactly(RunConclusion.SUCCESS, RunConclusion.FAILURE, RunConclusion.SKIPPED, RunConclusion.SUCCESS, RunConclusion.SUCCESS).inOrder()
-        // The skipped step wrote nothing.
         assertThat(steps[2].isEmpty).isTrue()
         val build = repository.lines(repo, job, steps[1], steps[1].end).value()
         assertThat((build.entries.last() as LogEntry.Line).text).isEqualTo("Process completed with exit code 1.")
@@ -103,10 +101,8 @@ class DefaultJobLogRepositoryTest {
         val api = FakeActionsApi().apply { logs[9] = buildLog; logsInParts = false }
 
         val steps = repository(api).steps(repo, job).value()
-        // Another launch: the log is still on the device.
         val again = repository(api).steps(repo, job).value()
 
-        // The log's own "Post job cleanup" reads under the name GitHub's API gives the step.
         assertThat(steps.map { it.title }).containsExactly("Set up job", "Build", "Upload reports", "Post Run actions/checkout@v7", "Complete job").inOrder()
         assertThat(steps[1].errors).isEqualTo(1)
         assertThat(again).isEqualTo(steps)

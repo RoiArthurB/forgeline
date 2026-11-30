@@ -25,7 +25,6 @@ class FakeStarApi : StarApi {
 
     val watched = mutableSetOf<RepoId>()
 
-    /** Where a fork lands; null refuses it with [failure], or as unsupported. */
     var forkedTo: RepoId? = null
 
     override suspend fun isWatching(token: String, repo: RepoId): ForgeResult<Boolean> {

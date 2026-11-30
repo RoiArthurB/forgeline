@@ -4,12 +4,6 @@ import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.core.testing.PerformanceRecorder
 import org.junit.Test
 
-/**
- * Performance test suite measuring Markdown preprocessing and AST parsing timings.
- *
- * Provides measurable benchmarks for short issue/PR comments and full repository READMEs,
- * demonstrating the performance impact and speedup of AST caching.
- */
 class MarkdownPerformanceTest {
     private val recorder = PerformanceRecorder(warmupIterations = 3, iterations = 20)
 
@@ -59,7 +53,6 @@ class MarkdownPerformanceTest {
     fun measures_ast_caching_speedup_factor() {
         val readme = loadResourceReadme("anthropics_claude-code-action")
 
-        // Cold parse (parsing from scratch every time)
         val coldResult = recorder.measure("Cold README Parse (Repeated AST generation)") {
             val prepared = ReadmePreprocessor.prepare(readme, context, darkTheme = false)
             val state = parseForgeMarkdown(prepared)
@@ -67,7 +60,6 @@ class MarkdownPerformanceTest {
         }
         println(coldResult.formatSummary())
 
-        // What a comment scrolling back into view costs: a lookup in the cache the screens use.
         val key = MarkdownCacheKey(readme, context, darkTheme = false)
         MarkdownAstCache.put(key, parseForgeMarkdown(ReadmePreprocessor.prepare(readme, context, darkTheme = false)))
 

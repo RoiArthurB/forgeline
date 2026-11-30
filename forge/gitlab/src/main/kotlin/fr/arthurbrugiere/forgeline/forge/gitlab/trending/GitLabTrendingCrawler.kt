@@ -20,15 +20,6 @@ import java.io.IOException
 import java.time.Clock
 import java.time.OffsetDateTime
 
-/**
- * Reads gitlab.com for Trending, which GitLab doesn't have (its Explore tab was removed in GitLab 19.0): its projects
- * by stars, measured the same way as Codeberg's (see docs/GITLAB.md#trending). Read with [token] when there is one,
- * so a refusal of signed-out reads (as Codeberg's search began on 2026-11-10) doesn't stop the day; only public
- * projects are asked for either way, so a token never brings the account's own private projects into Trending.
- *
- * Two differences from Forgejo: GitLab can't list only forks, so there are no new forks to break ties with, and its
- * project list has no language, so [withLanguages] asks for it only for the projects that made a list.
- */
 class GitLabTrendingCrawler(
     private val http: HttpClient,
     private val host: String = "gitlab.com",
@@ -50,10 +41,6 @@ class GitLabTrendingCrawler(
         return Crawl(at, top.distinctBy { it.id }.mapNotNull { it.toCrawled() }, forks = emptyList())
     }
 
-    /**
-     * [file] with each listed project's main language: one request per project, at most three lists of 25. A project
-     * whose languages can't be read keeps none rather than fail the day.
-     */
     suspend fun withLanguages(file: TrendingFile, crawl: Crawl): TrendingFile {
         val ids = crawl.top.associate { (it.owner to it.name) to it.id }
         val listed = (file.daily + file.weekly + file.monthly).map { it.owner to it.name }.distinct()
@@ -62,7 +49,6 @@ class GitLabTrendingCrawler(
         return file.copy(daily = file.daily.named(), weekly = file.weekly.named(), monthly = file.monthly.named())
     }
 
-    /** The language with the largest share, as GitLab names it. */
     private suspend fun language(id: Long): String? = try {
         read<Map<String, Double>>("$webUrl/api/v4/projects/$id/languages").maxByOrNull { it.value }?.key
     } catch (e: IOException) {
@@ -90,11 +76,9 @@ class GitLabTrendingCrawler(
         CrawledRepo(id, namespace.fullPath, path, description?.ifBlank { null }, null, stars, forks, it, (avatarUrl?.ifBlank { null } ?: namespace.avatarUrl?.ifBlank { null })?.let(::absolute))
     }
 
-    // Uploaded avatars come as paths on the forge; Gravatar ones as full addresses.
     private fun absolute(url: String) = if (url.startsWith("/")) webUrl + url else url
 
     companion object {
-        /** The top 5,000 by stars: every project with 11 stars or more on 2026-10-01, about three minutes. */
         const val TOP_PAGES = 50
         const val PAGE_SIZE = 100
         private const val ATTEMPTS = 3
@@ -115,6 +99,5 @@ private data class ProjectJson(
     @SerialName("star_count") val stars: Int = 0,
     @SerialName("forks_count") val forks: Int = 0,
     @SerialName("created_at") val createdAt: String,
-    /** The project's own avatar, shown before its group's or person's. */
     @SerialName("avatar_url") val avatarUrl: String? = null,
 )

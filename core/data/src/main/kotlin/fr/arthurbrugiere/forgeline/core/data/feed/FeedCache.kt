@@ -20,10 +20,8 @@ import fr.arthurbrugiere.forgeline.core.model.ReviewState
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 
-/** Rows of starred-repository activity are kept under the account's id with this prefix, apart from its own events. */
 internal const val STARRED_PREFIX = "starred:"
 
-/** A Feed event; its action is spread over a few generic columns (see [toEntity]). */
 @Entity(
     tableName = "feed_events",
     primaryKeys = ["accountId", "id"],
@@ -62,11 +60,9 @@ interface FeedDao {
     @Query("SELECT * FROM feed_events ORDER BY createdAtMillis DESC, accountId, id DESC")
     fun observeAll(): Flow<List<FeedEventEntity>>
 
-    /** When the account's oldest loaded event happened. */
     @Query("SELECT MIN(createdAtMillis) FROM feed_events WHERE accountId = :accountId")
     suspend fun oldest(accountId: String): Long?
 
-    /** When the account's newest loaded event happened. */
     @Query("SELECT MAX(createdAtMillis) FROM feed_events WHERE accountId = :accountId")
     suspend fun newest(accountId: String): Long?
 
@@ -85,10 +81,6 @@ interface FeedDao {
         insert(entities)
     }
 
-    /**
-     * Replaces the rows kept under each key of [replaced], adds [added] to what each of their keys kept (dropping what
-     * happened before [keepAfter] there), and records [syncs], as one change, so the Feed redraws once.
-     */
     @Transaction
     suspend fun commit(
         replaced: Map<String, List<FeedEventEntity>>,
@@ -110,7 +102,6 @@ interface FeedDao {
     @Query("DELETE FROM feed_sync WHERE accountId NOT IN (:accountIds)")
     suspend fun keepSyncsOf(accountIds: List<String>)
 
-    /** Deletes every row kept under an id other than [accountIds]: those of accounts that signed out. */
     @Transaction
     suspend fun keepOnly(accountIds: List<String>) {
         keepEventsOf(accountIds)
@@ -148,7 +139,6 @@ internal fun FeedEvent.toEntity(accountId: String): FeedEventEntity {
     }
 }
 
-/** Null for rows this version can't read, e.g. written by a newer one before a downgrade. */
 internal fun FeedEventEntity.toModel(): FeedEvent? {
     val action: FeedAction = when (action) {
         "starred" -> FeedAction.Starred

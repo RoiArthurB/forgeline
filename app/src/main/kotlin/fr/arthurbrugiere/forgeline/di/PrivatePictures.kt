@@ -12,26 +12,13 @@ import java.net.URI
 import java.net.URLDecoder
 import java.net.URLEncoder
 
-/** A forge signed in to, and the token that reads its private repositories. */
 data class PictureAccess(val forge: ForgeInstance, val token: String)
 
-/**
- * Each account's access, the one acting on its forge first: a forge's pictures are read with the first token found for
- * it, which must be that of the account the reader chose there. Regression: the first one signed in was used.
- */
 fun pictureAccessOrder(accounts: List<fr.arthurbrugiere.forgeline.core.model.Account>, active: fr.arthurbrugiere.forgeline.core.model.Account?, acting: Set<String>) =
     accounts.sortedByDescending { fr.arthurbrugiere.forgeline.core.data.account.actingOn(it.forge, accounts, active, acting) == it }
 
-/** How a picture of a private repository is read: from where, with which header. */
 data class AuthenticatedPicture(val url: String, val header: String, val value: String)
 
-/**
- * How to read the picture at [url] with one of [access]'s tokens, or null when it isn't a forge's file there.
- *
- * GitHub's raw host and Forgejo's raw addresses take the token as it is (checked 2026-10-28 on a private repository
- * of each: 404 without it, 200 with it). GitLab's `/-/raw/` doesn't: it sends a token's request to its sign-in page
- * (302), so the file is read from its API instead, which does. The token goes to no other host.
- */
 fun authenticatedPicture(url: String, access: List<PictureAccess>): AuthenticatedPicture? {
     val uri = runCatching { URI(url) }.getOrNull()?.takeIf { it.scheme == "https" } ?: return null
     val host = uri.host?.lowercase() ?: return null
@@ -39,26 +26,17 @@ fun authenticatedPicture(url: String, access: List<PictureAccess>): Authenticate
     for ((forge, token) in access) {
         when (forge.type) {
             ForgeType.GITHUB -> if (host == GITHUB_RAW_HOST) return AuthenticatedPicture(url, AUTHORIZATION, "token $token")
-            // /owner/name/raw/branch/<ref>/<path>, and the same under /media/ for files kept in LFS.
-            // A server installed under a path (example.org/git) reads its files from there.
             ForgeType.FORGEJO, ForgeType.GITEA -> if (forge.pathOf(host, path)?.split('/')?.getOrNull(3) in setOf("raw", "media")) {
                 return AuthenticatedPicture(url, AUTHORIZATION, "token $token")
             }
             ForgeType.GITLAB -> forge.pathOf(host, path)?.let { gitLabApiFile(forge, it) }?.let { return AuthenticatedPicture(it, AUTHORIZATION, "Bearer $token") }
-            // Tangled serves every repository's files publicly: its pictures need no token.
             ForgeType.TANGLED -> Unit
-            // git.sr.ht's file pages take a browser's session, not a token: a private repository's pictures stay out.
             ForgeType.SOURCEHUT -> Unit
         }
     }
     return null
 }
 
-/**
- * GitLab's API address of the file at the web address [path] (`/group/project/-/raw/<ref>/<file>`). A branch with a
- * slash in its name can't be told from the folders after it: the first segment is taken as the ref, which holds for
- * every default branch.
- */
 private fun gitLabApiFile(forge: ForgeInstance, path: String): String? {
     val (project, rest) = path.removePrefix("/").split("/-/raw/", limit = 2).takeIf { it.size == 2 } ?: return null
     val ref = rest.substringBefore('/').takeIf { it.isNotEmpty() } ?: return null
@@ -67,12 +45,6 @@ private fun gitLabApiFile(forge: ForgeInstance, path: String): String? {
     return "${forge.webUrl}/api/v4/projects/${encoded(project)}/repository/files/${encoded(file)}/raw?ref=${encoded(ref)}"
 }
 
-/**
- * A picture that didn't come is asked again with the reader's token when it is a file of a forge they're signed in
- * to: a private repository's pictures (in its README or its code browser) are refused to anyone else. Asked without
- * first, so a public picture costs nothing more and is cached as everyone gets it; kept under the address asked, so
- * the next time it comes from the cache at once.
- */
 class PrivatePictureInterceptor(private val access: suspend () -> List<PictureAccess>) : Interceptor {
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
         val result = chain.proceed()
@@ -88,8 +60,6 @@ class PrivatePictureInterceptor(private val access: suspend () -> List<PictureAc
             .httpHeaders(NetworkHeaders.Builder().set(private.header, private.value).build())
             .memoryCacheKey(url)
             .diskCacheKey(url)
-            // Not read from the disk: the refusal just asked is kept there, under that address. Regression: the
-            // retry read it back instead of asking, and no private picture ever showed.
             .diskCachePolicy(if (chain.request.diskCachePolicy.writeEnabled) CachePolicy.WRITE_ONLY else CachePolicy.DISABLED)
             .build()
         return chain.withRequest(retry).proceed()

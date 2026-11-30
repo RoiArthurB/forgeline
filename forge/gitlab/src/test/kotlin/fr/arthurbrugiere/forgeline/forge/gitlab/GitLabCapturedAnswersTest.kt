@@ -29,12 +29,6 @@ import org.junit.Test
 import java.time.LocalDate
 import java.util.concurrent.CopyOnWriteArrayList
 
-/**
- * The clients against what gitlab.com really answers. Everything under `gitlab/captured` was read from a scratch
- * project on 2026-10-04 (issue #1 and merge request !1 of `RoiArthurB/forgeline-scratch`), e-mail fields removed:
- * shapes written by hand had let through numbers that don't fit, actions GitLab doesn't send and notes it words
- * differently.
- */
 class GitLabCapturedAnswersTest {
     private val requests = CopyOnWriteArrayList<HttpRequestData>()
     private val repo = RepoId("RoiArthurB", "forgeline-scratch", ForgeInstance.GitLab)
@@ -43,7 +37,6 @@ class GitLabCapturedAnswersTest {
 
     private fun captured(name: String) = requireNotNull(javaClass.getResource("/gitlab/captured/$name")) { name }.readText()
 
-    /** Serves the captured answer for each path; [headers] go with every answer. */
     private fun client(headers: Map<String, String> = emptyMap()) = gitlabHttpClient(
         MockEngine { request ->
             requests += request
@@ -73,18 +66,13 @@ class GitLabCapturedAnswersTest {
 
     private fun paths() = requests.map { "${it.method.value} ${it.url.encodedPath.substringAfter("/api/v4")}" }
 
-    // Feed
-
     @Test
     fun the_feed_reads_real_events() = runTest {
-        // Regression: a comment's `target_iid` is the note's own id, which doesn't fit an Int: the whole page failed.
         val events = GitLabFeedApi(client()).receivedEvents("tok", "RoiArthurB", page = 1, ifModifiedSince = null).value().events!!
 
         val actions = events.map { it.action }
-        // The conversation a comment is on comes from the note, with its kind.
         assertThat(actions).contains(FeedAction.Commented(1, "Keep install flags on retry", isPullRequest = true))
         assertThat(actions).contains(FeedAction.Commented(1, "Heartbeat recovery escalates too early", isPullRequest = false))
-        // GitLab says "opened", not "created".
         assertThat(actions).contains(FeedAction.Issue(IssueAction.OPENED, 1, "Heartbeat recovery escalates too early"))
         assertThat(actions).contains(FeedAction.Issue(IssueAction.CLOSED, 1, "Heartbeat recovery escalates too early"))
         assertThat(actions).contains(FeedAction.PullRequest(PullRequestAction.OPENED, 1, "Keep install flags on retry"))
@@ -99,8 +87,6 @@ class GitLabCapturedAnswersTest {
         val asked = requests.first { it.url.encodedPath.endsWith("/events") }
         assertThat(asked.url.parameters["scope"]).isEqualTo("all")
     }
-
-    // Conversations
 
     @Test
     fun an_issue_is_read_with_its_reactions() = runTest {
@@ -130,7 +116,6 @@ class GitLabCapturedAnswersTest {
 
     @Test
     fun a_reference_that_does_not_say_is_an_issue_and_nothing_else_is_tried() = runTest {
-        // Regression: it fell back to the merge request with the same number, and every call after it went to the issue.
         val unknown = IssueRef(repo, 1)
 
         assertThat(GitLabIssueApi(client()).issue("tok", unknown).value().pullRequest).isNull()
@@ -143,7 +128,6 @@ class GitLabCapturedAnswersTest {
         val items = GitLabIssueApi(client()).timeline("tok", issue, page = 1).value().items
 
         assertThat((items.first() as TimelineItem.Comment).body).isEqualTo("I can reproduce this on every restart.")
-        // Regression: "unlocked" contains "locked" and "unassigned" contains "assigned": the first test won every time.
         assertThat(items.filterIsInstance<TimelineItem.Event>().map { it.event }).containsExactly(
             ConversationEvent.ASSIGNED, ConversationEvent.UNASSIGNED, ConversationEvent.ASSIGNED, ConversationEvent.UNASSIGNED,
             ConversationEvent.ASSIGNED, ConversationEvent.LOCKED, ConversationEvent.UNLOCKED, ConversationEvent.DEADLINE_SET,
@@ -154,13 +138,11 @@ class GitLabCapturedAnswersTest {
 
     @Test
     fun closing_and_reopening_show_in_the_timeline_in_their_place() = runTest {
-        // GitLab keeps them apart from the notes: they are asked alongside.
         val items = GitLabIssueApi(client()).timeline("tok", issue, page = 1).value().items
 
         val changes = items.filterIsInstance<TimelineItem.StateChanged>()
         assertThat(changes.map { it.change }).containsExactly(StateChange.CLOSED, StateChange.REOPENED).inOrder()
         assertThat(changes.first().actor?.login).isEqualTo("RoiArthurB")
-        // In time order with the rest: after the time spent, before the mention from the merge request.
         assertThat(items.mapNotNull { it.createdAt }).isInOrder()
     }
 
@@ -182,15 +164,12 @@ class GitLabCapturedAnswersTest {
 
     @Test
     fun a_due_date_is_never_set_on_a_merge_request() = runTest {
-        // Regression: it was sent to the issue with the same number, which is another conversation.
         val api = GitLabIssueApi(client())
 
         assertThat(api.setDueDate("tok", mergeRequest, LocalDate.of(2031, 3, 14))).isEqualTo(ForgeResult.Failure(ForgeError.Unsupported))
         assertThat(requests).isEmpty()
         assertThat(api.issueOnly).containsAtLeast(fr.arthurbrugiere.forgeline.core.model.ConversationAction.DUE_DATE, fr.arthurbrugiere.forgeline.core.model.ConversationAction.DELETE)
     }
-
-    // Inbox
 
     @Test
     fun todos_become_threads_that_know_their_kind_and_where_they_stand() = runTest {
@@ -209,7 +188,6 @@ class GitLabCapturedAnswersTest {
 
     @Test
     fun reading_a_todo_leaves_it_on_gitlab() = runTest {
-        // Regression: opening a thread marks it read, and that marked the todo done: gone from GitLab for good.
         val api = GitLabNotificationsApi(client())
 
         assertThat(api.markRead("tok", "777014993")).isEqualTo(ForgeResult.Success(Unit))
@@ -226,7 +204,6 @@ class GitLabCapturedAnswersTest {
 
     @Test
     fun unsubscribing_leaves_the_conversation_then_clears_its_todo() = runTest {
-        // Regression: it only marked the todo done, and the reader stayed subscribed.
         val api = GitLabNotificationsApi(client())
         api.threads("tok", ifModifiedSince = null)
         requests.clear()
@@ -241,7 +218,6 @@ class GitLabCapturedAnswersTest {
 
     @Test
     fun unsubscribing_finds_the_todo_again_after_a_restart() = runTest {
-        // Nothing synced yet in this process: the todo is looked up before leaving its conversation.
         val api = GitLabNotificationsApi(client())
 
         api.unsubscribe("tok", "777014993")
@@ -252,8 +228,6 @@ class GitLabCapturedAnswersTest {
             "POST /todos/777014993/mark_as_done",
         ).inOrder()
     }
-
-    // Repository
 
     @Test
     fun a_repositorys_lists_know_issues_from_merge_requests() = runTest {
@@ -266,7 +240,6 @@ class GitLabCapturedAnswersTest {
 
     @Test
     fun closed_merge_requests_are_asked_for_as_such() = runTest {
-        // Regression: the 50 newest of every state were asked and the open ones dropped: a busy project showed none.
         GitLabRepoApi(client()).pullRequests("tok", repo, fr.arthurbrugiere.forgeline.core.model.IssueQuery(open = false))
 
         val states = requests.filter { it.url.encodedPath.endsWith("/merge_requests") }.map { it.url.parameters["state"] }
@@ -275,8 +248,6 @@ class GitLabCapturedAnswersTest {
 
     @Test
     fun an_issue_closed_by_a_commit_says_which_and_what_it_said_once() = runTest {
-        // fdroid/fdroidserver#1355 (gitlab.com, 2026-07-22): the close is told twice, with its commit and a second
-        // later without it; the commit's message is asked of it.
         val fdroid = IssueRef(RepoId("fdroid", "fdroidserver", ForgeInstance.GitLab), 1355, isPullRequest = false)
         val events = """[
           {"id":1,"user":{"id":1,"username":"eighthave","name":"Hans"},"created_at":"2026-07-22T09:36:58.000Z","resource_type":"Issue","resource_id":1,"state":"closed","source_commit":"38c3cbc896d22f2adfb8108b0c245d0157c5e33f","source_merge_request":null},
@@ -330,17 +301,13 @@ class GitLabCapturedAnswersTest {
         assertThat(items.filterIsInstance<TimelineItem.StateChanged>()).isEmpty()
     }
 
-    // Search and stars
-
     @Test
     fun search_results_whose_project_cannot_be_told_are_left_out() = runTest {
-        // Regression: they were filed under a made-up "gitlab/project".
         val api = GitLabSearchApi(
             gitlabHttpClient(
                 MockEngine { request ->
                     requests += request
                     val body = if (request.url.parameters["scope"] == "issues") {
-                        // An address with nothing to tell the project by.
                         captured("issues_list.json").replace("/-/work_items/1", "")
                     } else {
                         captured("merge_requests_list.json")
@@ -354,14 +321,12 @@ class GitLabCapturedAnswersTest {
 
         assertThat(found.map { it.repo }).containsExactly(repo)
         assertThat(found.single().issue.isPullRequest).isTrue()
-        // Both asked of the search endpoint: listing every matching merge request of gitlab.com times out.
         assertThat(requests.map { it.url.encodedPath.substringAfter("/api/v4") to it.url.parameters["scope"] })
             .containsExactly("/search" to "issues", "/search" to "merge_requests")
     }
 
     @Test
     fun what_is_starred_is_asked_once_for_every_repository() = runTest {
-        // Regression: one request per repository, a Trending list's worth each time it showed.
         val other = RepoId("gitlab-org", "gitlab", ForgeInstance.GitLab)
         val api = GitLabStarApi(
             gitlabHttpClient(

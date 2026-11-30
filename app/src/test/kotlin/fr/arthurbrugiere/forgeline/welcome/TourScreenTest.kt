@@ -58,7 +58,6 @@ class TourScreenTest {
         composeRule.onNodeWithText("Clear your inbox with a swipe").assertIsDisplayed()
     }
 
-    /** The tour only shows: nothing in it reaches an account. A star is where it says one is needed, not given. */
     @Test
     fun a_star_tapped_in_the_tour_leads_to_the_forges_and_gives_nothing() {
         show(trending = TrendingUiState(items = listOf(TrendingItem(trendingRepo("paperclipai/paperclip"), starred = null)), updatedAtMillis = 0L))
@@ -75,11 +74,9 @@ class TourScreenTest {
         show(TourStep.INBOX)
         composeRule.onNodeWithText("Crash when the config file is empty").assertIsDisplayed()
 
-        // Left is done, as Settings has it by default: the thread leaves the list.
         composeRule.onNodeWithText("Crash when the config file is empty").performTouchInput { swipeLeft() }
         composeRule.waitUntil(5_000) { !shown("Crash when the config file is empty") }
 
-        // Right marks it read: it stays, read.
         composeRule.onNodeWithText("Retry the handshake on cold start").performTouchInput { swipeRight() }
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Retry the handshake on cold start").assertIsDisplayed()

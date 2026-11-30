@@ -16,15 +16,9 @@ import org.junit.Test
 import java.net.InetSocketAddress
 import java.util.concurrent.CopyOnWriteArrayList
 
-/**
- * The forges' answers are kept and asked again with what is known of them (`If-None-Match`): a 304 is all that comes
- * back when nothing changed, and GitHub doesn't count it against the rate limit. Run against a real local server, so
- * OkHttp's own cache is what answers.
- */
 class HttpCacheTest {
     private val folder = kotlin.io.path.createTempDirectory("http-cache").toFile()
 
-    /** Each request's method, path and the headers the cache adds or the app sets. */
     private val seen = CopyOnWriteArrayList<String>()
     private var etag = "\"v1\""
     private var body = "first"
@@ -34,7 +28,6 @@ class HttpCacheTest {
             val asked = exchange.requestHeaders
             seen += "${exchange.requestMethod} ${exchange.requestURI.path} if-none-match=${asked.getFirst("If-None-Match")}"
             exchange.responseHeaders.add("ETag", etag)
-            // What GitHub sends signed in: fresh for a minute, kept by the phone only.
             exchange.responseHeaders.add("Cache-Control", "private, max-age=60")
             if (asked.getFirst("If-None-Match") == etag) {
                 exchange.sendResponseHeaders(304, -1)
@@ -64,7 +57,6 @@ class HttpCacheTest {
         val second = client.get("$base/repos/octo/repo")
 
         assertThat(first.bodyAsText()).isEqualTo("first")
-        // The forge answered 304; the body is the one kept.
         assertThat(second.status).isEqualTo(HttpStatusCode.OK)
         assertThat(second.bodyAsText()).isEqualTo("first")
         assertThat(seen).containsExactly(
@@ -79,7 +71,6 @@ class HttpCacheTest {
         etag = "\"v2\""
         body = "after the change"
 
-        // Within GitHub's minute of freshness, yet asked: what was just closed from the app is listed closed.
         assertThat(client.get("$base/repos/octo/repo/issues").bodyAsText()).isEqualTo("after the change")
         assertThat(seen).hasSize(2)
     }
@@ -88,7 +79,6 @@ class HttpCacheTest {
     fun a_request_with_its_own_conditions_is_left_to_the_app() = runBlocking<Unit> {
         client.get("$base/notifications").bodyAsText()
 
-        // The Inbox asks "anything since?" itself, and must hear the 304.
         val polled = client.get("$base/notifications") { header(HttpHeaders.IfNoneMatch, "\"v1\"") }
 
         assertThat(polled.status).isEqualTo(HttpStatusCode.NotModified)

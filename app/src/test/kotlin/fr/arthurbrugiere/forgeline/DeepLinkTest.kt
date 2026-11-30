@@ -31,7 +31,6 @@ class DeepLinkTest {
 
     @Before
     fun installBrowser() {
-        // A browser that handles every https link, like any real phone has.
         val browser = ComponentName("org.example.browser", "org.example.browser.Main")
         packageManager.addActivityIfNotPresent(browser)
         packageManager.addIntentFilterForActivity(
@@ -110,7 +109,6 @@ class DeepLinkTest {
         try {
             ActivityScenario.launch<MainActivity>(share("alice/tool: a tool\nhttps://git.example.org/alice/tool").setClass(context, MainActivity::class.java)).use { scenario ->
                 scenario.onActivity { activity ->
-                    // Opened here: nothing is handed to a browser, and nothing is said to be out of reach.
                     assertThat(shadowOf(activity).nextStartedActivity).isNull()
                     assertThat(org.robolectric.shadows.ShadowToast.getLatestToast()).isNull()
                 }

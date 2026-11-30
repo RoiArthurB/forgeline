@@ -17,7 +17,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** A tapped notification carries the thread's GitHub URL; the app must open it in-app. */
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE, application = HiltTestApplication::class)
@@ -42,7 +41,6 @@ class NotificationDeepLinkTest {
 
     @Test
     fun a_notification_of_an_unread_thread_opens_the_conversation_at_what_is_new() {
-        // What the system notification carries: the thread is unread, and was last read after its 30th remark.
         val intent = Intent(Intent.ACTION_VIEW, "https://github.com/paperclipai/paperclip/pull/14129".toUri())
             .setClass(ApplicationProvider.getApplicationContext(), MainActivity::class.java)
             .putExtra(fr.arthurbrugiere.forgeline.notifications.EXTRA_UNREAD, true)
@@ -51,8 +49,6 @@ class NotificationDeepLinkTest {
         ActivityScenario.launch<MainActivity>(intent).use {
             composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasText("Remark 31 on the retry.")).fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNode(hasText("Remark 31 on the retry.")).assertIsDisplayed()
-            // Opened at what is new, not at the title. (Remark 31 is the last one, so the remark before it may show above
-            // it as context once the list reaches its end.)
             composeRule.onNode(hasText("Keep install flags on retry - #14129")).assertIsNotDisplayed()
         }
     }
@@ -70,7 +66,6 @@ class NotificationDeepLinkTest {
 
     @Test
     fun a_page_shared_to_forgeline_from_another_app_opens_its_conversation() {
-        // What a browser shares: the page's title, then its address.
         val intent = Intent(Intent.ACTION_SEND).setType("text/plain")
             .putExtra(Intent.EXTRA_TEXT, "Heartbeat recovery · Issue #14127\nhttps://github.com/paperclipai/paperclip/issues/14127")
             .setClass(ApplicationProvider.getApplicationContext(), MainActivity::class.java)

@@ -62,7 +62,6 @@ class BlameAndNewPullRequestViewModelTest {
 
     @Test
     fun a_range_past_the_end_of_the_file_holds_what_there_is() {
-        // The file moved on between the two answers: nothing is invented, nothing crashes.
         val blocks = BlameViewModel.blocks("a\nb\n", listOf(BlameRange(1, 1, commit("a1")), BlameRange(2, 5, commit("b2")), BlameRange(6, 9, commit("c3"))))
 
         assertThat(blocks.map { it.commit.sha to it.lines }).containsExactly("a1" to listOf("a"), "b2" to listOf("b")).inOrder()
@@ -98,7 +97,6 @@ class BlameAndNewPullRequestViewModelTest {
         advanceUntilIdle()
 
         val state = viewModel.state.value
-        // The default branch heads the list and is where the change goes; where it comes from is the reader's to say.
         assertThat((state.branches as Loadable.Loaded).value).containsExactly("main", "fix/slow-uploads", "release").inOrder()
         assertThat(state.base).isEqualTo("main")
         assertThat(state.head).isNull()
@@ -183,7 +181,6 @@ class BlameAndNewPullRequestViewModelTest {
         viewModel.loadBranches()
         advanceUntilIdle()
 
-        // No default branch known for this repository: the first one listed stands in.
         assertThat(viewModel.state.value.base).isEqualTo("dev")
     }
 
@@ -199,7 +196,6 @@ class BlameAndNewPullRequestViewModelTest {
 
         assertThat(viewModel.state.value.body).isEqualTo("## Summary\n")
         assertThat(api.calls).contains("templates:octo/repo@main")
-        // One template is no choice: none is offered.
         assertThat(viewModel.state.value.offersTemplates).isFalse()
     }
 
@@ -229,7 +225,6 @@ class BlameAndNewPullRequestViewModelTest {
         signIn()
         api.templates = listOf(IssueTemplate("pull_request_template.md", "pull_request_template.md", body = "## Summary\n"))
         val viewModel = form()
-        // Written before the branches, and so the templates, are in.
         viewModel.bodyChanged("Three times.")
         advanceUntilIdle()
 

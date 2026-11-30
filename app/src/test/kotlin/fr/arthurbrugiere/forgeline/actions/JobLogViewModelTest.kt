@@ -45,7 +45,6 @@ class JobLogViewModelTest {
 
     private fun at(time: String) = Instant.parse("2026-10-17T${time}Z")
 
-    /** A failed GitHub job: setup, 400 lines of tests ending in errors, then the cleanup. */
     private val log = buildString {
         fun line(time: String, text: String) = append("2026-10-17T10:00:").append(time).append("Z ").append(text).append('\n')
         line("00.1000000", "Current runner version: '2.337.0'")
@@ -95,7 +94,6 @@ class JobLogViewModelTest {
         val rows = viewModel.state.value.rows
         assertThat(rows.map { (it as LogRow.Step).logStep.title }).containsExactly("Set up job", "Run tests", "Post Run actions/checkout@v7", "Complete job").inOrder()
         assertThat(rows.none { (it as LogRow.Step).open }).isTrue()
-        // How long each took, as the forge says.
         assertThat((rows[1] as LogRow.Step).took).isEqualTo(java.time.Duration.ofSeconds(4))
         assertThat(viewModel.state.value.failedStep).isEqualTo(1)
     }
@@ -112,11 +110,9 @@ class JobLogViewModelTest {
         val lines = viewModel.lines()
         assertThat(lines.all { it.step == 1 }).isTrue()
         assertThat(lines.last().line.text).isEqualTo("Process completed with exit code 1.")
-        // The group holding an error is open; the step's command is folded.
         assertThat(lines.map { it.line.text }).contains("Tests failed")
         assertThat(viewModel.state.value.rows.filterIsInstance<LogRow.Group>().map { it.title to it.open }).contains("Error details" to true)
         assertThat(viewModel.state.value.errorRows).hasSize(2)
-        // Its last 300 lines: the step has more above them.
         assertThat(viewModel.state.value.rows.filterIsInstance<LogRow.Earlier>()).hasSize(1)
         assertThat(lines.first().line.text).isNotEqualTo("test 0 passed")
     }
@@ -124,14 +120,12 @@ class JobLogViewModelTest {
     @Test
     fun earlier_lines_come_when_asked_and_a_folded_step_keeps_what_was_read() = test {
         signedInWithFailedJob()
-        // Read whole, the log tells how many lines each step has.
         api.logsInParts = false
         val viewModel = viewModel()
         advanceUntilIdle()
         viewModel.toggleStep(1)
         advanceUntilIdle()
         val earlier = viewModel.state.value.rows.filterIsInstance<LogRow.Earlier>().single()
-        // The command, its 400 lines and the error: 407, of which 300 are read.
         assertThat(earlier.lines).isEqualTo(407 - 300)
 
         viewModel.loadEarlier(1)
@@ -139,7 +133,6 @@ class JobLogViewModelTest {
 
         assertThat(viewModel.state.value.rows.filterIsInstance<LogRow.Earlier>()).isEmpty()
         assertThat(viewModel.lines().map { it.line.text }).containsAtLeast("test 0 passed", "test 399 passed", "Process completed with exit code 1.").inOrder()
-        // The error group read first is still open below what came after.
         assertThat(viewModel.state.value.rows.filterIsInstance<LogRow.Group>().single { it.title == "Error details" }.open).isTrue()
 
         viewModel.toggleStep(1)
@@ -262,7 +255,6 @@ class JobLogViewModelTest {
 
     @Test
     fun a_codeberg_job_s_public_log_is_read_signed_out_into_its_steps() = test {
-        // Codeberg serves public logs to anyone, and its API lists no steps: they come from the log.
         val forgejo = FakeActionsApi(logFormat = LogFormat.FORGEJO).apply {
             logsNeedToken = false
             logsInParts = false
@@ -282,7 +274,6 @@ class JobLogViewModelTest {
 
     @Test
     fun a_job_its_forge_cant_list_still_has_its_log_read() = test {
-        // Older Forgejo servers list runs but not their jobs.
         accounts.signIn(ForgeInstance.GitHub, ForgeUser("octocat", null, null), "ghp_token")
         api.logs[3] = log
         api.logsInParts = false

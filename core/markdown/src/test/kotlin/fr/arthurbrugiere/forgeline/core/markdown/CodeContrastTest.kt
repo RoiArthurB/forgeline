@@ -10,7 +10,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** Highlighted code is text: every token color must read at 4.5:1 on the ground it's shown on. */
 @RunWith(RobolectricTestRunner::class)
 class CodeContrastTest {
     private val sample = """

@@ -20,7 +20,6 @@ import io.ktor.http.content.TextContent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
-/** Fields are those of Codeberg's API description (`Repository`, `EditRepoOption`), read on 2026-10-12. */
 class ForgejoRepoSettingsApiTest {
     private val codeberg = Codeberg()
     private val repo = RepoId("forgejo", "tools", ForgeInstance.Codeberg)
@@ -53,7 +52,6 @@ class ForgejoRepoSettingsApiTest {
             RepoSwitch.MERGE_COMMIT, true, RepoSwitch.SQUASH_MERGE, true, RepoSwitch.REBASE_MERGE, false, RepoSwitch.FAST_FORWARD_MERGE, true,
             RepoSwitch.DELETE_BRANCH_ON_MERGE, false,
         ).inOrder()
-        // Forgejo merges several ways and proposes one of them.
         assertThat(settings.mergeStyle).isNull()
         assertThat(settings.defaultMerge).isEqualTo(MergeMethod.SQUASH)
         assertThat(codeberg.requests.single().url.encodedPath).isEqualTo(base)
@@ -65,7 +63,6 @@ class ForgejoRepoSettingsApiTest {
             .settings("tok", repo).value()
 
         assertThat(settings.switches).containsExactly(RepoSwitch.ISSUES, true, RepoSwitch.PULL_REQUESTS, false)
-        // A way of merging the app has no name for is left as it is.
         assertThat(settings.defaultMerge).isNull()
     }
 
@@ -173,7 +170,6 @@ class ForgejoRepoSettingsApiTest {
     fun forgejo_sets_nothing_about_a_website() = runTest {
         val api = api()
 
-        // Codeberg Pages serves a branch or a repository named for it: there is no setting to read or change.
         assertThat(api.pages("tok", repo)).isEqualTo(ForgeResult.Success(null))
         assertThat(api.changePages("tok", repo, PagesChange.Unpublish)).isEqualTo(ForgeResult.Failure(ForgeError.Unsupported))
         assertThat(codeberg.requests).isEmpty()

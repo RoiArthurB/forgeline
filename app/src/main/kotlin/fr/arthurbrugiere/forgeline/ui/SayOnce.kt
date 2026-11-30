@@ -7,13 +7,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.filterNotNull
 
-/**
- * Says [message] in [snackbar] each time it becomes one, and tells through [onSaid] that it was taken, so it isn't
- * said again when the screen comes back.
- *
- * Regression: an effect keyed on the message told it was taken first, which cleared the message, which ended the
- * effect: the words went away as they appeared.
- */
 @Composable
 fun SayOnce(message: String?, snackbar: SnackbarHostState, onSaid: () -> Unit) {
     val current = rememberUpdatedState(message)

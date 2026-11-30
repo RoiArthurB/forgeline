@@ -9,7 +9,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 
-/** The eight terminal colors (black, red, green, yellow, blue, magenta, cyan, white), tuned to 4.5:1 on the log's ground and on the error band. */
 data class AnsiPalette(val colors: List<Color>, val dim: Color)
 
 val AnsiLight = AnsiPalette(
@@ -30,10 +29,6 @@ val AnsiDark = AnsiPalette(
 
 private val escape = Regex("\u001B\\[([0-9;]*)([A-Za-z])|\u001B")
 
-/**
- * Renders a log line's ANSI SGR codes (colors, bold, dim, italic, underline) as styles in [palette]'s colors.
- * Background colors are ignored, and every other escape sequence (cursor moves, erasing) is dropped.
- */
 fun ansiAnnotated(text: String, palette: AnsiPalette): AnnotatedString {
     if ('\u001B' !in text) return AnnotatedString(text)
     var color: Color? = null
@@ -73,7 +68,6 @@ fun ansiAnnotated(text: String, palette: AnsiPalette): AnnotatedString {
                     in 90..97 -> color = palette.colors[code - 90]
                     39 -> color = null
                     38, 48 -> {
-                        // Extended colors: 5;n (256 colors) or 2;r;g;b. Only the foreground is used.
                         val extended = when (codes.getOrNull(i + 1)) {
                             5 -> codes.getOrNull(i + 2)?.let { xterm(it, palette) }.also { i += 2 }
                             2 -> codes.getOrNull(i + 4)?.let { Color(codes[i + 2], codes[i + 3], it) }.also { i += 4 }
@@ -89,7 +83,6 @@ fun ansiAnnotated(text: String, palette: AnsiPalette): AnnotatedString {
     }
 }
 
-/** An xterm 256-color index: the 16 base colors, a 6x6x6 cube, then a gray ramp. */
 private fun xterm(index: Int, palette: AnsiPalette): Color = when (index) {
     in 0..7 -> palette.colors[index]
     in 8..15 -> palette.colors[index - 8]

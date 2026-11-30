@@ -4,11 +4,6 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 
-/**
- * The languages the bundled TextMate grammars color, and what tells a file of each: its name, a name pattern, its
- * extension, or its first line. All of it comes from the grammars' own index, `textmate/languages.json`, which
- * `tools/textmate/import_grammars.py` writes from the VS Code extensions that ship them; nothing is listed here.
- */
 internal class TextMateLanguages(index: JsonObject) {
     class Language(
         val id: String,
@@ -19,7 +14,6 @@ internal class TextMateLanguages(index: JsonObject) {
         val namePatterns: List<Regex>,
         private val firstLineSource: String?,
     ) {
-        /** Compiled on first use: most files are told by their name before any first line is read. */
         val firstLine: Regex? by lazy { firstLineSource?.let { runCatching { Regex(it) }.getOrNull() } }
     }
 
@@ -42,14 +36,8 @@ internal class TextMateLanguages(index: JsonObject) {
         scope to Grammar(scope, grammar.get("file").asString, grammar.strings("injectTo"))
     }
 
-    /** The grammars that add to [scopeName]'s, as fenced code inside Markdown. */
     fun injectionsInto(scopeName: String): List<String> = grammars.values.filter { scopeName in it.injectTo }.map { it.scopeName }
 
-    /**
-     * The language of the file at [path] (a name, or a path in its repository), [code] telling a script without an
-     * extension by its first line. The order is VS Code's: the exact name, a name pattern, the longest extension, then
-     * the first line.
-     */
     fun forFile(path: String, code: String? = null): Language? {
         val name = path.substringAfterLast('/')
         languages.firstOrNull { name in it.fileNames }?.let { return it }
@@ -64,7 +52,6 @@ internal class TextMateLanguages(index: JsonObject) {
         return languages.firstOrNull { it.firstLine?.containsMatchIn(firstLine) == true }
     }
 
-    /** The language a Markdown code fence names, as ```kotlin, ```js or ```kt: by its id, one of its names, or an extension. */
     fun forFence(info: String): Language? {
         val name = info.trim().substringBefore(' ').substringBefore('{').trim().takeIf { it.isNotEmpty() } ?: return null
         return languages.firstOrNull { it.id.equals(name, ignoreCase = true) }
@@ -75,7 +62,6 @@ internal class TextMateLanguages(index: JsonObject) {
     companion object {
         private const val INDEX = "/textmate/languages.json"
 
-        /** The index the app ships, read once. */
         val bundled: TextMateLanguages by lazy {
             val stream = checkNotNull(TextMateLanguages::class.java.getResourceAsStream(INDEX)) { "$INDEX is missing: run tools/textmate/import_grammars.py" }
             TextMateLanguages(stream.reader().use { JsonParser.parseReader(it).asJsonObject })
@@ -83,7 +69,6 @@ internal class TextMateLanguages(index: JsonObject) {
 
         private fun JsonObject.strings(key: String): List<String> = (get(key) as? JsonArray)?.map { it.asString }.orEmpty()
 
-        /** A VS Code file pattern (`**` any folders, `*` and `?` within a name, `{a,b}` either) as a regular expression. */
         internal fun globToRegex(glob: String): Regex {
             val pattern = StringBuilder()
             var i = 0

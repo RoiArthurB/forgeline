@@ -15,10 +15,6 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
 
-/**
- * Forgeline's GitLab client against the real gitlab.com, signed in. It only ever reads, and is skipped without
- * GITLAB_LIVE_TOKEN. What it prints names no private data beyond counts.
- */
 class GitLabSignedInLiveTest {
     private val token = System.getenv("GITLAB_LIVE_TOKEN").orEmpty()
     private val http = gitlabHttpClient(OkHttp.create())
@@ -36,14 +32,12 @@ class GitLabSignedInLiveTest {
             val found = search.work(token, me.login, kind)
             assertWithMessage("$kind: ${(found as? ForgeResult.Failure)?.error}").that(found).isInstanceOf(ForgeResult.Success::class.java)
             System.err.println("GITLAB work $kind: ${found.value().size} in ${System.currentTimeMillis() - started} ms")
-            // Whatever shows is open, on gitlab.com, in a project its address named.
             assertWithMessage("$kind open").that(found.value().all { it.issue.state == IssueState.OPEN }).isTrue()
             assertWithMessage("$kind forge").that(found.value().all { it.repo.forge == ForgeInstance.GitLab && it.repo.name.isNotBlank() }).isTrue()
             if (kind != WorkKind.ASSIGNED) assertWithMessage("$kind merge requests").that(found.value().all { it.issue.isPullRequest }).isTrue()
         }
     }
 
-    /** fdroid/wiki: gitlab.com answers a wiki's pages to someone signed in, and its home in Markdown. */
     @Test
     fun a_wiki_lists_its_pages_and_reads_its_home() = runBlocking {
         assumeTrue("GITLAB_LIVE_TOKEN not set", token.isNotBlank())
@@ -59,12 +53,6 @@ class GitLabSignedInLiveTest {
         assertWithMessage("nested page").that(nested.body).isNotEmpty()
     }
 
-    /** The signed-in person's saved replies still read through GraphQL (none on the test account, 2026-10-25). */
-
-    /**
-     * gitlab-org/gitlab#373997 holds labels, milestones and a weight as resource events, beside its notes (checked
-     * 2026-11-05); gitlab-org/gitlab-runner's MRs hold review requests and pushed commits as system notes.
-     */
     @Test
     fun labels_milestones_and_weights_still_come_from_resource_events() = runBlocking {
         assumeTrue("GITLAB_LIVE_TOKEN not set", token.isNotBlank())
@@ -94,7 +82,6 @@ class GitLabSignedInLiveTest {
         assertWithMessage("saved replies: $replies").that(replies).isInstanceOf(ForgeResult.Success::class.java)
     }
 
-    /** fdroid/fdroidserver#1355 names !1848 as what closed it (2026-10-25). */
     @Test
     fun the_merge_requests_that_close_an_issue_are_still_told() = runBlocking {
         assumeTrue("GITLAB_LIVE_TOKEN not set", token.isNotBlank())
@@ -105,7 +92,6 @@ class GitLabSignedInLiveTest {
         assertWithMessage("!1848").that(closers.map { it.ref.number to it.ref.repo.fullName }).contains(1848 to "fdroid/fdroidserver")
     }
 
-    /** fdroid/fdroidserver#1355 was closed by 38c3cbc on 2026-07-22, which gitlab.com tells twice. */
     @Test
     fun an_issue_closed_by_a_commit_says_which_once() = runBlocking {
         assumeTrue("GITLAB_LIVE_TOKEN not set", token.isNotBlank())
@@ -119,10 +105,6 @@ class GitLabSignedInLiveTest {
         assertWithMessage("message").that(commit.message).startsWith("Don't ignore errors in sign_jar with use_old_algos")
     }
 
-    /**
-     * fdroid/fdroidclient: a finished job's trace reads into steps named as GitLab names them, whether or not its runner
-     * stamps each line (gitlab.com's did on 2026-10-23, and wrote each header on the line after its section's marker).
-     */
     @Test
     fun a_real_job_s_trace_reads_into_its_steps() = runBlocking {
         assumeTrue("GITLAB_LIVE_TOKEN not set", token.isNotBlank())
@@ -139,7 +121,6 @@ class GitLabSignedInLiveTest {
         assertWithMessage("lines").that(steps.sumOf { it.lines ?: 0 }).isEqualTo(String(log).count { it == '\n' } + if (log.last() == '\n'.code.toByte()) 0 else 1)
     }
 
-    /** Read only: the preferences and a public group's settings are read, never written. */
     @Test
     fun a_profile_s_preferences_and_a_group_s_settings_read() = runBlocking {
         assumeTrue("GITLAB_LIVE_TOKEN not set", token.isNotBlank())
@@ -152,10 +133,8 @@ class GitLabSignedInLiveTest {
         val group = api.settings(token, fr.arthurbrugiere.forgeline.core.model.Owner.Organization("gitlab-org")).value()
         assertWithMessage("group: $group").that(group.texts[fr.arthurbrugiere.forgeline.core.model.OwnerText.NAME]).isEqualTo("GitLab.org")
         assertWithMessage("group: $group").that(group.choices.keys).contains(fr.arthurbrugiere.forgeline.core.model.OwnerChoice.VISIBILITY)
-        // Its members, as anyone signed in reads them.
         val members = api.members(token, "gitlab-org").value()
         assertWithMessage("members").that(members.members.all { it.role in members.roles }).isTrue()
-        // The test account is no owner of gitlab-org.
         assertWithMessage("owns gitlab-org").that(api.administers(token, "gitlab-org").value()).isFalse()
     }
 }

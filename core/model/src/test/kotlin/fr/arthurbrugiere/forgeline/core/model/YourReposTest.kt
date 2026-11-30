@@ -25,7 +25,6 @@ class YourReposTest {
         val yours = YourRepos.of(listOf(me), repos, orgs, 1L)
 
         assertThat(yours.repos.map { it.id.name }).containsExactly("forgeline", "gama", "EVEIL.Plus", "GamaWebPlayer").inOrder()
-        // Oneself first; then gama-platform, pushed to last among the organisations; one with nothing reachable at the end.
         assertThat(yours.owners.map { it.login to it.repoCount }).containsExactly(
             "RoiArthurB" to 1, "gama-platform" to 1, "ACROSS-Lab" to 2, "EpicGames" to 0,
         ).inOrder()
@@ -57,7 +56,6 @@ class YourReposTest {
 
     @Test
     fun an_organisation_owning_a_repository_counts_even_when_the_forge_did_not_list_it() {
-        // GitHub lists only public memberships without read:org (seen 2026-10-16: 1 organisation of 16).
         val repos = listOf(
             repo("ACROSS-Lab/EVEIL.Plus", "2026-10-16T10:52:47Z").copy(ownerIsOrganization = true, ownerAvatarUrl = "https://avatars.example/across"),
             repo("benoitgaudou/V_fusion_zada_app", "2026-10-01T00:00:00Z").copy(ownerIsOrganization = false),
@@ -68,7 +66,6 @@ class YourReposTest {
 
         assertThat(yours.owners.map { it.login }).containsExactly("RoiArthurB", "ACROSS-Lab").inOrder()
         assertThat(yours.owners.last().avatarUrl).isEqualTo("https://avatars.example/across")
-        // A person's repository shared with one is neither one's own nor an organisation's.
         assertThat(yours.sharedCount).isEqualTo(1)
         assertThat(yours.repos.filter { yours.shows(it, RepoFilter.Shared) }.map { it.id.owner }).containsExactly("benoitgaudou")
     }

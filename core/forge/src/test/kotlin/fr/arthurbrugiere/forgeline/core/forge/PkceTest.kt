@@ -13,7 +13,6 @@ class PkceTest {
     fun a_generated_verifier_is_long_enough_and_url_safe() {
         val verifier = Pkce.generate().verifier
 
-        // RFC 7636: 43 to 128 characters from the unreserved set.
         assertThat(verifier.length).isIn(43..128)
         assertThat(verifier).matches("[A-Za-z0-9._~-]+")
     }

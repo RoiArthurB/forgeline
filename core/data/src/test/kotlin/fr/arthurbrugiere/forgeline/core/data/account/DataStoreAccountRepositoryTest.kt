@@ -72,8 +72,6 @@ class DataStoreAccountRepositoryTest {
 
     @Test
     fun choosing_who_acts_leaves_the_active_account_as_it_is() = runTest {
-        // The Inbox and the Feed are kept by the active account: a thread opened as another account on its forge
-        // must not start them over, with their filter and what could be undone.
         val repository = DataStoreAccountRepository(dataStore(), ReversingCipher, refresher, clock, backgroundScope)
         val work = repository.signIn(ForgeInstance.GitHub, ForgeUser("work", null, null), "ghp_work")
         val mine = repository.signIn(ForgeInstance.GitHub, octocat, "ghp_mine")
@@ -101,7 +99,6 @@ class DataStoreAccountRepositoryTest {
         assertThat(repository.accountOn(ForgeInstance.GitHub)).isEqualTo(mine)
     }
 
-    /** Counts decryptions: on a phone each one is a round trip to the Keystore. */
     private class CountingCipher : TokenCipher {
         var decryptions = 0
 
@@ -115,7 +112,6 @@ class DataStoreAccountRepositoryTest {
 
     @Test
     fun a_token_is_decrypted_once_not_for_every_request() = runTest {
-        // Regression: every forge request went through the Keystore to read the same token again.
         val cipher = CountingCipher()
         val repository = DataStoreAccountRepository(dataStore(), cipher, refresher, clock, backgroundScope)
         val account = repository.signIn(ForgeInstance.GitHub, octocat, "ghp_secret")
@@ -197,7 +193,6 @@ class DataStoreAccountRepositoryTest {
 
     @Test
     fun an_undecryptable_token_reads_as_missing() = runTest {
-        // Happens when the Keystore key is gone, e.g. after restoring data onto a new device.
         val store = dataStore()
         val account = DataStoreAccountRepository(store, ReversingCipher, refresher, clock, backgroundScope).signIn(ForgeInstance.GitHub, octocat, "x")
 
@@ -226,7 +221,6 @@ class DataStoreAccountRepositoryTest {
         assertThat(repository.token(account.id)).isEqualTo("at-1")
         assertThat(refreshes).isEmpty()
 
-        // Within a minute of expiring: refreshed, and the new refresh token replaces the old one.
         now += 3_600_000 - 30_000
         assertThat(repository.token(account.id)).isEqualTo("at-2")
         assertThat(repository.token(account.id)).isEqualTo("at-2")
@@ -259,9 +253,6 @@ class DataStoreAccountRepositoryTest {
 
     @Test
     fun a_caller_that_goes_away_while_the_forge_renews_the_token_doesnt_lose_what_it_answers() = runTest {
-        // Regression: Codeberg's refresh tokens work once. A screen left mid-refresh cancelled the call after the
-        // forge had answered, the new tokens were never stored, and the next call spent the old refresh token again:
-        // refused, so the account was left with an expired token for good.
         val answered = kotlinx.coroutines.CompletableDeferred<Unit>()
         val slow = TokenRefresher { forge, refreshToken ->
             refreshes += "${forge.host}:$refreshToken"
@@ -292,7 +283,6 @@ class DataStoreAccountRepositoryTest {
         val repository = DataStoreAccountRepository(dataStore(), ReversingCipher, slow, clock, backgroundScope)
         val account = repository.signIn(ForgeInstance.Codeberg, octocat, "at-1", refreshToken = "rt-1", expiresAtMillis = now)
 
-        // What every screen and the background sync do when the app opens after a night.
         val tokens = (1..6).map { async { repository.token(account.id) } }
         runCurrent()
         answered.complete(Unit)
@@ -307,10 +297,8 @@ class DataStoreAccountRepositoryTest {
         val repository = DataStoreAccountRepository(dataStore(), ReversingCipher, refresher, clock, backgroundScope)
         val account = repository.signIn(ForgeInstance.Codeberg, octocat, "at-1", refreshToken = "rt-1", expiresAtMillis = now)
         assertThat(repository.signInEnded.first()).isEmpty()
-        // Codeberg's answer to a refresh token already spent: 400, "token was already used".
         refreshAnswer = ForgeResult.Failure(ForgeError.Http(400, "token was already used"))
 
-        // The old token is handed back, the forge will say it no longer works; but the app now knows.
         assertThat(repository.token(account.id)).isEqualTo("at-1")
 
         assertThat(repository.signInEnded.first()).containsExactly(account.id)
@@ -354,7 +342,6 @@ class DataStoreAccountRepositoryTest {
         repository.signIn(ForgeInstance.Codeberg, octocat, "at-9", refreshToken = "rt-9", expiresAtMillis = now + 3_600_000)
         assertThat(repository.signInEnded.first()).isEmpty()
 
-        // A renewal that works after an earlier refusal (a refusal can be a hiccup).
         now += 3_600_000
         repository.token(account.id)
         assertThat(repository.signInEnded.first()).containsExactly(account.id)
@@ -372,8 +359,6 @@ class DataStoreAccountRepositoryTest {
 
     @Test
     fun a_token_that_cannot_be_read_on_this_device_ends_the_sign_in_instead_of_failing_silently() = runTest {
-        // Regression: a Keystore that lost its key made every token unreadable; each sync treated the account as
-        // signed out and nothing said so.
         val store = dataStore()
         val account = DataStoreAccountRepository(store, ReversingCipher, refresher, clock, backgroundScope)
             .signIn(ForgeInstance.GitHub, octocat, "ghp_secret")

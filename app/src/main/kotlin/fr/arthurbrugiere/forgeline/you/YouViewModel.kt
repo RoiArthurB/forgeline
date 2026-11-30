@@ -22,13 +22,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** The You tab's list of every repository one can reach, narrowed by what is typed and by whose they are. */
 data class YouReposState(
     val all: YourRepos? = null,
     val query: String = "",
-    /** Whose repositories are shown: everyone's, one owner's, or those others shared. */
     val filter: RepoFilter = RepoFilter.All,
-    /** The repositories that match, most recently pushed first. */
     val shown: List<RepoSummary> = emptyList(),
     val isRefreshing: Boolean = false,
     val error: ForgeError? = null,
@@ -39,14 +36,11 @@ class YouViewModel @Inject constructor(
     private val repository: YourReposRepository,
     @param:Computation private val computation: CoroutineDispatcher,
 ) : ViewModel() {
-
     private data class Local(val query: String = "", val filter: RepoFilter = RepoFilter.All, val isRefreshing: Boolean = false, val error: ForgeError? = null)
 
     private val local = MutableStateFlow(Local())
 
-    // Filtered off the main thread: a thousand repositories, at every letter typed.
     val state: StateFlow<YouReposState> = combine(repository.observe(), local) { all, local ->
-        // An owner no longer there (an account signed out) stops narrowing the list.
         val filter = (local.filter as? RepoFilter.Of)?.owner?.let { picked ->
             all?.owners?.firstOrNull { it.login == picked.login && it.forge == picked.forge }?.let { RepoFilter.Of(it) } ?: RepoFilter.All
         } ?: local.filter
@@ -66,7 +60,6 @@ class YouViewModel @Inject constructor(
 
     fun search(query: String) = local.update { it.copy(query = query) }
 
-    /** Narrows the list as [filter] says; the same again shows everyone's. */
     fun pick(filter: RepoFilter) = local.update { it.copy(filter = if (filter == it.filter) RepoFilter.All else filter) }
 
     fun refresh() = load(force = true)

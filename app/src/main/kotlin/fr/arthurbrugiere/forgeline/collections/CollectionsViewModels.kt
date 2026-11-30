@@ -27,11 +27,8 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class CollectionsUiState(
-    /** Null while read for the first time. */
     val collections: List<RepoCollection>? = null,
-    /** The accounts whose lists can be brought over (GitHub's). */
     val importable: List<Account> = emptyList(),
-    /** The account whose lists are being brought over. */
     val importing: String? = null,
     val imported: ImportReport? = null,
     val importFailed: ForgeError? = null,
@@ -50,7 +47,6 @@ class CollectionsViewModel @Inject constructor(
 
     private val _created = MutableSharedFlow<String>(extraBufferCapacity = 1)
 
-    /** Each collection made here, by id, to be opened. */
     val created: SharedFlow<String> = _created
 
     fun create(name: String) {
@@ -74,7 +70,6 @@ class CollectionsViewModel @Inject constructor(
 
 data class CollectionUiState(
     val id: String,
-    /** Null while read, and once deleted. */
     val name: String? = null,
     val repos: List<RepoSummary>? = null,
 )
@@ -84,7 +79,6 @@ class CollectionViewModel @AssistedInject constructor(
     @Assisted private val id: String,
     private val repository: CollectionsRepository,
 ) : ViewModel() {
-
     @AssistedFactory
     interface Factory {
         fun create(id: String): CollectionViewModel
@@ -103,7 +97,6 @@ class CollectionViewModel @AssistedInject constructor(
         viewModelScope.launch { repository.remove(id, repo) }
     }
 
-    /** Puts back what [remove] took out, for Undo. */
     fun restore(repo: RepoSummary) {
         viewModelScope.launch { repository.add(id, repo) }
     }
@@ -115,17 +108,14 @@ class CollectionViewModel @AssistedInject constructor(
 
 data class CollectionPickerUiState(
     val collections: List<RepoCollection> = emptyList(),
-    /** The collections the repository is in. */
     val holding: Set<String> = emptySet(),
 )
 
-/** Which collections one repository is in, and putting it in or out of them, from its page. */
 @HiltViewModel(assistedFactory = CollectionPickerViewModel.Factory::class)
 class CollectionPickerViewModel @AssistedInject constructor(
     @Assisted private val repo: RepoId,
     private val repository: CollectionsRepository,
 ) : ViewModel() {
-
     @AssistedFactory
     interface Factory {
         fun create(repo: RepoId): CollectionPickerViewModel
@@ -135,14 +125,12 @@ class CollectionPickerViewModel @AssistedInject constructor(
         CollectionPickerUiState(all, holding)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CollectionPickerUiState())
 
-    /** Puts [summary] in collection [id], or takes it out when it is there. */
     fun toggle(id: String, summary: RepoSummary) {
         viewModelScope.launch {
             if (id in state.value.holding) repository.remove(id, repo) else repository.add(id, summary)
         }
     }
 
-    /** Makes a collection named [name] holding [summary]. */
     fun createWith(name: String, summary: RepoSummary) {
         if (name.isBlank()) return
         viewModelScope.launch { repository.add(repository.create(name), summary) }

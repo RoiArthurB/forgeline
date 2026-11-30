@@ -13,15 +13,10 @@ import fr.arthurbrugiere.forgeline.forge.sourcehut.graphql.PersonRepositoriesQue
 import fr.arthurbrugiere.forgeline.forge.sourcehut.graphql.type.Visibility
 import io.ktor.client.HttpClient
 
-/**
- * A person on SourceHut, by their `~name`: their profile and their repositories. SourceHut has no followers, stars or
- * activity: Unsupported, and the profile says none (the app shows no counts for a forge that isn't social).
- */
 class SourceHutUserApi(
     private val httpClient: HttpClient,
     private val forge: ForgeInstance = ForgeInstance.SourceHut,
 ) : UnsupportedUserApi() {
-
     override suspend fun user(token: String?, login: String): ForgeResult<UserProfile> = forgeCall {
         when (val result = httpClient.srht(token, PersonQuery(login.username))) {
             is ForgeResult.Failure -> result
@@ -48,7 +43,6 @@ class SourceHutUserApi(
         }
     }
 
-    /** Newest first, as SourceHut lists them: those the token may read, private ones too for its owner. */
     override suspend fun repos(token: String?, login: String, mine: Boolean, organization: Boolean): ForgeResult<List<RepoSummary>> = forgeCall {
         when (val result = repositories(token, login)) {
             is ForgeResult.Failure -> result
@@ -84,7 +78,6 @@ class SourceHutUserApi(
     }
 
     private companion object {
-        /** 100 a page: someone with more than 1,000 repositories shows their newest 1,000. */
         const val MAX_PAGES = 10
     }
 }

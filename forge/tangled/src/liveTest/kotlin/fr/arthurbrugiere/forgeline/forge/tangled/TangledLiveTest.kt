@@ -16,17 +16,11 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
-/**
- * The Tangled client against Tangled's real index, without an account but for the Feed. Its calls are generated from Tangled's lexicons
- * (lexicons/, refreshed by tools/specs/fetch.py), some still under `org.tangled.temp`: if these fail, Tangled renamed or
- * reshaped one of them, or its index answers something its lexicons don't promise.
- */
 class TangledLiveTest {
     private val http = tangledHttpClient(OkHttp.create())
     private val xrpc = TangledXrpc(http)
     private val identity = TangledIdentity(http, xrpc)
 
-    /** Tangled's own code, on Tangled. */
     private val core = RepoId("tangled.org", "core", ForgeInstance.Tangled)
 
     private fun <T> ForgeResult<T>.value(): T = (this as? ForgeResult.Success)?.value ?: error("$this")
@@ -71,12 +65,10 @@ class TangledLiveTest {
 
     @Test
     fun a_profile_record_reads_and_people_have_their_pictures() = runBlocking<Unit> {
-        // oppi.li keeps a Tangled profile with a description (as of 2026-11-05), and a picture on Bluesky or Tangled.
         val profile = TangledUserApi(xrpc, identity).user(null, "oppi.li").value()
 
         assertThat(profile.bio).isNotEmpty()
         assertThat(profile.avatarUrl).startsWith("https://")
-        // Trending's owners are named with a picture's CID, or nothing: most have one.
         val trending = TangledTrendingApi(xrpc, identity).trending(TrendingPeriod.MONTHLY).value()
         assertThat(trending.count { it.ownerAvatarUrl != null }).isGreaterThan(0)
     }
@@ -91,14 +83,12 @@ class TangledLiveTest {
         val closed = apis.repos.issues(null, core, IssueQuery(open = false)).value()
         assertThat(closed.none { it.state == IssueState.OPEN }).isTrue()
 
-        // A long-lived issue with comments: the tickets' keys are their numbers.
         val busiest = (open + closed).maxBy { it.comments ?: 0 }
         val issue = apis.issues.issue(null, IssueRef(core, busiest.number)).value()
         assertThat(issue.title).isEqualTo(busiest.title)
         assertThat(issue.author?.login).isNotEmpty()
         val timeline = apis.issues.timeline(null, IssueRef(core, busiest.number), 1).value()
         assertThat(timeline.items.filterIsInstance<TimelineItem.Comment>()).isNotEmpty()
-        // A search keeps to the state asked; "editorconfig" names an issue closed once and reopened since (2026-11-18).
         val found = listOf(true, false).flatMap { asked ->
             apis.repos.issues(null, core, IssueQuery(open = asked, text = "editorconfig")).value()
                 .onEach { assertThat(it.state == IssueState.OPEN).isEqualTo(asked) }
@@ -119,7 +109,6 @@ class TangledLiveTest {
         assertThat(files.mapNotNull { it.patch }.first()).startsWith("@@ -")
         val commits = apis.pulls.commits(null, ref).value()
         assertThat(commits).isNotEmpty()
-        // Tangled's own code runs on its spindle, at least on a patch's last commit.
         assertThat(apis.pulls.checks(null, ref).value()).isNotEmpty()
         val states = apis.pulls.commitChecks(null, ref).value()
         assertThat(states).containsKey(commits.last().sha)
@@ -149,11 +138,6 @@ class TangledLiveTest {
         assertThat(apis.feed.receivedEvents(null, "oppi.li", 1)).isEqualTo(ForgeResult.Failure(ForgeError.Unauthorized))
     }
 
-    /**
-     * The Feed as the account the live job has on Tangled, when it has one: its handle and an app password
-     * (TANGLED_LIVE_HANDLE, TANGLED_LIVE_APP_PASSWORD). The index reads the timeline only with a service-auth token for
-     * it, which the account's own server signs; a refused one is a 401 here.
-     */
     @Test
     fun the_feed_reads_as_the_one_signed_in() = runBlocking<Unit> {
         val handle = System.getenv("TANGLED_LIVE_HANDLE").orEmpty()
@@ -166,7 +150,6 @@ class TangledLiveTest {
         assertThat(page.events).isNotNull()
     }
 
-    /** Read only: the profile record of the live job's account, on its own server. */
     @Test
     fun the_profile_reads_as_the_one_signed_in() = runBlocking<Unit> {
         val handle = System.getenv("TANGLED_LIVE_HANDLE").orEmpty()

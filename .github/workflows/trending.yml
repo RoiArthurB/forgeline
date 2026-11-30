@@ -1,11 +1,5 @@
 name: Trending
 
-# Codeberg, gitea.com and gitlab.com have no trending page, so this measures one for each, for everyone, once a
-# day, with anonymous requests, and publishes them on GitHub Pages alongside the static landing page in
-# site/: <forge>/trending.json for the app, <forge>/state.json for tomorrow's run. Pushing changes under
-# site/ republishes the landing page while keeping each forge's existing state.json and trending.json;
-# so does a release, through the republish input, so the page names the new version.
-# See docs/CODEBERG.md#trending, docs/GITEA.md#trending and docs/GITLAB.md#trending.
 on:
   workflow_dispatch:
     inputs:
@@ -26,7 +20,6 @@ permissions:
   pages: write
   id-token: write
 
-# Two runs at once would both build on the same yesterday and one would lose its day.
 concurrency:
   group: pages
   cancel-in-progress: false
@@ -55,24 +48,11 @@ jobs:
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - name: Measure
         id: measure
-        # Every forge and the landing page in site/ go out in one Pages deployment, which replaces the
-        # whole site. So each forge's history is read first: only a 404 (that forge's very first run)
-        # starts afresh, and any other failure stops here, since publishing without it would throw away a
-        # month of measurements. On a push to site/ or a release, yesterday's files are kept as-is without
-        # crawling the forges again. On a scheduled or manual run, a forge that can't be measured today publishes
-        # yesterday's files again, so the other forges' day isn't lost, and the run fails once all is published (the
-        # last job); with nothing measured at all, nothing is published. Codeberg is read signed in, with the live checks' read-only token: from 2026-11-10
-        # it refuses repository search to anyone signed out (HTTP 429 "high influx of requests"). gitlab.com is
-        # read with its own live token too, in case it does the same. gitea.com is
-        # read with a token too: signed out, it answered 429 on 2026-11-29.
         env:
           CODEBERG_TOKEN: ${{ secrets.CODEBERG_LIVE_TOKEN }}
           GITLAB_TOKEN: ${{ secrets.GITLAB_LIVE_TOKEN }}
           GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
         run: |
-          # GitHub Pages sometimes answers 5xx for a few seconds (a 503 on 2026-11-17 failed the whole run), so a
-          # file is asked for up to 6 times, 10 s apart and doubling: about 5 minutes before giving up. Prints the
-          # last HTTP status; only a 200 or a 404 is a real answer.
           fetch() {
             wait=10
             for attempt in 1 2 3 4 5 6; do
@@ -83,7 +63,6 @@ jobs:
             echo "$status"
           }
           measured=0
-          # How each forge went, for the report: a run is green with a forge's old data published again.
           outcomes="$RUNNER_TEMP/trending-outcomes.txt"
           : > "$outcomes"
           for forge in codeberg gitlab gitea; do
@@ -122,8 +101,6 @@ jobs:
           echo "unmeasured=$(sed -nE 's/ (old|missing)$//p' "$outcomes" | paste -sd ' ')" >> "$GITHUB_OUTPUT"
           [ "$measured" -gt 0 ]
       - name: Name the latest release
-        # The page says which version the download buttons fetch: the latest release, pre-releases aside,
-        # as GitHub's releases/latest link does. Every element marked data-version gets its tag.
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -135,8 +112,6 @@ jobs:
           path: site
       - id: deploy
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
-      # "github-pages" above is the site itself, packed for the deployment. This is the run's report: which forge was
-      # measured and which shows old data, as the run's summary and as an artifact Forgeline opens.
       - name: Write the report
         if: ${{ !cancelled() }}
         run: python3 tools/reports/report.py trending report.md "$RUNNER_TEMP/trending-outcomes.txt" site "${{ steps.deploy.outcome }}"
@@ -148,7 +123,6 @@ jobs:
           path: report.md
           retention-days: 30
 
-  # A job of its own, so the deployment above, which did go out, isn't marked as failed.
   fresh:
     name: Every forge was measured
     needs: measure

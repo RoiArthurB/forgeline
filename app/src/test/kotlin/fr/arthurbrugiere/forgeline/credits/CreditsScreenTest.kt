@@ -45,7 +45,6 @@ class CreditsScreenTest {
         composeRule.onNodeWithText("GNU General Public License v3.0", substring = true).assertIsDisplayed()
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Sample Library"))
         composeRule.onNodeWithText("Sample Library").assertIsDisplayed()
-        // The forge logos come from Simple Icons.
         composeRule.onNodeWithText("Simple Icons", substring = true).assertExists()
     }
 
@@ -59,7 +58,6 @@ class CreditsScreenTest {
         assertThat(opened).isTrue()
     }
 
-    /** On a screen tall enough to hold it all: a target cut by the edge of a shorter one measures as less than it is. */
     @Test
     @Config(qualifiers = "w411dp-h2400dp-xhdpi")
     fun every_target_is_48dp_at_least() {

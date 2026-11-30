@@ -50,147 +50,84 @@ import javax.inject.Singleton
 data class CachedConversation(val issue: IssueDetails?, val firstPage: TimelinePage?)
 
 interface IssueRepository {
-    /** The last loaded state of [ref] in this session, for an instant reopen; null if not loaded this session. */
     fun cached(ref: IssueRef): CachedConversation?
 
-    /** Like [cached], but also looks on disk, where the last conversations viewed are kept across launches. */
     suspend fun stored(ref: IssueRef): CachedConversation?
 
     suspend fun issue(ref: IssueRef): ForgeResult<IssueDetails>
 
-    /**
-     * Loads and keeps [ref] ahead of opening it, unless the copy kept is at least as recent as [activityAt].
-     * True when it was fetched.
-     */
     suspend fun prefetch(ref: IssueRef, activityAt: Instant): Boolean
 
     suspend fun timeline(ref: IssueRef, page: Int): ForgeResult<TimelinePage>
 
-    /**
-     * Adds a comment to [ref]'s conversation as the account signed in on its forge; Unauthorized without one. The
-     * conversation kept gains the comment when all of it was loaded.
-     */
     suspend fun comment(ref: IssueRef, body: String): ForgeResult<TimelineItem.Comment>
 
-    /** The login of the account signed in on [forge], whose own words can be rewritten or taken back; null signed out. */
     suspend fun me(forge: ForgeInstance): String?
 
-    /** Rewrites the comment [commentId] of [ref]. The conversation kept shows the new text where it holds the comment. */
     suspend fun editComment(ref: IssueRef, commentId: Long, body: String): ForgeResult<Unit>
 
-    /** Deletes the comment [commentId] of [ref], on the forge and from the conversation kept. */
     suspend fun deleteComment(ref: IssueRef, commentId: Long): ForgeResult<Unit>
 
-    /** Who may put a picture in a comment on [repo]'s forge. */
     fun attachments(repo: RepoId): AttachmentRule
 
-    /** Uploads a file for a comment of [ref] as the account signed in, and answers the Markdown that shows it. */
     suspend fun attach(ref: IssueRef, name: String, mimeType: String, bytes: ByteArray): ForgeResult<String>
 
-    /**
-     * Gives [reaction] to the comment [commentId] of [ref], or to its own text when null, or takes it back if the
-     * account signed in had given it. Answers the reactions it then has, which the conversation kept shows too.
-     */
     suspend fun toggleReaction(ref: IssueRef, commentId: Long?, reaction: Reaction): ForgeResult<Map<Reaction, Int>>
 
-    /**
-     * Changes the title and the description of [ref]. The conversation kept changes with it, and the change is
-     * announced on [changed]: a list shows the title.
-     */
     suspend fun edit(ref: IssueRef, title: String, body: String): ForgeResult<Unit>
 
-    /**
-     * Opens an issue in [repo] as the account signed in on its forge; Unauthorized without one. The new conversation is
-     * kept, so it opens at once, and announced on [changed]. [labels] are put on it where the reader may label.
-     */
     suspend fun create(repo: RepoId, title: String, body: String, labels: List<String> = emptyList()): ForgeResult<IssueDetails>
 
-    /** The templates [repo] offers to start an issue from; Unauthorized signed out. */
     suspend fun issueTemplates(repo: RepoId): ForgeResult<List<IssueTemplate>>
 
-    /** [template] with its text, asked for where the forge lists its templates without it. */
     suspend fun issueTemplate(repo: RepoId, template: IssueTemplate): ForgeResult<IssueTemplate>
 
-    /** Whether [repo] lets an issue start blank, and where else it sends people; Unauthorized signed out. */
     suspend fun issueChooser(repo: RepoId): ForgeResult<IssueChooser>
 
-    /**
-     * What the account signed in on [repo]'s forge may do there beyond reading. Asked once per repository and
-     * session; nothing signed out, or when the forge won't say.
-     */
     suspend fun access(repo: RepoId): RepoAccess
 
-    /**
-     * Whether the account signed in on [ref]'s forge may close or reopen it: the one who opened it ([author]) always,
-     * else whoever the forge lets manage the repository's conversations.
-     */
     suspend fun canChangeState(ref: IssueRef, author: String?): Boolean
 
-    /**
-     * Closes [ref], or reopens it, as the account signed in on its forge; Unauthorized without one. The conversation
-     * kept changes state, and the change is announced on [changed].
-     */
     suspend fun setOpen(ref: IssueRef, open: Boolean, reason: CloseReason? = null): ForgeResult<Unit>
 
-    /**
-     * What can be done to a conversation of [repo] beyond commenting on it and closing it: what its forge's API can
-     * do, less what the repository switches off for the account signed in.
-     */
     suspend fun actions(repo: RepoId): Set<ConversationAction>
 
-    /** Those of [actions] the repository's forge only has for issues. */
     fun issueOnly(repo: RepoId): Set<ConversationAction>
-
-    // What follows acts as the account signed in on the conversation's forge, and answers Unauthorized without one.
-    // Each change is announced on [changed]; the conversation kept is brought up to date by loading it again.
 
     suspend fun labels(repo: RepoId): ForgeResult<List<Label>>
 
-    /** Whether [forge] keeps replies its users saved, and the signed-in reader's. */
     fun keepsSavedReplies(forge: ForgeInstance): Boolean
 
-    /** Whether comments can be rewritten and taken back on [forge]. */
     fun editsComments(forge: ForgeInstance): Boolean = true
 
-    /** Whether conversations and comments take reactions on [forge]. */
     fun reacts(forge: ForgeInstance): Boolean = true
 
     suspend fun savedReplies(forge: ForgeInstance): ForgeResult<List<SavedReply>>
 
-    /** The kinds of issue [repo]'s owner named, and setting one on an issue by its name (none when null). */
     suspend fun issueTypes(repo: RepoId): ForgeResult<List<IssueType>>
 
     suspend fun setIssueType(ref: IssueRef, name: String?): ForgeResult<Unit>
 
-    /** Whether issues are split into sub-issues on [forge]. */
     fun tracksSubIssues(forge: ForgeInstance): Boolean
 
-    /** The issue [ref] is part of, and those part of it. */
     suspend fun subIssues(ref: IssueRef): ForgeResult<SubIssues>
 
     suspend fun addSubIssue(ref: IssueRef, sub: IssueRef): ForgeResult<Unit>
 
     suspend fun removeSubIssue(ref: IssueRef, sub: IssueRef): ForgeResult<Unit>
 
-    /** The pull requests that close the issue [ref] once merged, where its forge links them. */
     suspend fun closingPulls(ref: IssueRef): ForgeResult<List<LinkedIssue>>
 
-    /** Whether conversations are put on project boards on [forge]. */
     fun tracksProjects(forge: ForgeInstance): Boolean
 
-    /** The boards [ref] is on, and its column on each: asked as the reader, none signed out. */
     suspend fun projects(ref: IssueRef): ForgeResult<List<ProjectItem>>
 
-    /** Moves [ref]'s [item] to [status], or out of any column when that is null. */
     suspend fun setProjectStatus(ref: IssueRef, item: ProjectItem, status: ProjectStatus?): ForgeResult<Unit>
 
-    /** Whether comments can be hidden, saying why, on [forge]. */
     fun hidesComments(forge: ForgeInstance): Boolean
 
-    /** Hides [comment] of [ref] for [reason], or shows it again when that is null. */
     suspend fun setCommentHidden(ref: IssueRef, comment: TimelineItem.Comment, reason: HideReason?): ForgeResult<Unit>
 
-    /** Makes a label named [name] in [repo], in a colour of its name ([labelColor]). */
     suspend fun createLabel(repo: RepoId, name: String): ForgeResult<Label>
 
     suspend fun setLabels(ref: IssueRef, names: List<String>): ForgeResult<Unit>
@@ -213,19 +150,14 @@ interface IssueRepository {
 
     suspend fun setPinned(ref: IssueRef, pinned: Boolean): ForgeResult<Unit>
 
-    /** Has the pull request [ref] go into [branch] instead. */
     suspend fun setBase(ref: IssueRef, branch: String): ForgeResult<Unit>
 
-    /** Whether the signed-in user hears of everything said in [ref], not only what mentions them. */
     suspend fun isSubscribed(ref: IssueRef): ForgeResult<Boolean>
 
-    /** Has the signed-in user hear of everything said in [ref], or no longer; the conversation itself is unchanged. */
     suspend fun setSubscribed(ref: IssueRef, subscribed: Boolean): ForgeResult<Unit>
 
-    /** Moves the issue to [to] and answers where it now is; the conversation kept under its old place is dropped. */
     suspend fun transfer(ref: IssueRef, to: RepoId): ForgeResult<IssueRef>
 
-    /** Deletes the issue for good, on the forge and from what is kept here. */
     suspend fun delete(ref: IssueRef): ForgeResult<Unit>
 
     suspend fun setDueDate(ref: IssueRef, date: LocalDate?): ForgeResult<Unit>
@@ -242,13 +174,8 @@ interface IssueRepository {
 
     suspend fun removeDependency(ref: IssueRef, on: IssueRef): ForgeResult<Unit>
 
-    /**
-     * Every conversation opened, closed, reopened or renamed from this app, as it happens: a list of a repository's
-     * open issues or pull requests is out of date by one.
-     */
     val changed: Flow<IssueRef>
 
-    /** Deletes every conversation kept from [forge], in this session and on disk. */
     suspend fun forget(forge: ForgeInstance)
 }
 
@@ -260,7 +187,6 @@ class DefaultIssueRepository @Inject constructor(
     private val clock: Clock,
     private val rightsCache: RepoRightsCache = RepoRightsCache(),
 ) : IssueRepository {
-
     private val cache = object : LinkedHashMap<IssueRef, CachedConversation>(CACHE_SIZE, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<IssueRef, CachedConversation>) = size > CACHE_SIZE
     }
@@ -272,17 +198,14 @@ class DefaultIssueRepository @Inject constructor(
         val entity = dao.get(ref.repo.forge.host, ref.repo.owner, ref.repo.name, ref.number, ref.storedKind) ?: return null
         val stored = CachedConversation(entity.issue?.let(::decodeIssue), entity.firstPage?.let(::decodePage))
         if (stored.issue == null && stored.firstPage == null) return null
-        // Something loaded meanwhile is newer than the disk.
         return synchronized(cache) { cache[ref] ?: stored.also { cache[ref] = it } }
     }
 
     override suspend fun prefetch(ref: IssueRef, activityAt: Instant): Boolean {
         val saved = dao.get(ref.repo.forge.host, ref.repo.owner, ref.repo.name, ref.number, ref.storedKind)
         val complete = saved?.issue != null && saved.firstPage != null
-        // Nothing kept at all is a conversation the forge couldn't serve: not asked again until it moves.
         val gone = saved != null && saved.issue == null && saved.firstPage == null
         if (saved != null && (complete || gone) && saved.viewedAtMillis >= activityAt.toEpochMilli()) return false
-        // The issue and its first page side by side: one round trip to a far forge instead of two.
         val (result, _) = coroutineScope {
             val issue = async { issue(ref) }
             val timeline = async { timeline(ref, page = 1) }
@@ -291,7 +214,6 @@ class DefaultIssueRepository @Inject constructor(
         if (result is ForgeResult.Failure) {
             val error = result.error
             if (error is ForgeError.Http && error.status in setOf(403, 404, 410)) {
-                // Whatever the timeline alongside answered, the conversation is gone: nothing kept, not asked again.
                 synchronized(cache) { cache.remove(ref) }
                 dao.upsert(ConversationEntity(ref.repo.forge.host, ref.repo.owner, ref.repo.name, ref.number, ref.storedKind, null, null, clock.millis()))
             }
@@ -310,12 +232,10 @@ class DefaultIssueRepository @Inject constructor(
     override suspend fun comment(ref: IssueRef, body: String): ForgeResult<TimelineItem.Comment> {
         val token = accounts.tokenOn(ref.repo.forge) ?: return ForgeResult.Failure(ForgeError.Unauthorized)
         return clients.issues(ref.repo.forge).comment(token, ref, body).also { result ->
-            // Nothing kept, nothing to add to: an empty entry would read as a conversation the forge couldn't serve.
             if (result is ForgeResult.Success && cached(ref) != null) {
                 update(ref) { kept ->
                     kept.copy(
                         issue = kept.issue?.let { it.copy(comments = it.comments + 1) },
-                        // Only at the end of a conversation loaded whole: after pages not loaded, it would be misplaced.
                         firstPage = kept.firstPage?.let { page -> if (page.nextPage == null) page.copy(items = page.items + result.value) else page },
                     )
                 }
@@ -362,7 +282,6 @@ class DefaultIssueRepository @Inject constructor(
         }
     }
 
-    /** Changes the first page kept of [ref], when there is one: nothing kept, nothing to change. */
     private suspend fun keptPage(ref: IssueRef, change: (List<TimelineItem>) -> List<TimelineItem>) {
         if (cached(ref)?.firstPage == null) return
         update(ref) { kept -> kept.copy(firstPage = kept.firstPage?.let { it.copy(items = change(it.items)) }) }
@@ -371,7 +290,6 @@ class DefaultIssueRepository @Inject constructor(
     override suspend fun edit(ref: IssueRef, title: String, body: String): ForgeResult<Unit> =
         signedIn(ref.repo.forge) { edit(it, ref, title, body) }.also { result ->
             if (result is ForgeResult.Success) {
-                // Kept before it is announced: whoever hears of the change reads the new title here.
                 if (cached(ref)?.issue != null) update(ref) { kept -> kept.copy(issue = kept.issue?.copy(title = title, body = body.ifBlank { null })) }
                 changes.tryEmit(ref)
             }
@@ -387,7 +305,6 @@ class DefaultIssueRepository @Inject constructor(
         val account = accounts.accountOn(repo.forge) ?: return RepoRights(RepoAccess.NONE)
         rightsCache[account.id, repo]?.let { return it }
         val token = accounts.token(account.id) ?: return RepoRights(RepoAccess.NONE)
-        // A failure isn't remembered: it is asked again the next time a conversation opens.
         val answer = clients.issues(repo.forge).access(token, repo) as? ForgeResult.Success ?: return RepoRights(RepoAccess.NONE)
         rightsCache[account.id, repo] = answer.value
         return answer.value
@@ -403,7 +320,6 @@ class DefaultIssueRepository @Inject constructor(
         val token = accounts.tokenOn(ref.repo.forge) ?: return ForgeResult.Failure(ForgeError.Unauthorized)
         return clients.issues(ref.repo.forge).setOpen(token, ref, open, reason).also { result ->
             if (result is ForgeResult.Success) {
-                // Nothing kept, nothing to change: an empty entry would read as a conversation the forge couldn't serve.
                 if (cached(ref)?.issue != null) {
                     update(ref) { kept ->
                         kept.copy(
@@ -429,7 +345,6 @@ class DefaultIssueRepository @Inject constructor(
         val token = accounts.tokenOn(repo.forge) ?: return ForgeResult.Failure(ForgeError.Unauthorized)
         return clients.issues(repo.forge).create(token, repo, title, body, labels).also { result ->
             if (result is ForgeResult.Success) {
-                // A new issue has no conversation yet: kept whole, it opens without asking the forge first.
                 update(result.value.ref) { CachedConversation(result.value, TimelinePage(emptyList(), nextPage = null)) }
                 changes.tryEmit(result.value.ref)
             }
@@ -459,7 +374,6 @@ class DefaultIssueRepository @Inject constructor(
         return clients.issues(forge).call(token)
     }
 
-    /** As [signedIn], for a call that also names the account: Forgejo's subscriptions are kept under the user's login. */
     private suspend fun <T> asMe(forge: ForgeInstance, call: suspend IssueApi.(token: String, login: String) -> ForgeResult<T>): ForgeResult<T> {
         val login = me(forge) ?: return ForgeResult.Failure(ForgeError.Unauthorized)
         return signedIn(forge) { token -> call(token, login) }
@@ -528,7 +442,6 @@ class DefaultIssueRepository @Inject constructor(
     override suspend fun setBase(ref: IssueRef, branch: String): ForgeResult<Unit> =
         signedIn(ref.repo.forge) { setBase(it, ref, branch) }.also { result ->
             if (result is ForgeResult.Success) {
-                // Kept before it is announced, as a new title is: the conversation names the branch it now goes into.
                 if (cached(ref)?.issue != null) update(ref) { kept -> kept.copy(issue = kept.issue?.let { it.copy(pullRequest = it.pullRequest?.copy(baseRef = branch)) }) }
                 changes.tryEmit(ref)
             }
@@ -539,7 +452,6 @@ class DefaultIssueRepository @Inject constructor(
     override suspend fun setSubscribed(ref: IssueRef, subscribed: Boolean) = asMe(ref.repo.forge) { token, login -> setSubscribed(token, login, ref, subscribed) }
 
     override suspend fun transfer(ref: IssueRef, to: RepoId): ForgeResult<IssueRef> {
-        // Dropped before it is announced: whoever hears of the change must not find the old place still kept.
         val result = signedIn(ref.repo.forge) { transfer(it, ref, to) }
         if (result is ForgeResult.Success) {
             drop(ref)
@@ -583,16 +495,12 @@ class DefaultIssueRepository @Inject constructor(
     companion object {
         const val CACHE_SIZE = 50
 
-        /** Conversations kept on disk: the Inbox reopens the same few constantly. */
         const val STORED_CONVERSATIONS = 300
     }
 }
 
-/** The kind as it is stored: only where it tells two conversations apart (GitLab), so the others keep one row each. */
 private val IssueRef.storedKind: Boolean get() = repo.forge.type.numbersMergeRequestsApart && isPullRequest == true
 
-/** The colours a label made here takes: GitHub's own suggestions, each readable with its text on it. */
 val LABEL_COLORS = listOf("#d73a4a", "#0075ca", "#a2eeef", "#7057ff", "#008672", "#e4e669", "#d876e3", "#0e8a16", "#fbca04", "#b60205", "#5319e7", "#c5def5")
 
-/** A colour of [name]'s own: the same name always takes the same one. */
 fun labelColor(name: String): String = LABEL_COLORS[Math.floorMod(name.trim().lowercase().hashCode(), LABEL_COLORS.size)]

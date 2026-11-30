@@ -16,7 +16,6 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
-/** Fixtures: real api.github.com responses for octocat and the github org, captured 2026-09-27. */
 class GitHubUserApiTest {
     private val requests = java.util.concurrent.CopyOnWriteArrayList<HttpRequestData>()
 
@@ -44,7 +43,6 @@ class GitHubUserApiTest {
 
     @Test
     fun a_person_s_links_are_their_public_email_social_accounts_and_x_name() = runTest {
-        // The owner's own listed accounts are all "generic" on GitHub: Signal, XMPP and Matrix (2026-10-16).
         val api = api { request ->
             when (request.url.encodedPath) {
                 "/users/ana/social_accounts" -> json(
@@ -62,7 +60,6 @@ class GitHubUserApiTest {
             LinkKind.SIGNAL to "Signal",
             LinkKind.MATRIX to "@ana:matrix.org",
             LinkKind.MASTODON to "@ana@social.example.org",
-            // Listed and also kept as the X name: once.
             LinkKind.X to "@ana",
         ).inOrder()
     }
@@ -99,7 +96,6 @@ class GitHubUserApiTest {
 
     @Test
     fun one_s_own_and_an_organisation_s_lists_hold_their_private_repositories() = runTest {
-        // GitHub's list of someone's repositories is public only, even for that person (reported 2026-10-16).
         val api = api { json("""[{"full_name":"me/secret","private":true},{"full_name":"me/open"}]""") }
 
         val mine = api.repos("tok", "me", mine = true).value()
@@ -249,9 +245,7 @@ class GitHubUserApiTest {
     @Test
     fun an_emoji_is_read_from_the_name_of_github_s_picture_of_it() {
         assertThat(emojiOfImage("https://github.githubassets.com/images/icons/emoji/unicode/1f97d.png?v8")).isEqualTo("\uD83E\uDD7D")
-        // A flag joins its two letters as they are.
         assertThat(emojiOfImage("https://github.githubassets.com/images/icons/emoji/unicode/1f1eb-1f1f7.png?v8")).isEqualTo("\uD83C\uDDEB\uD83C\uDDF7")
-        // A sequence gets back the joiner GitHub's file name leaves out.
         assertThat(emojiOfImage("https://github.githubassets.com/images/icons/emoji/unicode/1f9d1-1f3ed.png?v8")).isEqualTo("\uD83E\uDDD1\u200D\uD83C\uDFED")
         assertThat(emojiOfImage("https://github.githubassets.com/images/icons/emoji/octocat.png?v8")).isNull()
         assertThat(withEmojis("⛓️ Matrix tools, no code", emptyMap())).isEqualTo("⛓️ Matrix tools, no code")

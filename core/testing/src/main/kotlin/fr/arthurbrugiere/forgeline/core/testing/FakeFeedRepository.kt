@@ -16,7 +16,6 @@ class FakeFeedRepository : FeedRepository {
     val refreshes = mutableListOf<Boolean>()
     var loadMoreCalls = 0
 
-    /** Returned by the next [loadMore]; appended to the snapshot. */
     var olderPage: List<FeedEvent> = emptyList()
 
     fun set(vararg events: FeedEvent, hasMore: Boolean = false) {
@@ -25,7 +24,6 @@ class FakeFeedRepository : FeedRepository {
 
     override fun observe(): Flow<FeedSnapshot> = snapshot
 
-    /** When set, a refresh waits for this: a slow forge. */
     var gate: CompletableDeferred<Unit>? = null
 
     override suspend fun refresh(force: Boolean): ForgeResult<Unit> {
@@ -43,7 +41,6 @@ class FakeFeedRepository : FeedRepository {
         if (readUpTo == null || at > readUpTo) readUpTo = at
     }
 
-    /** When not empty, each [loadMore] appends the next of these instead, with more left while any remain. */
     val olderPages = ArrayDeque<List<FeedEvent>>()
 
     override suspend fun loadMore(): ForgeResult<Unit> {

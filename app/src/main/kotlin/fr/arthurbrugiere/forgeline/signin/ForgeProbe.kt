@@ -10,17 +10,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
-/** Tells what a server at an address runs, so "another server" needs no more than its address. */
 fun interface ForgeProbe {
-    /** What [host] runs; null when nothing Forgeline knows answers there, or nothing at all. */
     suspend fun typeOf(host: String): ForgeType?
 }
 
-/**
- * Asks both APIs for their version, at once. Forgejo and Gitea answer `/api/v1/version` to anyone, and the version
- * tells them apart ([forgejoOrGitea]). GitLab keeps `/api/v4/version` for signed-in people but says so in its API's own
- * words (401 with a JSON message), which a web page at that path wouldn't.
- */
 class HttpForgeProbe(private val http: HttpClient) : ForgeProbe {
     override suspend fun typeOf(host: String): ForgeType? = coroutineScope {
         val forgejo = async {
@@ -51,12 +44,6 @@ class HttpForgeProbe(private val http: HttpClient) : ForgeProbe {
 
 private val VERSION = Regex(""""version"\s*:\s*"([^"]*)"""")
 
-/**
- * Forgejo or Gitea, from what `/api/v1/version` says. Forgejo since v7 numbers itself on its own and adds the Gitea it
- * is compatible with (`16.0.0-dev-753-6bcc6da0+gitea-1.22.0`, codeberg.org); its 1.x releases ended with a release
- * number (`1.21.11-1`). Gitea has neither, whatever its number: `1.26.1`, `1.27.0+dev-12-gabcdef` for a build of main,
- * and past 1.x since gitea.com answered `29.0.0+dev-160-g55186ca39b` (2026-11-09).
- */
 internal fun forgejoOrGitea(version: String?): ForgeType {
     val v = version.orEmpty()
     val gitea = "+gitea-" !in v && Regex("""^\d+\.\d+\.\d+(\+.*)?$""").matches(v)

@@ -50,7 +50,6 @@ class GitHubActionsApi(
     private val httpClient: HttpClient,
     private val apiBaseUrl: String = "https://api.github.com",
 ) : ActionsApi {
-
     override suspend fun run(token: String?, id: RepoId, runId: Long): ForgeResult<WorkflowRun> = forgeCall {
         call(token, id, "actions", "runs", runId.toString()).toResult { body<RunResponse>().toModel() }
     }
@@ -66,12 +65,7 @@ class GitHubActionsApi(
 
     override val logFormat = LogFormat.GITHUB
 
-    /**
-     * The API answers with a redirect to blob storage, signed for ten minutes (checked 2026-10-17). Parts are read from
-     * there, sparing the API's rate limit; once the signature runs out, storage refuses and the log is opened again.
-     */
     override suspend fun openJobLog(token: String?, id: RepoId, jobId: Long): ForgeResult<JobLogReader> = forgeCall {
-        // Signed-in users only, even on public repositories.
         if (token == null) return@forgeCall ForgeResult.Failure(ForgeError.Unauthorized)
         when (val opened = locateLog(token, id, jobId)) {
             is ForgeResult.Failure -> opened
@@ -94,7 +88,6 @@ class GitHubActionsApi(
         }
     }
 
-    /** Where the log's bytes are read from, and how many there are. */
     private suspend fun locateLog(token: String, id: RepoId, jobId: Long): ForgeResult<Pair<Url, Long>> =
         logRequest(token, id, jobId) { header(HttpHeaders.Range, "bytes=0-0") }.execute { response ->
             when (val part = logPartOf(response.status.value, response.headers[HttpHeaders.ContentRange]) { response.readRawBytes() } ?: response.failure()) {
@@ -103,7 +96,6 @@ class GitHubActionsApi(
             }
         }
 
-    /** Bytes [range] from [location]: the API itself carries the token, storage's signed address never does. */
     private suspend fun readLog(location: Url, token: String, range: LongRange): ForgeResult<LogPart> =
         httpClient.prepareGet(location) {
             if (location.host == Url(apiBaseUrl).host) gitHubHeaders(token)
@@ -128,7 +120,6 @@ class GitHubActionsApi(
                 appendPathSegments("repos", id.owner, id.name, "actions", "jobs", jobId.toString(), "logs")
             }
             gitHubHeaders(token)
-            // A log runs to tens of thousands of lines: read as it comes, never kept with the answers.
             header(HttpHeaders.CacheControl, "no-store")
             more()
         }
@@ -136,7 +127,6 @@ class GitHubActionsApi(
     override suspend fun workflows(token: String?, id: RepoId): ForgeResult<List<Workflow>> = forgeCall {
         call(token, id, "actions", "workflows", query = mapOf("per_page" to "100")).toResult {
             body<WorkflowsResponse>().workflows
-                // Dynamic workflows (Copilot, Dependabot) have no file and can't be started by hand.
                 .filter { it.state == "active" && it.path.startsWith(".github/workflows/") }
                 .map { Workflow(it.id, it.name, it.path) }
         }
@@ -170,7 +160,6 @@ class GitHubActionsApi(
             .toResult { body<ArtifactsResponse>().artifacts.map { RunArtifact(it.id, it.name, it.sizeInBytes, it.expired) } }
     }
 
-    /** The archive comes from blob storage the API redirects to, as logs do; only its Markdown and HTML files are kept. */
     override suspend fun artifactDocuments(token: String?, id: RepoId, artifact: RunArtifact): ForgeResult<List<ArtifactDocument>> = forgeCall {
         when {
             token == null -> return@forgeCall ForgeResult.Failure(ForgeError.Unauthorized)
@@ -186,7 +175,6 @@ class GitHubActionsApi(
             header(HttpHeaders.CacheControl, "no-store")
         }.execute { response ->
             if (!response.status.isSuccess()) return@execute response.failure()
-            // Unzipping blocks as it reads: off the caller's thread.
             ForgeResult.Success(withContext(Dispatchers.IO) { ArtifactArchive.documentsIn(response.bodyAsChannel().toInputStream()) })
         }
     }

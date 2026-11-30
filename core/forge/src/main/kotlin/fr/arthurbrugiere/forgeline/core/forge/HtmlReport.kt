@@ -5,13 +5,7 @@ import org.jsoup.nodes.Element
 import org.jsoup.nodes.Node
 import org.jsoup.nodes.TextNode
 
-/**
- * Reads an HTML report (Gradle's, lint's, JaCoCo's, a site's page) into the Markdown the app renders, so it shows
- * natively and nothing of it runs: no scripts, no styles, nothing fetched but the pictures it names by a full address.
- * Panels a script would show one at a time all read, one after the other. Relative links are kept as written.
- */
 object HtmlReport {
-    /** [html] as Markdown: blank where the page only says something once its scripts ran. */
     fun markdownOf(html: String): String {
         val body = Jsoup.parse(html).body()
         body.select(DROPPED).remove()
@@ -20,7 +14,6 @@ object HtmlReport {
         return blocks.joinToString("\n\n")
     }
 
-    // What runs, is drawn or is pressed: none of it reads as words.
     private const val DROPPED = "script, style, noscript, template, svg, canvas, iframe, object, embed, button, input, select, textarea, label"
 
     private val BLOCKS = setOf(
@@ -51,7 +44,6 @@ object HtmlReport {
     private fun block(element: Element, out: MutableList<String>) {
         when (val name = element.normalName()) {
             "h1", "h2", "h3", "h4", "h5", "h6" -> oneLine(inlineOf(element)).ifEmpty { null }?.let { text ->
-                // A panel named by its tab and then by its own heading says its name once.
                 if (out.lastOrNull()?.trimStart('#', ' ') != text) add(out, "#".repeat(name[1].digitToInt()) + " " + text)
             }
             "pre" -> add(out, fenced(element.wholeText()))
@@ -68,7 +60,6 @@ object HtmlReport {
 
     private fun list(element: Element, out: MutableList<String>) {
         val items = element.children()
-        // A list of links that lead nowhere is a row of tabs, which only a script answers.
         val links = element.select("a")
         if (links.isNotEmpty() && links.all { it.attr("href").trim() in setOf("", "#") } && element.text() == links.joinToString(" ") { it.text() }) return
         val lines = items.mapNotNull { item ->
@@ -87,7 +78,6 @@ object HtmlReport {
         val header = rows.firstOrNull()?.takeIf { row ->
             row.parent()?.normalName() == "thead" || row.children().let { cells -> cells.isNotEmpty() && cells.all { it.normalName() == "th" } }
         }
-        // A table in a table, a list or a log in a cell: it lays the page out, or holds what a cell can't.
         val laysOut = element.select("table, pre, ul, ol, h1, h2, h3, h4, h5, h6").any { it !== element }
         when {
             laysOut -> rows.flatMap { it.children() }.forEach { blocksOf(it, out) }
@@ -103,7 +93,6 @@ object HtmlReport {
         }
     }
 
-    /** A cell's words on one line, its own blocks side by side: "37" over "tests" reads "37 tests". */
     private fun cell(element: Element): String = oneLine(inlineOf(element))
 
     private fun inlineOf(node: Node): String = when (node) {
@@ -136,19 +125,16 @@ object HtmlReport {
         return if (leads) "[$inner](${address(href)})" else inner
     }
 
-    /** A picture at a full address shows; one kept beside the page, or drawn in it, is named. */
     private fun picture(element: Element): String {
         val alt = escape(element.attr("alt").replace('\n', ' '))
         val src = element.attr("src").trim()
         return if (src.startsWith("https://")) "![$alt](${address(src)})" else alt
     }
 
-    // Nothing in an address may end the link that holds it, nor open a tag.
     private fun address(url: String) = url.replace(" ", "%20").replace("(", "%28").replace(")", "%29").replace("<", "%3C").replace(">", "%3E")
 
     private fun code(text: String): String = when {
         text.isBlank() -> ""
-        // The app's own reader of Markdown pairs backticks as written: words that hold one read as words.
         '`' in text -> escape(text)
         else -> "`${text.replace("|", "\\|").trim()}`"
     }
@@ -162,14 +148,11 @@ object HtmlReport {
 
     private val special = Regex("""[\\`*_\[\]|~#!]|(?<=])\(""")
 
-    /** Words as words: nothing in them reads as Markdown, or as a tag. */
     private fun escape(text: String): String =
         special.replace(text) { "\\${it.value}" }.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
-    /** A break the page asked for, until its block is written out: no white space in the page's source reads as one. */
     private const val LINE_BREAK = '\u000B'
 
-    // Every run of white space is one space, but the breaks a page asked for.
     private fun tidy(text: String): String = text.split(LINE_BREAK)
         .joinToString(LINE_BREAK.toString()) { it.replace(spaces, " ").trim() }
         .trim(LINE_BREAK, ' ')
@@ -179,7 +162,6 @@ object HtmlReport {
 
     private val spaces = Regex("""[\s\p{Z}]+""")
 
-    // What would open a list at a line's start.
     private val leadingMark = Regex("""^([-+](?= ))""")
 
     private fun add(out: MutableList<String>, block: String) {

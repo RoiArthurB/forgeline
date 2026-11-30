@@ -16,31 +16,21 @@ import fr.arthurbrugiere.forgeline.core.model.UserSummary
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** What a person sets on their own profile, and an organisation's owners on it, as the account signed in on its forge. */
 interface OwnerSettingsRepository {
-    /**
-     * Whether [login]'s profile page offers its settings: the signed-in person's own, where their forge's API lets
-     * anything be set, and an organisation they own. A sign-in that can't tell (one made before Forgeline asked to
-     * read organisations) is offered them too: the settings then say to sign in again.
-     */
     suspend fun offersSettings(forge: ForgeInstance, login: String, organization: Boolean): Boolean
 
     suspend fun settings(forge: ForgeInstance, owner: Owner): ForgeResult<OwnerSettings>
 
-    /** Makes [change], and answers the settings as the forge then has them. */
     suspend fun change(forge: ForgeInstance, owner: Owner, change: OwnerSettingsChange): ForgeResult<OwnerSettings>
 
-    /** Whether [owner] blocks people on [forge] through its API. */
     fun blocksSupported(forge: ForgeInstance, owner: Owner): Boolean
 
     suspend fun blocked(forge: ForgeInstance, owner: Owner): ForgeResult<List<UserSummary>>
 
     suspend fun setBlocked(forge: ForgeInstance, owner: Owner, login: String, blocked: Boolean): ForgeResult<Unit>
 
-    /** Whether an organisation's members are managed on [forge] through its API. */
     fun membersSupported(forge: ForgeInstance): Boolean
 
-    /** Whether an organisation is renamed on [forge] through its API, and deleted. */
     fun renamesOrganizations(forge: ForgeInstance): Boolean
 
     fun deletesOrganizations(forge: ForgeInstance): Boolean
@@ -49,21 +39,17 @@ interface OwnerSettingsRepository {
 
     suspend fun deleteOrganization(forge: ForgeInstance, organization: String): ForgeResult<RepoDeletion>
 
-    /** Whether [owner]'s picture is changed on [forge], and taken away. */
     fun avatarSupported(forge: ForgeInstance, owner: Owner): Boolean
 
     fun avatarRemovable(forge: ForgeInstance, owner: Owner): Boolean
 
-    /** Makes [image] [owner]'s picture, or takes it away (null). */
     suspend fun setAvatar(forge: ForgeInstance, owner: Owner, image: ByteArray?, mimeType: String = "image/jpeg"): ForgeResult<Unit>
 
     suspend fun members(forge: ForgeInstance, organization: String): ForgeResult<OrgMembers>
 
-    /** One change to an organisation's members: see [MemberChange]. */
     suspend fun changeMembers(forge: ForgeInstance, organization: String, change: MemberChange): ForgeResult<Unit>
 }
 
-/** Something done to an organisation's members. */
 sealed interface MemberChange {
     data class Role(val member: String, val role: String) : MemberChange
 
@@ -80,7 +66,6 @@ class DefaultOwnerSettingsRepository @Inject constructor(
     private val accounts: AccountRepository,
     private val users: UserRepository,
 ) : OwnerSettingsRepository {
-
     override suspend fun offersSettings(forge: ForgeInstance, login: String, organization: Boolean): Boolean {
         val account = accounts.accountOn(forge) ?: return false
         val api = clients.ownerSettings(forge)
@@ -134,7 +119,6 @@ class DefaultOwnerSettingsRepository @Inject constructor(
         val token = accounts.tokenOn(forge) ?: return ForgeResult.Failure(ForgeError.Unauthorized)
         val api = clients.ownerSettings(forge)
         return (if (image == null) api.removeAvatar(token, owner) else api.setAvatar(token, owner, image, mimeType)).also {
-            // The profile page shows the picture: read again.
             if (it is ForgeResult.Success) loginOf(forge, owner)?.let { login -> users.user(forge, login) }
         }
     }
@@ -163,7 +147,6 @@ class DefaultOwnerSettingsRepository @Inject constructor(
     override suspend fun change(forge: ForgeInstance, owner: Owner, change: OwnerSettingsChange): ForgeResult<OwnerSettings> {
         val token = accounts.tokenOn(forge) ?: return ForgeResult.Failure(ForgeError.Unauthorized)
         return clients.ownerSettings(forge).change(token, owner, change).also {
-            // The profile page shows much of it: read again, it shows the change once it is opened.
             if (it is ForgeResult.Success) {
                 val login = when (owner) {
                     Owner.Me -> accounts.accountOn(forge)?.user?.login

@@ -33,7 +33,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import okio.Buffer
 
-/** A REST call to the GitHub API; path segments are encoded one by one. Anonymous when [token] is null. */
 internal suspend fun HttpClient.gitHubApi(
     apiBaseUrl: String,
     token: String?,
@@ -55,15 +54,6 @@ internal suspend fun HttpClient.gitHubApi(
     }
 }
 
-/**
- * One request to GitHub's GraphQL API, answering its `data`. GitHub answers 200 even when it refuses: a refusal is told
- * apart by its errors, FORBIDDEN for a missing permission, NOT_FOUND for what the token can't see, RATE_LIMITED once
- * the hour's points are spent.
- *
- * A request asking after many things at once is [partial]: it keeps what came back, and what couldn't be (a repository
- * deleted since, an organisation that hides its own) is left out instead of failing the whole batch. Spent points fail
- * it all the same.
- */
 internal suspend fun HttpClient.gitHubGraphQl(
     apiBaseUrl: String,
     token: String,
@@ -95,11 +85,6 @@ internal suspend fun HttpClient.gitHubGraphQl(
     }
 }
 
-/**
- * A GraphQL [operation] written in src/main/graphql, checked against GitHub's schema when the app builds, its answer
- * read as Apollo Kotlin generated it. It fails and keeps what came back as [gitHubGraphQl] does; an answer the schema
- * doesn't allow (a field missing, of another type) is [ForgeError.Unreadable].
- */
 internal suspend fun <D : Operation.Data> HttpClient.gitHubOperation(
     apiBaseUrl: String,
     token: String,
@@ -127,7 +112,6 @@ internal suspend fun <D : Operation.Data> HttpClient.gitHubOperation(
     }
 }
 
-/** GitHub names what went wrong in a `type` beside the message, outside GraphQL's own fields. */
 private val Error.type: String? get() = nonStandardFields?.get("type") as? String
 
 @Serializable
@@ -142,8 +126,6 @@ internal fun HttpRequestBuilder.gitHubHeaders(token: String?) {
     header("X-GitHub-Api-Version", GitHubAuthApi.API_VERSION)
 }
 
-/** GitHub paginates with `Link: <...page=2>; rel="next"`. */
 internal fun HttpResponse.nextPage(): Int? = nextLinkedPage()
 
-/** The last page GitHub announces (`rel="last"`), so the pages in between can be asked all at once. */
 internal fun HttpResponse.lastPage(): Int? = lastLinkedPage()

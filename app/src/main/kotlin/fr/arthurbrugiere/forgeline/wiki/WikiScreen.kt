@@ -106,10 +106,6 @@ fun WikiRoute(
     )
 }
 
-/**
- * A page of a repository's wiki: its title, its words, then every page of the wiki, folded, where the forge lists
- * them. A link to another page of the same wiki opens it here; any other goes where links go.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WikiScreen(

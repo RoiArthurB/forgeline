@@ -47,20 +47,12 @@ import fr.arthurbrugiere.forgeline.forge.sourcehut.todo.type.TicketStatus
 import io.ktor.client.HttpClient
 import java.time.Instant
 
-/** todo.sr.ht's GraphQL endpoint: trackers, their tickets, labels and events. */
 internal const val TODO_SRHT_QUERY = "https://todo.sr.ht/query"
 
-/**
- * A repository's tickets on todo.sr.ht: those of its owner's tracker of the same name, SourceHut's own convention
- * (~sircmpwn/hare's are todo.sr.ht/~sircmpwn/hare). A ticket's number is its id in the tracker. What the reader may do
- * is the tracker's ACL: whoever may triage labels, assigns and resolves; its owner deletes too. SourceHut keeps no
- * milestones, types, locks or pins, and a comment, once sent, can't be edited through the API.
- */
 class SourceHutIssueApi(
     private val httpClient: HttpClient,
     private val forge: ForgeInstance = ForgeInstance.SourceHut,
 ) : IssueApi {
-
     override val actions: Set<ConversationAction> = setOf(
         ConversationAction.LABELS, ConversationAction.ASSIGNEES, ConversationAction.CLOSE_REASON, ConversationAction.DELETE,
     )
@@ -68,7 +60,6 @@ class SourceHutIssueApi(
     private suspend fun <D : com.apollographql.apollo.api.Operation.Data> todo(token: String?, operation: com.apollographql.apollo.api.Operation<D>) =
         httpClient.srht(token, operation, TODO_SRHT_QUERY)
 
-    /** The tracker named as [repo], with the reader's rights on it; a 404 where its owner keeps none. */
     internal suspend fun tracker(token: String?, repo: RepoId): ForgeResult<Tracker> = todo(token, TrackerQuery(repo.owner.username, repo.name)).then { data ->
         val tracker = data.user?.tracker ?: return@then notFound("tracker ${repo.fullName}")
         val owner = tracker.owner.entityName.canonicalName
@@ -84,13 +75,8 @@ class SourceHutIssueApi(
         )
     }
 
-    /** A tracker by its id, whether the reader owns it or may triage there. */
     internal data class Tracker(val id: Int, val isOwner: Boolean, val mayTriage: Boolean, val owner: String, val me: String)
 
-    /**
-     * The tickets [query] asks for, newest first. todo.sr.ht pages by cursor and filters nothing: open and resolved, and
-     * the words, are told apart here, as many of its pages read as the page asked for needs.
-     */
     internal suspend fun tickets(token: String?, repo: RepoId, query: fr.arthurbrugiere.forgeline.core.model.IssueQuery): ForgeResult<List<IssueSummary>> = forgeCall {
         val wanted = query.page * fr.arthurbrugiere.forgeline.core.model.IssueQuery.PAGE_SIZE
         val found = mutableListOf<TicketFields>()
@@ -118,7 +104,6 @@ class SourceHutIssueApi(
         }
     }
 
-    /** Every event at once, oldest first: a ticket's events come by cursor, a page number can't reach the middle. */
     override suspend fun timeline(token: String?, ref: IssueRef, page: Int): ForgeResult<TimelinePage> = forgeCall {
         if (page > 1) return@forgeCall ForgeResult.Success(TimelinePage(emptyList(), null))
         val events = mutableListOf<EventFields>()
@@ -147,7 +132,6 @@ class SourceHutIssueApi(
         withTracker(token, ref.repo) { tracker -> todo(token, UpdateTicketMutation(tracker.id, ref.number, title, Optional.present(body.ifBlank { null }))).map { } }
     }
 
-    /** SourceHut's tickets take no labels as they are opened: whoever may triage labels them after. */
     override suspend fun create(token: String, repo: RepoId, title: String, body: String, labels: List<String>): ForgeResult<IssueDetails> = forgeCall {
         withTracker(token, repo) { tracker ->
             todo(token, SubmitTicketMutation(tracker.id, title, Optional.present(body.ifBlank { null }))).map { data ->
@@ -156,10 +140,6 @@ class SourceHutIssueApi(
         }
     }
 
-    /**
-     * Resolving takes a resolution: done is FIXED, not planned WONT_FIX, a duplicate DUPLICATE, none CLOSED. Reopening
-     * puts it back as REPORTED, unresolved.
-     */
     override suspend fun setOpen(token: String, ref: IssueRef, open: Boolean, reason: CloseReason?): ForgeResult<Unit> = forgeCall {
         withTracker(token, ref.repo) { tracker ->
             val (status, resolution) = if (open) {
@@ -176,7 +156,6 @@ class SourceHutIssueApi(
         }
     }
 
-    /** Its owner administers the tracker; the ACL says who else triages there. */
     override suspend fun access(token: String, repo: RepoId): ForgeResult<RepoRights> = forgeCall {
         tracker(token, repo).map { tracker ->
             RepoRights(
@@ -205,7 +184,6 @@ class SourceHutIssueApi(
         return ForgeResult.Success(labels)
     }
 
-    /** Each label put on or taken off by its id, against what the ticket wears now. */
     override suspend fun setLabels(token: String, ref: IssueRef, names: List<String>): ForgeResult<Unit> = forgeCall {
         withTracker(token, ref.repo) { tracker ->
             val current = when (val read = issue(token, ref)) {
@@ -228,7 +206,6 @@ class SourceHutIssueApi(
         }
     }
 
-    /** SourceHut lists nobody to assign: its owner, and the reader, can be; anyone else is typed by name on the web. */
     override suspend fun assignable(token: String, repo: RepoId): ForgeResult<List<ForgeUser>> = forgeCall {
         tracker(token, repo).map { tracker -> listOf(tracker.owner, tracker.me).distinct().map { ForgeUser(it, null, null) } }
     }
@@ -256,7 +233,6 @@ class SourceHutIssueApi(
         withTracker(token, ref.repo) { tracker -> todo(token, DeleteTicketMutation(tracker.id, ref.number)).map { } }
     }
 
-    /** A subscription is the reader's own: the ticket says whether they have one. */
     override suspend fun isSubscribed(token: String, login: String, ref: IssueRef): ForgeResult<Boolean> = forgeCall {
         todo(token, TicketQuery(ref.repo.owner.username, ref.repo.name, ref.number)).then { data ->
             val ticket = data.user?.tracker?.ticket ?: return@then notFound("ticket ${ref.repo.fullName}#${ref.number}")
@@ -270,7 +246,6 @@ class SourceHutIssueApi(
         }
     }
 
-    /** The mutations name a tracker by its id: it is asked first. */
     private suspend fun <T> withTracker(token: String, repo: RepoId, then: suspend (Tracker) -> ForgeResult<T>): ForgeResult<T> = when (val tracker = tracker(token, repo)) {
         is ForgeResult.Failure -> tracker
         is ForgeResult.Success -> then(tracker.value)
@@ -304,11 +279,6 @@ class SourceHutIssueApi(
         assignees = assignees.map { ForgeUser(it.entityName.canonicalName, null, null) },
     )
 
-    /**
-     * One event's changes as the conversation tells them: a comment (its latest wording only), resolving and reopening,
-     * another status, a label, an assignment, a mention from another ticket. Its creation is the ticket itself, and a
-     * person mentioned is noise, as on the other forges.
-     */
     private fun EventFields.toItems(home: RepoId): List<TimelineItem> {
         val at = instant(created) ?: return emptyList()
         return changes.mapNotNull { change ->
@@ -343,17 +313,14 @@ class SourceHutIssueApi(
     }
 
     private companion object {
-        /** How many pages of a cursor are followed at most: past that, the oldest are left out. */
         const val MAX_PAGES = 20
     }
 }
 
 private fun fr.arthurbrugiere.forgeline.forge.sourcehut.todo.fragment.EntityName.person() = ForgeUser(canonicalName, null, null)
 
-/** A label as todo.sr.ht colours it: its background, written `#rrggbb`. */
 private fun TicketLabel.toModel() = Label(name, backgroundColor.removePrefix("#").ifBlank { null })
 
-/** Why a ticket was resolved, as the app reads close reasons: done, not planned, a duplicate; none for a plain CLOSED. */
 private fun TicketResolution.reason(): String? = when (this) {
     TicketResolution.FIXED, TicketResolution.IMPLEMENTED -> "completed"
     TicketResolution.WONT_FIX, TicketResolution.BY_DESIGN, TicketResolution.INVALID, TicketResolution.NOT_OUR_BUG -> "not_planned"
@@ -361,5 +328,4 @@ private fun TicketResolution.reason(): String? = when (this) {
     else -> null
 }
 
-/** A status as SourceHut's pages write it: "In progress". */
 private fun TicketStatus.named(): String = rawValue.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }

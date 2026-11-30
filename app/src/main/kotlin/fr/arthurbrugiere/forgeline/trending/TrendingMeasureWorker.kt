@@ -29,7 +29,6 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Measures the Trending of each forge the settings measure on the phone, one day more of history each run. */
 class TrendingMeasureWorker(
     context: Context,
     params: WorkerParameters,
@@ -37,8 +36,6 @@ class TrendingMeasureWorker(
     private val settings: UserSettingsRepository,
     private val accounts: AccountRepository,
 ) : CoroutineWorker(context, params) {
-
-    // WorkManager's default factory uses this constructor.
     @Suppress("unused")
     constructor(context: Context, params: WorkerParameters) : this(
         context,
@@ -50,10 +47,8 @@ class TrendingMeasureWorker(
 
     override suspend fun doWork(): Result {
         val hosts = settings.settings.first().measuredTrending
-        // Only forges an account is signed in to: signing out stops measuring there.
         val forges = accounts.accounts.first().map { it.forge }.distinct().filter { it.host in hosts }
         val results = forges.map { trending.measure(it) }
-        // A server out of reach is tried again later today; any other failure waits for tomorrow.
         return if (results.any { it is RefreshResult.Failed && it.error == ForgeError.Network }) Result.retry() else Result.success()
     }
 
@@ -68,13 +63,8 @@ class TrendingMeasureWorker(
     }
 }
 
-/**
- * Keeps the daily measurement scheduled while any forge is measured on the phone, and measures a forge at once when
- * it's turned on, so its history starts today.
- */
 @Singleton
 class TrendingMeasureScheduler @Inject constructor(
-    // Lazy: WorkManager must initialize on the background collector, not in Application.onCreate.
     private val workManager: Lazy<WorkManager>,
     private val settings: UserSettingsRepository,
 ) {
@@ -90,7 +80,6 @@ class TrendingMeasureScheduler @Inject constructor(
                         ExistingPeriodicWorkPolicy.KEEP,
                         PeriodicWorkRequestBuilder<TrendingMeasureWorker>(1, TimeUnit.DAYS).setConstraints(network).build(),
                     )
-                    // A forge just turned on (not one already on at launch) is measured now.
                     if (previous != null && (hosts - previous.orEmpty()).isNotEmpty()) {
                         workManager.get().enqueueUniqueWork(
                             NOW,

@@ -31,23 +31,12 @@ import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/**
- * A finished job's log, read a step at a time: a log of 60,000 lines is never held whole, nor read whole when the
- * forge can serve parts of it.
- */
 interface JobLogRepository {
-    /** The steps of finished [job]'s log, each with where its bytes are. */
     suspend fun steps(repo: RepoId, job: RunJob): ForgeResult<List<LogStep>>
 
-    /** The last lines of [step] before byte [until]: its end for the first of them, then where those began. */
     suspend fun lines(repo: RepoId, job: RunJob, step: LogStep, until: Long): ForgeResult<StepLines>
 }
 
-/**
- * GitHub's logs are read in parts, its steps found from the times its API gives them ([JobLogLocator]). Forgejo's and
- * GitLab's APIs don't list steps: their logs are downloaded once into [cache], a file read a part at a time, and their
- * steps read from the log itself ([JobLogSteps]); so are GitHub's when it can't be read in parts.
- */
 @Singleton
 class DefaultJobLogRepository @Inject constructor(
     private val clients: ForgeClients,
@@ -55,15 +44,12 @@ class DefaultJobLogRepository @Inject constructor(
     @param:JobLogCache private val cache: File,
     @param:DiskIo private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : JobLogRepository {
-
     private class Opened(val reader: JobLogReader, val format: LogFormat, val steps: List<LogStep>)
 
     private val lock = Mutex()
 
-    /** How much [cache] may hold before the logs read least recently go. */
     internal var cacheBytes = CACHE_BYTES
 
-    /** The last few logs opened, most recent last: going back and forth between a job's steps reads nothing again. */
     private val opened = object : LinkedHashMap<String, Opened>(8, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Opened>) = size > KEPT_OPEN
     }
@@ -87,12 +73,10 @@ class DefaultJobLogRepository @Inject constructor(
         (log ?: downloaded(api, token, repo, job)).also { if (it is ForgeResult.Success) opened[key] = it.value }
     }
 
-    /** The log read in parts, its steps where the API's times put them; null when it has to be read whole instead. */
     private suspend fun inParts(api: ActionsApi, token: String?, repo: RepoId, job: RunJob): ForgeResult<Opened>? {
         val reader = when (val opened = api.openJobLog(token, repo, job.id)) {
             is ForgeResult.Failure -> return if (opened.error == ForgeError.Unsupported) null else opened
             is ForgeResult.Success -> opened.value.takeIf { it.size > SMALL_LOG_BYTES }
-                // A small log costs less read at once than searched: one part, then searched in memory.
                 ?: when (val whole = opened.value.read(0 until opened.value.size)) {
                     is ForgeResult.Failure -> return whole
                     is ForgeResult.Success -> whole.value.bytes.let { bytes ->
@@ -110,7 +94,6 @@ class DefaultJobLogRepository @Inject constructor(
         return ForgeResult.Success(Opened(reader, api.logFormat, placed(job.steps, ran.map { it.number }.zip(starts).toMap(), reader.size)))
     }
 
-    /** The log downloaded once (kept in [cache]), its steps read from it. */
     private suspend fun downloaded(api: ActionsApi, token: String?, repo: RepoId, job: RunJob): ForgeResult<Opened> = withContext(io) {
         val file = File(cache, "${key(repo, job).sha256()}.log")
         if (file.exists()) {
@@ -142,7 +125,6 @@ class DefaultJobLogRepository @Inject constructor(
         }
     }
 
-    /** Keeps [cache] under [cacheBytes], letting the logs read least recently go first. */
     private fun trim(keep: File) {
         val logs = cache.listFiles { file -> file.name.endsWith(".log") }.orEmpty().sortedBy { it.lastModified() }
         var total = logs.sumOf { it.length() }
@@ -165,10 +147,6 @@ class DefaultJobLogRepository @Inject constructor(
 
         private val RunStep.ran get() = startedAt != null && conclusion != RunConclusion.SKIPPED
 
-        /**
-         * Every step the API lists, in its order: one that ran from where it was found until the next that ran, one that
-         * didn't (skipped) empty where the next begins.
-         */
         internal fun placed(steps: List<RunStep>, startOf: Map<Int, Long>, size: Long): List<LogStep> {
             val ordered = steps.sortedBy { it.number }
             return ordered.mapIndexed { index, step ->
@@ -178,10 +156,6 @@ class DefaultJobLogRepository @Inject constructor(
             }
         }
 
-        /**
-         * The steps read from a log, under the names and outcomes the API gives them when they are the same steps (as
-         * many as ran, in order): GitHub's log says "Post job cleanup" where its API says which.
-         */
         internal fun named(read: List<LogStep>, steps: List<RunStep>): List<LogStep> {
             val ordered = steps.sortedBy { it.number }
             val ran = ordered.filter { it.ran }

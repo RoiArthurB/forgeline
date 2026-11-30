@@ -85,7 +85,6 @@ class DefaultFeedPreviewRepositoryTest {
 
     @Test
     fun previews_are_read_off_the_thread_that_asks_for_them() = runTest {
-        // Regression: every stored preview was parsed on the collector's thread, the main thread in the app.
         repository().observe().first()
 
         assertThat(computation.uses.get()).isGreaterThan(0)
@@ -139,7 +138,6 @@ class DefaultFeedPreviewRepositoryTest {
         assertThat(repository().observe().first().releases[ReleaseRef(rocket, "v2.0.0")]).isEqualTo(
             ReleasePreview(
                 summary = "Faster everything, everywhere, all at once.",
-                // The release candidate in between says nothing of the step: the last stable release does.
                 previousTag = "v1.9.0",
                 imageUrl = "https://codeberg.org/acme/rocket/map.png",
                 logoUrl = "https://codeberg.org/avatars/acme",
@@ -150,7 +148,6 @@ class DefaultFeedPreviewRepositoryTest {
 
     @Test
     fun a_size_the_forge_did_not_count_is_unknown_not_zero() = runTest {
-        // GitLab gives a merge request without counting its lines: "+0 −0" would be a false claim.
         issueApi.issues[pull] = issueDetails(pull, "Retry").copy(pullRequest = PullRequestInfo(false, true, "main", "retry", 0, 0, 0, 2))
 
         repository().ensure(setOf(talk(pull)))
@@ -183,7 +180,6 @@ class DefaultFeedPreviewRepositoryTest {
 
         repository.ensure(setOf(repoKey(rocket), repoKey(RepoId("gone", "repo"))))
         repository.ensure(setOf(repoKey(rocket), repoKey(RepoId("gone", "repo"))))
-        // A new run a day later refreshes the stale preview.
         now = now.plusSeconds(25 * 3600)
         repository().ensure(setOf(repoKey(rocket)))
 
@@ -192,7 +188,6 @@ class DefaultFeedPreviewRepositoryTest {
 
     @Test
     fun a_failed_title_is_asked_again_a_minute_later_not_never() = runTest {
-        // Regression: a failed fetch was remembered as asked until the app restarted, leaving the title blank.
         val repository = repository()
         issueApi.failure = ForgeError.Network
         repository.ensure(setOf(talk(pull)))
@@ -232,19 +227,16 @@ class DefaultFeedPreviewRepositoryTest {
 
     @Test
     fun a_fetch_finishes_even_when_the_feed_is_left_meanwhile() = runTest {
-        // Regression: fetches ran in the screen's scope, and leaving the Feed cut them off for good.
         issueApi.issues[pull] = issueDetails(pull, "Retry the fuel pump handshake")
         val slow = CompletableDeferred<Unit>()
         issueApi.gate = slow
         val repository = repository()
 
         val screen = launch { repository.ensure(setOf(talk(pull))) }
-        // The title is being asked when the Feed is left.
         withContext(Dispatchers.Default) { withTimeout(5_000) { while (issueApi.calls.isEmpty()) delay(10) } }
         screen.cancel()
         slow.complete(Unit)
 
-        // Saved on the database's own thread: wait on the real clock.
         withContext(Dispatchers.Default) { withTimeout(5_000) { while (repository.observe().first().conversations[pull] == null) delay(10) } }
         assertThat(repository.observe().first().conversations[pull]?.title).isEqualTo("Retry the fuel pump handshake")
     }
@@ -266,7 +258,6 @@ class DefaultFeedPreviewRepositoryTest {
 
     @Test
     fun a_tag_with_slashes_and_at_signs_is_kept_whole() = runTest {
-        // Monorepos tag per package: "@acme/engine@2.0.0".
         repoApi.releases = listOf(release("@acme/engine@2.0.0", "The engine starts in half the time it used to."))
 
         repository().ensure(setOf(releaseKey("@acme/engine@2.0.0")))

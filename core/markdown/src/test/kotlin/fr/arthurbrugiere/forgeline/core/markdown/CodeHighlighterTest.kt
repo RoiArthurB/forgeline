@@ -7,7 +7,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-// tm4e logs through android.util.Log, which a plain JVM test only has as a stub that throws: Robolectric gives the real one.
 @RunWith(RobolectricTestRunner::class)
 class CodeHighlighterTest {
     @Test
@@ -24,7 +23,6 @@ class CodeHighlighterTest {
         ).forEach { (name, language) -> assertWithMessage(name).that(CodeHighlighter.languageName(name)).isEqualTo(language) }
     }
 
-    // Regression: only 17 languages were known, so JSON, YAML, XML, Gradle, Makefiles and the like showed no color at all.
     @Test
     fun the_grammars_index_knows_far_more_than_a_handful_of_languages() {
         mapOf(
@@ -77,7 +75,6 @@ class CodeHighlighterTest {
         assertThat(light.colorOf(code, "fun")).isEqualTo(Color(0xFF8F5600))
         assertThat(light.colorOf(code, "42")).isEqualTo(Color(0xFF1F5FB8))
         assertThat(dark.colorOf(code, "fun")).isEqualTo(Color(0xFFFFC062))
-        // What is in the theme's own ink needs no span: the text is drawn in it already.
         assertThat(light.spanStyles.none { code.substring(it.start, it.end).contains("main") }).isTrue()
     }
 

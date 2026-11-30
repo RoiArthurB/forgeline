@@ -34,7 +34,6 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.Soft
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTag
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
 
-/** What a reaction is called, for whoever can't see its emoji. */
 internal val Reaction.label: Int
     get() = when (this) {
         Reaction.THUMBS_UP -> R.string.reaction_thumbs_up
@@ -59,10 +58,6 @@ val Reaction.emoji: String
         Reaction.EYES -> "👀"
     }
 
-/**
- * The reactions a text was given, each with its count. With [onReact], tapping one gives it too, or takes back the
- * reader's own: each then has a finger's room around it. [end] closes the row (the button that adds one).
- */
 @Composable
 internal fun ReactionTags(
     reactions: Map<Reaction, Int>,
@@ -96,7 +91,6 @@ internal fun ReactionTags(
     }
 }
 
-/** The reactions to pick from, [perRow] to a row, each a finger's room. */
 @Composable
 internal fun ReactionGrid(offered: List<Reaction>, onPick: (Reaction) -> Unit, modifier: Modifier = Modifier, perRow: Int = 4) {
     FlowRow(modifier, maxItemsInEachRow = perRow) {
@@ -114,7 +108,6 @@ internal fun ReactionGrid(offered: List<Reaction>, onPick: (Reaction) -> Unit, m
     }
 }
 
-/** The quiet button at the end of a row of reactions, opening [offered] to pick one from. */
 @Composable
 internal fun AddReactionButton(offered: List<Reaction>, onReact: (Reaction) -> Unit) {
     var open by remember { mutableStateOf(false) }
@@ -134,7 +127,6 @@ internal fun AddReactionButton(offered: List<Reaction>, onReact: (Reaction) -> U
             )
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = RoundedCornerShape(8.dp), containerColor = Soft.colors.raised) {
-            // Six fit as two rows of three; eight as two of four.
             ReactionGrid(offered, { open = false; onReact(it) }, Modifier.padding(horizontal = 8.dp), perRow = if (offered.size % 3 == 0) 3 else 4)
         }
     }

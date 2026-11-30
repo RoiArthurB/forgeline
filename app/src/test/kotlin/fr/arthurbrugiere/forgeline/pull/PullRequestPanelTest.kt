@@ -61,7 +61,6 @@ class PullRequestPanelTest {
     )
     private val reported = listOf(
         Check("health", CheckState.FAILURE, "PR Check", "https://github.com/octo/tools/runs/4242", checkId = 4242),
-        // A job of a run has an id of its own too: the run is what opens.
         Check("unit", CheckState.SUCCESS, null, "https://github.com/octo/tools/actions/runs/777/job/9", runId = 777, checkId = 9),
     )
     private val mergeable = MergeInfo(mergeable = true, canMerge = true, methods = listOf(MergeMethod.SQUASH, MergeMethod.MERGE))
@@ -81,7 +80,6 @@ class PullRequestPanelTest {
         onReview = { verdict, body -> events += "review:$verdict:$body" },
     )
 
-    /** The decisions as the reader's turn shows them: on its row of actions. */
     private fun setContent(state: PullRequestUiState, issue: IssueDetails = open) = composeRule.setContent {
         ForgelineTheme {
             Row { PullRequestDecisions(issue, state, actions) }
@@ -120,7 +118,6 @@ class PullRequestPanelTest {
 
         composeRule.assertEveryTargetIsAtLeast48dp()
         composeRule.onNodeWithText("1 of 3 checks failed").assertIsDisplayed()
-        // Listed where they are, not behind a tap: what failed, what runs, and what passed while there are few.
         composeRule.onNodeWithText("Built in 2m", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("coverage").performClick()
         composeRule.onNodeWithText("lint").performClick()
@@ -178,7 +175,6 @@ class PullRequestPanelTest {
 
         composeRule.onNodeWithText("Merge").performClick()
         composeRule.onNodeWithText("Merge pull request").assertIsDisplayed()
-        // The repository's own choice is the one picked; rebasing isn't allowed here, so it isn't offered.
         composeRule.onNodeWithText("Rebase and merge").assertDoesNotExist()
         composeRule.onNodeWithText("Merge commit").performClick()
         composeRule.onNodeWithText("Confirm merge").performClick()
@@ -213,7 +209,6 @@ class PullRequestPanelTest {
     fun what_blocks_a_merge_is_named_and_whoever_may_bypass_it_merges_anyway() {
         setContent(signedIn.copy(mergeInfo = mergeable.copy(blockers = listOf(MergeBlocker.REVIEWS, MergeBlocker.CHECKS))))
 
-        // Not the plain way forward on the row either.
         composeRule.onNodeWithText("Merge").performClick()
 
         composeRule.onNodeWithText("It needs an approval it hasn't got.").assertIsDisplayed()
@@ -237,7 +232,6 @@ class PullRequestPanelTest {
 
     @Test
     fun checks_alone_in_the_way_can_still_be_waited_for_though_the_forge_refuses_a_merge_now() {
-        // GitLab's pipeline must succeed: the merge request isn't mergeable while it runs, but can merge once it passes.
         val waiting = mergeable.copy(mergeable = false, canMergeWhenChecksPass = true, blockers = listOf(MergeBlocker.CHECKS))
         setContent(signedIn.copy(checks = listOf(checks[0], checks[2]), mergeInfo = waiting))
 
@@ -300,7 +294,6 @@ class PullRequestPanelTest {
 
         composeRule.onNodeWithText("Review").assertDoesNotExist()
         composeRule.onNodeWithText("Merge").assertDoesNotExist()
-        // Nor anything else, while its branch is there and it can't be undone.
         composeRule.onNodeWithText("Restore branch").assertDoesNotExist()
         composeRule.onNodeWithText("Revert").assertDoesNotExist()
     }
@@ -313,7 +306,6 @@ class PullRequestPanelTest {
         composeRule.assertEveryTargetIsAtLeast48dp()
         composeRule.onNodeWithText("Restore branch").performClick()
         composeRule.onNodeWithText("Revert").performClick()
-        // A new pull request is opened on the forge: asked again, saying so.
         assertThat(events).containsExactly("restore")
         composeRule.onNodeWithText("A new pull request undoing its changes is opened, to review and merge like any other.").assertIsDisplayed()
         composeRule.onAllNodesWithText("Revert").onLast().performClick()
@@ -334,7 +326,6 @@ class PullRequestPanelTest {
         setContent(failing)
 
         composeRule.onNodeWithText("Merge").performClick()
-        // Where the checks stand is repeated in the sheet, and the way on no longer reads as the plain next step.
         composeRule.onNodeWithText("1 of 3 checks failed").assertIsDisplayed()
         composeRule.onNodeWithText("Confirm merge").assertDoesNotExist()
         composeRule.onNodeWithText("Merge anyway").performClick()
@@ -415,7 +406,6 @@ class PullRequestPanelTest {
         composeRule.onNodeWithText("Update branch").performClick()
 
         assertThat(events).containsExactly("update")
-        // Merging stays offered: being behind doesn't block every forge.
         composeRule.onNodeWithText("Merge").assertIsDisplayed()
     }
 
@@ -447,7 +437,6 @@ class PullRequestPanelTest {
     @Test
     @Config(qualifiers = "w360dp-h560dp-xhdpi", fontScale = 2.0f)
     fun at_large_text_the_merge_sheet_scrolls_to_its_button() {
-        // Regression: taller than the screen at 2x, its button was pushed off the bottom.
         setContent(signedIn)
 
         composeRule.onNodeWithText("Merge").performClick()
@@ -464,11 +453,6 @@ class PullRequestPanelTest {
         composeRule.onNodeWithText("1 check passed").assertDoesNotExist()
     }
 
-    /**
-     * Regression (2026-10-23): Review and Merge sat at the top, under the pull request's numbers, while Close sat at the
-     * end beside the comment; the owner looked for Merge at the end and took it for missing. Everything decided on a pull
-     * request is now at its end, in reading order: the conversation, what ran on it, the comment, then every action.
-     */
     @Test
     fun a_pull_request_is_decided_on_at_its_end_after_its_checks_and_beside_closing_it() {
         composeRule.setContent {
@@ -496,7 +480,6 @@ class PullRequestPanelTest {
         assertThat(checksHeading.top).isGreaterThan(comment.bottom)
         assertThat(field.top).isGreaterThan(checksHeading.bottom)
         listOf(review, merge, close).forEach { assertThat(it.top).isAtLeast(field.bottom) }
-        // The header keeps only the way to the files and commits.
         composeRule.onAllNodes(hasText("Merge")).assertCountEquals(1)
         composeRule.onAllNodes(hasText("1 of 3 checks failed")).assertCountEquals(1)
         composeRule.onNodeWithText("Merge").performClick()
@@ -544,13 +527,11 @@ class PullRequestPanelTest {
         val checksHeading = composeRule.onNodeWithText("1 of 3 checks failed").getBoundsInRoot()
         assertThat(threads.top).isGreaterThan(approved.bottom)
         assertThat(checksHeading.top).isGreaterThan(threads.bottom)
-        // Reading only: nobody without the right to write dismisses a verdict.
         composeRule.onNodeWithText("Dismiss review").assertDoesNotExist()
     }
 
     @Test
     fun a_thread_sits_under_the_review_that_started_it_not_after_the_merge() {
-        // Regression: gama-platform/gama#1313 showed a review bot's remarks after the merge, unlike GitHub.
         val merged = fr.arthurbrugiere.forgeline.core.model.TimelineItem.StateChanged(
             fr.arthurbrugiere.forgeline.core.model.StateChange.MERGED, fr.arthurbrugiere.forgeline.core.model.ForgeUser("octocat", null, null), null,
             java.time.Instant.parse("2026-09-27T09:00:00Z"),
@@ -567,7 +548,6 @@ class PullRequestPanelTest {
         val mergedLine = composeRule.onNodeWithText("octocat merged", substring = true).getBoundsInRoot()
         assertThat(remark.top).isGreaterThan(approved.bottom)
         assertThat(mergedLine.top).isGreaterThan(remark.bottom)
-        // Nothing left for the block after the conversation.
         composeRule.onNodeWithText("1 open thread").assertDoesNotExist()
     }
 
@@ -592,7 +572,6 @@ class PullRequestPanelTest {
         composeRule.onNodeWithText("Dismiss review").assertDoesNotExist()
     }
 
-    /** A remark on line 2 of the change, suggesting another line in its place. */
     private val suggesting = thread.copy(
         line = 2, hunk = "@@ -1,2 +1,2 @@\n fun upload() {\n-    send(file)\n+    retry { send(file) }",
         comments = listOf(fr.arthurbrugiere.forgeline.core.model.ThreadComment(1, fr.arthurbrugiere.forgeline.core.model.ForgeUser("hubot", null, null), "```suggestion\n    retry(3) { send(file) }\n```", null)),
@@ -608,7 +587,6 @@ class PullRequestPanelTest {
 
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Commit suggestion"))
         composeRule.onNodeWithText("Commit suggestion").performClick()
-        // Its branch is named before anything is committed.
         composeRule.onNodeWithText("The change goes onto the branch retry as a new commit.").assertIsDisplayed()
     }
 

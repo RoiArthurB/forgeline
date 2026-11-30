@@ -60,10 +60,6 @@ fun BlameRoute(route: BlameRoute, onBack: () -> Unit, onOpenCommit: (String) -> 
     BlameScreen(state, onBack = onBack, onRetry = viewModel::retry, onOpenCommit = onOpenCommit, onSignIn = onSignIn, onOpenRepo = onOpenRepo?.let { open -> { open(target.id) } })
 }
 
-/**
- * A file read by who last changed it: each run of lines under the commit that left it as it is. A commit opens on
- * what it changed.
- */
 @Composable
 fun BlameScreen(
     state: BlameUiState,
@@ -72,13 +68,11 @@ fun BlameScreen(
     onOpenCommit: (String) -> Unit,
     onSignIn: () -> Unit,
     modifier: Modifier = Modifier,
-    /** Opens the file's repository; null where there is no page for it. */
     onOpenRepo: (() -> Unit)? = null,
     nowMillis: Long = rememberNow(state.blocks),
 ) {
     val colors = Soft.colors
     val listState = rememberLazyListState()
-    // One column of numbers down every block, as wide as the last line's number is at the reader's text size.
     val lastLine = (state.blocks as? Loadable.Loaded)?.value?.maxOfOrNull { it.startLine + it.lines.size - 1 } ?: 0
     val numbers = lineNumberWidth(lastLine, Soft.type.gutter, floor = 40.dp)
     Box(modifier.fillMaxSize().background(colors.ground)) {
@@ -103,7 +97,6 @@ fun BlameScreen(
             }
             when (val blocks = state.blocks) {
                 Loadable.Idle, Loadable.Loading -> item(key = "loading") { SoftLoadingRows(stringResource(R.string.blame_loading), rows = 4) }
-                // GitHub only tells signed-in people who last changed a line.
                 is Loadable.Failed -> item(key = "error") {
                     if (blocks.error == ForgeError.Unauthorized) {
                         SoftNotice(stringResource(R.string.blame_signed_out_title), stringResource(R.string.blame_signed_out_body), action = stringResource(R.string.sign_in), onAction = onSignIn)

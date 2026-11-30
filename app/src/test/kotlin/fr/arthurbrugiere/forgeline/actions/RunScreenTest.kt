@@ -117,7 +117,6 @@ class RunScreenTest {
         setContent(failedRun.copy(result = RunActionResult(RunAction.RERUN_ALL, ForgeError.Http(403, "Must have admin rights"))))
 
         composeRule.waitUntil(5_000) { events.contains("shown") }
-        // The snackbar is gone once shown; what matters is that it was reported.
         assertThat(events).contains("shown")
     }
 
@@ -157,7 +156,6 @@ class RunScreenTest {
         assertThat(events).contains("browser")
     }
 
-    /** On a screen tall enough to hold it all: a target cut by the edge of a shorter one measures as less than it is. */
     @Test
     @Config(qualifiers = "w411dp-h2400dp-xhdpi")
     fun every_target_is_48dp_at_least() {
@@ -167,7 +165,6 @@ class RunScreenTest {
 
     @Test
     fun the_jobs_heading_and_the_job_tiles_share_one_left_edge() {
-        // Regression: the tiles sat about 4dp right of "2 jobs".
         setContent(failedRun)
 
         val heading = composeRule.onNodeWithText("2 jobs").fetchSemanticsNode().boundsInRoot.left
@@ -211,7 +208,6 @@ class RunScreenTest {
 
     @Test
     fun a_run_s_artifacts_list_after_its_jobs_and_open_unless_expired() {
-        // As RoiArthurB/GAMA-GC-Benchmark's run keeps them (2026-10-23): a report, and logs already gone.
         val artifacts = listOf(
             fr.arthurbrugiere.forgeline.core.model.RunArtifact(1, "report", 1_154_768, expired = false),
             fr.arthurbrugiere.forgeline.core.model.RunArtifact(2, "logs-traffic-r4", 5_428_234, expired = true),

@@ -22,7 +22,6 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
-/** Answers cut down from api.github.com's (REST, version 2022-11-28), for a profile and an organisation its reader owns. */
 class GitHubOwnerSettingsApiTest {
     private val requests = java.util.concurrent.CopyOnWriteArrayList<HttpRequestData>()
 
@@ -86,7 +85,6 @@ class GitHubOwnerSettingsApiTest {
         ).inOrder()
         assertThat(profile.texts[OwnerText.NAME]).isEqualTo("Mona Lisa")
         assertThat(profile.texts[OwnerText.WEBSITE]).isEqualTo("https://mona.example")
-        // Null on GitHub's side is nothing written.
         assertThat(profile.texts[OwnerText.TWITTER]).isEmpty()
         assertThat(profile.switches).containsExactly(OwnerSwitch.HIREABLE, true)
         assertThat(profile.links).containsExactly("https://mastodon.social/@mona")
@@ -108,7 +106,6 @@ class GitHubOwnerSettingsApiTest {
     fun links_add_what_is_new_and_remove_what_was_let_go() = runTest {
         api().change("tok", Owner.Me, OwnerSettingsChange.Links(listOf("https://bsky.app/profile/mona.example")))
 
-        // The profile is read again after, its status from the GraphQL API among it.
         val writes = requests.filter { it.method != HttpMethod.Get && it.url.encodedPath != "/graphql" }
         assertThat(writes.map { it.call }).containsExactly("DELETE /user/social_accounts", "POST /user/social_accounts").inOrder()
         assertThat(writes[0].sent).isEqualTo("""{"account_urls":["https://mastodon.social/@mona"]}""")
@@ -170,7 +167,6 @@ class GitHubOwnerSettingsApiTest {
         assertThat(api { json("""{"role":"member","state":"active"}""") }.administers("tok", "octo")).isEqualTo(ForgeResult.Success(false))
         assertThat(api { json("""{"role":"admin","state":"pending"}""") }.administers("tok", "octo")).isEqualTo(ForgeResult.Success(false))
         assertThat(api { json("""{"message":"Not Found"}""", HttpStatusCode.NotFound) }.administers("tok", "elsewhere")).isEqualTo(ForgeResult.Success(false))
-        // A sign-in that may not read organisations can't tell: it is to sign in again.
         assertThat(api { json("""{"message":"Not Found"}""", HttpStatusCode.NotFound, scopes = "repo, user") }.administers("tok", "octo"))
             .isEqualTo(ForgeResult.Failure(ForgeError.Unauthorized))
     }
@@ -265,7 +261,6 @@ class GitHubOwnerSettingsApiTest {
 
         assertThat(choices[OwnerChoice.INTERACTION_LIMIT]?.value).isEqualTo("collaborators_only")
         assertThat(choices[OwnerChoice.INTERACTION_LIMIT]?.options).containsExactly("", "existing_users", "contributors_only", "collaborators_only").inOrder()
-        // A week from the fixed clock's 2026-11-23.
         assertThat(choices[OwnerChoice.INTERACTION_LIMIT_DURATION]?.value).isEqualTo("one_week")
     }
 

@@ -29,18 +29,11 @@ import org.tangled.search.QuerySort
 import sh.christian.ozone.api.Nsid
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * Searching Tangled's index (`org.tangled.search.query`): its tickets, issues and pull requests together, and its
- * repositories by their manifests; people by the start of their handle (`org.tangled.actor.searchActorsTypeahead`,
- * which answers one page). Tangled keeps no topics to browse, no list of what is asked of someone, nor first issues.
- */
 class TangledSearchApi internal constructor(
     private val xrpc: TangledXrpc,
     private val identity: TangledIdentity,
     private val conversations: TangledConversations,
 ) : UnsupportedSearchApi() {
-
-    // The index orders by relevance or by when a record was made; repositories' stars and pushes aren't in it.
     override fun sorts(scope: SearchScope): Set<SearchSort> =
         if (scope == SearchScope.ISSUES) setOf(SearchSort.BEST_MATCH, SearchSort.NEWEST) else setOf(SearchSort.BEST_MATCH)
 
@@ -102,7 +95,6 @@ class TangledSearchApi internal constructor(
         }
     }
 
-    /** One [page] of the records of [collection] holding [query]'s words, as [read] makes them. */
     private suspend fun <T> search(query: String, collection: String, page: Int, sort: QuerySort? = null, read: suspend (List<QueryHit>) -> List<T>): ForgeResult<SearchPage<T>> {
         val words = query.trim()
         if (words.isEmpty()) return ForgeResult.Success(SearchPage(emptyList(), 0, null))
@@ -127,13 +119,6 @@ class TangledSearchApi internal constructor(
     }
 }
 
-/**
- * The Feed, from Tangled's timeline (`org.tangled.feed.getTimeline`) as the person [login] sees it, of those they
- * follow only: who starred what, and the repositories made and forked. Follows have no row in the Feed, so they are
- * left out. The index answers the timeline of those followed only to them, signed in: each page is asked with a
- * service-auth token their own server signs for that one call ([TangledAccount.serviceToken]), as Tangled's web app
- * does. The timeline pages by a cursor, kept for each page once it was read.
- */
 class TangledFeedApi internal constructor(
     private val xrpc: TangledXrpc,
     private val identity: TangledIdentity,

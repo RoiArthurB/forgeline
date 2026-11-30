@@ -14,10 +14,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.Test
 
-/**
- * notifications.json follows the NotificationThread schema of Codeberg's published API description (2026-09-29):
- * listing notifications needs an account, so there is no captured answer.
- */
 class ForgejoNotificationsApiTest {
     private val codeberg = Codeberg()
     private var newCount = 0
@@ -67,7 +63,6 @@ class ForgejoNotificationsApiTest {
     fun needs_you_is_rebuilt_from_searches() = runTest {
         val threads = api.threads("t", ifModifiedSince = null).value().threads!!
 
-        // Forgejo sends no reason: the review request comes from the search, the rest are subscriptions.
         assertThat(threads[0].reason).isEqualTo(NotificationReason.REVIEW_REQUESTED)
         assertThat(threads[0].needsYou).isTrue()
         assertThat(threads[1].reason).isEqualTo(NotificationReason.SUBSCRIBED)
@@ -87,7 +82,6 @@ class ForgejoNotificationsApiTest {
         }
         assertThat(paths().none { it.endsWith("/notifications") }).isTrue()
 
-        // The fourth check fetches again, to catch threads read on the web.
         assertThat(api.threads("t", marker).value().threads).isNotNull()
     }
 
@@ -131,7 +125,6 @@ class ForgejoNotificationsApiTest {
 
     @Test
     fun reading_a_thread_marks_it_read_and_done_does_the_same() = runTest {
-        // Forgejo has no "done": the Inbox hides a done thread itself (supportsDone is false).
         assertThat(api.markRead("t", "902")).isEqualTo(ForgeResult.Success(Unit))
         assertThat(api.markDone("t", "903")).isEqualTo(ForgeResult.Success(Unit))
 
@@ -144,7 +137,6 @@ class ForgejoNotificationsApiTest {
 
     @Test
     fun the_pages_after_the_first_are_asked_all_at_once() = runTest {
-        // Regression: each page waited for the one before, a round trip each to a far forge.
         val bothAsked = CompletableDeferred<Unit>()
         val later = mutableSetOf<String>()
         val paged = with(codeberg) {
@@ -155,7 +147,6 @@ class ForgejoNotificationsApiTest {
                         request.url.encodedPath.endsWith("/issues/search") -> json("[]")
                         page == "1" -> json(fixture("notifications.json"), headers = mapOf("X-Total-Count" to "120"))
                         else -> {
-                            // The two pages arrive on two threads: counted one at a time, or both could see one alone.
                             synchronized(later) {
                                 later += page.orEmpty()
                                 if (later.size == 2) bothAsked.complete(Unit)
@@ -171,14 +162,11 @@ class ForgejoNotificationsApiTest {
 
         paged.threads("t", ifModifiedSince = null, maxPages = 3)
 
-        // 120 threads, 50 a page: pages 2 and 3, together.
         assertThat(later).containsExactly("2", "3")
     }
 
     @Test
     fun a_search_that_times_out_never_takes_the_inbox_down() = runTest {
-        // Regression: Codeberg's issue searches take 7 to 11 s (measured 2026-10-01). One of them running past the read
-        // timeout failed the whole sync, so the Codeberg Inbox sometimes couldn't refresh at all.
         val flaky = with(codeberg) {
             ForgejoNotificationsApi(
                 client { request ->
@@ -202,9 +190,6 @@ class ForgejoNotificationsApiTest {
 
     @Test
     fun a_thread_is_read_though_the_answer_breaks_the_protocol() = runTest {
-        // Regression: Forgejo answers a status change with 205 and a body, which OkHttp refuses to read ("HTTP 205 had
-        // non-zero Content-Length"). The thread was read on the forge, but the app called it a network failure, so
-        // nothing swiped away on Codeberg ever stayed away (seen on a phone, 2026-10-04).
         val refusing = with(codeberg) {
             ForgejoNotificationsApi(client { throw java.net.ProtocolException("HTTP 205 had non-zero Content-Length: 1532") }, ForgeInstance.Codeberg)
         }

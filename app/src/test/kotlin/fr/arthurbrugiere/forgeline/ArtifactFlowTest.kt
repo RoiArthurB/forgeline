@@ -24,7 +24,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import javax.inject.Inject
 
-/** From a run to the report one of its artifacts holds, which GitHub's API can't give as the run's summary. */
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE, application = HiltTestApplication::class)
@@ -37,7 +36,6 @@ class ArtifactFlowTest {
 
     @Inject lateinit var accounts: AccountRepository
 
-    /** The accounts are kept on disk, which the other app tests share: they expect nobody signed in. */
     @After
     fun signOut() = runBlocking { accounts.accounts.first().forEach { accounts.signOut(it.id) } }
 

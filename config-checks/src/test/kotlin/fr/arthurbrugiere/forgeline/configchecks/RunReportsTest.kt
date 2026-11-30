@@ -9,10 +9,6 @@ import java.io.File
 import java.time.LocalDate
 import java.time.ZoneOffset
 
-/**
- * Each workflow keeps its report as Markdown in an artifact named for it: GitHub's API doesn't give a run's summary, so
- * Forgeline could open none of this project's runs, which only kept "github-pages" and HTML (2026-11-30).
- */
 class RunReportsTest {
     @get:Rule
     val folder = TemporaryFolder()
@@ -41,7 +37,6 @@ class RunReportsTest {
 
     @Test
     fun a_forge_showing_old_data_is_marked_with_its_age() {
-        // Regression: gitea.com's 429s kept its old data published on 4 of 5 days, in runs that were green (2026-11-29).
         data("codeberg", today)
         data("gitlab", today)
         data("gitea", today.minusDays(3))
@@ -108,7 +103,6 @@ class RunReportsTest {
         for (outcome in listOf("measured", "old", "missing", "republished")) {
             assertThat(measure).contains("""echo "${'$'}forge $outcome" >> "${'$'}outcomes"""")
         }
-        // The loop's own $status is the last HTTP answer: the file of outcomes must not share its name.
         assertThat(measure).doesNotContain(">> \"\$status\"")
         assertThat(workflow.indexOf("report.py trending")).isGreaterThan(workflow.indexOf("id: deploy"))
     }

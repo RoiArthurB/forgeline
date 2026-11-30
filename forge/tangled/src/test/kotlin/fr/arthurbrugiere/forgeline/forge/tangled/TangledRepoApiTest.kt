@@ -37,7 +37,6 @@ class TangledRepoApiTest {
         assertThat(details.forks).isEqualTo(37)
         assertThat(details.defaultBranch).isEqualTo("master")
         assertThat(details.language).isEqualTo("Go")
-        // Its tickets are listed; what Tangled doesn't keep (releases, a list of CI runs) stays out of the tabs.
         assertThat(details.listsConversations).isTrue()
         assertThat(details.listsReleases).isFalse()
         assertThat(details.hasActions).isFalse()
@@ -46,8 +45,6 @@ class TangledRepoApiTest {
             "org.tangled.temp.repo.getRepoByName?name=core&owner=$OWNER_DID",
             "org.tangled.feed.countStars?subject=$REPO_DID",
         )
-        // Handles resolve on Bluesky's public AppView, which also has the picture of someone whose Tangled profile names
-        // none; everything else is Tangled's.
         assertThat(fake.requests.first().url.host).isEqualTo("public.api.bsky.app")
         assertThat(fake.requests.drop(1).filterNot { "app.bsky.actor.getProfile" in it.url.encodedPath }.map { it.url.host }.toSet()).containsExactly("api.tangled.org")
     }
@@ -113,7 +110,6 @@ class TangledRepoApiTest {
 
         assertThat(files.map { it.path }).containsExactly("cmd/appview", "cmd/go.mod", "cmd/link", "cmd/run.sh", "cmd/vendor-sub").inOrder()
         assertThat(files.map { it.type }).containsExactly(RepoFileType.DIR, RepoFileType.FILE, RepoFileType.SYMLINK, RepoFileType.FILE, RepoFileType.SUBMODULE).inOrder()
-        // includeLastCommit came with the lexicon refresh of 2026-11-28, as true, which is the server's own default.
         assertThat(fake.asked.last()).isEqualTo("org.tangled.temp.git.getTree?includeLastCommit=true&path=cmd&ref=master&repo=$REPO_DID")
     }
 

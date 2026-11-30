@@ -20,7 +20,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** A private repository's picture, read with the account's token, doesn't outlive the account on the phone. */
 @RunWith(RobolectricTestRunner::class)
 class SignedOutPicturesTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
@@ -36,7 +35,6 @@ class SignedOutPicturesTest {
     fun signing_out_forgets_the_private_pictures_read_with_the_token() = runBlocking<Unit> {
         val url = "https://raw.githubusercontent.com/me/secret/main/plan.svg"
         val picture = """<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4"/></svg>"""
-        // GitHub's raw host: a private file is refused without the token, and served with it.
         val engine = MockEngine { request ->
             if (request.headers[HttpHeaders.Authorization] == null) {
                 respond("", HttpStatusCode.NotFound)
@@ -46,7 +44,6 @@ class SignedOutPicturesTest {
         }
         val loader = forgeImageLoader(context, engine) { listOf(PictureAccess(ForgeInstance.GitHub, "token")) }
         SingletonImageLoader.setUnsafe(loader)
-        // The disk cache outlives a test run: start from none of this picture.
         loader.diskCache!!.remove(url)
         assertThat(loader.execute(ImageRequest.Builder(context).data(url).build())).isInstanceOf(SuccessResult::class.java)
         loader.diskCache!!.openSnapshot(url).use { assertThat(it).isNotNull() }

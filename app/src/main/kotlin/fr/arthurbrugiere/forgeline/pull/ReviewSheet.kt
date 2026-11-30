@@ -40,10 +40,6 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTonalButton
 import fr.arthurbrugiere.forgeline.ui.message
 
-/**
- * A review of a pull request: what it decides, what it says, and how many remarks on lines go with it. The forge's
- * own verdicts only ([verdicts]): GitLab's API can't ask for changes.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReviewSheet(
@@ -88,7 +84,6 @@ fun ReviewSheet(
                     color = colors.accent,
                 )
             }
-            // A comment with nothing said and nothing remarked says nothing: the forges refuse it.
             val sayable = verdict != ReviewVerdict.COMMENT || body.isNotBlank() || remarks > 0
             SoftButton(
                 stringResource(if (isSending) R.string.review_sending else R.string.review_send),
@@ -107,18 +102,14 @@ internal val ReviewVerdict.label: Int
         ReviewVerdict.REQUEST_CHANGES -> R.string.review_request_changes
     }
 
-/** What is said of one line of a change, kept until the review is sent. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LineRemarkSheet(target: LineTarget, onAdd: (String, DiffLine?) -> Unit, onDismiss: () -> Unit) {
     val colors = Soft.colors
-    // A remark being changed starts as it was kept.
     var body by rememberSaveable(target) { mutableStateOf(target.editing?.body.orEmpty()) }
-    // How many of the lines above it the remark reaches up over.
     var reach by rememberSaveable(target) { mutableIntStateOf(target.reach) }
     val line = target.line
     val start = target.above.getOrNull(reach - 1)
-    // The lines it covers, top to bottom.
     val covered = target.above.take(reach).reversed() + listOfNotNull(line)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -155,8 +146,6 @@ fun LineRemarkSheet(target: LineTarget, onAdd: (String, DiffLine?) -> Unit, onDi
                 placeholder = stringResource(if (line == null) R.string.changes_remark_file_body else R.string.changes_remark_body),
                 singleLine = false, minLines = 3, maxLines = 8,
             )
-            // The lines as they are, to be rewritten into what they should say: a reviewer's suggestion, committed from the
-            // thread. Only on lines the change keeps; one it takes away has nothing to replace.
             if (line != null && covered.none { it.kind == DiffLineKind.REMOVED }) {
                 SoftTonalButton(stringResource(R.string.changes_remark_suggest), onClick = { body = withSuggestion(body, covered.joinToString("\n") { it.text }) })
             }
@@ -165,11 +154,9 @@ fun LineRemarkSheet(target: LineTarget, onAdd: (String, DiffLine?) -> Unit, onDi
     }
 }
 
-/** [written] with a suggestion block holding [line] after it, on a line of its own. */
 internal fun withSuggestion(written: String, line: String): String {
     val before = if (written.isEmpty() || written.endsWith("\n")) written else "$written\n"
     return "$before```suggestion\n$line\n```\n"
 }
 
-/** The line's number as a reader knows it: in the file after the change, or before it for a line the change removes. */
 internal val DiffLine.number: Int get() = newNumber ?: oldNumber ?: 0

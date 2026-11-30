@@ -25,22 +25,9 @@ import java.io.IOException
 import java.net.ProtocolException
 import fr.arthurbrugiere.forgeline.forge.forgejo.api.NotificationThread as ApiThread
 
-/**
- * A Forgejo instance's notifications. Unlike GitHub, Forgejo (checked against Codeberg's API description, 2026-09-29):
- * - sends no reason, so "Needs you" is rebuilt from issue searches (review requested, mentioned, assigned, created);
- * - has no conditional GET, but `/notifications/new` counts what's new, cheaply;
- * - has no "done": done is "read" here, and the Inbox hides the thread until it has new activity ([supportsDone]);
- * - unsubscribes per issue, not per thread;
- * - tells each subject's state (open, closed, merged) with the thread.
- */
 class ForgejoNotificationsApi(private val httpClient: HttpClient, private val forge: ForgeInstance) : NotificationsApi {
-
     override val supportsDone: Boolean = false
 
-    /**
-     * [ifModifiedSince] is this client's own marker ("checks:N"), not an HTTP date: with nothing new, the list is only
-     * fetched again every [FULL_EVERY] checks, to catch threads read on the web.
-     */
     override suspend fun threads(token: String, ifModifiedSince: String?, maxPages: Int): ForgeResult<NotificationsSync> = forgeCall {
         val checks = ifModifiedSince?.removePrefix(MARKER)?.toIntOrNull()
         if (checks != null && checks + 1 < FULL_EVERY) {
@@ -49,7 +36,6 @@ class ForgejoNotificationsApi(private val httpClient: HttpClient, private val fo
             val new = if (count.status == HttpStatusCode.NoContent) 0 else count.body<NotificationCount>().new.count()
             if (new == 0) return@forgeCall ForgeResult.Success(NotificationsSync(null, "$MARKER${checks + 1}", POLL_SECONDS))
         }
-        // The first page says how many threads there are: the others are asked all at once, not one after another.
         val first = page(token, 1)
         if (first.status != HttpStatusCode.OK) return@forgeCall first.failure()
         val firstBatch = first.body<List<ApiThread>>()
@@ -77,8 +63,6 @@ class ForgejoNotificationsApi(private val httpClient: HttpClient, private val fo
             httpClient.forgejoApi(forge, token, "notifications", "threads", threadId, method = HttpMethod.Patch, query = mapOf("to-status" to status))
                 .toResult { }
         } catch (e: IOException) {
-            // Forgejo answers 205 with the thread as a body, which HTTP forbids and OkHttp refuses to read. The answer
-            // is thrown away, but it was a yes: the thread is marked.
             if (e.isResetContentWithBody()) ForgeResult.Success(Unit) else throw e
         }
     }
@@ -86,11 +70,9 @@ class ForgejoNotificationsApi(private val httpClient: HttpClient, private val fo
     private fun Throwable.isResetContentWithBody(): Boolean =
         generateSequence(this) { it.cause }.any { it is ProtocolException && it.message?.startsWith("HTTP 205") == true }
 
-    /** Forgejo can't make a thread go away: it's marked read, and the Inbox remembers it was done. */
     override suspend fun markDone(token: String, threadId: String): ForgeResult<Unit> = markRead(token, threadId)
 
     override suspend fun unsubscribe(token: String, threadId: String): ForgeResult<Unit> = forgeCall {
-        // Subscriptions belong to issues here: find the thread's issue, and who "me" is.
         val thread = httpClient.forgejoApi(forge, token, "notifications", "threads", threadId)
         if (thread.status != HttpStatusCode.OK) return@forgeCall thread.failure()
         val subject = thread.body<ApiThread>()
@@ -104,11 +86,9 @@ class ForgejoNotificationsApi(private val httpClient: HttpClient, private val fo
         ).toResult { }
     }
 
-    /** States come with the threads themselves. */
     override suspend fun subjectStates(token: String, subjects: List<IssueRef>): ForgeResult<Map<IssueRef, SubjectState>> =
         ForgeResult.Success(emptyMap())
 
-    /** Each conversation's strongest reason, from searches that mirror GitHub's reasons. */
     private suspend fun reasons(token: String, threads: List<ApiThread>): Map<String, NotificationReason> {
         if (threads.none { it.number() != null }) return emptyMap()
         val since = threads.mapNotNull { it.updatedAt }.minOrNull()
@@ -121,9 +101,6 @@ class ForgejoNotificationsApi(private val httpClient: HttpClient, private val fo
         val found = coroutineScope {
             searches.map { (reason, filter) ->
                 async {
-                    // These searches are slow on a big instance (Codeberg: 7 to 11 s each, measured 2026-10-01), so they
-                    // get more time than other calls, and one that still fails only loses its own reason: the threads
-                    // themselves must show whatever happens here.
                     val response = try {
                         httpClient.forgejoApi(forge, token, "repos", "issues", "search", query = filter + ("limit" to "$PAGE_SIZE"), patienceMillis = SEARCH_PATIENCE_MILLIS)
                     } catch (e: IOException) {
@@ -134,7 +111,6 @@ class ForgejoNotificationsApi(private val httpClient: HttpClient, private val fo
                 }
             }.awaitAll().flatten()
         }
-        // Searches run strongest first: the first reason found for a conversation wins.
         return found.groupBy({ it.first }, { it.second }).mapValues { (_, reasons) -> reasons.first() }
     }
 
@@ -169,13 +145,11 @@ class ForgejoNotificationsApi(private val httpClient: HttpClient, private val fo
     }
 
     private companion object {
-        /** How long a reason search may stay silent: well past the slowest seen, short of leaving the Inbox waiting forever. */
         const val SEARCH_PATIENCE_MILLIS = 30_000L
         const val PAGE_SIZE = 50
         const val MARKER = "checks:"
         const val FULL_EVERY = 4
 
-        /** Forgejo announces no poll interval; a minute, like GitHub's usual. */
         const val POLL_SECONDS = 60
 
         fun mapOfNotNull(vararg pairs: Pair<String, String?>): Map<String, String> =
@@ -183,5 +157,4 @@ class ForgejoNotificationsApi(private val httpClient: HttpClient, private val fo
     }
 }
 
-/** The issue or pull request number, from the subject's page (`.../issues/12`, `.../pulls/7`). */
 private fun ApiThread.number(): Int? = subject?.takeIf { it.type == "Issue" || it.type == "Pull" }?.htmlUrl?.substringAfterLast('/')?.toIntOrNull()

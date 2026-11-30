@@ -115,7 +115,6 @@ import java.text.NumberFormat
 @Composable
 fun TrendingRoute(
     session: SessionState,
-    /** Signs in on a forge, then does what was tapped. */
     onSignIn: (ForgeInstance, then: () -> Unit) -> Unit,
     onOpenRepo: (RepoId) -> Unit,
     viewModel: TrendingViewModel = hiltViewModel(),
@@ -126,9 +125,7 @@ fun TrendingRoute(
         state = state,
         onPeriodChange = viewModel::selectPeriod,
         onRefresh = viewModel::refresh,
-        // Starring needs an account on the repository's own forge: signed out there, the star is given once signed in.
         onToggleStar = { repo -> if (session.signedInOn(repo.forge)) viewModel.toggleStar(repo) else onSignIn(repo.forge) { viewModel.star(repo) } },
-        // The app can't open a GitLab repository yet: its page on gitlab.com can.
         onOpenRepo = { repo -> if (repo.forge.isBrowsable) onOpenRepo(repo) else openUrl(repo.webUrl) },
         onErrorShown = viewModel::errorShown,
         onStarFailureShown = viewModel::starFailureShown,
@@ -139,7 +136,6 @@ fun TrendingRoute(
 internal val MaxMeasure = SoftTokens.MaxMeasure
 internal const val DESCRIPTION_TAG = "trending_description"
 
-/** Whether rows name their forge: only when the page mixes more than one. */
 private val LocalShowForge = staticCompositionLocalOf { false }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -180,8 +176,6 @@ fun TrendingScreen(
         val listState = rememberLazyListState()
         val animations = animationsEnabled()
 
-        // When the period changes, the rows rise in softly. True in the very frame it changes, so rows that come
-        // with it animate too; the timestamp covers rows that arrive a moment later from the cache.
         var shownPeriod by rememberSaveable { mutableStateOf(state.period) }
         var changedAt by remember { mutableLongStateOf(0L) }
         val periodJustChanged = state.period != shownPeriod
@@ -236,7 +230,6 @@ fun TrendingScreen(
                                 }
                             },
                         ) {
-                            // The period is the one axis in the open; which forge sits in the status line below.
                             SoftSwitch(
                                 options = TrendingPeriod.entries.map { stringResource(it.label) },
                                 selected = state.period.ordinal,
@@ -244,7 +237,6 @@ fun TrendingScreen(
                             )
                         }
                     }
-                    // Shown with several forges even when one forge has nothing, so the choice is never stranded.
                     if (hasItems || state.forges.size > 1) {
                         item(key = "status", contentType = "status") {
                             StatusLine(
@@ -252,7 +244,6 @@ fun TrendingScreen(
                                 nowMillis = nowMillis,
                                 forgePicker = if (state.forges.size > 1) {
                                     {
-                                        // Every forge mixed, or one forge's ranking alone.
                                         SoftChoicePill(
                                             name = stringResource(R.string.choice_forge),
                                             options = listOf(stringResource(R.string.search_all_forges)) + state.forges.map { it.displayName },
@@ -276,11 +267,9 @@ fun TrendingScreen(
                                 onAction = onRefresh,
                             )
                         }
-                        // Fetched, and genuinely nothing: say so instead of loading forever.
                         !hasItems && state.updatedAtMillis != null && !state.isRefreshing -> item(key = "empty") {
                             SoftNotice(
                                 stringResource(R.string.trending_empty_title),
-                                // Name the forge that came back empty; with several mixed, blame none of them.
                                 (state.onlyForge ?: state.forges.singleOrNull() ?: ForgeInstance.GitHub.takeIf { state.forges.isEmpty() })
                                     ?.let { stringResource(R.string.trending_empty_body, it.displayName) }
                                     ?: stringResource(R.string.trending_empty_body_mixed),
@@ -291,7 +280,6 @@ fun TrendingScreen(
                         !hasItems -> item(key = "loading") { SoftLoadingRows(stringResource(R.string.trending_loading)) }
                         else -> itemsIndexed(
                             state.items,
-                            // By forge too: the same owner/name can trend on GitHub and on Codeberg.
                             key = { _, item -> item.repo.id.key },
                             contentType = { _, _ -> "row" },
                         ) { index, item ->
@@ -310,7 +298,6 @@ fun TrendingScreen(
                     }
                 }
             }
-            // Once the header has scrolled away, the band stays behind the status bar.
             val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
             SoftStatusBarScrim(scrolled)
             SoftSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).overBottomBarOrKeyboard())
@@ -318,7 +305,6 @@ fun TrendingScreen(
     }
 }
 
-/** Rows shown right after a period change rise in softly, staggered down the list. They start visible. */
 @Composable
 private fun Modifier.riseIn(id: RepoId, period: TrendingPeriod, index: Int, enabled: Boolean): Modifier {
     if (!enabled) return this
@@ -376,7 +362,6 @@ private fun RepoRow(rank: Int, item: TrendingItem, period: TrendingPeriod, onTog
             .padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        // The owner's face on the row's tile, the forge's logo on its corner when forges are mixed.
         SoftTile(badge = forge?.let { painterResource(it.iconRes) }, badgeDescription = forge?.displayName, modifier = Modifier.padding(top = 2.dp)) {
             Avatar(
                 repo.ownerAvatarUrl,
@@ -390,9 +375,7 @@ private fun RepoRow(rank: Int, item: TrendingItem, period: TrendingPeriod, onTog
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            // Who, where it ranks, and what it gained, on the right where the gains line up down the list.
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 12.dp)) {
-                // Owner and rank take the room; the gain keeps the same trailing edge on every row, over the star.
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         repo.id.owner,
@@ -425,7 +408,6 @@ private fun RepoRow(rank: Int, item: TrendingItem, period: TrendingPeriod, onTog
             }
             Text(repo.id.name, style = type.name, color = colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 1.dp))
             repo.description?.let {
-                // Capped so lines stay near a comfortable 65-75 characters on wide screens.
                 Text(
                     it,
                     style = type.secondary,
@@ -438,7 +420,6 @@ private fun RepoRow(rank: Int, item: TrendingItem, period: TrendingPeriod, onTog
             MetaLine(
                 modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                 stats = {
-                    // Wraps only when even the stats alone don't fit, as at large font scales.
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -446,7 +427,6 @@ private fun RepoRow(rank: Int, item: TrendingItem, period: TrendingPeriod, onTog
                     ) {
                         repo.language?.let { language ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                // Forgejo names a language without its colour: the app's own table fills it in.
                                 (parseHexColor(repo.languageColor) ?: languageColor(language))?.let { dot ->
                                     Box(Modifier.size(8.dp).background(dot, CircleShape))
                                     Spacer(Modifier.width(5.dp))
@@ -479,18 +459,12 @@ private fun RepoRow(rank: Int, item: TrendingItem, period: TrendingPeriod, onTog
                         }
                     }
                 },
-                // Nothing to star with on a forge the app can't sign in to; the layout still needs its slot.
                 toggle = { if (repo.id.forge.isBrowsable) StarToggle(item.starred == true, repo.id.fullName, onToggleStar) else Spacer(Modifier) },
             )
         }
     }
 }
 
-/**
- * The meta line: the stats on the left in a fixed order, the star toggle on the right edge, and the builders just
- * before it only when everything fits. Crowded rows drop the builders first (their description goes with them);
- * only then do the stats wrap onto a second line.
- */
 @Composable
 private fun MetaLine(
     stats: @Composable () -> Unit,
@@ -499,14 +473,12 @@ private fun MetaLine(
     modifier: Modifier = Modifier,
 ) {
     val gap = with(LocalDensity.current) { 8.dp.roundToPx() }
-    // The line is as tall as its glyphs, not as the star's 48dp target: the target reaches past it, into the row's padding.
     val glyph = with(LocalDensity.current) { 24.dp.roundToPx() }
     Layout(contents = listOf(stats, builders, toggle), modifier = modifier) { (statsM, buildersM, toggleM), constraints ->
         val width = constraints.maxWidth
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val togglePlaced = toggleM.first().measure(loose)
         val room = (width - togglePlaced.width - gap).coerceAtLeast(0)
-        // Builders only join when the stats fit on one line beside them; wrapped stats come first.
         val statsOnOneLine = statsM.first().maxIntrinsicWidth(Constraints.Infinity)
         val statsPlaced = statsM.first().measure(loose.copy(maxWidth = room))
         val buildersPlaced = buildersM.firstOrNull()?.measure(loose)?.takeIf { statsOnOneLine + gap + it.width <= room }
@@ -542,10 +514,8 @@ private fun StarToggle(starred: Boolean, fullName: String, onToggle: () -> Unit)
     }
 }
 
-/** One line at normal sizes, for a compact browse; with enlarged text nothing is cut, since reading is the point of the screen. */
 internal fun descriptionMaxLines(fontScale: Float): Int = if (fontScale > 1f) Int.MAX_VALUE else 1
 
-/** Where a row's text starts: past the 16dp gutter, its 32dp tile and a 12dp gap. Hairlines line up on it. */
 private val RowTextStart = 60.dp
 
 private val TrendingPeriod.label: Int

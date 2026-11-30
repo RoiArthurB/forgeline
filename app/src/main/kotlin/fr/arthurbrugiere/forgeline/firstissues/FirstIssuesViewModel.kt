@@ -19,9 +19,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class FirstIssuesUiState(
-    /** Every issue found, newest first; null before any was looked for. */
     val all: List<FirstIssue>? = null,
-    /** One source alone, or both when null. */
     val source: FirstIssueSource? = null,
     val isRefreshing: Boolean = false,
     val error: ForgeError? = null,
@@ -29,10 +27,8 @@ data class FirstIssuesUiState(
 ) {
     val shown: List<FirstIssue> get() = all.orEmpty().filter { source == null || it.source == source }
 
-    /** Whether both sources found something: only then is a choice between them worth offering. */
     val hasBothSources: Boolean get() = all.orEmpty().map { it.source }.toSet().size > 1
 
-    /** Each row names its forge once issues come from several. */
     val showForge: Boolean get() = all.orEmpty().map { it.repo.forge }.toSet().size > 1
 }
 

@@ -9,7 +9,6 @@ import fr.arthurbrugiere.forgeline.core.model.IssueTemplate
 import org.junit.Test
 
 class IssueFormsTest {
-    /** Cut down from facebook/react's `.github/ISSUE_TEMPLATE/compiler_bug_report.yml`, read on 2026-10-25. */
     private val compilerForm = """
         name: "⚛️ ✨ Compiler bug report"
         description: "Report a problem with React Compiler."
@@ -55,7 +54,6 @@ class IssueFormsTest {
                 name = "⚛️ ✨ Compiler bug report",
                 about = "Report a problem with React Compiler.",
                 title = "[Compiler Bug]: ",
-                // The form's own words stay beside the form; a placeholder only shows in an empty field.
                 body = """
                     ### What kind of issue is this?
 
@@ -129,7 +127,6 @@ class IssueFormsTest {
         assertThat(form.fields[0]).isEqualTo(FormField("dropdown", "Platforms", options = listOf("Android", "iOS", "Web"), id = "platforms", required = true, multiple = true, default = 1))
         assertThat(form.fields[1].render).isEqualTo("shell")
         assertThat(form.fields[2].requiredOptions).containsExactly(0)
-        // A default that isn't one of the options picks nothing.
         assertThat(form.fields[3].default).isNull()
     }
 
@@ -159,7 +156,6 @@ class IssueFormsTest {
         assertThat(formIsAnswered(fields, answered)).isTrue()
         assertThat(formIsAnswered(fields, answered.toMutableList().also { it[0] = FormAnswer(text = "  ") })).isFalse()
         assertThat(formIsAnswered(fields, answered.toMutableList().also { it[1] = FormAnswer() })).isFalse()
-        // Ticking only the box that isn't required doesn't do.
         assertThat(formIsAnswered(fields, answered.toMutableList().also { it[2] = FormAnswer(picked = setOf(1)) })).isFalse()
     }
 
@@ -233,7 +229,6 @@ class IssueFormsTest {
 
     @Test
     fun what_is_no_form_gives_no_template() {
-        // GitHub's config.yml, a form without a name or fields, and YAML that doesn't read.
         assertThat(parseIssueForm("config.yml", "blank_issues_enabled: false\ncontact_links: []\n")).isNull()
         assertThat(parseIssueForm("a.yml", "name: Nothing to fill\nbody: []\n")).isNull()
         assertThat(parseIssueForm("b.yml", "body:\n- type: input\n  attributes:\n    label: Version\n")).isNull()
@@ -250,7 +245,6 @@ class IssueFormsTest {
 
     @Test
     fun a_config_says_whether_issues_may_start_blank_and_where_else_to_go() {
-        // facebook/react's `.github/ISSUE_TEMPLATE/config.yml`, read on 2026-10-25.
         val config = """
             blank_issues_enabled: false
             contact_links:

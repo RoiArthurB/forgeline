@@ -15,7 +15,6 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.util.Base64
 
-/** Signing in to Tangled, starring and following: what goes to the person's own server, and what is asked of the index. */
 class TangledAccountTest {
     private fun <T> ForgeResult<T>.value(): T = (this as? ForgeResult.Success)?.value ?: error("$this")
 
@@ -36,7 +35,6 @@ class TangledAccountTest {
         """{"id":"x","alsoKnownAs":["at://$handle"],"service":[{"id":"#atproto_pds","type":"AtprotoPersonalDataServer","serviceEndpoint":"$pds"}]}"""
     }
 
-    /** The signed-in person (on their own server, pds.example) and tangled.org's core, as the index knows them. */
     private fun fake(extra: Map<String, (HttpRequestData) -> String?> = emptyMap()) = FakeTangled(
         mapOf(
             "com.atproto.identity.resolveHandle" to { r -> if (r.url.parameters["handle"] == "tangled.org") """{"did":"$OWNER_DID"}""" else """{"did":"$me"}""" },
@@ -70,7 +68,6 @@ class TangledAccountTest {
 
         assertThat(tokens.accessToken).isEqualTo(token)
         assertThat(tokens.refreshToken).isNotNull()
-        // Read from the access token's own expiry: two hours.
         assertThat(tokens.expiresInSeconds).isEqualTo(7_200)
         val sent = fake.to("com.atproto.server.createSession").single()
         assertThat(sent.url.host).isEqualTo("pds.example")
@@ -141,7 +138,7 @@ class TangledAccountTest {
 
     @Test
     fun a_star_is_a_record_on_the_person_s_server_naming_the_repository_s_did() = runTest {
-        val fake = fake() // getStar unknown: answers RepoNotFound, i.e. no star yet.
+        val fake = fake()
 
         apis(fake).second.setStarred(token, core, starred = true).value()
 

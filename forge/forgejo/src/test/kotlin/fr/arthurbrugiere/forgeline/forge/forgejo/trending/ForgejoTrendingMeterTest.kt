@@ -52,7 +52,6 @@ class ForgejoTrendingMeterTest {
     @Test
     fun a_day_later_the_stars_gained_trend_on_the_servers_own_repositories() = runTest {
         val first = (meter.measure("t", previousState = null) as ForgeResult.Success<TrendingMeasurement>).value
-        // One measurement: nothing to compare with yet.
         assertThat(first.lists.getValue(TrendingPeriod.DAILY)).isEmpty()
 
         now = now.plusSeconds(24 * 3600)

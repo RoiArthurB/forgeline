@@ -99,12 +99,10 @@ class GitHubIssueApi(
     private val httpClient: HttpClient,
     private val apiBaseUrl: String = "https://api.github.com",
 ) : IssueApi {
-
     override suspend fun issue(token: String?, ref: IssueRef): ForgeResult<IssueDetails> = forgeCall {
         val response = httpClient.gitHubApi(apiBaseUrl, token, "repos", ref.repo.owner, ref.repo.name, "issues", ref.number.toString())
         if (response.status.value != 200) return@forgeCall response.failure()
         val issue = response.body<IssueJson>()
-        // The issue endpoint lacks merge and branch data; pull requests need their own call.
         val pull = if (issue.pullRequest != null) {
             val pullResponse = httpClient.gitHubApi(apiBaseUrl, token, "repos", ref.repo.owner, ref.repo.name, "pulls", ref.number.toString())
             if (pullResponse.status.value != 200) return@forgeCall pullResponse.failure()
@@ -115,7 +113,6 @@ class GitHubIssueApi(
         ForgeResult.Success(issue.toModel(ref, pull))
     }
 
-    /** The issue endpoint names pull requests too: no second call for the title. */
     override suspend fun title(token: String?, ref: IssueRef): ForgeResult<String> = forgeCall {
         httpClient.gitHubApi(apiBaseUrl, token, "repos", ref.repo.owner, ref.repo.name, "issues", ref.number.toString())
             .toResult { body<IssueJson>().title }
@@ -145,10 +142,6 @@ class GitHubIssueApi(
         }
     }
 
-    /**
-     * A commit is referenced again by every fork it is pushed to, and the one that closed the conversation by the
-     * close too (gama-platform/gama#1248, 2026-10-09): it is told once, where it first is.
-     */
     private fun List<TimelineItem>.withoutRepeatedReferences(): List<TimelineItem> {
         val seen = mutableSetOf<String>()
         return filter { item ->
@@ -160,21 +153,12 @@ class GitHubIssueApi(
         }
     }
 
-    /**
-     * GitHub writes a merge, then a close a second later: the merge says it all, as GitHub's own page tells it. A merged
-     * pull request can't be reopened, so any close after a merge is that one.
-     */
     private fun List<TimelineItem>.withoutCloseOfMerge(): List<TimelineItem> {
         val merge = indexOfFirst { it is TimelineItem.StateChanged && it.change == StateChange.MERGED }
         if (merge < 0) return this
         return filterIndexed { i, item -> i < merge || !(item is TimelineItem.StateChanged && item.change == StateChange.CLOSED) }
     }
 
-    /**
-     * What GraphQL tells of the entries the REST timeline leaves short (which comments are hidden and may be, a
-     * project's new status, the issue a duplicate is of...), by their nodes, a hundred at a time. Entries it can't be
-     * asked of read as REST gives them.
-     */
     private suspend fun timelineNodes(token: String, events: List<EventJson>): Map<String, TimelineNodesQuery.Node> = coroutineScope {
         events.filter { it.event in DETAILED_IN_GRAPHQL }.mapNotNull { it.nodeId }.distinct().chunked(100).map { ids ->
             async {
@@ -184,10 +168,6 @@ class GitHubIssueApi(
         }.awaitAll().flatten().toMap()
     }
 
-    /**
-     * The boards project events happened on, by their nodes: a sign-in without the read:project scope (made before
-     * Forgeline asked it) is refused, and the events read without them.
-     */
     private suspend fun projectPlaces(token: String, events: List<EventJson>): Map<String, String> {
         val ids = events.filter { it.event in PROJECT_EVENTS }.mapNotNull { it.nodeId }.distinct().take(100)
         if (ids.isEmpty()) return emptyMap()
@@ -200,14 +180,12 @@ class GitHubIssueApi(
 
     override val keepsSavedReplies: Boolean = true
 
-    /** The account's own, read with its read:user scope, which Forgeline's sign-in asks for. */
     override suspend fun savedReplies(token: String): ForgeResult<List<SavedReply>> = operation(token, SavedRepliesQuery()).map { data ->
         data.viewer.savedReplies?.nodes.orEmpty().filterNotNull().map { SavedReply(it.title, it.body) }
     }
 
     override val typesIssues: Boolean = true
 
-    /** Through GraphQL: its REST list is the organisation's, and asks for its administration. */
     override suspend fun issueTypes(token: String, repo: RepoId): ForgeResult<List<IssueType>> = operation(token, TypesQuery(repo.owner, repo.name)).map { data ->
         data.repository?.issueTypes?.nodes.orEmpty().filterNotNull().map { IssueType(it.name, it.color.rawValue, it.description?.ifBlank { null }) }
     }
@@ -221,7 +199,6 @@ class GitHubIssueApi(
 
     override val tracksSubIssues: Boolean = true
 
-    /** Its sub-issues and its parent, asked together; no parent answers 404. */
     override suspend fun subIssues(token: String?, ref: IssueRef): ForgeResult<SubIssues> = forgeCall {
         coroutineScope {
             val parent = async { httpClient.gitHubApi(apiBaseUrl, token, "repos", ref.repo.owner, ref.repo.name, "issues", ref.number.toString(), "parent") }
@@ -239,7 +216,6 @@ class GitHubIssueApi(
 
     override suspend fun removeSubIssue(token: String, ref: IssueRef, sub: IssueRef): ForgeResult<Unit> = subIssueChange(token, ref, sub, "sub_issue", HttpMethod.Delete)
 
-    /** A sub-issue is named by its id, not its number: it is asked for first. */
     private suspend fun subIssueChange(token: String, ref: IssueRef, sub: IssueRef, segment: String, method: HttpMethod): ForgeResult<Unit> = forgeCall {
         val read = httpClient.gitHubApi(apiBaseUrl, token, "repos", sub.repo.owner, sub.repo.name, "issues", sub.number.toString())
         if (!read.status.isSuccess()) return@forgeCall read.failure()
@@ -250,7 +226,6 @@ class GitHubIssueApi(
         ).toResult { }
     }
 
-    /** GraphQL only, which takes an account: signed out, none are told. */
     override suspend fun closingPulls(token: String?, ref: IssueRef): ForgeResult<List<LinkedIssue>> {
         if (token == null) return ForgeResult.Success(emptyList())
         return operation(token, ClosingQuery(ref.repo.owner, ref.repo.name, ref.number)).map { data ->
@@ -260,7 +235,6 @@ class GitHubIssueApi(
 
     override val tracksProjects: Boolean = true
 
-    /** Through GraphQL, its archived items left out: GitHub's page doesn't show them either. */
     override suspend fun projects(token: String, ref: IssueRef): ForgeResult<List<ProjectItem>> =
         operation(token, ProjectItemsQuery(ref.repo.owner, ref.repo.name, ref.number)).map { data ->
             val conversation = data.repository?.issueOrPullRequest
@@ -275,7 +249,6 @@ class GitHubIssueApi(
                     status = item.fieldValueByName?.onProjectV2ItemFieldSingleSelectValue?.name,
                     statusFieldId = field?.id,
                     statuses = field?.options.orEmpty().map { ProjectStatus(it.id, it.name) },
-                    // A closed board, or one without a Status column, can't be moved on.
                     canChange = item.project.viewerCanUpdate && !item.project.closed && field != null,
                     url = item.project.url.toString(),
                 )
@@ -302,7 +275,6 @@ class GitHubIssueApi(
         }
     }
 
-    /** A closing event names its commit only: each one's message is asked of it, all at once. */
     private suspend fun withCommitMessages(token: String?, items: List<TimelineItem>): List<TimelineItem> = coroutineScope {
         items.map { item ->
             when (item) {
@@ -316,7 +288,6 @@ class GitHubIssueApi(
         }.awaitAll()
     }
 
-    /** The commit's message, or null when it can't be read (gone since, or in a repository the reader can't see). */
     private suspend fun commitMessage(token: String?, commit: ClosingCommit): String? {
         val (owner, name) = commit.webUrl.removePrefix("https://github.com/").split('/').takeIf { it.size >= 2 } ?: return null
         val response = runCatching { httpClient.gitHubApi(apiBaseUrl, token, "repos", owner, name, "commits", commit.sha) }.getOrNull() ?: return null
@@ -349,23 +320,16 @@ class GitHubIssueApi(
         ).toResult { }
     }
 
-    /** A pull request is an issue to this endpoint: one call renames either. */
     override suspend fun edit(token: String, ref: IssueRef, title: String, body: String): ForgeResult<Unit> = edit(token, ref) {
         put("title", title)
         put("body", body)
     }
 
-    /**
-     * GitHub says whether the reaction was already there: 201 when it made it, 200 with the one it had. That one is
-     * then taken back by its id. The counts come from the comment or the issue read again: a list of reactions stops
-     * at a hundred, and a busy issue has more.
-     */
     override suspend fun toggleReaction(token: String, login: String, ref: IssueRef, commentId: Long?, reaction: Reaction): ForgeResult<Map<Reaction, Int>> = forgeCall {
         val target = if (commentId == null) arrayOf("issues", ref.number.toString()) else arrayOf("issues", "comments", commentId.toString())
         httpClient.toggleGitHubReaction(apiBaseUrl, token, ref.repo, target, reaction)
     }
 
-    /** GitHub drops [labels] without a word for a reader who can't push to [repo]. */
     override suspend fun create(token: String, repo: RepoId, title: String, body: String, labels: List<String>): ForgeResult<IssueDetails> = forgeCall {
         httpClient.gitHubApi(
             apiBaseUrl, token, "repos", repo.owner, repo.name, "issues",
@@ -378,23 +342,15 @@ class GitHubIssueApi(
         ).toResult { body<IssueJson>().let { it.toModel(IssueRef(repo, it.number), pull = null) } }
     }
 
-    /** GitHub's GraphQL API lists a repository's Markdown templates, bodies and all; its forms are left out. */
-
-    /**
-     * GitHub's GraphQL API lists a repository's Markdown templates only: its issue forms, written in YAML, are read from
-     * `.github/ISSUE_TEMPLATE` beside them, in the same order of file names GitHub shows them in.
-     */
     override suspend fun issueTemplates(token: String, repo: RepoId): ForgeResult<List<IssueTemplate>> = coroutineScope {
         val forms = async { issueForms(token, repo) }
         markdownTemplates(token, repo).map { templates -> (templates + forms.await()).sortedBy { it.key } }
     }
 
-    /** The forms that read; none where the folder can't be listed, which is most repositories (404). */
     private suspend fun issueForms(token: String, repo: RepoId): List<IssueTemplate> = coroutineScope {
         val listed = forgeCall {
             httpClient.gitHubApi(apiBaseUrl, token, "repos", repo.owner, repo.name, "contents", ".github", "ISSUE_TEMPLATE").toResult { body<List<TemplateFileJson>>() }
         }
-        // config.yml says what the chooser offers besides the templates: it is no form.
         val files = (listed as? ForgeResult.Success)?.value.orEmpty()
             .filter { it.type == "file" && it.name.substringAfterLast('.') in FORM_EXTENSIONS && it.name.substringBeforeLast('.') != "config" }
         files.map { file ->
@@ -407,7 +363,6 @@ class GitHubIssueApi(
         }.awaitAll().filterNotNull()
     }
 
-    /** GitHub reads `config.yml` from the templates' folder; most repositories keep none (404), which allows everything. */
     override suspend fun issueChooser(token: String, repo: RepoId): ForgeResult<IssueChooser> = forgeCall {
         val read = httpClient.gitHubApi(apiBaseUrl, token, "repos", repo.owner, repo.name, "contents", ".github", "ISSUE_TEMPLATE", "config.yml")
         if (read.status == HttpStatusCode.NotFound) return@forgeCall ForgeResult.Success(IssueChooser())
@@ -424,7 +379,6 @@ class GitHubIssueApi(
             }
         }
 
-    /** A pull request is an issue to this endpoint: one call closes either. */
     override suspend fun setOpen(token: String, ref: IssueRef, open: Boolean, reason: CloseReason?): ForgeResult<Unit> = edit(token, ref) {
         put("state", if (open) "open" else "closed")
         if (!open && reason != null) put("state_reason", reason.name.lowercase())
@@ -437,21 +391,17 @@ class GitHubIssueApi(
         ).toResult { }
     }
 
-    /** GitHub keeps no due date, time spent or dependencies on an issue. */
     override val actions: Set<ConversationAction> = setOf(
         ConversationAction.LABELS, ConversationAction.ASSIGNEES, ConversationAction.MILESTONE, ConversationAction.CLOSE_REASON,
         ConversationAction.LOCK, ConversationAction.PIN, ConversationAction.TRANSFER, ConversationAction.DELETE,
         ConversationAction.REVIEWERS, ConversationAction.DRAFT, ConversationAction.TYPE,
     )
 
-    // The lists below stop at their first hundred: a repository with more is rare, and none needs them all to triage.
-
     override suspend fun labels(token: String, repo: RepoId): ForgeResult<List<Label>> = forgeCall {
         httpClient.gitHubApi(apiBaseUrl, token, "repos", repo.owner, repo.name, "labels", query = FIRST_HUNDRED)
             .toResult { body<List<LabelJson>>().map { it.toModel() } }
     }
 
-    /** GitHub writes a colour without its hash. */
     override suspend fun createLabel(token: String, repo: RepoId, name: String, color: String): ForgeResult<Label> = forgeCall {
         httpClient.gitHubApi(
             apiBaseUrl, token, "repos", repo.owner, repo.name, "labels", method = HttpMethod.Post,
@@ -477,7 +427,6 @@ class GitHubIssueApi(
     override suspend fun setAssignees(token: String, ref: IssueRef, logins: List<String>): ForgeResult<Unit> =
         edit(token, ref) { putJsonArray("assignees") { logins.forEach { add(it) } } }
 
-    /** GitHub asks for reviews one way and takes the ask back another: only who changes is sent to each. */
     override suspend fun setReviewers(token: String, ref: IssueRef, logins: List<String>): ForgeResult<Unit> = forgeCall {
         val pull = pull(token, ref)
         if (pull.status != HttpStatusCode.OK) return@forgeCall pull.failure()
@@ -496,7 +445,6 @@ class GitHubIssueApi(
         ForgeResult.Success(Unit)
     }
 
-    /** Only GitHub's GraphQL API turns a pull request into a draft and back, by its node id. */
     override suspend fun setDraft(token: String, ref: IssueRef, draft: Boolean): ForgeResult<Unit> {
         val id = forgeCall {
             val pull = pull(token, ref)
@@ -510,7 +458,6 @@ class GitHubIssueApi(
         return if (draft) operation(token, ConvertToDraftMutation(node)).map { } else operation(token, MarkReadyMutation(node)).map { }
     }
 
-    /** The branch a pull request goes into is the pull request's own, not the issue's it also is. */
     override suspend fun setBase(token: String, ref: IssueRef, branch: String): ForgeResult<Unit> = forgeCall {
         httpClient.gitHubApi(
             apiBaseUrl, token, "repos", ref.repo.owner, ref.repo.name, "pulls", ref.number.toString(),
@@ -537,16 +484,12 @@ class GitHubIssueApi(
         ).toResult { }
     }
 
-    // Pinning, transferring and deleting only exist in GitHub's GraphQL API, which names an issue by its node id.
-
     override suspend fun isPinned(token: String, ref: IssueRef): ForgeResult<Boolean> =
         node(token, ref).map { it.isPinned == true }
 
     override suspend fun setPinned(token: String, ref: IssueRef, pinned: Boolean): ForgeResult<Unit> = onNode(token, ref) { id ->
         if (pinned) operation(token, PinIssueMutation(id)).map { } else operation(token, UnpinIssueMutation(id)).map { }
     }
-
-    // A subscription is only in GitHub's GraphQL API too, on an issue or a pull request alike.
 
     override suspend fun isSubscribed(token: String, login: String, ref: IssueRef): ForgeResult<Boolean> =
         subscribable(token, ref).map { (_, state) -> state == SubscriptionState.SUBSCRIBED }
@@ -558,7 +501,6 @@ class GitHubIssueApi(
                 operation(token, UpdateSubscriptionMutation(found.value.first, if (subscribed) SubscriptionState.SUBSCRIBED else SubscriptionState.UNSUBSCRIBED)).map { }
         }
 
-    /** The issue's or pull request's node id, and whether the reader is subscribed to it. */
     private suspend fun subscribable(token: String, ref: IssueRef): ForgeResult<Pair<String, SubscriptionState?>> {
         val found = operation(token, SubscribableQuery(ref.repo.owner, ref.repo.name, ref.number))
         return when (found) {
@@ -589,7 +531,6 @@ class GitHubIssueApi(
         }
     }
 
-    /** The issue's node: its id and whether it is pinned. 404 when GitHub doesn't know it, or it is a pull request. */
     private suspend fun node(token: String, ref: IssueRef): ForgeResult<IssueNodeQuery.Issue> =
         when (val found = operation(token, IssueNodeQuery(ref.repo.owner, ref.repo.name, ref.number))) {
             is ForgeResult.Failure -> found
@@ -620,7 +561,6 @@ private data class PermissionsJson(val admin: Boolean = false, val maintain: Boo
 @Serializable
 private data class PermittedRepoJson(val permissions: PermissionsJson = PermissionsJson())
 
-/** What a repository's answer says the token's account may do there (`permissions`, sent to whoever is signed in). */
 internal fun gitHubRights(repoAnswer: String): RepoRights {
     val permissions = ForgeJson.decodeFromString<PermittedRepoJson>(repoAnswer).permissions
     return RepoRights(
@@ -659,13 +599,6 @@ private data class LabelJson(val name: String, val color: String? = null) {
     fun toModel() = Label(name, color)
 }
 
-/** One reaction, as GitHub answers the one made or already there. */
-
-/**
- * Gives [reaction] to what [target] names in [repo] (an issue, an issue comment or a review comment), or takes it back
- * when the reader had given it: GitHub answers 200 instead of 201 then, with its id to delete it by. Answers what it
- * then counts, everyone's.
- */
 internal suspend fun HttpClient.toggleGitHubReaction(apiBaseUrl: String, token: String, repo: RepoId, target: Array<String>, reaction: Reaction): ForgeResult<Map<Reaction, Int>> {
     val given = gitHubApi(
         apiBaseUrl, token, "repos", repo.owner, repo.name, *target, "reactions",
@@ -694,7 +627,6 @@ private val Reaction.gitHubContent: String
 @Serializable
 private data class ReactionJson(val id: Long)
 
-/** The part of an issue or a comment that counts its reactions. */
 @Serializable
 private data class ReactedJson(val reactions: ReactionsJson? = null)
 
@@ -734,7 +666,6 @@ private data class PullJson(
 
 @Serializable
 private data class IssueJson(
-    // Only read from a created issue: one that was asked for is already numbered.
     val number: Int = 0,
     val title: String,
     val body: String? = null,
@@ -793,14 +724,12 @@ private data class SourceIssueJson(
     val repository: RepositoryJson? = null,
     @SerialName("pull_request") val pullRequest: kotlinx.serialization.json.JsonElement? = null,
 ) {
-    /** Where it is: in [home] unless its repository says another. */
     fun ref(home: RepoId): IssueRef {
         val path = repository?.fullName?.split('/')?.takeIf { it.size == 2 }
         val repo = if (path == null) home else RepoId(path[0], path[1], home.forge)
         return IssueRef(repo, number, isPullRequest = pullRequest != null)
     }
 
-    /** "#12 Its title", or "owner/name#12 Its title" when it is in another repository than [home]. */
     fun named(home: RepoId): String {
         val elsewhere = repository?.fullName?.takeUnless { it.equals(home.fullName, ignoreCase = true) }.orEmpty()
         return "$elsewhere#$number $title"
@@ -813,11 +742,9 @@ private data class SourceJson(val issue: SourceIssueJson? = null)
 @Serializable
 private data class RenameJson(val from: String, val to: String)
 
-/** A comment's node, as GraphQL tells whether it is hidden and why ("off-topic", "spam"...). */
 private val TimelineNodesQuery.OnIssueComment.reason: HideReason?
     get() = HideReason.entries.firstOrNull { it.name.replace('_', '-').equals(minimizedReason, ignoreCase = true) }
 
-/** An issue as the sub-issue endpoints answer it: its id names it to them. */
 @Serializable
 private data class SubIssueJson(val id: Long, val number: Int, val title: String = "", val state: String = "open", @SerialName("repository_url") val repositoryUrl: String? = null) {
     fun toModel(forge: ForgeInstance): LinkedIssue {
@@ -827,7 +754,6 @@ private data class SubIssueJson(val id: Long, val number: Int, val title: String
     }
 }
 
-/** A pull request that closes an issue once merged, wherever it is. */
 private fun ClosingQuery.Node.toModel(forge: ForgeInstance) = LinkedIssue(
     IssueRef(RepoId(repository.owner.login, repository.name, forge), number, isPullRequest = true),
     title,
@@ -856,10 +782,8 @@ private data class DismissedReviewJson(@SerialName("dismissal_message") val mess
 @Serializable
 private data class ProjectCardJson(@SerialName("column_name") val columnName: String? = null)
 
-/** The events that happen on a project board, which GraphQL names to a sign-in with the read:project scope. */
 private val PROJECT_EVENTS = setOf("added_to_project_v2", "removed_from_project_v2", "project_v2_item_status_changed")
 
-/** The events GraphQL tells more of than the REST timeline does, by their nodes. */
 private val DETAILED_IN_GRAPHQL = setOf(
     "commented", "project_v2_item_status_changed", "marked_as_duplicate", "unmarked_as_duplicate", "deployed", "base_ref_changed",
 )
@@ -894,14 +818,12 @@ private data class EventJson(
     @SerialName("issue_type") val issueType: IssueTypeJson? = null,
     @SerialName("prev_issue_type") val previousIssueType: IssueTypeJson? = null,
     @SerialName("project_card") val projectCard: ProjectCardJson? = null,
-    /** The conversation an event names: a linked pull request, a sub-issue, its parent, one it is blocked by or blocks. */
     val subject: SourceIssueJson? = null,
     @SerialName("sub_issue") val subIssue: SourceIssueJson? = null,
     @SerialName("parent_issue") val parentIssue: SourceIssueJson? = null,
     @SerialName("blocked_by") val blockedBy: SourceIssueJson? = null,
     val blocking: SourceIssueJson? = null,
 ) {
-    /** The commit an event names, its page made from the API's address for it. */
     private fun namedCommit(): ClosingCommit? {
         val sha = commitId ?: return null
         val repo = commitUrl?.substringAfter("/repos/", "")?.substringBefore("/commits/")?.takeIf { it.count { c -> c == '/' } == 1 } ?: return null
@@ -911,14 +833,12 @@ private data class EventJson(
     private fun event(event: ConversationEvent, at: Instant?, subject: String? = null, target: IssueRef? = null): TimelineItem? =
         at?.let { TimelineItem.Event(event, actor?.toModel(), subject, it, target) }
 
-    /** An event that names another conversation: it says which ("#12 Its title", or with its repository when elsewhere), and opens it. */
     private fun linked(event: ConversationEvent, at: Instant?, issue: SourceIssueJson?, home: RepoId): TimelineItem? {
         issue ?: return null
         val ref = issue.ref(home)
         return event(event, at, issue.named(home), ref)
     }
 
-    /** Null for events that are noise in a conversation (subscribed, mentioned...). [node] is what GraphQL told of it. */
     fun toModel(home: RepoId, number: Int, node: TimelineNodesQuery.Node? = null): TimelineItem? {
         val at = createdAt?.let(Instant::parse)
         return when (event) {
@@ -956,9 +876,7 @@ private data class EventJson(
                     IssueRef(RepoId(repo[0], repo[1], ForgeInstance.GitHub), issue.number), issue.title, issue.pullRequest != null, actor?.toModel(), at ?: return null,
                 )
             }
-            // A commit that mentions it, pushed anywhere: a fork's push of it too.
             "referenced" -> TimelineItem.CommitReferenced(namedCommit() ?: return null, actor?.toModel(), at ?: return null)
-            // Why, where it was said: "off-topic", "too heated", "resolved", "spam".
             "locked" -> event(ConversationEvent.LOCKED, at, lockReason?.ifBlank { null })
             "unlocked" -> event(ConversationEvent.UNLOCKED, at)
             "pinned" -> event(ConversationEvent.PINNED, at)
@@ -969,18 +887,15 @@ private data class EventJson(
             "demilestoned" -> event(ConversationEvent.DEMILESTONED, at, milestone?.title ?: return null)
             "transferred" -> event(ConversationEvent.TRANSFERRED, at)
             "converted_to_discussion" -> event(ConversationEvent.CONVERTED_TO_DISCUSSION, at)
-            // GitHub doesn't name the branch here: it is the pull request's own.
             "head_ref_deleted" -> event(ConversationEvent.BRANCH_DELETED, at)
             "head_ref_restored" -> event(ConversationEvent.BRANCH_RESTORED, at)
             "head_ref_force_pushed" -> event(ConversationEvent.FORCE_PUSHED, at, commitId?.take(7))
             "committed" -> TimelineItem.Committed(sha ?: return null, message.orEmpty(), author?.name, author?.date?.let(Instant::parse))
-            // A person or a team.
             "review_requested" -> event(ConversationEvent.REVIEW_REQUESTED, at, requestedReviewer?.login ?: requestedTeam?.name ?: return null)
             "review_request_removed" -> event(ConversationEvent.REVIEW_REQUEST_REMOVED, at, requestedReviewer?.login ?: requestedTeam?.name ?: return null)
             "review_dismissed" -> event(ConversationEvent.REVIEW_DISMISSED, at, dismissedReview?.message?.ifBlank { null })
             "ready_for_review" -> event(ConversationEvent.READY_FOR_REVIEW, at)
             "convert_to_draft" -> event(ConversationEvent.CONVERTED_TO_DRAFT, at)
-            // REST names neither side: GraphQL tells both. The original's timeline holds it (zed-industries/zed#66369, 2026-11-02).
             "marked_as_duplicate", "unmarked_as_duplicate" -> {
                 val marked = event == "marked_as_duplicate"
                 val sides = node?.onMarkedAsDuplicateEvent?.let { it.canonical?.canonical to it.duplicate?.canonical }
@@ -993,7 +908,6 @@ private data class EventJson(
                     event(if (marked) ConversationEvent.MARKED_DUPLICATE else ConversationEvent.UNMARKED_DUPLICATE, at, canonical?.named(home), canonical?.ref(home))
                 }
             }
-            // Its board isn't named without the read:project scope; its new column is (none when it was cleared).
             "added_to_project_v2", "added_to_project" -> event(ConversationEvent.ADDED_TO_PROJECT, at)
             "removed_from_project_v2", "removed_from_project" -> event(ConversationEvent.REMOVED_FROM_PROJECT, at)
             "project_v2_item_status_changed" -> event(ConversationEvent.PROJECT_STATUS_CHANGED, at, node?.onProjectV2ItemStatusChangedEvent?.status?.ifBlank { null })
@@ -1016,7 +930,6 @@ private data class EventJson(
             "sub_issue_removed" -> linked(ConversationEvent.SUB_ISSUE_REMOVED, at, subIssue, home)
             "parent_issue_added" -> linked(ConversationEvent.PARENT_ADDED, at, parentIssue, home)
             "parent_issue_removed" -> linked(ConversationEvent.PARENT_REMOVED, at, parentIssue, home)
-            // Blocked by another is depending on it, as Forgejo says it.
             "blocked_by_added" -> linked(ConversationEvent.DEPENDENCY_ADDED, at, blockedBy, home)
             "blocked_by_removed" -> linked(ConversationEvent.DEPENDENCY_REMOVED, at, blockedBy, home)
             "blocking_added" -> linked(ConversationEvent.BLOCKING_ADDED, at, blocking, home)
@@ -1026,18 +939,15 @@ private data class EventJson(
     }
 }
 
-/** The conversation as GraphQL names a duplicate's original. */
 private fun fr.arthurbrugiere.forgeline.forge.github.graphql.fragment.Canonical.toSource(): SourceIssueJson? {
     onIssue?.let { return SourceIssueJson(it.number, it.title, RepositoryJson(it.repository.nameWithOwner)) }
     onPullRequest?.let { return SourceIssueJson(it.number, it.title, RepositoryJson(it.repository.nameWithOwner), pullRequest = kotlinx.serialization.json.JsonNull) }
     return null
 }
 
-/** A file of `.github/ISSUE_TEMPLATE`, as the contents API lists it, and sends it alone ([content], in base64). */
 @Serializable
 private data class TemplateFileJson(val name: String, val path: String, val type: String = "file", val content: String? = null, val encoding: String? = null) {
     fun text(): String? = content?.takeIf { encoding == "base64" }?.let { Base64.getMimeDecoder().decode(it).decodeToString() }
 }
 
-/** The file names GitHub reads an issue form from. */
 private val FORM_EXTENSIONS = setOf("yml", "yaml")

@@ -37,7 +37,6 @@ class DefaultStarRepositoryTest {
         api.starred += repo
         assertThat(repository.viewer(repo)).isEqualTo(RepoViewer(starred = true, watching = false))
 
-        // Where the forge can't tell, it stays unknown rather than a no.
         api.failure = ForgeError.Network
         assertThat(repository.viewer(repo)).isEqualTo(RepoViewer(starred = null, watching = null))
     }
@@ -68,7 +67,6 @@ class DefaultStarRepositoryTest {
         val codeberg = FakeStarApi()
         val repository = DefaultStarRepository(accounts, FakeForgeClients(stars = api).apply { put(ForgeInstance.Codeberg, FakeForgeClients(stars = codeberg)) })
 
-        // Signed in on GitHub only: Codeberg's star state stays unknown, and Codeberg isn't asked.
         val status = repository.starredStatus(listOf(repo, cb))
 
         assertThat(status.keys).doesNotContain(cb)

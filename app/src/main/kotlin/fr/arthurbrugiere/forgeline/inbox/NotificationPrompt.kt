@@ -40,7 +40,6 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.Soft
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftButton
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
 
-/** How the Inbox asks for notifications: the system dialog first, then the app's settings once it was denied. */
 enum class NotificationPrompt { ASK, OPEN_SETTINGS }
 
 class NotificationPromptState(val prompt: NotificationPrompt?, val onAllow: () -> Unit)
@@ -49,11 +48,9 @@ class NotificationPromptState(val prompt: NotificationPrompt?, val onAllow: () -
 fun rememberNotificationPrompt(): NotificationPromptState {
     val context = LocalContext.current
 
-    // Also false on Android 13+ until the runtime permission is granted.
     fun enabled() = NotificationManagerCompat.from(context).areNotificationsEnabled()
     var isEnabled by remember { mutableStateOf(enabled()) }
     var denied by rememberSaveable { mutableStateOf(false) }
-    // The person may come back from system settings having changed their mind.
     LifecycleResumeEffect(Unit) {
         isEnabled = enabled()
         onPauseOrDispose {}
@@ -85,7 +82,6 @@ private fun openNotificationSettings(context: Context) {
 @Composable
 fun NotificationPromptCard(prompt: NotificationPrompt, onAllow: () -> Unit, modifier: Modifier = Modifier) {
     val colors = Soft.colors
-    // Unboxed like every other notice: a tile, the ask, one button.
     Column(modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Box(Modifier.size(40.dp).background(colors.fields[0], SoftTokens.TileCorner), contentAlignment = Alignment.Center) {

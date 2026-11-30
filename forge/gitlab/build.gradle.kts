@@ -3,7 +3,6 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-// gitlab.com, for Trending only so far. Recording the history and building the lists is Forgejo's code, shared.
 dependencies {
     api(projects.forge.common)
     api(libs.ktor.client.core)
@@ -17,9 +16,6 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
 }
 
-// Signed-in checks against the real gitlab.com, run nightly by .github/workflows/live.yml. They only read, need
-// GITLAB_LIVE_TOKEN and are skipped without it. The one that writes (GitLabWriteLiveTest) also needs
-// GITLAB_LIVE_WRITES=1, which no workflow sets: it is run by hand, on a scratch project of its own.
 testing {
     suites {
         register<JvmTestSuite>("liveTest") {

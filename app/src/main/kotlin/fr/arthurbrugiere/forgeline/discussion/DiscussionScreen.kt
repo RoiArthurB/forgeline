@@ -145,7 +145,6 @@ fun DiscussionRoute(
     val openWiki = LocalOpenWiki.current
     val openCommit = LocalOpenCommit.current
     val openFile = fr.arthurbrugiere.forgeline.ui.LocalOpenFile.current
-    // Opened from an unread notification, it goes to what is new, as a conversation does; Settings can keep it at the top.
     val atUnread = fr.arthurbrugiere.forgeline.ui.LocalUserSettings.current.openAtUnread
     LaunchedEffect(viewModel) { if (route.unread && atUnread) viewModel.openAtUnread(route.lastReadAtMillis?.let(java.time.Instant::ofEpochMilli)) }
     DiscussionScreen(
@@ -177,14 +176,8 @@ fun DiscussionRoute(
     )
 }
 
-/** How far a reply is set in: it starts where the words of the comment it answers do. */
 private val ReplyInset = 40.dp
 
-/**
- * A discussion: what was asked or said, then the comments in the order they came, each with the replies it drew and
- * what the reader may do with it (reply, pick it as the answer), then a field to comment at the end. The answer that
- * was picked wears a tag.
- */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DiscussionScreen(
@@ -199,28 +192,20 @@ fun DiscussionScreen(
     onSignIn: () -> Unit,
     onErrorShown: () -> Unit,
     modifier: Modifier = Modifier,
-    /** A comment to send: on the discussion, or a reply under the comment given. */
     onSend: (String, DiscussionComment?) -> Unit = { _, _ -> },
     onSetAnswer: (DiscussionComment, Boolean) -> Unit = { _, _ -> },
     onSendErrorShown: () -> Unit = {},
-    /** A reaction given to the discussion's text, a comment or a reply, by its id; or taken back. */
     onReact: (String, Reaction) -> Unit = { _, _ -> },
-    /** An upvote given to the discussion or a comment, by its id; or taken back. */
     onUpvote: (String) -> Unit = {},
-    /** A comment or reply rewritten, or deleted; the discussion's title and text rewritten, or it deleted. */
     onEditComment: (DiscussionComment, String) -> Unit = { _, _ -> },
     onDeleteComment: (DiscussionComment) -> Unit = {},
     onEditDiscussion: (String, String) -> Unit = { _, _ -> },
     onDeleteDiscussion: () -> Unit = {},
     onReactionErrorShown: () -> Unit = {},
-    /** The list went where [DiscussionUiState.scrollTo] said. */
     onScrolled: () -> Unit = {},
-    /** Follows the discussion, or stops. */
     onToggleSubscribed: () -> Unit = {},
-    /** The conversations a reference being typed may mean, in the field it is typed in. */
     suggestions: ReferenceOffer = ReferenceOffer(),
     onReferenceTyped: (TypedReference?) -> Unit = {},
-    /** Asks for the reader's saved replies, for one to go in what they write. */
     onLoadSavedReplies: () -> Unit = {},
     nowMillis: Long = rememberNow(state.discussion),
 ) {
@@ -230,9 +215,7 @@ fun DiscussionScreen(
     val forge = state.repo.forge.displayName
     val context = state.repo.conversationContext()
     val snackbar = remember { SnackbarHostState() }
-    // With the discussion on screen, a refresh that failed is only said; without it, it is the screen.
     SayOnce(stringResource(R.string.trending_refresh_failed).takeIf { state.error != null && discussion != null }, snackbar, onErrorShown)
-    // What was written stays in its field when it didn't go through.
     val sendError = state.sendError
     SayOnce(
         sendError?.let {
@@ -248,14 +231,11 @@ fun DiscussionScreen(
     )
     SayOnce(stringResource(R.string.issue_reaction_failed).takeIf { state.reactionError != null }, snackbar, onReactionErrorShown)
     var draft by rememberSaveable { mutableStateOf("") }
-    // The comment a reply is being written under, by its id, and that reply.
     var replyingTo by rememberSaveable { mutableStateOf<String?>(null) }
     var reply by rememberSaveable { mutableStateOf("") }
-    // What is being rewritten in its place, by its id (the discussion's own for its title and text), and its words.
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var edited by rememberSaveable { mutableStateOf("") }
     var editedTitle by rememberSaveable { mutableStateOf("") }
-    // What is asked about before it is deleted, by its id.
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(state.sent) {
         when (val sent = state.sent?.first) {
@@ -265,12 +245,10 @@ fun DiscussionScreen(
                 reply = ""
                 replyingTo = null
             }
-            // Rewritten: it reads as it now stands.
             DiscussionViewModel.EDIT_DISCUSSION, "edit:$editing" -> editing = null
             else -> if (sent == "delete:$replyingTo") replyingTo = null
         }
     }
-    // The field a saved reply is being picked for: the comment's ("") or a reply's, by its comment's id.
     var pickingFor by rememberSaveable { mutableStateOf<String?>(null) }
     pickingFor?.let { key ->
         SavedRepliesSheet(state.savedReplies, forge, onRetry = onLoadSavedReplies, onPick = { picked ->
@@ -279,7 +257,6 @@ fun DiscussionScreen(
         }, onDismiss = { pickingFor = null })
     }
     val savedRepliesFor = { key: String -> { onLoadSavedReplies(); pickingFor = key }.takeIf { state.offersSavedReplies } }
-    // Deleted from here, the discussion leaves nothing to show.
     LaunchedEffect(state.deleted) { if (state.deleted) onBack() }
     discussion?.let { shown ->
         val asked = deleting ?: return@let
@@ -298,9 +275,7 @@ fun DiscussionScreen(
     }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    // How many comments in sight still show their text unread: each changes size once its Markdown lands.
     val unreadMarkdown = remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    // An entry lands right below the status bar, not under it.
     val topInset = WindowInsets.statusBars.getTop(androidx.compose.ui.platform.LocalDensity.current)
     LaunchedEffect(state.scrollTo) {
         val key = state.scrollTo ?: return@LaunchedEffect
@@ -312,8 +287,6 @@ fun DiscussionScreen(
         val toEnd = key == DiscussionViewModel.END
         val offset = if (toEnd) 0 else -topInset
         listState.scrollToItem(index, offset)
-        // Comments are laid out as their Markdown is read: those that grow afterwards push the place away. It is put
-        // back until every comment in sight is read and nothing moved it for a while, unless the reader takes over.
         fun inPlace() = if (toEnd) !listState.canScrollForward else listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }?.offset == -offset
         val start = androidx.compose.runtime.withFrameMillis { it }
         var settledSince = start
@@ -325,8 +298,6 @@ fun DiscussionScreen(
         }
         onScrolled()
     }
-    // Quoting the discussion's text adds it to the comment at the end, which the list goes to; quoting a comment or a
-    // reply starts a reply in that comment's thread, quoting it.
     val quoteInComment = { text: String ->
         draft = draft.trimEnd().let { if (it.isEmpty()) "${quoted(text)}\n\n" else "$it\n\n${quoted(text)}\n\n" }
         scope.launch { listState.animateScrollToItem((listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)) }
@@ -338,7 +309,6 @@ fun DiscussionScreen(
         replyingTo = thread.id
     }
 
-    // Reacting takes an account and the forge's leave, not the right to comment: a locked discussion may still take them.
     fun reactTo(id: String?, reactions: DiscussionReactions): ((Reaction) -> Unit)? = if (id != null && reactions.canReact) ({ reaction -> onReact(id, reaction) }) else null
     androidx.compose.runtime.CompositionLocalProvider(fr.arthurbrugiere.forgeline.ui.LocalUnreadMarkdown provides unreadMarkdown) {
         Box(modifier.fillMaxSize().background(colors.ground)) {
@@ -362,7 +332,6 @@ fun DiscussionScreen(
                     state = listState,
                     horizontalAlignment = Alignment.CenterHorizontally,
                     contentPadding = PaddingValues(bottom = listBottomPadding()),
-                    // The comment and reply boxes stay above the keyboard (edge-to-edge doesn't resize the window for it).
                     modifier = Modifier.fillMaxSize().sideSafeArea().imePadding(),
                 ) {
                     item(key = "header") {
@@ -423,7 +392,6 @@ fun DiscussionScreen(
                         discussion == null -> item(key = "loading") { SoftLoadingRows(stringResource(R.string.issue_loading), rows = 3) }
                         else -> {
                             item(key = "body") {
-                                // When it was started is said in the header already.
                                 Comment(
                                     discussion.summary.author, discussion.body.ifBlank { stringResource(R.string.discussion_no_text) }, createdAt = null, discussion.reactions.counts,
                                     context, nowMillis, onOpenUser, onLinkClick, Modifier.padding(top = 12.dp),
@@ -480,7 +448,6 @@ fun DiscussionScreen(
                                 items(comment.replies, key = { it.id }) { reply ->
                                     Entry(
                                         reply, context, nowMillis, onOpenUser, onLinkClick,
-                                        // A reply has none of its own: one to it goes in its thread.
                                         onQuote = { quoteInReply(comment, reply.body) }.takeIf { state.canComment },
                                         onReact = reactTo(reply.id, reply.reactions),
                                         onUpvote = { onUpvote(reply.id) },
@@ -550,7 +517,6 @@ fun DiscussionScreen(
                                             onSavedReplies = savedRepliesFor(COMMENT_FIELD),
                                         )
                                     }
-                                    // Whether the reader hears of what is said next: under their turn, quieter than any of it.
                                     discussion.subscribed?.let { Subscription(it, state.isSubscribing, state.subscriptionError, onToggleSubscribed) }
                                     SoftTonalButton(stringResource(R.string.repo_open_on_forge, forge), { onOpenInBrowser(state.webUrl) })
                                 }
@@ -566,17 +532,10 @@ fun DiscussionScreen(
     }
 }
 
-/** How long nothing must have moved the list from the place it was sent to before it is left alone. */
 private const val SETTLE_MILLIS = 600L
 
-/** However restless what is around it, the list is the reader's again after this long. */
 private const val HOLD_LIMIT_MILLIS = 5_000L
 
-/**
- * Where [key] (a comment's or reply's id, or [DiscussionViewModel.END]) is in the list as [DiscussionScreen] draws it:
- * its header, its text (or that nobody commented), then each comment, its replies and what may be done with it, then
- * the end. Null for none such.
- */
 internal fun listIndexOf(key: String, discussion: Discussion, canComment: Boolean): Int? {
     var index = if (discussion.comments.isEmpty()) 3 else 2
     discussion.comments.forEach { comment ->
@@ -591,10 +550,6 @@ internal fun listIndexOf(key: String, discussion: Discussion, canComment: Boolea
     return index.takeIf { key == DiscussionViewModel.END }
 }
 
-/**
- * Under a comment and its replies: a reply to it, written in place, and picking it as the answer or taking that back,
- * where the reader may.
- */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CommentActions(
@@ -604,7 +559,6 @@ private fun CommentActions(
     onStartReply: () -> Unit,
     onSetAnswer: (Boolean) -> Unit,
     sending: String?,
-    /** Where the reply is written, while it is. */
     writing: @Composable () -> Unit,
 ) {
     Column(
@@ -624,10 +578,6 @@ private fun CommentActions(
     }
 }
 
-/**
- * How many upvoted it. Where the reader may upvote, it is a toggle: an outlined arrow, filled marigold with its count
- * in bold once theirs is given, as the star toggle shows a star.
- */
 @Composable
 private fun Upvotes(upvotes: DiscussionUpvotes, onToggle: (() -> Unit)? = null) {
     val count = upvotes.count
@@ -669,10 +619,6 @@ private fun Upvotes(upvotes: DiscussionUpvotes, onToggle: (() -> Unit)? = null) 
     }
 }
 
-/**
- * One turn of the discussion, as a conversation's comments are drawn (who and when, their words, the reactions given,
- * a menu), its tags over its words. A reply stands in from the comment it answers, along a line.
- */
 @Composable
 private fun Entry(
     comment: DiscussionComment,
@@ -716,7 +662,6 @@ private fun Entry(
     )
 }
 
-/** The field [comment] is rewritten in, while it is the one being rewritten. */
 private fun editorFor(
     comment: DiscussionComment,
     editing: String?,
@@ -731,7 +676,6 @@ private fun editorFor(
     { ThreadCommentEditor(edited, onChange, busy = sending == "edit:${comment.id}", onCancel = onCancel, onSave = { onSave(comment, edited) }) }
 }
 
-/** The discussion's title and text, rewritten where they stand, then saved or left as they were. */
 @Composable
 private fun DiscussionEditor(title: String, onTitleChange: (String) -> Unit, body: String, onBodyChange: (String) -> Unit, busy: Boolean, onCancel: () -> Unit, onSave: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -747,16 +691,10 @@ private fun DiscussionEditor(title: String, onTitleChange: (String) -> Unit, bod
     }
 }
 
-/** What [Writing] keys the comment's own field by; a reply's is its comment's id. */
 private const val COMMENT_FIELD = ""
 
-/** This text with [more] after it, a blank line between. */
 private fun String.adding(more: String): String = trimEnd().let { if (it.isEmpty()) more else "$it\n\n$more" }
 
-/**
- * Where a comment or a reply is written, as on a conversation: the field, the conversations a reference typed in it
- * may mean right under it, then the reader's saved replies, a preview of what was written, and the send arrow.
- */
 @Composable
 private fun Writing(
     key: String,
@@ -773,12 +711,9 @@ private fun Writing(
     onSavedReplies: (() -> Unit)?,
 ) {
     val marks = repo.referenceMarks
-    // The cursor is the field's own. Text put there by something other than typing (a quote, a saved reply, the
-    // field emptied once sent) leaves it at the end, where the reader goes on writing.
     var field by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
     if (field.text != text) field = TextFieldValue(text, TextRange(text.length))
     fun typed(written: TextFieldValue) = written.typedReference(marks)?.copy(field = key)
-    // Another field's suggestions aren't this one's: they go when it is left.
     DisposableEffect(Unit) { onDispose { onReferenceTyped(null) } }
     var previewing by rememberSaveable { mutableStateOf(false) }
     val showPreview = previewing && text.isNotBlank()
@@ -796,7 +731,6 @@ private fun Writing(
                 placeholder = placeholder,
                 singleLine = false,
                 maxLines = 8,
-                // Not to be changed while it is on its way.
                 readOnly = busy,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -815,5 +749,4 @@ private fun Writing(
     }
 }
 
-/** [text] as Markdown quotes it, line by line. */
 internal fun quoted(text: String): String = text.trim().lines().joinToString("\n") { "> $it".trimEnd() }

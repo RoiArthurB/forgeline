@@ -134,7 +134,6 @@ class SignInScreenTest {
             ),
         )
 
-        // No browser sign-in, no address: only the token, and where to make it.
         composeRule.onNodeWithText("Sign in with SourceHut").assertDoesNotExist()
         composeRule.onNode(hasContentDescription("Server address") and hasSetTextAction()).assertDoesNotExist()
         composeRule.onNodeWithText("Create a token on SourceHut").assertExists()
@@ -155,7 +154,6 @@ class SignInScreenTest {
             )
         }
 
-        // No token field: a handle, an app password, and where to make one.
         composeRule.onNodeWithText("Personal access token").assertDoesNotExist()
         composeRule.onNodeWithText("Create an app password on Bluesky").assertExists()
         composeRule.onNode(hasContentDescription("Handle") and hasSetTextAction()).performTextInput("me.bsky.social")
@@ -177,7 +175,6 @@ class SignInScreenTest {
         composeRule.onNodeWithText("git.example.org").assertIsDisplayed()
         composeRule.onNodeWithText("Any Forgejo or Gitea server, gitea.com included, works with an access token.").assertIsDisplayed()
         composeRule.onNode(hasContentDescription("Application ID (optional)")).assertDoesNotExist()
-        // The choice between gitlab.com and one's own server belongs under GitLab.
         composeRule.onNodeWithText("Your own server").assertDoesNotExist()
     }
 
@@ -196,7 +193,6 @@ class SignInScreenTest {
             )
         }
 
-        // gitlab.com is chosen: no address is asked for, and it signs in through the browser.
         composeRule.onNodeWithText("gitlab.com").assertIsDisplayed()
         composeRule.onNodeWithText("gitlab.example.org").assertDoesNotExist()
         composeRule.onNodeWithText("Sign in with GitLab").assertExists()
@@ -235,7 +231,6 @@ class SignInScreenTest {
         setOther(other.copy(otherType = fr.arthurbrugiere.forgeline.core.model.ForgeType.GITLAB))
 
         composeRule.onNodeWithText("This is a GitLab server.").assertIsDisplayed()
-        // The token it asks for is GitLab's, not Forgejo's.
         composeRule.onNodeWithText("Create a personal access token with the api and read_user scopes, then paste it here.").assertExists()
         composeRule.onNodeWithText("Sign in with gitlab.example.org").assertDoesNotExist()
 
@@ -267,7 +262,6 @@ class SignInScreenTest {
 
         composeRule.onNode(hasText("and for permission to delete them", substring = true)).assertIsDisplayed()
         composeRule.onNode(hasText("deletes a repository only when you ask", substring = true)).assertIsDisplayed()
-        // The token's scopes say which one is only for deleting.
         composeRule.onNode(hasText("plus delete_repo to delete repositories from Forgeline and project to move issues on project boards", substring = true)).assertIsDisplayed()
     }
 
@@ -275,15 +269,11 @@ class SignInScreenTest {
     fun a_filled_field_still_says_what_it_is() {
         setContent()
 
-        // Regression: the field's name was its placeholder, and went once something was written. The label above it stays
-        // (the screenshots show it); a screen reader hears it as the field's name, with what is written.
         val token = composeRule.onNode(hasContentDescription("Personal access token") and hasSetTextAction())
         token.performTextInput("ghp_abc")
-        // The token is masked as it is written, and the field keeps its name.
         token.assertIsDisplayed().assertTextEquals("•••••••")
     }
 
-    /** On a screen tall enough to hold it all: a target cut by the edge of a shorter one measures as less than it is. */
     @Test
     @Config(qualifiers = "w411dp-h2400dp-xhdpi")
     fun every_target_is_48dp_at_least() {
@@ -308,7 +298,6 @@ class SignInScreenTest {
         setForges { picked += it }
 
         composeRule.onNodeWithText("Sign in").assertIsDisplayed()
-        // Nothing is asked before a forge is picked.
         composeRule.onNode(hasContentDescription("Personal access token")).assertDoesNotExist()
         composeRule.onNodeWithText("Other server").performScrollTo()
         composeRule.onNodeWithText("Your own Forgejo, Gitea or GitLab server").assertIsDisplayed()
@@ -335,9 +324,7 @@ class SignInScreenTest {
         assertThat(events).containsExactly("forges")
     }
 
-    /** Regression: at twice the text size, the forges' tabs ran off the screen's edge and four of seven were out of sight. */
     @Test
-    // Text is measured for real only with native graphics; the default fakes a width of a pixel a letter.
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "w360dp-h800dp-xhdpi", fontScale = 2.0f)
     fun at_large_text_every_forge_is_named_whole() {

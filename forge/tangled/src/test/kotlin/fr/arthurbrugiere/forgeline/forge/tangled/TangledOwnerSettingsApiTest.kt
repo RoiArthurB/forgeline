@@ -13,7 +13,6 @@ import org.junit.Test
 import java.time.Instant
 import java.util.Base64
 
-/** The profile record as the lexicon (`org.tangled.actor.profile`, read 2026-11-23) describes it, on the person's own server. */
 class TangledOwnerSettingsApiTest {
     private fun <T> ForgeResult<T>.value(): T = (this as? ForgeResult.Success)?.value ?: error("$this")
 
@@ -114,7 +113,6 @@ class TangledOwnerSettingsApiTest {
         assertThat(upload.body.contentType.toString()).isEqualTo("image/jpeg")
         val written = fake.to("com.atproto.repo.putRecord").single().text
         assertThat(written).contains(""""avatar":{"${'$'}type":"blob","ref":{"${'$'}link":"bafknew"}""")
-        // The rest of the record stays.
         assertThat(written).contains(""""description":"Builds tools"""")
     }
 
@@ -126,7 +124,6 @@ class TangledOwnerSettingsApiTest {
         assertThat(fake.to("com.atproto.repo.putRecord").single().text).doesNotContain(""""avatar"""")
     }
 
-    /** The signed-in person (me.example) pins tangled.org's core, and owns a repository of their own, tools. */
     private fun pinning() = FakeTangled(
         mapOf(
             "plc.directory/$me" to {

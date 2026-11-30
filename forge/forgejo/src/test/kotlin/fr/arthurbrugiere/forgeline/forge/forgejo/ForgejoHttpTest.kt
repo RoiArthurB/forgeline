@@ -12,7 +12,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.io.IOException
 
-/** What every Forgejo call shares: where it goes, how it signs in, and how failures read. */
 class ForgejoHttpTest {
     private val codeberg = Codeberg()
 
@@ -56,7 +55,6 @@ class ForgejoHttpTest {
         assertThat(forbidden.repo("t", repo)).isEqualTo(ForgeResult.Failure(ForgeError.Http(403, "repo is archived")))
     }
 
-    // Codeberg's answer to a signed-out repository search (2026-11-12): 429, with most of the quota left.
     private val refusal = mapOf("RateLimit-Policy" to "\"baseline\";q=2000;w=600", "RateLimit" to "\"baseline\";r=1999;t=600")
 
     @Test

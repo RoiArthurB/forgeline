@@ -51,7 +51,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.Instant
 
-/** The menu on each comment, the question before a comment is deleted, and the reader's turn while one is rewritten. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE)
 class CommentActionsScreenTest {
@@ -61,7 +60,6 @@ class CommentActionsScreenTest {
     private val events = mutableListOf<String>()
     private val ref = IssueRef(RepoId("octo", "repo"), 7)
 
-    /** octocat's issue, with a comment of hubot's and one of the reader's, who is "me". */
     private val opened = IssueUiState(
         ref, issueDetails(ref, "Crash on start"),
         listOf(comment(1, "Same here", login = "hubot"), comment(2, "Mine", login = "me")),
@@ -71,7 +69,6 @@ class CommentActionsScreenTest {
     private val typedReferences = mutableListOf<TypedReference?>()
     private val suggested = mutableStateOf(ReferenceOffer())
 
-    /** What Settings holds for the test; every default unless it says otherwise. */
     private var userSettings = fr.arthurbrugiere.forgeline.core.model.UserSettings()
 
     private fun setContent(state: IssueUiState = opened, canComment: Boolean = true) {
@@ -107,7 +104,6 @@ class CommentActionsScreenTest {
 
     private fun reach(matcher: SemanticsMatcher) = composeRule.onNode(hasScrollAction()).performScrollToNode(matcher)
 
-    /** Opens the menu of the [index]th text of the conversation: 0 is the description, then the comments in order. */
     private fun openMenu(index: Int) {
         composeRule.onAllNodesWithContentDescription("Comment options")[index].performClick()
         composeRule.waitForIdle()
@@ -115,7 +111,6 @@ class CommentActionsScreenTest {
 
     private fun offered(label: String) = composeRule.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()
 
-    /** The send arrow is named for screen readers, not written. */
     private fun sendOffered() = composeRule.onAllNodesWithContentDescription("Comment").fetchSemanticsNodes().isNotEmpty()
 
     @Test
@@ -149,7 +144,6 @@ class CommentActionsScreenTest {
 
     @Test
     fun a_forge_whose_comments_stay_as_sent_offers_neither_to_rewrite_nor_react() {
-        // Regression: on SourceHut, editing, deleting and reacting were offered, and each failed.
         setContent(opened.copy(editsComments = false, reacts = false))
 
         openMenu(2)
@@ -167,7 +161,6 @@ class CommentActionsScreenTest {
 
         composeRule.onNodeWithText("Delete").performClick()
 
-        // Nothing yet: the question stands between the tap and the deletion.
         assertThat(events).isEmpty()
         composeRule.onNodeWithText("Delete this comment?").assertIsDisplayed()
         composeRule.onNodeWithText("Delete").performClick()
@@ -202,7 +195,6 @@ class CommentActionsScreenTest {
         setContent(opened.copy(issue = issueDetails(ref).copy(author = ForgeUser("me", null, null))))
 
         openMenu(0)
-        // A description is not deleted: the issue is, from the sheet that manages it.
         assertThat(offered("Delete")).isFalse()
         composeRule.onNodeWithText("Edit").performClick()
 
@@ -222,7 +214,6 @@ class CommentActionsScreenTest {
 
     @Test
     fun signed_out_there_is_no_menu_at_all() {
-        // Nothing to quote into, nothing of one's own.
         setContent(opened.copy(me = null), canComment = false)
 
         assertThat(composeRule.onAllNodesWithContentDescription("Comment options").fetchSemanticsNodes()).isEmpty()
@@ -232,12 +223,10 @@ class CommentActionsScreenTest {
     fun a_locked_conversation_offers_no_quote_to_who_can_t_comment_but_still_lets_them_take_their_words_back() {
         setContent(opened.copy(issue = issueDetails(ref).copy(isLocked = true)))
 
-        // The reader's own comment: no reply to start, no rewrite to write, but it can still be deleted.
         openMenu(2)
         assertThat(offered("Quote reply")).isFalse()
         assertThat(offered("Edit")).isFalse()
         assertThat(offered("Delete")).isTrue()
-        // Reactions are not comments: a locked conversation still takes them.
         composeRule.onNode(hasContentDescription("Heart")).assertIsDisplayed()
     }
 
@@ -248,7 +237,6 @@ class CommentActionsScreenTest {
         )
         setContent(opened.copy(items = listOf(review)))
 
-        // The description's only.
         assertThat(composeRule.onAllNodesWithContentDescription("Comment options").fetchSemanticsNodes()).hasSize(1)
     }
 
@@ -265,7 +253,6 @@ class CommentActionsScreenTest {
 
         reach(hasText("Save"))
         composeRule.onNodeWithText("Rewriting your comment").assertIsDisplayed()
-        // Closing the conversation is not offered beside a rewrite.
         assertThat(offered("Close issue")).isFalse()
         assertThat(sendOffered()).isFalse()
         composeRule.onNodeWithText("Save").assertIsEnabled().performClick()
@@ -296,8 +283,6 @@ class CommentActionsScreenTest {
 
     @Test
     fun text_put_in_the_reader_s_turn_leaves_the_cursor_after_it() {
-        // Regression guard: a quote ends where the reply starts; with the cursor left at the start, the reply would
-        // be typed above what it answers.
         setContent()
         reach(hasSetTextAction())
 
@@ -346,7 +331,6 @@ class CommentActionsScreenTest {
         }
         composeRule.onNode(hasContentDescription("Rocket")).performClick()
         assertThat(events).containsExactly("react:1:ROCKET")
-        // Chosen, the menu is gone.
         assertThat(offered("Quote reply")).isFalse()
     }
 
@@ -354,7 +338,6 @@ class CommentActionsScreenTest {
     @Config(qualifiers = "w360dp-h800dp-xhdpi", fontScale = 2.0f)
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     fun at_large_text_every_reaction_in_the_menu_is_drawn_whole() {
-        // They grow with the text, as the reactions under a comment do, inside circles that don't: at 2x they still fit.
         setContent()
 
         openMenu(1)
@@ -380,7 +363,6 @@ class CommentActionsScreenTest {
     fun a_reaction_already_there_is_joined_or_taken_back_with_a_tap_and_says_what_it_is() {
         setContent(reacted)
 
-        // Read as what it is and how many, not as a picture and a digit.
         composeRule.onNode(hasContentDescription("Thumbs up, 4")).assertIsDisplayed().performClick()
 
         assertThat(events).containsExactly("react:1:THUMBS_UP")
@@ -420,11 +402,9 @@ class CommentActionsScreenTest {
 
         composeRule.onNode(hasContentDescription("Preview")).performClick()
 
-        // Rendered: the marks are gone, the words stay; and the field gave its place.
         composeRule.waitUntil(5_000) { offered("Fixed in 1.2, for good") }
         assertThat(previewShown()).isTrue()
         assertThat(fieldShown()).isFalse()
-        // It can be sent from there.
         composeRule.onNodeWithContentDescription("Comment").assertIsEnabled()
 
         composeRule.onNode(hasContentDescription("Back to writing")).performClick()
@@ -491,7 +471,6 @@ class CommentActionsScreenTest {
 
     @Test
     fun where_the_reader_may_not_attach_it_is_not_offered() {
-        // GitHub's API takes no file; on Forgejo a conversation's files are its author's and the writers' to add.
         setContent(opened)
         reach(hasSetTextAction())
         assertThat(composeRule.onAllNodes(hasContentDescription("Attach a picture")).fetchSemanticsNodes()).isEmpty()
@@ -649,15 +628,12 @@ class CommentActionsScreenTest {
 
     @Test
     fun a_comment_is_rewritten_where_it_stands() {
-        // Regression: the comment's text went to the reader's turn, at the very end of the conversation, with nothing
-        // there to say which comment it was.
         setContent(opened.copy(editing = 1, draft = "Same here"))
 
         val field = composeRule.onNode(hasSetTextAction()).fetchSemanticsNode().boundsInRoot
         val next = composeRule.onNodeWithText("Mine").fetchSemanticsNode().boundsInRoot
         assertThat(field.bottom).isAtMost(next.top)
         composeRule.onNodeWithText("Rewriting your comment").assertIsDisplayed()
-        // Its words show once, in the field; the reader's turn waits at the end.
         assertThat(composeRule.onAllNodesWithText("Same here").fetchSemanticsNodes()).hasSize(1)
         assertThat(composeRule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes()).hasSize(1)
         assertThat(sendOffered()).isFalse()
@@ -674,7 +650,6 @@ class CommentActionsScreenTest {
     fun a_comment_being_rewritten_has_no_menu_and_can_t_be_pulled() {
         setContent(opened.copy(editing = 1, draft = "Same here"))
 
-        // The description's and the other comment's.
         assertThat(composeRule.onAllNodesWithContentDescription("Comment options").fetchSemanticsNodes()).hasSize(2)
         comments()[1].performTouchInput { swipeRight(startX = left + 20f, endX = left + 20f + 120.dp.toPx()) }
         composeRule.waitForIdle()
@@ -695,7 +670,6 @@ class CommentActionsScreenTest {
 
     @Test
     fun what_went_wrong_is_still_said_once_it_has_been_taken() {
-        // Regression: taking the error cleared it, which ended the effect saying it: the words went as they came.
         composeRule.setContent {
             IssueScreen(
                 state = shown.value, canComment = true, onDraftChange = {}, onSendComment = {}, onToggleOpen = {}, onSignIn = {},
@@ -709,8 +683,6 @@ class CommentActionsScreenTest {
         composeRule.waitUntil(5_000) { offered("The comment wasn't deleted. Try again.") }
         assertThat(events).containsExactly("taken")
     }
-
-    // Issue #11: conversations named by number.
 
     @Test
     fun a_conversation_named_by_its_number_in_a_comment_is_a_link_to_it() {
@@ -756,7 +728,6 @@ class CommentActionsScreenTest {
         composeRule.onNode(hasContentDescription("Pull request #121, Fix the crash")).performClick()
 
         assertThat(events).containsExactly("draft:See #121 ")
-        // Picked: there is nothing left being typed.
         assertThat(typedReferences.last()).isNull()
     }
 
@@ -803,7 +774,6 @@ class CommentActionsScreenTest {
 
     @Test
     fun while_the_forge_is_asked_the_list_is_there_and_says_so() {
-        // Regression: nothing showed under the field until a far forge had answered.
         setContent(opened.copy(draft = "See #"))
         suggested.value = ReferenceOffer(isLoading = true)
         reach(hasContentDescription("Looking for conversations"))
@@ -843,7 +813,6 @@ class CommentActionsScreenTest {
         composeRule.waitForIdle()
 
         assertThat(events).isEmpty()
-        // The other gestures stay.
         comments()[1].performTouchInput { swipeRight(startX = left + 20f, endX = left + 20f + 120.dp.toPx()) }
         composeRule.waitForIdle()
         assertThat(events).containsExactly("quote:Same here")
@@ -858,7 +827,6 @@ class CommentActionsScreenTest {
         composeRule.waitForIdle()
         assertThat(events).isEmpty()
 
-        // The menu still quotes, and a double tap still reacts.
         comments()[1].performTouchInput { doubleClick() }
         composeRule.waitForIdle()
         assertThat(events).containsExactly("react:1:THUMBS_UP")

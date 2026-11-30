@@ -30,7 +30,6 @@ import org.junit.Rule
 import org.junit.Test
 import java.time.Clock
 
-/** A comment or an issue being written is still there after its screen was left, and after the app was closed. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DraftsTest {
     @get:Rule
@@ -42,7 +41,6 @@ class DraftsTest {
     private val ref = IssueRef(RepoId("octo", "repo"), 7)
     private val disk = InMemoryDraftStore()
 
-    /** The app started again: nothing is known before it is read, as from a file. */
     private class Relaunched(private val disk: DraftStore) : DraftStore by disk {
         private val read = mutableSetOf<String>()
 
@@ -63,7 +61,6 @@ class DraftsTest {
         block()
     }
 
-    /** The conversation's screen opened anew: nothing saved with it, only what the drafts hold. */
     private fun TestScope.conversation(drafts: IssueDrafts) = IssueViewModel(ref, repository, SavedStateHandle(), drafts).also { advanceUntilIdle() }
 
     @Test
@@ -73,7 +70,6 @@ class DraftsTest {
 
         val reopened = IssueViewModel(ref, repository, SavedStateHandle(), drafts)
 
-        // At once, before anything is asked: the screen opens on it.
         assertThat(reopened.state.value.draft).isEqualTo("Half a thought")
     }
 
@@ -84,7 +80,6 @@ class DraftsTest {
         val relaunched = conversation(IssueDrafts(Relaunched(disk)))
 
         assertThat(relaunched.state.value.draft).isEqualTo("Half a thought")
-        // Put there, not typed: the cursor goes after it.
         assertThat(relaunched.state.value.draftPlaced).isEqualTo(1)
     }
 
@@ -148,7 +143,6 @@ class DraftsTest {
 
     @Test
     fun a_comment_being_rewritten_is_never_kept_as_the_draft() = test {
-        // Regression guard: leaving mid-rewrite would otherwise come back offering the old comment as a new one.
         val drafts = IssueDrafts(disk)
         val viewModel = conversation(drafts)
         viewModel.draftChanged("Half a thought")
@@ -163,17 +157,14 @@ class DraftsTest {
     @Test
     fun a_draft_coming_back_late_does_not_land_in_a_rewrite() = test {
         conversation(IssueDrafts(disk)).draftChanged("From before")
-        // The conversation is kept from just now, so its comments are there the moment the screen opens.
         val relaunched = IssueViewModel(ref, repository, SavedStateHandle(), IssueDrafts(Relaunched(disk)))
 
         relaunched.startEditing(2)
         relaunched.draftChanged("")
         advanceUntilIdle()
 
-        // Emptied while rewriting: still the rewrite's field, not the place for the old draft.
         assertThat(relaunched.state.value.editing).isEqualTo(2)
         assertThat(relaunched.state.value.draft).isEmpty()
-        // It was only set aside by not being loaded: giving the rewrite up leaves the field empty, and the draft on disk.
         assertThat(disk.peek(commentDraftKey(ref))).isEqualTo(Draft(body = "From before"))
     }
 

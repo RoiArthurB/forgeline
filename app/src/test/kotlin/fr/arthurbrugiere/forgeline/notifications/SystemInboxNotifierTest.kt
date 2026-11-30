@@ -39,7 +39,6 @@ class SystemInboxNotifierTest {
             .isEqualTo("https://github.com/acme/rocket/pull/43")
         assertThat(inboxLink(notificationThread("9", repo = "octo/tools", type = SubjectType.RELEASE, number = null)))
             .isEqualTo("https://github.com/octo/tools")
-        // Tapped, a discussion's notification opens the discussion, not its repository.
         assertThat(inboxLink(notificationThread("6", repo = "acme/rocket", type = SubjectType.DISCUSSION)))
             .isEqualTo("https://github.com/acme/rocket/discussions/6")
     }
@@ -87,7 +86,6 @@ class SystemInboxNotifierTest {
 
         notifier.show(listOf(codeberg, github))
 
-        // The same thread id on two forges is two notifications.
         val posted = shadowOf(manager).allNotifications
         assertThat(posted).hasSize(2)
         val onCodeberg = posted.single { it.extras.getCharSequence("android.text").toString() == "Fix the retries" }
@@ -125,7 +123,6 @@ class SystemInboxNotifierTest {
         notifier.show(initialThreads)
         assertThat(shadowOf(manager).allNotifications).hasSize(10)
 
-        // Resync with updated titles for the same threads
         val updatedThreads = (1..10).map { i ->
             notificationThread(
                 id = "$i",
@@ -177,7 +174,6 @@ class SystemInboxNotifierTest {
         notifier.show(listOf(notificationThread("42", repo = "acme/rocket", title = "Launch fails").copy(unread = true, accountId = "github:github.com:me")))
         val tap = shadowOf(shadowOf(manager).allNotifications.single().contentIntent).savedIntent
 
-        // What another app can send: the same link and extras, without the proof or with one it made up.
         val lookAlike = Intent(tap).apply { removeExtra(EXTRA_PROOF) }
         val forged = Intent(lookAlike).putExtra(EXTRA_PROOF, "guessed")
 
@@ -250,7 +246,6 @@ class SystemInboxNotifierTest {
         inbox.actOnNotification(fr.arthurbrugiere.forgeline.core.model.InboxAction.UNSUBSCRIBE, "github:github.com:me", "44")
 
         assertThat(inbox.actions).containsExactly("done:42", "read:43", "unsubscribe:44").inOrder()
-        // Answered, nothing is left waiting to be sent.
         assertThat(inbox.held).isEmpty()
     }
 }

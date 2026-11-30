@@ -1,8 +1,3 @@
-# What the app asks GitHub's GraphQL API of an issue, checked against schema.graphqls when it builds.
-
-# What the REST timeline leaves out, asked by its entries' nodes all at once: whether each comment is hidden and may
-# be, and the details some events lack there (a project's new column, the two sides of a duplicate, the environment
-# deployed to, the branch a pull request now goes into). A project's name needs the read:project scope: not asked.
 query TimelineNodes($ids: [ID!]!) {
   nodes(ids: $ids) {
     id
@@ -119,7 +114,6 @@ query Closing($owner: String!, $name: String!, $number: Int!) {
   }
 }
 
-# GitHub reads them from the default branch itself.
 query IssueTemplates($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) {
     issueTemplates {
@@ -149,7 +143,6 @@ mutation MarkReady($id: ID!) {
   }
 }
 
-# The issue's node: its id and whether it is pinned.
 query IssueNode($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     issue(number: $number) {
@@ -171,7 +164,6 @@ mutation UnpinIssue($id: ID!) {
   }
 }
 
-# An issue or a pull request alike.
 query Subscribable($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     issueOrPullRequest(number: $number) {
@@ -224,8 +216,6 @@ mutation TransferIssue($issue: ID!, $repository: ID!) {
   }
 }
 
-# The project boards a conversation is on, and its column on each: asking needs the read:project scope (project, which
-# also moves it, includes it). A sign-in made before Forgeline asked it is refused, and shows none.
 query ProjectItems($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     issueOrPullRequest(number: $number) {
@@ -285,8 +275,6 @@ mutation ClearProjectStatus($project: ID!, $item: ID!, $field: ID!) {
   }
 }
 
-# The boards project events happened on, by the events' nodes: apart from TimelineNodes, as a sign-in without the
-# read:project scope is refused all of it.
 query ProjectEventPlaces($ids: [ID!]!) {
   nodes(ids: $ids) {
     id

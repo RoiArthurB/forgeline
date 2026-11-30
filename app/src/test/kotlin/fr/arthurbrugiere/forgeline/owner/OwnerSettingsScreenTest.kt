@@ -123,7 +123,6 @@ class OwnerSettingsScreenTest {
 
     @Test
     fun a_profile_with_only_preferences_shows_them_and_where_the_rest_is() {
-        // GitLab lets only its administrators change a profile's words through the API.
         val gitLab = OwnerSettings(switches = linkedMapOf(OwnerSwitch.DIFFS_FILE_BY_FILE to false, OwnerSwitch.SHOW_WHITESPACE to true))
         setContent(profile(gitLab, ForgeInstance.GitLab))
 

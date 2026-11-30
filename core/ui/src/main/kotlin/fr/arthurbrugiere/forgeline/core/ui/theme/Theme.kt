@@ -42,10 +42,6 @@ fun softColors(darkTheme: Boolean, amoledBlack: Boolean, headerStyle: HeaderStyl
     else -> SoftDark
 }.withHeader(headerStyle)
 
-/**
- * Material's roles filled from the Soft palette, so the Material pieces the app still uses (dialogs, switches,
- * fields, menus, snackbars) look like the rest of it instead of stock Material.
- */
 fun SoftColors.toMaterial(): ColorScheme {
     val base = if (isDark) darkColorScheme() else lightColorScheme()
     return base.copy(
@@ -53,7 +49,6 @@ fun SoftColors.toMaterial(): ColorScheme {
         onPrimary = ground,
         primaryContainer = accentSoft,
         onPrimaryContainer = ink,
-        // A snackbar's action, on the inverse (ink) bar: marigold reads on dark ink, deep amber on the pale ink of a dark theme.
         inversePrimary = if (isDark) SoftLight.accent else thumb,
         secondary = inkMuted,
         onSecondary = ground,
@@ -85,7 +80,6 @@ fun SoftColors.toMaterial(): ColorScheme {
     )
 }
 
-/** Geist for every role (or [family] in its place): SemiBold for display, headline and title, Regular for reading, SemiBold for labels. */
 fun softTypography(family: FontFamily = Geist): Typography {
     fun geist(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) =
         TextStyle(fontFamily = family, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp)
@@ -110,7 +104,6 @@ fun softTypography(family: FontFamily = Geist): Typography {
 
 val SoftTypography = softTypography()
 
-/** Small, quiet corners: 6dp controls and fields, up to 12dp for a sheet. */
 val SoftShapes = Shapes(
     extraSmall = RoundedCornerShape(4.dp),
     small = RoundedCornerShape(6.dp),
@@ -124,7 +117,6 @@ fun ForgelineTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     amoledBlack: Boolean = false,
     headerStyle: HeaderStyle = HeaderStyle.INK,
-    /** The phone's own font in place of Geist. */
     systemFont: Boolean = false,
     content: @Composable () -> Unit,
 ) {

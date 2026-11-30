@@ -7,7 +7,6 @@ import dagger.hilt.components.SingletonComponent
 import fr.arthurbrugiere.forgeline.core.data.account.KeystoreTokenCipher
 import fr.arthurbrugiere.forgeline.core.data.account.TokenCipher
 
-/** On its own so tests off a device, where there is no Android Keystore, can sign in with another cipher. */
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class TokenCipherModule {

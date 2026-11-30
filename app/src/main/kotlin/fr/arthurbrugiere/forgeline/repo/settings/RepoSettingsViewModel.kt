@@ -24,10 +24,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/**
- * A change the forge just took, to say once. [undo] (or [pagesUndo]) is the change that takes it back, where that is
- * one tap to make again: a switch, a choice. Words and what was confirmed first have none.
- */
 data class Applied(
     val id: Int,
     val change: RepoSettingsChange? = null,
@@ -40,38 +36,25 @@ data class RepoSettingsUiState(
     val repo: RepoId,
     val settings: RepoSettings? = null,
     val isRefreshing: Boolean = false,
-    /** Why the settings couldn't be read. */
     val error: ForgeError? = null,
-    /** The change the forge is being told of; it shows already, and nothing else changes meanwhile. */
     val saving: RepoSettingsChange? = null,
-    /** Why the last change was refused: it was taken back. */
     val refused: ForgeError? = null,
-    /** Counts the changes the forge took, so that what asked for one can close on it. */
     val saved: Int = 0,
-    /** The last change the forge took, until it has been said. */
     val applied: Applied? = null,
-    /** The repository's website, where its forge sets something about one; read beside the settings. */
     val pages: PagesSite? = null,
-    /** Whether this sign-in may delete repositories: asked when deleting is, and null until the forge has said. */
     val mayDelete: Boolean? = null,
-    /** A rename, the deletion or a change to the website is on its way. */
     val working: Boolean = false,
-    /** Where the repository now is, once renamed: its page is opened there. */
     val renamedTo: RepoId? = null,
-    /** What became of the repository once its deletion was asked for: there is nothing left to set. */
     val deleted: RepoDeletion? = null,
-    /** The branches the default one is picked among, read when asked for. */
     val branches: Loadable<List<String>> = Loadable.Idle,
 )
 
-/** A repository's settings, each changed on its forge as soon as it is here. */
 @HiltViewModel(assistedFactory = RepoSettingsViewModel.Factory::class)
 class RepoSettingsViewModel @AssistedInject constructor(
     @Assisted private val repo: RepoId,
     private val repository: RepoSettingsRepository,
     private val repos: RepoRepository,
 ) : ViewModel() {
-
     @AssistedFactory
     interface Factory {
         fun create(repo: RepoId): RepoSettingsViewModel
@@ -92,14 +75,12 @@ class RepoSettingsViewModel @AssistedInject constructor(
                 is ForgeResult.Failure -> _state.update { it.copy(isRefreshing = false, error = result.error) }
             }
         }
-        // Beside the settings, and without holding them back: a site that can't be read is one nothing is offered for.
         viewModelScope.launch {
             val pages = (repository.pages(repo) as? ForgeResult.Success)?.value
             _state.update { it.copy(pages = pages ?: it.pages) }
         }
     }
 
-    /** Changes the repository's website; what the forge refuses is said, and the site stays as it was. */
     fun changePages(change: PagesChange, undoable: Boolean = true) {
         val before = _state.value.pages ?: return
         if (busy()) return
@@ -107,7 +88,6 @@ class RepoSettingsViewModel @AssistedInject constructor(
         viewModelScope.launch {
             when (val result = repository.changePages(repo, change)) {
                 is ForgeResult.Success -> _state.update {
-                    // Only HTTPS is a switch: publishing, a domain and unpublishing are written or confirmed first.
                     val back = (change as? PagesChange.Https)?.let { before.httpsEnforced?.let(PagesChange::Https) }?.takeIf { undoable }
                     it.copy(working = false, pages = result.value, saved = it.saved + 1, applied = Applied(++serial, pages = change, pagesUndo = back))
                 }
@@ -116,10 +96,6 @@ class RepoSettingsViewModel @AssistedInject constructor(
         }
     }
 
-    /**
-     * Shows [change] at once and tells the forge; what it refuses is taken back. One change at a time. What it takes is
-     * said once ([RepoSettingsUiState.applied]), with the way back when [undoable] and there is one.
-     */
     fun change(change: RepoSettingsChange, undoable: Boolean = true) {
         val before = _state.value.settings ?: return
         if (busy() || before.with(change) == before) return
@@ -137,7 +113,6 @@ class RepoSettingsViewModel @AssistedInject constructor(
         }
     }
 
-    /** Takes the last change back, as a change of its own: said in turn, with no way back from the way back. */
     fun undo() {
         val applied = _state.value.applied ?: return
         _state.update { it.copy(applied = null) }
@@ -160,7 +135,6 @@ class RepoSettingsViewModel @AssistedInject constructor(
         }
     }
 
-    /** Asks the forge whether this sign-in may delete at all, so that nobody writes a name out to be refused after. */
     fun checkDelete() {
         _state.update { it.copy(mayDelete = null) }
         viewModelScope.launch {
@@ -199,12 +173,10 @@ class RepoSettingsViewModel @AssistedInject constructor(
     fun errorShown() = _state.update { it.copy(error = null) }
 }
 
-/** The change that puts these settings back as they were before [change], where that is one tap to make again. */
 internal fun RepoSettings.undoOf(change: RepoSettingsChange): RepoSettingsChange? = when (change) {
     is RepoSettingsChange.Switch -> switches[change.switch]?.let { RepoSettingsChange.Switch(change.switch, it) }
     is RepoSettingsChange.Style -> mergeStyle?.let { RepoSettingsChange.Style(it) }
     is RepoSettingsChange.DefaultMerge -> defaultMerge?.let { RepoSettingsChange.DefaultMerge(it) }
     is RepoSettingsChange.DefaultBranch -> RepoSettingsChange.DefaultBranch(defaultBranch)
-    // Written out, or asked about first: no way back offered.
     else -> null
 }

@@ -18,7 +18,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** From a repository with a wiki to its first page, then to another page from the list, and back. */
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE, application = HiltTestApplication::class)
@@ -29,7 +28,6 @@ class WikiFlowTest {
     @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<MainActivity>()
 
-    /** Launched signed in nowhere, the app opens on the welcome: these tests are about what comes after it. */
     @Before
     fun leaveWelcome() = composeRule.leaveWelcome()
 

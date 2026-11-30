@@ -57,7 +57,6 @@ class CommitsScreenTest {
 
         composeRule.onNode(hasText("Commits") and isHeading()).assertIsDisplayed()
         composeRule.onNodeWithText("octo/tools#88").assertIsDisplayed()
-        // The first line of the message names the commit; the rest is for its own page.
         composeRule.onNodeWithText("Retry uploads").assertIsDisplayed()
         composeRule.onNodeWithText("octocat · 2 hours ago · 1a2b3c4").assertIsDisplayed()
         composeRule.assertEveryTargetIsAtLeast48dp()

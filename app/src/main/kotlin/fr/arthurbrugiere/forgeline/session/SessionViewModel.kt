@@ -24,12 +24,6 @@ sealed interface SessionState {
 
     data object SignedOut : SessionState
 
-    /**
-     * [account] is the active one; [accounts] every one signed in, across forges. [limited] holds the ids of those whose
-     * sign-in stops at public repositories: their private ones show as missing until they sign in again. [ended] holds
-     * those whose forge refused to renew the sign-in: nothing syncs for them until they sign in again. [acting] holds
-     * those chosen to act on their forge where several are signed in to one ([actingOn] says which acts).
-     */
     data class SignedIn(
         val account: Account,
         val accounts: List<Account> = listOf(account),
@@ -39,16 +33,11 @@ sealed interface SessionState {
     ) : SessionState
 }
 
-/**
- * The account that reads and writes on [forge] when several are signed in there, for the screens to say whose name
- * they act in; null with one account or none on it, where there is nothing to tell apart.
- */
 fun SessionState.actingOn(forge: ForgeInstance): Account? {
     if (this !is SessionState.SignedIn || accounts.count { it.forge == forge } < 2) return null
     return actingOn(forge, accounts, account, acting)
 }
 
-/** Whether an account is signed in to [forge]: starring, following or running CI there needs one on that forge. */
 fun SessionState.signedInOn(forge: ForgeInstance): Boolean = this is SessionState.SignedIn && accounts.any { it.forge == forge }
 
 @HiltViewModel
@@ -57,7 +46,6 @@ class SessionViewModel @Inject constructor(
     private val signedOutData: SignedOutData,
     private val clients: ForgeClients,
 ) : ViewModel() {
-    /** Accounts whose forge says their sign-in doesn't reach private repositories; asked whenever the accounts change. */
     private val limited = MutableStateFlow<Set<String>>(emptySet())
 
     val session: StateFlow<SessionState> = combine(accounts.activeAccount, accounts.accounts, limited, accounts.signInEnded, accounts.acting) { active, all, limited, ended, acting ->
@@ -67,7 +55,6 @@ class SessionViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            // Signing in again changes the stored account without changing who it is: asked on every change.
             accounts.accounts.collectLatest { signedIn ->
                 limited.value = signedIn.filter { account ->
                     val token = accounts.token(account.id) ?: return@filter false
@@ -77,7 +64,6 @@ class SessionViewModel @Inject constructor(
         }
     }
 
-    /** Makes [accountId] the one acting on its forge, then [then]: what opens next reads with it. */
     fun actAs(accountId: String, then: () -> Unit = {}) {
         viewModelScope.launch {
             accounts.actAs(accountId)
@@ -88,7 +74,6 @@ class SessionViewModel @Inject constructor(
     fun signOut(account: Account) {
         viewModelScope.launch {
             accounts.signOut(account.id)
-            // What the app kept for the account goes with it.
             signedOutData.forget(account)
         }
     }

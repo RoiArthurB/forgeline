@@ -66,7 +66,6 @@ class DefaultTrendingRepositoryTest {
 
     @Test
     fun the_page_is_merged_off_the_thread_that_reads_it() = runTest {
-        // Regression: rankings were decoded and merged on the collector's thread, the main thread in the app.
         repository.observe(TrendingPeriod.DAILY).first()
 
         assertThat(computation.uses.get()).isGreaterThan(0)
@@ -136,7 +135,6 @@ class DefaultTrendingRepositoryTest {
 
     @Test
     fun a_failed_refresh_keeps_the_cache() = runTest {
-        // Codeberg's published list is on every page: out of reach here too, so the refresh reads nothing.
         codebergApi.results[TrendingPeriod.DAILY] = ForgeResult.Failure(ForgeError.Network)
         api.results[TrendingPeriod.DAILY] = ForgeResult.Success(listOf(paperclip))
         repository.refresh(TrendingPeriod.DAILY)
@@ -148,7 +146,6 @@ class DefaultTrendingRepositoryTest {
 
     @Test
     fun an_empty_ranking_never_wipes_the_cache() = runTest {
-        // An empty page most likely means GitHub changed its markup, not that nothing trends.
         codebergApi.results[TrendingPeriod.DAILY] = ForgeResult.Failure(ForgeError.Network)
         api.results[TrendingPeriod.DAILY] = ForgeResult.Success(listOf(paperclip))
         repository.refresh(TrendingPeriod.DAILY)
@@ -195,7 +192,6 @@ class DefaultTrendingRepositoryTest {
     @Test
     fun a_codeberg_account_mixes_codeberg_in_by_growth_against_its_forge() = runTest {
         signInToCodeberg()
-        // Median growth: GitHub's 2.0% (gh2's), Codeberg's 0.72% (between cb1's 1.2% and cb4's 0.29%).
         val gh1 = trendingRepo("a/gh1", stars = 20_000, periodStars = 1_800)
         val gh2 = trendingRepo("a/gh2", stars = 60_000, periodStars = 1_200)
         val gh3 = trendingRepo("a/gh3", stars = 30_000, periodStars = 150)
@@ -209,22 +205,17 @@ class DefaultTrendingRepositoryTest {
         assertThat(repository.refresh(TrendingPeriod.DAILY)).isEqualTo(RefreshResult.Refreshed)
 
         val snapshot = repository.observe(TrendingPeriod.DAILY).first()
-        // zig's +9 is 0.13% of its stars: off the page, though it still counts in Codeberg's median. Then by growth
-        // over the forge's median: gh1 (9.9% against 2.0%: ×4.8), cb3 (1.4% against 0.72%: ×2.0), cb1 (×1.6),
-        // gh2 (×1.0), cb4 (×0.40), gh3 (×0.25).
         assertThat(snapshot.repos).containsExactly(gh1, cb3, cb1, gh2, cb4, gh3).inOrder()
         assertThat(snapshot.forges).containsExactly(ForgeInstance.GitHub, ForgeInstance.Codeberg).inOrder()
     }
 
     @Test
     fun repositories_under_the_periods_floor_stay_off_the_page() = runTest {
-        // Regression: Codeberg's and gitlab.com's daily lists ran down to every project that got a star or two.
         val big = trendingRepo("b/big", periodStars = 14, forge = ForgeInstance.Codeberg)
         val floor = trendingRepo("b/floor", periodStars = TrendingPeriod.DAILY.minStars, forge = ForgeInstance.Codeberg)
         val lone = trendingRepo("b/lone", periodStars = 2, forge = ForgeInstance.Codeberg)
         api.results[TrendingPeriod.DAILY] = ForgeResult.Success(listOf(paperclip))
         codebergApi.results[TrendingPeriod.DAILY] = ForgeResult.Success(listOf(big, floor, lone))
-        // Weekly asks for more: ten stars over a week.
         codebergApi.results[TrendingPeriod.WEEKLY] = ForgeResult.Success(listOf(big, floor))
 
         repository.refresh(TrendingPeriod.DAILY)
@@ -239,7 +230,6 @@ class DefaultTrendingRepositoryTest {
 
     @Test
     fun tangled_s_own_pick_is_shown_whole_whatever_stars_it_gained() = runTest {
-        // Regression: Tangled's Trending showed one repository of the five on its site, the others under the floor.
         val tangledApi = FakeTrendingApi(ForgeInstance.Tangled).also { clients.put(ForgeInstance.Tangled, FakeForgeClients(trending = it)) }
         val picked = listOf(12, 3, 1, 0, 0).mapIndexed { i, stars -> trendingRepo("t/pick$i", periodStars = stars, forge = ForgeInstance.Tangled) }
         api.results[TrendingPeriod.DAILY] = ForgeResult.Success(listOf(paperclip))
@@ -289,7 +279,6 @@ class DefaultTrendingRepositoryTest {
         repository.refresh(TrendingPeriod.DAILY)
         now = now.plusSeconds(30.minutes.inWholeSeconds)
 
-        // A same-named repository on the other forge doesn't overwrite GitHub's row.
         codebergApi.results[TrendingPeriod.DAILY] = ForgeResult.Success(listOf(trendingRepo("paperclipai/paperclip", forge = ForgeInstance.Codeberg)))
         repository.refresh(TrendingPeriod.DAILY, force = true)
 
@@ -324,7 +313,6 @@ class DefaultTrendingRepositoryTest {
         val tool = trendingRepo("team/tool", periodStars = 5, forge = selfHosted)
         meter.next = ForgeResult.Success(TrendingMeasurement("day-1", mapOf(TrendingPeriod.DAILY to listOf(tool))))
         api.results[TrendingPeriod.DAILY] = ForgeResult.Success(listOf(paperclip))
-        // Not measured: a self-hosted server has no list, so it's not on the page.
         assertThat(repository.observe(TrendingPeriod.DAILY).first().forges).containsExactly(ForgeInstance.GitHub, ForgeInstance.Codeberg)
 
         settings.setTrendingMeasured(selfHosted.host, true)
@@ -340,7 +328,6 @@ class DefaultTrendingRepositoryTest {
 
     @Test
     fun asking_to_measure_a_forge_that_can_t_be_keeps_its_published_list() = runTest {
-        // Regression: Tangled asked to be measured, with nothing to measure it, left Trending altogether.
         val tangled = ForgeInstance(ForgeType.TANGLED, "tangled.org")
         clients.put(tangled, FakeForgeClients(trending = FakeTrendingApi(), trendingMeter = null))
         accounts.signIn(tangled, ForgeUser("me", null, null), "t")

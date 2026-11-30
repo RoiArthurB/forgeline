@@ -19,10 +19,8 @@ class KnownForgesTest {
 
         assertThat(ForgeInstance.of("gitlab.example.org").type).isEqualTo(ForgeType.GITLAB)
         assertThat(ForgeInstance.of("GitLab.Example.org").type).isEqualTo(ForgeType.GITLAB)
-        // Its merge requests are numbered apart, as on gitlab.com.
         val repo = RepoId("group", "project", ForgeInstance.of("gitlab.example.org"))
         assertThat(IssueRef(repo, 7, isPullRequest = true)).isNotEqualTo(IssueRef(repo, 7, isPullRequest = false))
-        // Another server stays what it was.
         assertThat(ForgeInstance.of("git.example.org").type).isEqualTo(ForgeType.FORGEJO)
     }
 
@@ -45,10 +43,8 @@ class KnownForgesTest {
             reads++
             listOf(ForgeInstance(ForgeType.GITLAB, "gitlab.example.org"))
         }
-        // Told at launch, read later: nothing is read on the way to the first screen.
         assertThat(reads).isEqualTo(0)
 
-        // The forges known by name need nothing read.
         assertThat(ForgeInstance.of("github.com")).isEqualTo(ForgeInstance.GitHub)
         assertThat(ForgeInstance.of("gitlab.com")).isEqualTo(ForgeInstance.GitLab)
         assertThat(ForgeInstance.of("codeberg.org")).isEqualTo(ForgeInstance.Codeberg)
@@ -72,7 +68,6 @@ class KnownForgesTest {
     fun every_server_remembered_is_listed_as_what_it_runs() {
         KnownForges.remember(ForgeInstance(ForgeType.GITLAB, "Lab.Example.org"))
         KnownForges.remember(ForgeInstance(ForgeType.FORGEJO, "git.example.org"))
-        // Known without being told: not a self-hosted server.
         KnownForges.remember(ForgeInstance.GitHub)
 
         assertThat(KnownForges.all()).containsExactly(ForgeInstance(ForgeType.GITLAB, "lab.example.org"), ForgeInstance(ForgeType.FORGEJO, "git.example.org"))

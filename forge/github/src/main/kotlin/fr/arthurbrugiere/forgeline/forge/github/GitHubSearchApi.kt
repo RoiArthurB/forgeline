@@ -28,8 +28,6 @@ class GitHubSearchApi(
     private val httpClient: HttpClient,
     private val apiBaseUrl: String = "https://api.github.com",
 ) : SearchApi {
-
-    // Every order a scope offers: GitHub sorts by each, the most first.
     override fun sorts(scope: SearchScope): Set<SearchSort> = scope.sorts.toSet()
 
     override suspend fun repositories(token: String?, query: String, page: Int, sort: SearchSort): ForgeResult<SearchPage<RepoSummary>> = forgeCall {
@@ -60,9 +58,6 @@ class GitHubSearchApi(
         }
     }
 
-    // One search for many repositories: the repo: qualifiers don't count toward the query's 256 characters, and twenty
-    // of them answered in under a second (2026-10-28). Asking for no assignee left out 26 of 27: maintainers often
-    // assign a first issue to whoever said they'd take it, and leave it open for the next one.
     override suspend fun firstIssues(token: String?, repos: List<RepoId>): ForgeResult<List<IssueSearchResult>> = forgeCall {
         val labels = FirstIssueLabels.searched.joinToString(",") { "\"$it\"" }
         val answers = repos.distinct().chunked(REPOS_PER_SEARCH).map { chunk ->
@@ -76,14 +71,12 @@ class GitHubSearchApi(
         } ?: answers.firstOrNull() ?: ForgeResult.Success(emptyList())
     }
 
-    // GitHub's topics are lowercase words joined by hyphens; anything else would find nothing.
     override suspend fun topic(token: String?, topic: String, page: Int): ForgeResult<SearchPage<RepoSummary>> = forgeCall {
         search(token, "repositories", "topic:${topic.trim().lowercase().replace(' ', '-')}", page, sort = "stars").toResult {
             body<SearchJson<SearchRepoJson>>().toPage(nextPage()) { it.toModel() }
         }
     }
 
-    // "@me" is whoever the token signs in. Archived repositories are left out: nothing can be done there.
     override suspend fun work(token: String, login: String, kind: WorkKind): ForgeResult<List<IssueSearchResult>> = forgeCall {
         val mine = when (kind) {
             WorkKind.REVIEW_REQUESTED -> "is:pr review-requested:@me"
@@ -156,7 +149,6 @@ private data class SearchIssueJson(
     @SerialName("pull_request") val pullRequest: SearchPullRequestJson? = null,
 ) {
     fun toModel(): IssueSearchResult? {
-        // https://api.github.com/repos/{owner}/{name}
         val (owner, name) = repositoryUrl.split('/').takeLast(2).takeIf { it.size == 2 } ?: return null
         return IssueSearchResult(
             RepoId(owner, name, ForgeInstance.GitHub),

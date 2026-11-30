@@ -43,7 +43,6 @@ import fr.arthurbrugiere.forgeline.forge.forgejo.api.Release as ApiRelease
 import fr.arthurbrugiere.forgeline.forge.forgejo.api.WikiPage as ApiWikiPage
 
 class ForgejoRepoApi(private val httpClient: HttpClient, private val forge: ForgeInstance) : RepoApi {
-
     override suspend fun repo(token: String?, id: RepoId): ForgeResult<RepoDetails> = repoAndRights(token, id).map { it.first }
 
     override suspend fun repoAndRights(token: String?, id: RepoId): ForgeResult<Pair<RepoDetails, RepoRights?>> = forgeCall {
@@ -53,13 +52,11 @@ class ForgejoRepoApi(private val httpClient: HttpClient, private val forge: Forg
         }
     }
 
-    /** Bytes of code by language, as GitHub's API gives them. */
     override suspend fun languages(token: String?, id: RepoId): ForgeResult<List<RepoLanguage>> = forgeCall {
         get(token, id, "languages").toResult { languageShares(body<Map<String, Double>>()) }
     }
 
     override suspend fun readme(token: String?, id: RepoId, ref: String?): ForgeResult<Readme?> = forgeCall {
-        // Forgejo has no README endpoint (404 on Codeberg, 2026-09-29): find it among the root files.
         val root = when (val tree = httpClient.forgejoTree(forge, token, id, ref ?: "HEAD", "")) {
             is ForgeResult.Failure -> return@forgeCall tree
             is ForgeResult.Success -> tree.value ?: return@forgeCall ForgeResult.Success(null)
@@ -71,12 +68,10 @@ class ForgejoRepoApi(private val httpClient: HttpClient, private val forge: Forg
     }
 
     override suspend fun refs(token: String?, id: RepoId): ForgeResult<GitRefs> = forgeCall {
-        // git/refs answers every ref at once, where /branches and /tags page by 50 (checked on Codeberg).
         val names = listOf("heads", "tags").map { kind ->
             val response = get(token, id, "git", "refs", kind)
             when (response.status) {
                 HttpStatusCode.OK -> response.body<List<Reference>>().map { required(it.ref, "a ref's name").removePrefix("refs/$kind/") }
-                // An empty repository has no refs yet.
                 HttpStatusCode.NotFound, HttpStatusCode.Conflict -> emptyList()
                 else -> return@forgeCall response.failure()
             }
@@ -104,7 +99,6 @@ class ForgejoRepoApi(private val httpClient: HttpClient, private val forge: Forg
     override suspend fun issues(token: String?, id: RepoId, query: IssueQuery): ForgeResult<List<IssueSummary>> = forgeCall { list(token, id, "issues", query) }
 
     override suspend fun pullRequests(token: String?, id: RepoId, query: IssueQuery): ForgeResult<List<IssueSummary>> = forgeCall {
-        // The pulls endpoint can't look for words: those go through the issue list, which lists pull requests too.
         if (query.text.isNotBlank()) return@forgeCall list(token, id, "pulls", query)
         get(token, id, "pulls", query = mapOf("state" to query.state, "sort" to "newest", "limit" to "${IssueQuery.PAGE_SIZE}", "page" to "${query.page}"), patienceMillis = PULLS_PATIENCE_MILLIS)
             .toResult { body<List<PullRequest>>().map { it.toSummary() } }
@@ -118,12 +112,10 @@ class ForgejoRepoApi(private val httpClient: HttpClient, private val forge: Forg
 
     private val IssueQuery.state get() = if (open) "open" else "closed"
 
-    /** Forgejo pins pull requests apart: only the issues are asked for. */
     override suspend fun pinnedIssues(token: String?, id: RepoId): ForgeResult<List<IssueSummary>> = forgeCall {
         get(token, id, "issues", "pinned").toResult { body<List<Issue>>().filterNot { it.isPullRequest }.map { it.toSummary() } }
     }
 
-    /** Forgejo lists `_Sidebar` and `_Footer` among the pages: shown on every page on its site, never on their own. */
     override suspend fun wikiPages(token: String?, id: RepoId): ForgeResult<List<WikiPageSummary>> = forgeCall {
         get(token, id, "wiki", "pages", query = mapOf("limit" to "50"))
             .toResult {
@@ -148,11 +140,9 @@ class ForgejoRepoApi(private val httpClient: HttpClient, private val forge: Forg
     }
 
     override suspend fun release(token: String?, id: RepoId, tag: String): ForgeResult<Release> = forgeCall {
-        // A tag may hold slashes: each part is its own path segment.
         get(token, id, "releases", "tags", *tag.split('/').filter { it.isNotEmpty() }.toTypedArray()).toResult { body<ApiRelease>().toModel() }
     }
 
-    // Forgejo Actions come with Codeberg sign-in: its run endpoints answer 404 without a token.
     override suspend fun workflowRuns(token: String?, id: RepoId): ForgeResult<List<WorkflowRun>> = ForgejoActionsApi(httpClient, forge).runs(token, id)
 
     override fun rawBaseUrl(id: RepoId, ref: String): String = id.rawBaseUrl(ref)
@@ -175,11 +165,8 @@ class ForgejoRepoApi(private val httpClient: HttpClient, private val forge: Forg
     }
 
     private companion object {
-        // Codeberg takes 6 to 10 s to list forgejo/forgejo's open pull requests (measured 2026-10-20), and longer from
-        // further away: past the 10 s any other call is given. Its issue list answers in 1 to 3 s.
         const val PULLS_PATIENCE_MILLIS = 30_000L
 
-        /** The README a forge shows: README.md first, then any README.* or README. */
         fun readmeOf(files: List<String>): String? {
             val candidates = files.filter { it.substringBefore('.').equals("readme", ignoreCase = true) }
             return candidates.firstOrNull { it.equals("README.md", ignoreCase = true) } ?: candidates.minByOrNull { it.length }

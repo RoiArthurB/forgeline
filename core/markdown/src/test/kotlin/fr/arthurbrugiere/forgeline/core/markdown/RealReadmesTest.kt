@@ -3,7 +3,6 @@ package fr.arthurbrugiere.forgeline.core.markdown
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
 
-/** READMEs of trending repos captured on 2026-09-26: the messy input the app really gets. */
 class RealReadmesTest {
     private val names = listOf(
         "paperclipai_paperclip",

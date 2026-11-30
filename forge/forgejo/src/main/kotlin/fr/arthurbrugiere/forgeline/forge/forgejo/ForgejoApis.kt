@@ -6,10 +6,6 @@ import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.forge.forgejo.trending.ForgejoTrendingMeter
 import io.ktor.client.HttpClient
 
-/**
- * One Forgejo instance's APIs, on [http]. [clientId] is the OAuth application it signs in with, blank for none (a
- * token then); [trending] its published list, when it has one.
- */
 class ForgejoApis(http: HttpClient, forge: ForgeInstance, clientId: String, override val trending: TrendingApi?) : ForgeApis {
     override val repos = ForgejoRepoApi(http, forge)
     override val issues = ForgejoIssueApi(http, forge)

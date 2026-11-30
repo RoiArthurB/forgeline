@@ -10,10 +10,6 @@ import fr.arthurbrugiere.forgeline.core.model.RepoId
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
-/**
- * How the answers read through the models generated from Forgejo's API description, where every field may be missing:
- * the app's defaults for what it can do without, and an unreadable answer, never a crash, for what it can't.
- */
 class ForgejoModelsTest {
     private val codeberg = Codeberg()
     private val forgejo = RepoId("forgejo", "forgejo", ForgeInstance.Codeberg)

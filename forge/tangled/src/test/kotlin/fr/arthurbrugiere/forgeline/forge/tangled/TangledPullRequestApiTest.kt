@@ -18,18 +18,12 @@ import org.junit.Test
 import java.time.Instant
 import java.util.Base64
 
-/**
- * Tangled's pull requests: their latest patch, read from the index; their change, diffed by the knot and written out
- * from the files' text; their pipelines, run by the repository's spindle. The answers are Tangled's own, captured
- * 2026-11-17 from tangled.org/core's pull request #4784 (`src/test/resources/tangled`), cut down to two of its files.
- */
 class TangledPullRequestApiTest {
     private fun <T> ForgeResult<T>.value(): T = (this as? ForgeResult.Success)?.value ?: error("$this")
 
     private val core = RepoId("tangled.org", "core", ForgeInstance.Tangled)
     private val pull = IssueRef(core, 4784, isPullRequest = true)
 
-    /** The text of each side of the two files the diff names, as the index serves them: line N reads "line N". */
     private val blobs: (HttpRequestData) -> String? = { r ->
         val head = r.url.parameters["ref"] == HEAD
         when (r.url.parameters["path"]) {
@@ -115,13 +109,11 @@ class TangledPullRequestApiTest {
              line 101
             """.trimIndent(),
         )
-        // Each side is read where it is: the base in the repository, the head where the patch came from.
         assertThat(fake.to("org.tangled.temp.git.getBlob").map { it.url.parameters["ref"] }.toSet()).containsExactly(BASE, HEAD)
     }
 
     @Test
     fun a_pull_request_from_a_fork_is_diffed_with_the_fork_s_head() = runTest {
-        // The base repository's knot doesn't have a fork's head ("git reference not found"): the mirror holds both.
         val fromFork = fixture("listPatches.json").replace(""""repo":"$REPO_DID"""", """"repo":"$FORK_DID"""")
         val fake = fake(mapOf("org.tangled.temp.review.listPatches" to { fromFork }))
 
@@ -131,13 +123,11 @@ class TangledPullRequestApiTest {
         assertThat(diff.url.parameters["baseRepo"]).isEqualTo(REPO_DID)
         assertThat(diff.url.parameters["headRepo"]).isEqualTo(FORK_DID)
         assertThat(files).hasSize(2)
-        // The head's text is read from the fork.
         assertThat(fake.to("org.tangled.temp.git.getBlob").filter { it.url.parameters["ref"] == HEAD }.map { it.url.parameters["repo"] }.toSet()).containsExactly(FORK_DID)
     }
 
     @Test
     fun changes_close_together_share_a_hunk_with_the_lines_between_as_context() = runTest {
-        // As the mirror answers: only the lines that changed, an added one with no line of the old side to pair with.
         val src = """{"isBinary":false,"isSubmodule":false,"oid":"03058ade8d692d0d372ea19674f7ac1490e1d4fd","path":"a.txt","size":40}"""
         val hunks = """[{"lines":[{"lhs":1,"rhs":1}],"novelLhs":[1],"novelRhs":[1]},{"lines":[{"rhs":5}],"novelLhs":[],"novelRhs":[5]}]"""
         val diff = """{"diffs":[{"hasSyntacticChanges":false,"hunks":$hunks,"lhsSrc":$src,"rhsSrc":$src}]}"""
@@ -225,7 +215,6 @@ class TangledPullRequestApiTest {
     @Test
     fun a_commit_with_one_failed_workflow_failed_and_an_older_run_doesn_t_count() = runTest {
         val latest = fixture("queryPipelines.json").replaceFirst(""""status":"success"""", """"status":"failed"""")
-        // The same commit's earlier pipeline, all passed, after the latest one.
         val older = fixture("queryPipelines.json").substringAfter("\"pipelines\":[").substringBeforeLast("]")
         val both = latest.substringBeforeLast("]") + "," + older + "]" + latest.substringAfterLast("]")
         val fake = fake(mapOf("org.tangled.ci.queryPipelines" to { both }))
@@ -252,7 +241,6 @@ class TangledPullRequestApiTest {
         assertThat(api.verdicts).containsExactly(ReviewVerdict.COMMENT)
     }
 
-    /** An app password's session for [ME], whose own server is pds.example. */
     private val token = run {
         val enc = Base64.getUrlEncoder().withoutPadding()
         val now = Instant.now().epochSecond
@@ -260,7 +248,6 @@ class TangledPullRequestApiTest {
             enc.encodeToString("""{"scope":"com.atproto.appPass","sub":"$ME","iat":$now,"exp":${now + 7_200}}""".toByteArray()) + ".c2ln"
     }
 
-    /** A repository whose main branch moved on to [MAIN_TIP] since the head branch left it at [BASE]. */
     private fun opening(status: (String) -> Int? = { null }) = FakeTangled(
         mapOf(
             "com.atproto.identity.resolveHandle" to resolved,
@@ -297,14 +284,12 @@ class TangledPullRequestApiTest {
         assertThat(ticket).contains(""""collection":"org.tangled.track.ticket"""")
         assertThat(ticket).contains(""""targetBranch":"main"""")
         assertThat(ticket).contains(""""text":"Inline ticket chips"""")
-        // The patch goes to the knot, signed for that one call by the person's own server.
         val auth = fake.to("com.atproto.server.getServiceAuth").map { it.url.parameters["lxm"] }
         assertThat(auth).contains("org.tangled.review.submitPatch")
         val patch = fake.to("org.tangled.review.submitPatch").single()
         assertThat(patch.url.host).isEqualTo("knot1.tangled.sh")
         assertThat(patch.headers[HttpHeaders.Authorization]).isEqualTo("Bearer service-jwt")
         assertThat(patch.text).contains(""""ticket":"4790"""")
-        // Not the base branch's tip: the commit the head branch started from.
         assertThat(patch.text).contains(""""base":{"oid":"$BASE"}""")
         assertThat(patch.text).contains(""""head":{"oid":"$HEAD"}""")
         assertThat(patch.text).contains(""""sourceBranch":"eti/chips"""")
@@ -348,7 +333,6 @@ class TangledPullRequestApiTest {
         assertThat(sent).contains(""""collection":"org.tangled.feed.comment"""")
         assertThat(sent).contains(""""uri":"at://$REPO_DID/org.tangled.track.ticket/4784","cid":"bafypull"""")
         assertThat(sent).contains(""""text":"Nice one"""")
-        // A review with nothing to say writes nothing.
         assertThat(fake.requests).isEmpty()
     }
 
@@ -399,7 +383,6 @@ class TangledPullRequestApiTest {
         const val BASE = "03c0553cc4fd89eef6addb0242d16240eec55850"
         const val HEAD = "8639c9e00269667dc3387368ca23f41d74682611"
 
-        /** A fork of tangled.org/core, as pull request #4796 came from (2026-11-18). */
         const val FORK_DID = "did:plc:4zr7gx5ci5py2jzxkee4ial4"
         const val MAIN_TIP = "5b1f2e1c0d9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c"
         const val ME = "did:plc:meme7t2adsemcrrd4snkeqli"

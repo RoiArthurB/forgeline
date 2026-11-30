@@ -43,8 +43,6 @@ class DataStoreDraftStoreTest {
     private val file: File by lazy { tmp.newFile("drafts.preferences_pb").also { it.delete() } }
     private var disk: DataStore<Preferences>? = null
 
-    // The store saves in the background, which a test's own background scope never lets it do while the test only
-    // advances time: this scope's work counts as the test's, and ends with it.
     private var saving: CoroutineScope? = null
 
     private fun TestScope.saving(): CoroutineScope = saving ?: CoroutineScope(StandardTestDispatcher(testScheduler) + Job()).also { saving = it }
@@ -54,7 +52,6 @@ class DataStoreDraftStoreTest {
         saving?.cancel()
     }
 
-    /** One file for the whole test, as on a phone: a store made again reads what the one before wrote. */
     private fun TestScope.dataStore(): DataStore<Preferences> =
         disk ?: PreferenceDataStoreFactory.create(scope = saving()) { file }.also { disk = it }
 
@@ -78,7 +75,6 @@ class DataStoreDraftStoreTest {
 
         store.write(comment, Draft(body = "Half a thought"))
 
-        // Before anything reached the disk.
         assertThat(store.peek(comment)).isEqualTo(Draft(body = "Half a thought"))
     }
 
@@ -92,7 +88,6 @@ class DataStoreDraftStoreTest {
 
         val relaunched = store()
 
-        // Not known before it is read from disk, then known at once.
         assertThat(relaunched.peek(comment)).isNull()
         assertThat(relaunched.read(comment)).isEqualTo(Draft(body = "Half a thought"))
         assertThat(relaunched.peek(comment)).isEqualTo(Draft(body = "Half a thought"))
@@ -168,7 +163,6 @@ class DataStoreDraftStoreTest {
             advanceUntilIdle()
         }
 
-        // The ones written longest ago gave way, here and on disk.
         assertThat(dataStore().data.first().asMap()).hasSize(DataStoreDraftStore.MAX_DRAFTS)
         val relaunched = store()
         assertThat(relaunched.read(keys.first())).isNull()
@@ -180,7 +174,6 @@ class DataStoreDraftStoreTest {
 
     @Test
     fun a_draft_the_app_cannot_read_is_no_draft() = runTest {
-        // Written by another version, or damaged: nothing to offer, and nothing to crash on.
         dataStore().edit { it[stringPreferencesKey(comment)] = "not a draft" }
 
         assertThat(store().read(comment)).isNull()
@@ -190,15 +183,11 @@ class DataStoreDraftStoreTest {
     fun keys_tell_conversations_kinds_and_forges_apart() {
         val gitlab = RepoId("Octo", "Repo", ForgeInstance.GitLab)
 
-        // GitLab numbers merge requests apart from issues: #7 and !7 are two conversations.
         assertThat(commentDraftKey(IssueRef(gitlab, 7, isPullRequest = true))).isNotEqualTo(commentDraftKey(IssueRef(gitlab, 7, isPullRequest = false)))
         assertThat(commentDraftKey(IssueRef(gitlab, 7))).isEqualTo(commentDraftKey(IssueRef(gitlab, 7, isPullRequest = false)))
-        // Elsewhere the number alone tells: knowing the kind or not is the same conversation.
         assertThat(commentDraftKey(conversation.copy(isPullRequest = true))).isEqualTo(comment)
-        // A repository is the same however its name is cased.
         assertThat(issueDraftKey(RepoId("OCTO", "Repo"))).isEqualTo(issue)
         assertThat(issueDraftKey(RepoId("octo", "repo", ForgeInstance.Codeberg))).isNotEqualTo(issue)
-        // An issue being written is not a comment being written.
         assertThat(issue).isNotEqualTo(comment)
     }
 

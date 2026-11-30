@@ -55,7 +55,6 @@ class IssueManageSheetTest {
     private val people = listOf(ForgeUser("octocat", null, null), ForgeUser("hubot", null, null))
     private val milestones = listOf(Milestone(4, "2026.10"), Milestone(5, "2026.11"))
 
-    /** An open issue whose reader owns the repository on a forge that can do everything. */
     private val owned = IssueUiState(
         ref,
         issueDetails(ref, "Crash on start").copy(labels = listOf(labels[0]), assignees = listOf(people[0]), milestone = milestones[0]),
@@ -112,7 +111,6 @@ class IssueManageSheetTest {
             "Labels", "Assignees", "Milestone", "Close as not planned", "Close as duplicate", "Lock conversation", "Pin issue",
             "Duplicate issue", "Transfer issue", "Delete issue",
         ).forEach { composeRule.onNodeWithText(it).assertExists() }
-        // What it has now is said under each.
         composeRule.onNodeWithText("bug").assertExists()
         composeRule.onNodeWithText("octocat").assertExists()
         composeRule.onNodeWithText("2026.10").assertExists()
@@ -120,7 +118,6 @@ class IssueManageSheetTest {
 
     @Test
     fun only_what_the_reader_may_do_is_listed() {
-        // Triage: no locking, pinning, transferring or deleting.
         setContent(owned.copy(access = RepoAccess.TRIAGE))
 
         composeRule.onNodeWithText("Labels").assertExists()
@@ -152,7 +149,6 @@ class IssueManageSheetTest {
     fun what_can_be_done_is_read_in_three_groups_ending_with_what_can_t_be_undone() {
         setContent()
 
-        // Each group is a heading, in reading order: Details, State, then More, where deleting is last.
         val headings: List<String> = composeRule.onAllNodes(isHeading()).fetchSemanticsNodes().map { node ->
             node.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Text) { null }?.joinToString().orEmpty()
         }
@@ -166,7 +162,6 @@ class IssueManageSheetTest {
 
     @Test
     fun a_group_with_nothing_the_reader_may_do_is_left_out() {
-        // A reader who may only triage: labels and closing, nothing under More but duplicating.
         setContent(owned.copy(access = RepoAccess.TRIAGE))
 
         composeRule.onNodeWithText("Details").assertExists()
@@ -206,7 +201,6 @@ class IssueManageSheetTest {
 
         composeRule.onNode(hasText("Due date") and isHeading()).assertIsDisplayed()
         composeRule.onNodeWithText("October 2026").assertExists()
-        // The day it already has is nothing new to save; it can be taken away.
         composeRule.onNodeWithText("Save").assertIsNotEnabled()
         composeRule.onNodeWithText("Remove due date").performClick()
 
@@ -264,7 +258,6 @@ class IssueManageSheetTest {
         composeRule.onNodeWithText("Add time").assertIsNotEnabled()
 
         composeRule.onAllNodes(hasSetTextAction())[0].performTextInput("1")
-        // Letters are left out: these are numbers.
         composeRule.onAllNodes(hasSetTextAction())[1].performTextInput("3x0")
         composeRule.onNodeWithText("Add time").assertIsEnabled().performClick()
 
@@ -283,7 +276,6 @@ class IssueManageSheetTest {
         assertThat(events).containsExactly("load-dependencies")
         composeRule.onNodeWithText("Schema first").assertIsDisplayed()
         composeRule.onNodeWithText("#3 · closed").assertIsDisplayed()
-        // One in another repository names it.
         composeRule.onNodeWithText("other/docs#106 · open").assertIsDisplayed()
     }
 
@@ -346,7 +338,6 @@ class IssueManageSheetTest {
         listOf("Duplicate issue", "Pin issue", "Transfer issue", "Delete issue", "Close as not planned").forEach { composeRule.onNodeWithText(it).assertDoesNotExist() }
     }
 
-    /** An open pull request asked of hubot, managed by someone signed in who can write to its repository. */
     private val reviewed = owned.copy(
         issue = owned.issue!!.copy(pullRequest = PullRequestInfo(false, false, "main", "fix/it", 12, 3, 2, 1, reviewers = listOf(people[1]))),
         me = "octocat",
@@ -402,7 +393,6 @@ class IssueManageSheetTest {
     fun nothing_set_reads_none() {
         setContent(owned.copy(issue = issueDetails(ref, "Crash on start")))
 
-        // Labels, assignees, type, milestone and due date.
         assertThat(composeRule.onAllNodes(hasText("None")).fetchSemanticsNodes()).hasSize(5)
     }
 
@@ -542,12 +532,10 @@ class IssueManageSheetTest {
         composeRule.onNodeWithText("Create").performClick()
         assertThat(events).containsExactly("make-label:needs repro")
 
-        // Made: the forge's answer adds it to the list, and it comes ticked, ready to save.
         val made = owned.manage.copy(labels = Loadable.Loaded((owned.manage.labels as Loadable.Loaded).value + Label("needs repro", "0e8a16")), labelMade = "needs repro" to 1)
         shown.value = owned.copy(manage = made)
         composeRule.onNodeWithText("Save").performClick()
 
-        // Beside the label it already wore.
         assertThat(events.last()).isEqualTo("labels:bug, needs repro")
     }
 
@@ -584,7 +572,6 @@ class IssueManageSheetTest {
         composeRule.onNodeWithText("another repository of octo", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("Transfer").assertIsNotEnabled()
 
-        // Where it already is names nothing to move to.
         composeRule.onNode(hasSetTextAction()).performTextInput("repo")
         composeRule.onNodeWithText("Transfer").assertIsNotEnabled()
 
@@ -641,10 +628,8 @@ class IssueManageSheetTest {
         val nobody = owned.copy(access = RepoAccess.NONE, canChangeState = false)
         val pull = nobody.issue!!.copy(pullRequest = PullRequestInfo(false, false, "main", "fix/it", 12, 3, 2, 1))
 
-        // An issue can always be duplicated by someone signed in; a pull request needs a role.
         assertThat(nobody.canManage(signedIn = true)).isTrue()
         assertThat(nobody.canManage(signedIn = false)).isFalse()
-        // Unless the repository lets anyone track time, which a pull request takes too.
         assertThat(nobody.copy(issue = pull).canManage(signedIn = true)).isTrue()
         assertThat(nobody.copy(issue = pull, supported = nobody.supported - ConversationAction.TIME_TRACKING).canManage(signedIn = true)).isFalse()
         assertThat(owned.copy(issue = pull).canManage(signedIn = true)).isTrue()

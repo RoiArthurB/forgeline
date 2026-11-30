@@ -28,7 +28,6 @@ class MainViewModelTest {
 
     @Test
     fun loads_settings_without_any_subscriber() = runTest {
-        // The splash screen polls uiState.value before the UI subscribes; it must not wait for one.
         val viewModel = MainViewModel(FakeUserSettingsRepository(), FakeInboxRepository())
 
         assertThat(viewModel.uiState.value).isEqualTo(MainUiState.Ready(UserSettings()))
@@ -36,7 +35,6 @@ class MainViewModelTest {
 
     @Test
     fun a_thread_opened_from_its_notification_is_read() = runTest {
-        // Regression: a thread opened from its notification or the widget stayed unread in the Inbox.
         val inbox = FakeInboxRepository()
         val viewModel = MainViewModel(FakeUserSettingsRepository(), inbox)
 

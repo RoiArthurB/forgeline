@@ -16,21 +16,13 @@ import org.eclipse.tm4e.core.registry.IThemeSource
 import org.eclipse.tm4e.core.registry.Registry
 import java.time.Duration
 
-/**
- * Syntax highlighting for the file viewer and Markdown's code blocks, with the TextMate grammars VS Code colors code
- * with (see [TextMateLanguages]) and the Soft palette's themes (`textmate/themes`). Pure and thread-safe: run it off
- * the main thread.
- */
 object CodeHighlighter {
-    /** Past this size highlighting takes too long for the "instant" budget; show plain text. */
     private const val MAX_HIGHLIGHT_LENGTH = 200_000
 
-    /** A line a grammar can't finish in this time (a minified bundle) is left plain from there on. */
     private val LINE_TIME_LIMIT = Duration.ofSeconds(1)
 
     private val languages get() = TextMateLanguages.bundled
 
-    /** One registry per theme: a grammar's tokens carry the colors of the theme it was loaded with. */
     private class Engine(theme: String) {
         private val registry = Registry(
             object : IRegistryOptions {
@@ -45,18 +37,12 @@ object CodeHighlighter {
         }
         private val colors: List<Color?> = registry.colorMap.map { hex -> hex?.removePrefix("#")?.take(6)?.toLongOrNull(16)?.let { Color(0xFF000000 or it) } }
 
-        /** The theme's own ink, which tm4e lists first: the text is drawn in it already, so it needs no span. */
         private val defaultColor = colors.firstOrNull()
         private val grammars = HashMap<String, IGrammar?>()
 
-        /**
-         * Grammars compile their rules as they meet them, so one file is colored at a time per theme. A grammar that
-         * fails (a pattern its regex engine can't read) leaves its files plain rather than taking the screen down.
-         */
         @Synchronized
         fun highlight(code: String, scopeName: String): AnnotatedString = tryHighlight(code, scopeName) ?: AnnotatedString(code)
 
-        /** [code] colored with [scopeName]'s grammar, or null when that grammar can't be loaded or fails. */
         @Synchronized
         fun tryHighlight(code: String, scopeName: String): AnnotatedString? {
             val grammar = grammars.getOrPut(scopeName) { runCatching { registry.loadGrammar(scopeName) }.getOrNull() } ?: return null
@@ -103,7 +89,6 @@ object CodeHighlighter {
         }
 
         private companion object {
-            // TextMate's font style bits.
             const val ITALIC = 1
             const val BOLD = 2
             const val UNDERLINE = 4
@@ -116,19 +101,15 @@ object CodeHighlighter {
 
     private fun resource(path: String) = CodeHighlighter::class.java.getResourceAsStream(path)
 
-    /** The language [path] (a file name or its path in the repository) is colored as, or null when it stays plain. */
     fun languageName(path: String, code: String? = null): String? = languages.forFile(path, code)?.id
 
-    /** Whether [path] is Markdown, shown as a document rather than as code. */
     fun isMarkdown(path: String): Boolean = languages.forFile(path)?.scopeName?.startsWith("text.html.markdown") == true
 
     fun isBinary(text: String): Boolean = text.take(8_000).contains('\u0000')
 
-    /** [code] from the file at [path], colored for its language; plain when none is known. */
     fun highlight(code: String, path: String, darkTheme: Boolean): AnnotatedString =
         highlight(code, languages.forFile(path, code), darkTheme)
 
-    /** A Markdown code block, colored for the language its fence names (```kotlin); plain without one. */
     fun highlightFence(code: String, fenceLanguage: String?, darkTheme: Boolean): AnnotatedString =
         highlight(code, fenceLanguage?.let(languages::forFence), darkTheme)
 
@@ -137,11 +118,9 @@ object CodeHighlighter {
         return (if (darkTheme) dark else light).highlight(code, language.scopeName)
     }
 
-    /** Whether [scopeName]'s grammar loads and colors [code] in both themes without failing; for tests. */
     internal fun grammarWorks(scopeName: String, code: String): Boolean =
         light.tryHighlight(code, scopeName) != null && dark.tryHighlight(code, scopeName) != null
 
-    /** One entry per line, styles kept; used to render big files lazily with line numbers. */
     fun lines(text: AnnotatedString): List<AnnotatedString> {
         val result = mutableListOf<AnnotatedString>()
         var start = 0

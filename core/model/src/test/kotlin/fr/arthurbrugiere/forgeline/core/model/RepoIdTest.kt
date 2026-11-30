@@ -15,7 +15,6 @@ class RepoIdTest {
             RepoId("Alice", "Tool"),
             RepoId("alice", "tool"),
             RepoId("ALICE", "TOOL"),
-            // Letters whose case folds unevenly still hash as they compare.
             RepoId("straße", "ǅ"),
             RepoId("STRAßE", "ǆ"),
         )

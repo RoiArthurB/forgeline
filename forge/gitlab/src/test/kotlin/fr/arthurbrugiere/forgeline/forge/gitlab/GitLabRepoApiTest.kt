@@ -31,10 +31,8 @@ class GitLabRepoApiTest {
 
     private fun <T> ForgeResult<T>.value(): T = (this as ForgeResult.Success).value
 
-    // Regression: opening a project asked GitLab for it twice, once for its details and again for the account's rights.
     @Test
     fun what_the_account_may_do_comes_with_the_project() = runTest {
-        // Captured signed in, as the scratch project's owner.
         val project = requireNotNull(javaClass.getResource("/gitlab/captured/project.json")).readText()
         val scratch = RepoId("RoiArthurB", "forgeline-scratch", ForgeInstance.GitLab)
         val api = api { request -> if (request.url.encodedPath.endsWith("/merge_requests")) json("[]") else json(project) }
@@ -78,7 +76,6 @@ class GitLabRepoApiTest {
                 json(json)
             }
         }.repo(null, repo).value()
-        // The project counts its open issues; the merge requests are counted from the total of a one-item page.
         assertThat(details.openIssues).isEqualTo(4821)
         assertThat(details.openPulls).isEqualTo(1432)
         val counted = requests.single { it.url.encodedPath.endsWith("/merge_requests") }
@@ -197,14 +194,12 @@ class GitLabRepoApiTest {
 
     @Test
     fun a_further_page_of_issues_and_of_merge_requests_is_asked_for_by_its_number() = runTest {
-        // Regression: the lists stopped at their first page, with no way to the rest.
         api { json("[]") }.issues(null, repo, IssueQuery(page = 3))
         assertThat(requests.last().url.parameters["page"]).isEqualTo("3")
         assertThat(requests.last().url.parameters["per_page"]).isEqualTo("30")
 
         requests.clear()
         api { json("[]") }.pullRequests(null, repo, IssueQuery(open = false, page = 2))
-        // The merged and the closed are asked apart, each at the same page.
         assertThat(requests.map { it.url.parameters["page"] }).containsExactly("2", "2")
     }
 
@@ -214,13 +209,11 @@ class GitLabRepoApiTest {
 
         assertThat(api { json(project(""","wiki_enabled":true""")) }.repo(null, repo).value().hasWiki).isTrue()
         assertThat(api { json(project(""","wiki_enabled":false""")) }.repo(null, repo).value().hasWiki).isFalse()
-        // Not said: not offered.
         assertThat(api { json(project("")) }.repo(null, repo).value().hasWiki).isFalse()
     }
 
     @Test
     fun a_project_nothing_was_pushed_to_says_so() = runTest {
-        // Its tree is "404 Tree Not Found", as a branch that isn't there (gitlab.com, 2026-10-25): only the flag tells.
         fun project(empty: String) = """{"id":1,"name":"gitlab","path":"gitlab","path_with_namespace":"gitlab-org/gitlab","web_url":"https://gitlab.com/gitlab-org/gitlab"$empty}"""
 
         assertThat(api { json(project(""","empty_repo":true""")) }.repo(null, repo).value().isEmpty).isTrue()
@@ -235,14 +228,12 @@ class GitLabRepoApiTest {
         val group = ""","namespace":{"kind":"group","avatar_url":"/uploads/-/system/group/avatar/9/group.png"}"""
 
         assertThat(api { json(project(own + group)) }.repo(null, repo).value().ownerAvatarUrl).isEqualTo("https://gitlab.com/uploads/-/system/project/avatar/1/logo.png")
-        // Without one, its group's, made a full address as GitLab sends it as a path.
         assertThat(api { json(project(""","avatar_url":null""" + group)) }.repo(null, repo).value().ownerAvatarUrl).isEqualTo("https://gitlab.com/uploads/-/system/group/avatar/9/group.png")
         assertThat(api { json(project("")) }.repo(null, repo).value().ownerAvatarUrl).isNull()
     }
 
     @Test
     fun languages_come_as_percentages_and_are_shares_all_the_same() = runTest {
-        // gitlab-org/gitlab-runner's, on 2026-10-16.
         val languages = api { json("""{"Go":98.46,"Shell":0.83,"Makefile":0.44,"HCL":0.13,"PowerShell":0.06}""") }.languages(null, repo).value()
 
         assertThat(requests.single().url.encodedPath).isEqualTo("/api/v4/projects/gitlab-org%2Fgitlab/languages")
@@ -250,7 +241,6 @@ class GitLabRepoApiTest {
         assertThat(languages.first().share).isWithin(1e-3).of(0.9846)
     }
 
-    // fdroid/wiki on gitlab.com, read on 2026-10-25 (the list cut to ten pages).
     private val fdroid = RepoId("fdroid", "wiki", ForgeInstance.GitLab)
 
     private fun captured(name: String) = requireNotNull(javaClass.getResource("/gitlab/captured/$name")).readText()
@@ -272,7 +262,6 @@ class GitLabRepoApiTest {
     fun a_wiki_page_s_slug_is_asked_for_as_one_segment() = runTest {
         val page = api { json(captured("wiki_page_fdroid_home.json")) }.wikiPage("tok", fdroid, "Build-System/CI").value()
 
-        // Line breaks as GitLab keeps them (\r\n) read as plain ones.
         assertThat(page.body).startsWith("Welcome to the F-Droid wiki!\n\n\n# Getting edit access")
         assertThat(page.body).doesNotContain("\r")
         assertThat(page.webUrl).isEqualTo("https://gitlab.com/fdroid/wiki/-/wikis/home")

@@ -95,7 +95,6 @@ fun JobLogRoute(route: JobLogRoute, onBack: () -> Unit, onSignIn: () -> Unit) {
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val openUrl = rememberCustomTabOpener()
-    // GitHub has no live log: while the job runs its steps are checked again, then the log is read once published.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(state.isLive) {
         if (!state.isLive) return@LaunchedEffect
@@ -106,7 +105,6 @@ fun JobLogRoute(route: JobLogRoute, onBack: () -> Unit, onSignIn: () -> Unit) {
             }
         }
     }
-    // The running step's timer ticks every second.
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(state.isRunning) {
         while (state.isRunning) {
@@ -130,10 +128,6 @@ fun JobLogRoute(route: JobLogRoute, onBack: () -> Unit, onSignIn: () -> Unit) {
     )
 }
 
-/**
- * A job: its steps, folded, and nothing of their log read until one is opened. An opened step shows its last lines,
- * where a failure and its summary are, and its earlier lines when asked: a log of 60,000 lines is never read whole.
- */
 @Composable
 fun JobLogScreen(
     state: JobLogUiState,
@@ -157,9 +151,7 @@ fun JobLogScreen(
     val rows = state.rows
     val errors = state.errorRows
     val steps = (state.steps as? Loadable.Loaded)?.value.orEmpty()
-    // Each tap jumps to the next error, round and round.
     var nextError by rememberSaveable { mutableIntStateOf(0) }
-    // A failed job opened on its failure (a setting): brought into view once.
     LaunchedEffect(state.scrollToStep) {
         val index = state.scrollToStep ?: return@LaunchedEffect
         val row = rows.indexOfFirst { it is LogRow.Step && it.step == index }
@@ -196,7 +188,6 @@ fun JobLogScreen(
                             state.failedStep?.let { failed ->
                                 HeaderAction(stringResource(R.string.run_failed_at, stepTitle(steps[failed]))) {
                                     val index = onOpenFailed() ?: return@HeaderAction
-                                    // The header is item 0: steps and their lines follow.
                                     val row = state.rows.indexOfFirst { it is LogRow.Step && it.step == index }
                                     if (row >= 0) scope.launch { listState.animateScrollToItem(row + 1) }
                                 }
@@ -205,7 +196,6 @@ fun JobLogScreen(
                                 HeaderAction(pluralStringResource(R.plurals.log_jump_to_error, errors.size, errors.size)) {
                                     val target = errors[nextError % errors.size]
                                     nextError++
-                                    // Leave a little context above.
                                     scope.launch { listState.animateScrollToItem((target + 1 - 2).coerceAtLeast(1)) }
                                 }
                             }
@@ -266,7 +256,6 @@ fun JobLogScreen(
     }
 }
 
-/** What a step is called: what the runner says before the first step is the job being set up. */
 @Composable
 private fun stepTitle(step: LogStep): String = step.title ?: stringResource(R.string.log_step_setup)
 
@@ -287,7 +276,6 @@ private fun HeaderAction(text: String, onClick: () -> Unit) {
     }
 }
 
-/** A step of a finished job: how it ended, and what opening it shows. A step that wrote nothing doesn't open. */
 @Composable
 private fun StepRow(row: LogRow.Step, title: String, onClick: () -> Unit) {
     val colors = Soft.colors
@@ -333,7 +321,6 @@ private fun StepRow(row: LogRow.Step, title: String, onClick: () -> Unit) {
     }
 }
 
-/** Above the lines read of a step: the lines before them, read when asked. */
 @Composable
 private fun EarlierRow(row: LogRow.Earlier, onClick: () -> Unit) {
     val colors = Soft.colors
@@ -356,7 +343,6 @@ private fun EarlierRow(row: LogRow.Earlier, onClick: () -> Unit) {
     }
 }
 
-/** A step of a running job: its state, and how long it took or has been going. */
 @Composable
 private fun LiveStepRow(step: RunStep, nowMillis: Long) {
     val colors = Soft.colors
@@ -386,7 +372,6 @@ private fun LiveStepRow(step: RunStep, nowMillis: Long) {
 
 private val LineModifier = Modifier.widthIn(max = SoftTokens.MaxReadingWidth).fillMaxWidth()
 
-/** How far a step's lines sit in from its row: under its title, past its status. */
 private val StepIndent = 28.dp
 
 @Composable

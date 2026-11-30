@@ -20,26 +20,20 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** README is offered only where the profile has one, and comes first, as the profile's own words. */
 enum class UserTab { README, REPOS, STARRED }
 
 data class UserUiState(
     val login: String,
-    /** The forge the profile lives on; GitHub unless the route says otherwise. */
     val forge: ForgeInstance = ForgeInstance.GitHub,
     val profile: UserProfile? = null,
     val error: ForgeError? = null,
     val tab: UserTab = UserTab.REPOS,
     val repos: Loadable<List<RepoSummary>> = Loadable.Idle,
     val starred: Loadable<List<RepoSummary>> = Loadable.Idle,
-    /** The README the profile shows, once found; null while looking and when there is none. */
     val readme: ProfileReadme? = null,
-    /** Null when following isn't possible or unknown (signed out, own profile, lookup failed). */
     val following: Boolean? = null,
     val followFailed: Boolean = false,
-    /** A year of what the person did, once read; null while reading, for an organisation, and where the forge doesn't tell. */
     val contributions: fr.arthurbrugiere.forgeline.core.model.Contributions? = null,
-    /** Whether the profile's settings are offered here: one's own, or an organisation one owns. */
     val offersSettings: Boolean = false,
 )
 
@@ -50,7 +44,6 @@ class UserViewModel @AssistedInject constructor(
     private val repository: UserRepository,
     private val ownerSettings: fr.arthurbrugiere.forgeline.core.data.user.OwnerSettingsRepository,
 ) : ViewModel() {
-
     @AssistedFactory
     interface Factory {
         fun create(forge: ForgeInstance, login: String): UserViewModel
@@ -66,15 +59,12 @@ class UserViewModel @AssistedInject constructor(
                 is ForgeResult.Success -> _state.update { it.copy(profile = result.value, error = null) }
                 is ForgeResult.Failure -> _state.update { it.copy(error = result.error) }
             }
-            // After the profile: whether it's an organisation decides which list holds its private repositories,
-            // and where its README is kept.
             loadTab(UserTab.REPOS)
             val organization = _state.value.profile?.isOrganization == true
             launch {
                 val offered = ownerSettings.offersSettings(forge, login, organization)
                 _state.update { it.copy(offersSettings = offered) }
             }
-            // Organisations do nothing themselves: their members do.
             if (!organization) {
                 launch {
                     (repository.contributions(forge, login) as? ForgeResult.Success)?.value?.takeIf { it.total > 0 }?.let { found ->
@@ -83,7 +73,6 @@ class UserViewModel @AssistedInject constructor(
                 }
             }
             repository.profileReadme(forge, login, organization)?.let { readme ->
-                // Opened on the README, as on the forge, unless a tab was picked meanwhile.
                 _state.update { it.copy(readme = readme, tab = if (tabPicked) it.tab else UserTab.README) }
             }
         }
@@ -93,7 +82,6 @@ class UserViewModel @AssistedInject constructor(
         }
     }
 
-    /** Whether a tab was picked: a README found afterwards then doesn't take the screen from it. */
     private var tabPicked = false
 
     fun selectTab(tab: UserTab) {
@@ -149,7 +137,6 @@ class UserViewModel @AssistedInject constructor(
     private fun UserTab.content(state: UserUiState) = when (this) {
         UserTab.REPOS -> state.repos
         UserTab.STARRED -> state.starred
-        // Already there when its tab is offered.
         UserTab.README -> Loadable.Loaded(emptyList())
     }
 

@@ -20,7 +20,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.time.Instant
 
-/** The answers follow todo.sr.ht's schema (api/graph/schema.graphqls, read 2026-11-06): no token here reads a tracker. */
 class SourceHutIssueApiTest {
     private val scdoc = RepoId("~sircmpwn", "scdoc", ForgeInstance.SourceHut)
     private val ticket = IssueRef(scdoc, 21, isPullRequest = false)
@@ -44,7 +43,6 @@ class SourceHutIssueApiTest {
         assertThat(open.first().author).isEqualTo(ForgeUser("~reporter", null, null))
         assertThat(open.first().labels).containsExactly(Label("bug", "e5c07b"))
         assertThat(open.none { it.isPullRequest }).isTrue()
-        // todo.sr.ht filters nothing: every page of the cursor was read, and the resolved one left out here.
         assertThat(fake.tickets.map { it.string("cursor") }).containsExactly(null, "page2").inOrder()
         assertThat(fake.tickets.first().string("owner")).isEqualTo("sircmpwn")
         assertThat(api.tickets(TOKEN, scdoc, IssueQuery(open = false)).value().map { it.number }).containsExactly(20)
@@ -87,7 +85,6 @@ class SourceHutIssueApiTest {
             ),
         )
         val (fake, api) = api(
-            // Newest first, over two pages: they read oldest first.
             "query TicketEvents(" to { request -> if (request.string("cursor") == null) eventPage(events.drop(3).reversed(), "more") else eventPage(events.take(3).reversed(), null) },
         )
 
@@ -107,7 +104,6 @@ class SourceHutIssueApiTest {
         assertThat(mention.source).isEqualTo(IssueRef(RepoId("~sircmpwn", "hare", ForgeInstance.SourceHut), 4, isPullRequest = false))
         assertThat(mention.sourceTitle).isEqualTo("Related")
         assertThat(fake.tickets.map { it.string("cursor") }).containsExactly(null, "more").inOrder()
-        // There is no second page: every event came with the first.
         assertThat(api.timeline(TOKEN, ticket, 2).value().items).isEmpty()
     }
 
@@ -233,6 +229,5 @@ class SourceHutIssueApiTest {
         """{"data":{"user":{"tracker":{"ticket":{"events":{"results":[${list.joinToString(",")}],"cursor":${cursor?.let { "\"$it\"" } ?: "null"}}}}}}}"""
 }
 
-/** A tracker named scdoc, owned by ~sircmpwn, read by ~sircmpwn. */
 internal val TRACKER = """{"data":{"me":{"canonicalName":"~sircmpwn"},"user":{"tracker":{"id":42,"name":"scdoc","owner":{"__typename":"User","canonicalName":"~sircmpwn"},""" +
     """"acl":null}}}}"""

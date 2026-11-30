@@ -2,8 +2,10 @@ plugins {
     alias(libs.plugins.forgeline.jvm.library)
 }
 
-// Tests that guard build, CI and test-suite invariants: each one exists because breaking it
-// once caused a real bug. They read repository files, which are declared as inputs.
+dependencies {
+    testImplementation(libs.kotlin.compiler)
+}
+
 val repoRoot: File = rootDir
 tasks.test {
     systemProperty("forgeline.repoRoot", repoRoot.absolutePath)
@@ -15,4 +17,10 @@ tasks.test {
             exclude("**/build/**", ".gradle/**", "config-checks/**")
         },
     ).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(
+        fileTree(repoRoot) {
+            include(listOf("kt", "kts", "xml", "yml", "toml", "properties", "pro", "graphql", "sh", "py", "js", "css", "html").map { "**/*.$it" })
+            exclude("**/build/**", "**/.gradle/**", "**/.kotlin/**", "**/.idea/**", "**/.claude/**")
+        },
+    ).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("commented")
 }

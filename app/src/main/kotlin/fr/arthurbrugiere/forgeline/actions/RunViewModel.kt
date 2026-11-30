@@ -31,7 +31,6 @@ import kotlinx.coroutines.launch
 
 enum class RunAction { RERUN_FAILED, RERUN_ALL, CANCEL }
 
-/** The outcome of a [RunAction], shown once. */
 data class RunActionResult(val action: RunAction, val error: ForgeError? = null)
 
 data class RunUiState(
@@ -41,18 +40,12 @@ data class RunUiState(
     val jobs: List<RunJob>? = null,
     val isRefreshing: Boolean = false,
     val error: ForgeError? = null,
-    /** The action waiting for the forge's answer. */
     val pending: RunAction? = null,
     val result: RunActionResult? = null,
-    /** Whether the forge can start the run again (Forgejo's API can't). */
     val canRerun: Boolean = true,
-    /** Whether the forge can stop the run while it goes (Gitea's API can't). */
     val canCancel: Boolean = true,
-    /** The server can't list the run's jobs (older Forgejo): they're only on the run's page. */
     val jobsUnlisted: Boolean = false,
-    /** The files the run kept; null until asked, empty where there are none or the forge can't list them. */
     val artifacts: List<RunArtifact>? = null,
-    /** The reports it kept, read once it is done. */
     val reports: List<RunReport> = emptyList(),
 ) {
     val isFinished: Boolean get() = run?.status == RunStatus.COMPLETED
@@ -65,7 +58,6 @@ class RunViewModel @AssistedInject constructor(
     private val actions: ActionsRepository,
     private val settings: UserSettingsRepository,
 ) : ViewModel() {
-
     @AssistedFactory
     interface Factory {
         fun create(repo: RepoId, runId: Long): RunViewModel
@@ -80,7 +72,6 @@ class RunViewModel @AssistedInject constructor(
 
     fun refresh() = load(showRefreshing = true)
 
-    /** A quiet refresh while the run is going: no indicator, and a failure keeps what is shown. */
     fun poll() = load(showRefreshing = false)
 
     fun perform(action: RunAction) {
@@ -94,7 +85,6 @@ class RunViewModel @AssistedInject constructor(
             }
             _state.update { it.copy(pending = null, result = RunActionResult(action, (result as? ForgeResult.Failure)?.error)) }
             if (result is ForgeResult.Success) {
-                // The forge takes a moment to queue the new attempt or stop the jobs.
                 delay(SETTLE_MILLIS)
                 poll()
             }
@@ -120,11 +110,9 @@ class RunViewModel @AssistedInject constructor(
                 state.copy(
                     run = (runResult as? ForgeResult.Success)?.value ?: state.run,
                     jobs = (jobsResult as? ForgeResult.Success)?.value ?: state.jobs,
-                    // The artifacts come with the run: without them it still reads.
                     artifacts = (artifactsResult as? ForgeResult.Success)?.value ?: state.artifacts ?: emptyList(),
                     jobsUnlisted = unlisted,
                     isRefreshing = false,
-                    // A server that can't list jobs isn't failing.
                     error = if (showRefreshing) (runResult as? ForgeResult.Failure)?.error ?: jobsError else state.error,
                 )
             }
@@ -132,13 +120,8 @@ class RunViewModel @AssistedInject constructor(
         }
     }
 
-    /** What each report artifact holds to show, by its id: null where it isn't one Markdown file. */
     private val read = mutableMapOf<Long, ArtifactDocument?>()
 
-    /**
-     * Reads the reports a finished run kept, once each: GitHub's API doesn't give the run's summary. One that can't be
-     * read (signed out, GitHub hands none over) is only left among the artifacts.
-     */
     private suspend fun readReports() {
         val state = _state.value
         val named = if (state.isFinished && settings.settings.first().showRunReports) state.artifacts.orEmpty().namedAsReports() else emptyList()
@@ -153,7 +136,6 @@ class RunViewModel @AssistedInject constructor(
     companion object {
         const val SETTLE_MILLIS = 2_000L
 
-        /** How often a run that isn't finished is checked while on screen. */
         const val POLL_MILLIS = 10_000L
     }
 }

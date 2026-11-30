@@ -26,10 +26,6 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Test
 import java.time.Instant
 
-/**
- * The fixture is synthetic (a public repo must not hold anyone's real notifications) but mirrors
- * the exact shape of a real /notifications response inspected on 2026-09-27.
- */
 class GitHubNotificationsApiTest {
     private val requests = java.util.concurrent.CopyOnWriteArrayList<HttpRequestData>()
     private val fixture = requireNotNull(javaClass.getResource("/github/notifications/threads.json")).readText()
@@ -91,14 +87,12 @@ class GitHubNotificationsApiTest {
         val result = api { respond("", HttpStatusCode.NotModified, headersOf("X-Poll-Interval", "60")) }
             .threads("tok", ifModifiedSince = "Sat, 27 Sep 2026 09:30:00 GMT")
 
-        // The marker counts the checks answered "not modified" since the last list.
         assertThat(result).isEqualTo(ForgeResult.Success(NotificationsSync(null, "Sat, 27 Sep 2026 09:30:00 GMT;checks=1", 60)))
         assertThat(requests.single().headers[HttpHeaders.IfModifiedSince]).isEqualTo("Sat, 27 Sep 2026 09:30:00 GMT")
     }
 
     @Test
     fun marking_unread_asks_github_nothing_since_it_has_no_such_call() = runTest {
-        // GitHub's API marks a thread read or done, never unread: the Inbox keeps it unread by itself.
         assertThat(api { json("{}") }.markUnread("tok", "1")).isEqualTo(ForgeResult.Success(Unit))
 
         assertThat(requests).isEmpty()
@@ -106,8 +100,6 @@ class GitHubNotificationsApiTest {
 
     @Test
     fun one_check_in_four_lists_the_threads_even_with_nothing_new() = runTest {
-        // Regression: GitHub answers "not modified" as long as no thread has new activity (its Last-Modified is the
-        // newest thread's date, checked 2026-10-10). Threads read or marked done on github.com stayed unread here.
         val api = api { request ->
             if (request.headers[HttpHeaders.IfModifiedSince] != null) {
                 respond("", HttpStatusCode.NotModified)
@@ -120,9 +112,7 @@ class GitHubNotificationsApiTest {
         val listed = (1..4).map { api.threads("tok", marker).value().also { marker = it.lastModified }.threads != null }
 
         assertThat(listed).containsExactly(false, false, false, true).inOrder()
-        // The date alone goes to GitHub, never the count.
         assertThat(requests.mapNotNull { it.headers[HttpHeaders.IfModifiedSince] }.distinct()).containsExactly("Sat, 27 Sep 2026 09:30:00 GMT")
-        // And the count starts again.
         assertThat(marker).isEqualTo("Sat, 27 Sep 2026 09:30:00 GMT")
     }
 
@@ -167,7 +157,6 @@ class GitHubNotificationsApiTest {
 
     @Test
     fun subject_states_come_from_one_graphql_request() = runTest {
-        // A real answer captured on 2026-09-29, with a number that doesn't exist (answered as an error).
         val paperclip = RepoId("paperclipai", "paperclip")
         val refs = listOf(14127, 14129, 1, 14502, 99999999).map { IssueRef(paperclip, it) }
         val answer = requireNotNull(javaClass.getResource("/github/notifications/subject_states.json")).readText()
@@ -183,7 +172,6 @@ class GitHubNotificationsApiTest {
         val request = requests.single()
         assertThat(request.url.encodedPath).isEqualTo("/graphql")
         val body = (request.body as TextContent).text
-        // Owners and names travel as variables, never pasted into the query.
         assertThat(body).contains("\"o0\":\"paperclipai\"")
         assertThat(body).contains("i14502: issueOrPullRequest(number: 14502)")
     }
@@ -211,7 +199,6 @@ class GitHubNotificationsApiTest {
 
     @Test
     fun the_pages_after_the_first_are_asked_all_at_once() = runTest {
-        // Regression: each page waited for the one before, a round trip each to a far forge.
         val inFlight = java.util.concurrent.atomic.AtomicInteger()
         var most = 0
         val bothAsked = CompletableDeferred<Unit>()
@@ -219,12 +206,10 @@ class GitHubNotificationsApiTest {
         val sync = api { request ->
             val page = request.url.parameters["page"]
             if (page == "1") return@api json(fixture, mapOf("Link" to link))
-            // The two pages arrive on two threads: counted one at a time, or the higher count could be overwritten.
             synchronized(inFlight) {
                 most = maxOf(most, inFlight.incrementAndGet())
                 if (most >= 2) bothAsked.complete(Unit)
             }
-            // Each later page answers only once the other is asked too: one after another would never end.
             withTimeout(5_000) { bothAsked.await() }
             inFlight.decrementAndGet()
             json("[]")
@@ -233,7 +218,6 @@ class GitHubNotificationsApiTest {
         assertThat(most).isEqualTo(2)
         assertThat(sync.threads).hasSize(5)
         assertThat(requests.map { it.url.parameters["page"] }).containsExactly("1", "2", "3")
-        // Only the first page is conditional.
         assertThat(requests.filter { it.url.parameters["page"] != "1" }.map { it.headers[HttpHeaders.IfModifiedSince] }).containsExactly(null, null)
     }
 
@@ -248,7 +232,6 @@ class GitHubNotificationsApiTest {
 
     @Test
     fun state_lookups_of_more_than_a_hundred_subjects_are_asked_together() = runTest {
-        // Regression: each batch of 100 waited for the one before.
         val subjects = (1..150).map { IssueRef(RepoId("acme", "rocket"), it) }
         val arrived = java.util.concurrent.atomic.AtomicInteger()
         val both = CompletableDeferred<Unit>()
@@ -266,14 +249,12 @@ class GitHubNotificationsApiTest {
     fun a_thread_says_when_it_was_last_read() = runTest {
         val threads = api { json(fixture) }.threads("tok", ifModifiedSince = null).value().threads!!
 
-        // Never read: nothing to go by. Read before: what came after is what's new.
         assertThat(threads[0].lastReadAt).isNull()
         assertThat(threads[3].lastReadAt).isEqualTo(java.time.Instant.parse("2026-09-26T18:00:00Z"))
     }
 
     @Test
     fun a_discussion_thread_says_which_discussion_it_is() = runTest {
-        // As GitHub sends one (seen 2026-11-13): the subject's URL names the discussion; one without leaves it unknown.
         val body = """[
             {"id":"2001","unread":true,"reason":"comment","updated_at":"2026-11-12T15:24:03Z","last_read_at":null,
              "subject":{"title":"Ideas for the next release","url":"https://api.github.com/repos/acme/rocket/discussions/6","latest_comment_url":null,"type":"Discussion"},
@@ -286,14 +267,12 @@ class GitHubNotificationsApiTest {
 
         assertThat(threads.map { it.type }).containsExactly(SubjectType.DISCUSSION, SubjectType.DISCUSSION)
         assertThat(threads.map { it.number }).containsExactly(6, null).inOrder()
-        // Not an issue or a pull request: no state is asked for it.
         assertThat(threads.first().subject).isNull()
     }
 
     @Test
     fun discussion_states_come_from_one_graphql_request_closed_answered_or_open() = runTest {
         val repo = RepoId("acme", "rocket")
-        // As GitHub answers (2026-11-13); a discussion gone since answers null.
         val answer = """{"data":{"r0":{"i6":{"closed":false,"isAnswered":true},"i7":{"closed":true,"isAnswered":true},"i8":{"closed":false,"isAnswered":null},"i9":null}}}"""
         val refs = listOf(6, 7, 8, 9).map { IssueRef(repo, it, isPullRequest = false) }
 

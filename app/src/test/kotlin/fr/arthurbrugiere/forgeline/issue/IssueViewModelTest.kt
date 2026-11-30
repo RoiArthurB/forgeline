@@ -84,7 +84,6 @@ class IssueViewModelTest {
             issue(ref)
             timeline(ref, 1)
         }
-        // A new launch: nothing in memory, the forge is unreachable.
         api.failure = ForgeError.Network
         val relaunched = DefaultIssueRepository(FakeForgeClients(issues = api), FakeAccountRepository(), dao, Clock.systemUTC())
 
@@ -194,7 +193,6 @@ class IssueViewModelTest {
         assertThat(state.draft).isEqualTo("Hello")
         assertThat(state.commentError).isEqualTo(ForgeError.Http(403, "locked"))
         assertThat(state.items).containsExactly(comment(1, "First"))
-        // Typing again takes the error away.
         viewModel.draftChanged("Hello again")
         assertThat(viewModel.state.value.commentError).isNull()
     }
@@ -224,7 +222,6 @@ class IssueViewModelTest {
 
     @Test
     fun a_comment_posted_past_what_is_loaded_is_announced_not_misplaced() = test {
-        // More of the conversation is still to load: the comment belongs after it.
         val viewModel = openedSignedIn(nextPage = 2)
 
         viewModel.draftChanged("Hello")
@@ -304,7 +301,6 @@ class IssueViewModelTest {
         assertThat(viewModel.state.value.issue?.state).isEqualTo(IssueState.CLOSED)
         assertThat(viewModel.state.value.isChangingState).isFalse()
         assertThat(viewModel.state.value.stateError).isNull()
-        // The line that closes the conversation comes from the forge.
         assertThat(api.calls.count { it.startsWith("timeline:") }).isEqualTo(loadsBefore + 1)
     }
 
@@ -335,7 +331,6 @@ class IssueViewModelTest {
         assertThat(viewModel.state.value.stateError).isEqualTo(ForgeError.Http(403, "no"))
         assertThat(viewModel.state.value.isChangingState).isFalse()
 
-        // Trying again takes the error away.
         api.stateFailure = null
         viewModel.toggleOpen()
         assertThat(viewModel.state.value.stateError).isNull()
@@ -475,7 +470,6 @@ class IssueViewModelTest {
         viewModel.setProjectStatus(board, board.statuses[1])
         advanceUntilIdle()
 
-        // Read again after the move: the board says where it now is.
         assertThat(viewModel.state.value.projects?.single()?.status).isEqualTo("Done")
         assertThat(api.calls.filter { it.startsWith("manage:project") }).containsExactly("manage:project Roadmap -> Done")
         viewModel.setProjectStatus(board, null)
@@ -515,7 +509,6 @@ class IssueViewModelTest {
         viewModel.addSubIssue("#7")
         advanceUntilIdle()
 
-        // Not a number, and not the issue itself.
         assertThat(api.calls.none { it.startsWith("manage:sub-issue") }).isTrue()
     }
 
@@ -546,13 +539,11 @@ class IssueViewModelTest {
         )
         val write = triage + setOf(ConversationAction.LOCK, ConversationAction.PIN, ConversationAction.TRANSFER)
 
-        // A role is asked once per session: each one below is a new session.
         suspend fun actionsAs(access: RepoAccess): Set<ConversationAction> {
             val session = DefaultIssueRepository(FakeForgeClients(issues = api), accounts, dao, Clock.systemUTC())
             return managing(access, repository = session).state.value.actions
         }
 
-        // Time is tracked by whoever the repository lets: the forge takes it away from the others.
         assertThat(actionsAs(RepoAccess.NONE)).containsExactlyElementsIn(anyone)
         assertThat(actionsAs(RepoAccess.TRIAGE)).containsExactlyElementsIn(triage)
         assertThat(actionsAs(RepoAccess.WRITE)).containsExactlyElementsIn(write)
@@ -612,7 +603,6 @@ class IssueViewModelTest {
         advanceUntilIdle()
 
         assertThat(api.managed).containsExactly("reviewers octo/repo#7: octocat, hubot", "draft octo/repo#7: true").inOrder()
-        // Read again from the forge: the header and the action row show it.
         assertThat(viewModel.state.value.issue?.pullRequest?.reviewers?.map { it.login }).containsExactly("octocat", "hubot").inOrder()
         assertThat(viewModel.state.value.issue?.pullRequest?.isDraft).isTrue()
     }
@@ -628,9 +618,7 @@ class IssueViewModelTest {
         assertThat(api.managed).containsExactly("draft octo/repo#7: false")
         assertThat(viewModel.state.value.isMarkingReady).isFalse()
         assertThat(viewModel.state.value.issue?.pullRequest?.isDraft).isFalse()
-        // The sheet, closed, isn't told it is done: it would close itself the next time it opens.
         assertThat(viewModel.state.value.manage.done).isFalse()
-        // Asked again, a pull request already ready isn't sent.
         viewModel.markReady()
         advanceUntilIdle()
         assertThat(api.managed).hasSize(1)
@@ -652,7 +640,6 @@ class IssueViewModelTest {
     @Test
     fun anyone_signed_in_subscribes_and_unsubscribes_whatever_their_role() = test {
         val viewModel = managing(RepoAccess.NONE)
-        // Asked once who is reading is known, in their name.
         assertThat(api.calls).contains("isSubscribed:me:octo/repo#7")
         assertThat(viewModel.state.value.subscribed).isFalse()
 
@@ -733,7 +720,6 @@ class IssueViewModelTest {
         val labels = (viewModel.state.value.manage.labels as Loadable.Loaded).value
         assertThat(labels.map { it.name }).containsExactly("bug", "enhancement", "question", "needs repro").inOrder()
         assertThat(viewModel.state.value.manage.labelMade?.first).isEqualTo("needs repro")
-        // Made, not yet set: the picker stays open to save the choice.
         assertThat(viewModel.state.value.manage.done).isFalse()
         assertThat(api.calls).contains("manage:label made in octo/repo: needs repro")
     }
@@ -772,7 +758,6 @@ class IssueViewModelTest {
 
     @Test
     fun what_it_carries_saved_keeps_the_sheet_open_and_reloads_the_conversation() = test {
-        // Regression: saving labels closed the sheet, to be opened again for the assignees and again for the milestone.
         val viewModel = managing(RepoAccess.TRIAGE)
         val loadsBefore = api.calls.count { it.startsWith("issue:") }
 
@@ -784,7 +769,6 @@ class IssueViewModelTest {
         assertThat(viewModel.state.value.manage.isWorking).isFalse()
         assertThat(viewModel.state.value.manage.done).isFalse()
         assertThat(viewModel.state.value.manage.saved).isEqualTo(1)
-        // The header shows what the forge now says.
         assertThat(viewModel.state.value.issue?.labels?.map { it.name }).containsExactly("bug", "question").inOrder()
         assertThat(api.calls.count { it.startsWith("issue:") }).isEqualTo(loadsBefore + 1)
     }
@@ -838,7 +822,6 @@ class IssueViewModelTest {
         assertThat(viewModel.state.value.manage.done).isFalse()
         assertThat(viewModel.state.value.manage.isWorking).isFalse()
 
-        // Opening the sheet again starts clean.
         viewModel.manageOpened()
         assertThat(viewModel.state.value.manage.error).isNull()
     }
@@ -862,7 +845,6 @@ class IssueViewModelTest {
         api.pinned += ref
         val viewModel = managing(RepoAccess.WRITE)
         assertThat(viewModel.state.value.manage.pinned).isNull()
-        // Not known yet: nothing to toggle.
         viewModel.togglePinned()
         advanceUntilIdle()
         assertThat(api.managed).isEmpty()
@@ -902,7 +884,6 @@ class IssueViewModelTest {
 
         assertThat(api.managed).containsExactly("transfer octo/repo#7 to octo/docs")
         assertThat(viewModel.state.value.movedTo).isEqualTo(IssueRef(RepoId("octo", "docs"), 12))
-        // It is no longer here to load again.
         assertThat(api.calls.count { it.startsWith("issue:") }).isEqualTo(loadsBefore)
     }
 
@@ -916,7 +897,6 @@ class IssueViewModelTest {
         assertThat(transferTarget(from, "two words")).isNull()
         assertThat(transferTarget(from, "a/b/c")).isNull()
         assertThat(transferTarget(from, "/docs")).isNull()
-        // Where it already is.
         assertThat(transferTarget(from, "Repo")).isNull()
         assertThat(transferTarget(from, "octo/repo")).isNull()
     }
@@ -995,7 +975,6 @@ class IssueViewModelTest {
     @Test
     fun the_timer_starts_then_stops_and_the_time_spent_is_asked_again_each_time() = test {
         val viewModel = managing(RepoAccess.NONE)
-        // Nothing to toggle before the forge said whether a timer runs.
         viewModel.toggleTimer()
         advanceUntilIdle()
         assertThat(api.managed).isEmpty()
@@ -1005,7 +984,6 @@ class IssueViewModelTest {
         assertThat(viewModel.state.value.manage.tracking).isEqualTo(Loadable.Loaded(TimeTracking(0, null)))
         viewModel.toggleTimer()
         advanceUntilIdle()
-        // What was loaded no longer holds.
         assertThat(viewModel.state.value.manage.tracking).isEqualTo(Loadable.Idle)
 
         viewModel.loadTracking()
@@ -1066,7 +1044,6 @@ class IssueViewModelTest {
         assertThat(dependencyTarget(from, "twelve")).isNull()
         assertThat(dependencyTarget(from, "#0")).isNull()
         assertThat(dependencyTarget(from, "docs#3")).isNull()
-        // An issue can't wait on itself.
         assertThat(dependencyTarget(from, "7")).isNull()
         assertThat(dependencyTarget(from, "Octo/Repo#7")).isNull()
     }
@@ -1085,7 +1062,6 @@ class IssueViewModelTest {
 
     private fun commentAt(id: Long, minute: Int) = comment(id, "Comment $id").copy(createdAt = at(minute))
 
-    /** A conversation of [pages] pages, two comments each, a minute apart; the forge says how many when [counted]. */
     private fun longConversation(pages: Int, counted: Boolean) {
         api.issues[ref] = issueDetails(ref)
         for (page in 1..pages) {
@@ -1110,7 +1086,6 @@ class IssueViewModelTest {
         viewModel.toEnd()
         advanceUntilIdle()
 
-        // Every page, each once, in the conversation's order.
         assertThat(api.calls).containsExactly("timeline:octo/repo#7@2", "timeline:octo/repo#7@3", "timeline:octo/repo#7@4")
         assertThat(viewModel.shownIds()).containsExactly(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L).inOrder()
         assertThat(viewModel.state.value.nextPage).isNull()
@@ -1157,7 +1132,6 @@ class IssueViewModelTest {
         viewModel.toEnd()
         advanceUntilIdle()
 
-        // Page 4 came, but out of place without page 3: it is asked again with it.
         assertThat(viewModel.shownIds()).containsExactly(1L, 2L, 3L, 4L).inOrder()
         assertThat(viewModel.state.value.nextPage).isEqualTo(3)
         assertThat(viewModel.state.value.error).isEqualTo(ForgeError.Network)
@@ -1176,7 +1150,6 @@ class IssueViewModelTest {
         longConversation(pages = 3, counted = true)
         val viewModel = IssueViewModel(ref, repository, SavedStateHandle(), drafts)
 
-        // Read just after the fourth comment: the fifth, on a page not loaded yet, is the first new one.
         viewModel.openAtUnread(at(4).plusSeconds(1))
         advanceUntilIdle()
 
@@ -1233,7 +1206,6 @@ class IssueViewModelTest {
 
     @Test
     fun what_is_new_is_looked_for_in_the_forges_answer_not_in_the_copy_kept() = test {
-        // Seen before, when it had one comment.
         api.issues[ref] = issueDetails(ref)
         api.pages[ref to 1] = TimelinePage(listOf(commentAt(1, 1)), null)
         IssueViewModel(ref, repository, SavedStateHandle(), drafts)
@@ -1249,7 +1221,6 @@ class IssueViewModelTest {
 
     @Test
     fun what_the_forge_only_does_to_issues_is_not_offered_on_a_pull_request() = test {
-        // GitLab: a merge request has no due date, and one sent anyway would land on the issue with its number.
         accounts.signIn(ForgeInstance.GitHub, ForgeUser("me", null, null), "tok")
         api.access[ref.repo] = fr.arthurbrugiere.forgeline.core.model.RepoAccess.ADMIN
         api.issueOnly = setOf(ConversationAction.DUE_DATE)
@@ -1259,7 +1230,6 @@ class IssueViewModelTest {
         assertThat(onPullRequest.state.value.actions).doesNotContain(ConversationAction.DUE_DATE)
         assertThat(onPullRequest.state.value.actions).contains(ConversationAction.LABELS)
 
-        // On an issue of the same forge it is.
         val other = IssueRef(ref.repo, 8)
         api.issues[other] = issueDetails(other)
         val onIssue = IssueViewModel(other, DefaultIssueRepository(FakeForgeClients(issues = api), accounts, InMemoryConversationDao(), Clock.systemUTC()), SavedStateHandle(), drafts)

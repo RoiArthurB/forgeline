@@ -72,7 +72,6 @@ fun CommitsRoute(route: CommitsRoute, onBack: () -> Unit, onOpenCommit: (String)
     )
 }
 
-/** The commits of a pull request, or a history: of a repository from a ref, or of one file. A commit opens on what it changed. */
 @Composable
 fun CommitsScreen(
     state: CommitsUiState,
@@ -82,7 +81,6 @@ fun CommitsScreen(
     onErrorShown: () -> Unit,
     onOpenCommit: (String) -> Unit,
     modifier: Modifier = Modifier,
-    /** Opens the repository a history is of; null where there is no page for it. */
     onOpenRepo: (() -> Unit)? = null,
     nowMillis: Long = rememberNow(state.commits),
 ) {
@@ -107,7 +105,6 @@ fun CommitsScreen(
                     content = {
                         when {
                             target is CommitsTarget.Pull -> Text(target.ref.label(), style = Soft.type.secondary, color = Soft.colors.inkMuted)
-                            // A history leads on to its repository, then says what it is of and where it is read from.
                             target is CommitsTarget.History && onOpenRepo != null -> Column {
                                 HeaderRepoLink(target.repo.fullName, onClick = onOpenRepo)
                                 Text(listOfNotNull(target.path, target.ref).joinToString(" · "), style = Soft.type.secondary, color = Soft.colors.inkMuted)
@@ -171,7 +168,6 @@ internal fun CommitRow(commit: Commit, nowMillis: Long, onClick: () -> Unit, mod
     }
 }
 
-/** Where a commit's checks stand: passed, failed or still running, as a tinted glyph that says it aloud. */
 @Composable
 private fun CommitCheckBadge(state: CheckState) {
     val description = stringResource(state.label)
@@ -186,13 +182,8 @@ private fun CommitCheckBadge(state: CheckState) {
     }
 }
 
-/** How many faces a commit shows at most: the byline names, or counts, everyone. */
 private const val MAX_FACES = 3
 
-/**
- * Who wrote [commit], as GitHub shows it: its author's avatar in front and its co-authors' tucked behind, each ringed
- * in the [ring] colour (the ground it sits on) so the overlap reads.
- */
 @Composable
 internal fun CommitAvatars(commit: Commit, size: Dp, modifier: Modifier = Modifier, ring: Color = Soft.colors.ground) {
     val faces = remember(commit) {
@@ -205,7 +196,6 @@ internal fun CommitAvatars(commit: Commit, size: Dp, modifier: Modifier = Modifi
     }
     val step = size * 0.6f
     Box(modifier.size(width = size + step * (faces.size - 1), height = size)) {
-        // Back to front, so the author's stays whole.
         for (index in faces.indices.reversed()) {
             val (url, login) = faces[index]
             Avatar(url, login, size = size, modifier = Modifier.offset(x = step * index).border(1.5.dp, ring, CircleShape))

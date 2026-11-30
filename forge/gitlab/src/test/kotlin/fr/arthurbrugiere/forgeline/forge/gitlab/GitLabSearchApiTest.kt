@@ -82,7 +82,6 @@ class GitLabSearchApiTest {
         assertThat(requests.single { it.url.encodedPath.endsWith("/issues") }.url.parameters["labels"]).isEqualTo("easy-fix")
     }
 
-    /** Regression: gitlab.com answers a project's labels only to someone signed in (a 401, seen 2026-11-09). */
     @Test
     fun signed_out_where_labels_are_refused_issues_are_asked_under_the_usual_first_issue_labels() = runTest {
         val repo = RepoId("inkscape", "inkscape", ForgeInstance.GitLab)
@@ -175,7 +174,6 @@ class GitLabSearchApiTest {
 
         val results = api.issues(null, "bug").value()
         assertThat(results.items).hasSize(2)
-        // Ordered by createdAt descending: MR (12:00) then Issue (10:00)
         assertThat(results.items[0].issue.title).isEqualTo("MR fix")
         assertThat(results.items[0].issue.isPullRequest).isTrue()
         assertThat(results.items[0].repo.fullName).isEqualTo("group/project-a")

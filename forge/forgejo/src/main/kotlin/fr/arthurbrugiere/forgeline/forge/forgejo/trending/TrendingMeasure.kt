@@ -8,11 +8,6 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 
-/**
- * What the job remembers between runs, published next to the lists: each tracked repository's star count on each
- * recorded day, and the new forks each repository got each day. Keyed by Codeberg's numeric id, so renames keep their
- * history. Arrays line up with [days], oldest first.
- */
 @Serializable
 data class TrendingState(
     val days: List<String> = emptyList(),
@@ -24,7 +19,6 @@ data class TrendingState(
 @Serializable
 data class TrackedRepo(val createdAt: String, val stars: List<Int?>)
 
-/** One run's reading of Codeberg: the top repositories by stars, and the newest forks. */
 data class Crawl(val at: Instant, val top: List<CrawledRepo>, val forks: List<CrawledFork>)
 
 data class CrawledRepo(
@@ -47,10 +41,6 @@ const val MIN_PERIOD_STARS = 2
 
 private val PERIODS = listOf(1, 7, 30)
 
-/**
- * Adds [crawl] to the history. A second run on the same day replaces that day's star counts and adds the forks
- * created since the first. Days older than [HISTORY_DAYS] and repositories with nothing left in the window drop out.
- */
 fun TrendingState.record(crawl: Crawl): TrendingState {
     val today = crawl.at.atZone(ZoneOffset.UTC).toLocalDate().toString()
     val sameDay = days.lastOrNull() == today
@@ -65,7 +55,6 @@ fun TrendingState.record(crawl: Crawl): TrendingState {
         TrackedRepo(old?.createdAt ?: seen.getValue(id).createdAt.toString(), stars)
     }.filterValues { repo -> repo.stars.any { it != null } }
 
-    // Forks created since the last run, or over the last day on the first one.
     val since = lastRunAt?.let(Instant::parse) ?: crawl.at.minus(1, ChronoUnit.DAYS)
     val counted = crawl.forks.filter { it.createdAt > since && it.createdAt <= crawl.at }.groupingBy { it.parentId.toString() }.eachCount()
     val newForks = (newForks.keys + counted.keys).associateWith { id ->
@@ -77,11 +66,6 @@ fun TrendingState.record(crawl: Crawl): TrendingState {
     return TrendingState((if (sameDay) days else days + today).drop(keep), repos, newForks, crawl.at.toString())
 }
 
-/**
- * The daily, weekly and monthly lists from a recorded state and today's [crawl]. Stars gained over a period are only
- * ever exact: today's count minus the count at the period's start (the latest recorded day on or before it), or, for
- * a repository created within the period, all its stars. Anything else waits until it has a starting point.
- */
 fun TrendingState.lists(crawl: Crawl): TrendingFile {
     val (daily, weekly, monthly) = PERIODS.map { periodDays -> list(crawl, periodDays) }
     return TrendingFile(crawl.at.toString(), daily, weekly, monthly)

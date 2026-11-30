@@ -146,7 +146,6 @@ class TrendingViewModelTest {
         viewModel.toggleStar(paperclip.id)
         runCurrent()
 
-        // Shown as starred while GitHub hasn't answered yet.
         assertThat(viewModel.state.value.items.single().starred).isTrue()
         assertThat(stars.starred).isEmpty()
         gate.complete(Unit)
@@ -154,7 +153,6 @@ class TrendingViewModelTest {
         assertThat(stars.starred).containsExactly(paperclip.id)
     }
 
-    // Regression: a star given right after signing in was undone by the star lookup signing in starts, answered first.
     @Test
     fun a_star_asked_before_signing_in_is_given_and_outlasts_the_lookup_signing_in_starts() = test {
         trending.snapshots.getValue(TrendingPeriod.DAILY).value = TrendingSnapshot(listOf(paperclip), 1_000)
@@ -166,7 +164,6 @@ class TrendingViewModelTest {
         viewModel.star(paperclip.id)
         advanceUntilIdle()
 
-        // The forge hasn't given the star yet, so the lookup said no: what was set here still shows.
         assertThat(viewModel.state.value.items.single().starred).isTrue()
         gate.complete(Unit)
         advanceUntilIdle()
@@ -236,7 +233,6 @@ class TrendingViewModelTest {
         val state = viewModel.state.value
         assertThat(state.onlyForge).isEqualTo(ForgeInstance.Codeberg)
         assertThat(state.items.map { it.repo }).containsExactly(zig)
-        // One forge alone: rows needn't wear their logo.
         assertThat(state.showForge).isFalse()
 
         viewModel.selectForge(null)
@@ -282,7 +278,6 @@ class TrendingViewModelTest {
         first.selectPeriod(TrendingPeriod.MONTHLY)
         advanceUntilIdle()
 
-        // The page comes back (process death, rotation): where it was, not where Settings would start it.
         val again = viewModel(savedState)
         advanceUntilIdle()
 

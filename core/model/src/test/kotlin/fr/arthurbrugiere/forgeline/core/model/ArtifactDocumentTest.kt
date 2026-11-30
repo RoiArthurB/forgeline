@@ -8,7 +8,6 @@ class ArtifactDocumentTest {
 
     @Test
     fun a_report_s_pages_are_reached_from_its_index_which_alone_is_listed() {
-        // As Forgeline's live-test-report holds them (2026-11-29).
         val github = page("github/liveTest/index.html", "[Contract](Contract/index.html)")
         val contract = page("github/liveTest/Contract/index.html", "[all](../index.html) [it reads](it_reads.html#tab)")
         val case = page("github/liveTest/Contract/it_reads.html", "[all](../index.html)")
@@ -65,7 +64,6 @@ class ArtifactDocumentTest {
     @Test
     fun of_a_run_s_attempts_the_latest_report_reads() {
         assertThat(listOf(artifact(1, "test-report"), artifact(9, "test-report")).namedAsReports().map { it.id }).containsExactly(9L)
-        // A latest one that can't be read doesn't bring an earlier attempt's back.
         assertThat(listOf(artifact(1, "test-report"), artifact(9, "test-report", expired = true)).namedAsReports()).isEmpty()
     }
 }

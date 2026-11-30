@@ -22,7 +22,6 @@ class ForgeIconsTest {
 
     @Test
     fun every_forge_is_named_next_to_its_logo() {
-        // Rows and chips that mix forges must not lean on a 14dp logo alone: "GitHub", "Codeberg", or the server's host.
         assertThat(ForgeInstance.GitHub.displayName).isEqualTo("GitHub")
         assertThat(ForgeInstance.Codeberg.displayName).isEqualTo("Codeberg")
         assertThat(selfHosted.displayName).isEqualTo("git.example.org")
@@ -43,7 +42,6 @@ class ForgeIconsTest {
     fun the_logo_and_its_name_never_wrap_apart() {
         val text = buildAnnotatedString { appendForge(ForgeInstance.GitHub) }
 
-        // A plain space here let a narrow line end on the logo and start the next one with "GitHub".
         assertThat(text.text).isEqualTo("\u2060\u00A0GitHub")
     }
 
@@ -54,7 +52,6 @@ class ForgeIconsTest {
             append(" · 2h")
         }
 
-        // The logo's alternate text must not repeat the name a screen reader reads right after it.
         val icon = text.getStringAnnotations(tag = "androidx.compose.foundation.text.inlineContent", start = 0, end = text.length).single()
         assertThat(text.text.substring(icon.start, icon.end)).doesNotContain("Codeberg")
         assertThat(forgeInlineContent(ForgeInstance.Codeberg, Color.Black)).containsKey(icon.item)

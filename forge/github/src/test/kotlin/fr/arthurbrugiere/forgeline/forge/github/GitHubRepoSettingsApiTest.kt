@@ -26,7 +26,6 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
-/** Answers are cut down from api.github.com's for a repository its reader administers, read on 2026-10-12 (REST, version 2022-11-28). */
 class GitHubRepoSettingsApiTest {
     private val requests = java.util.concurrent.CopyOnWriteArrayList<HttpRequestData>()
     private val repo = RepoId("octo", "tools")
@@ -63,7 +62,6 @@ class GitHubRepoSettingsApiTest {
             RepoSwitch.MERGE_COMMIT, true, RepoSwitch.SQUASH_MERGE, true, RepoSwitch.REBASE_MERGE, false, RepoSwitch.AUTO_MERGE, false,
             RepoSwitch.DELETE_BRANCH_ON_MERGE, true,
         ).inOrder()
-        // GitHub merges several ways and proposes none.
         assertThat(settings.mergeStyle).isNull()
         assertThat(settings.defaultMerge).isNull()
         assertThat(requests.single().path).isEqualTo("/repos/octo/tools")
@@ -94,7 +92,6 @@ class GitHubRepoSettingsApiTest {
 
         for ((change, body) in changes) {
             requests.clear()
-            // What GitHub answers is the repository as it now is.
             assertThat(api.change("tok", repo, change).value().defaultBranch).isEqualTo("main")
             assertThat(requests.single().method).isEqualTo(HttpMethod.Patch)
             assertThat(requests.single().path).isEqualTo("/repos/octo/tools")
@@ -127,7 +124,6 @@ class GitHubRepoSettingsApiTest {
 
     @Test
     fun a_refused_change_fails() = runTest {
-        // Switching off the last way of merging.
         val result = api { json("""{"message":"Validation Failed"}""", HttpStatusCode.UnprocessableEntity) }
             .change("tok", repo, RepoSettingsChange.Switch(RepoSwitch.MERGE_COMMIT, false))
         val topics = api { json("""{"message":"Forbidden"}""", HttpStatusCode.Forbidden) }.change("tok", repo, RepoSettingsChange.Topics(listOf("a")))
@@ -140,7 +136,6 @@ class GitHubRepoSettingsApiTest {
     fun who_sees_it_is_public_or_private_and_internal_only_where_it_already_is() = runTest {
         val public = api().settings("tok", repo).value()
         val internal = api { json("""{"visibility":"internal","private":true,"archived":true,"default_branch":"main"}""") }.settings("tok", repo).value()
-        // An older server says only whether it is private.
         val private = api { json("""{"private":true,"default_branch":"main"}""") }.settings("tok", repo).value()
 
         assertThat(public.visibility).isEqualTo(RepoVisibility.PUBLIC)
@@ -183,17 +178,13 @@ class GitHubRepoSettingsApiTest {
 
     @Test
     fun a_sign_in_without_the_permission_to_delete_is_told_apart_from_a_refusal() = runTest {
-        // As api.github.com answered a token without the scope on 2026-10-12: it lists the token's scopes, and none it wanted.
         fun MockRequestHandleScope.forbidden(scopes: String?) = respond(
             """{"message":"Must have admin rights to Repository."}""", HttpStatusCode.Forbidden,
             headersOf(*listOfNotNull(HttpHeaders.ContentType to listOf("application/json"), scopes?.let { "X-OAuth-Scopes" to listOf(it) }, "X-Accepted-OAuth-Scopes" to listOf("")).toTypedArray()),
         )
 
-        // Signed in before deleting was asked for: signing in again gives it.
         assertThat(api { forbidden("gist, read:org, repo, workflow") }.delete("tok", repo)).isEqualTo(ForgeResult.Failure(ForgeError.Unauthorized))
-        // A fine-grained token lists no scopes: signing in again wouldn't change what it may do.
         assertThat(api { forbidden(null) }.delete("tok", repo)).isEqualTo(ForgeResult.Failure(ForgeError.Http(403, "Must have admin rights to Repository.")))
-        // Allowed to delete, and still refused: not one's repository to delete.
         assertThat(api { forbidden("delete_repo, repo") }.delete("tok", repo))
             .isEqualTo(ForgeResult.Failure(ForgeError.Http(403, "Must have admin rights to Repository.")))
     }
@@ -203,7 +194,6 @@ class GitHubRepoSettingsApiTest {
         assertThat(GitHubAuthApi.SCOPES).containsExactly("notifications", "user", "repo", "delete_repo", "project", "admin:org").inOrder()
     }
 
-    // Cut down from api.github.com's for a repository that publishes with a workflow, read on 2026-10-12.
     private val pagesJson = """{"url":"https://api.github.com/repos/octo/tools/pages","status":null,"cname":null,"html_url":"http://octo.example/tools/",
         "build_type":"workflow","source":{"branch":"main","path":"/"},"public":true,"https_enforced":false}"""
 
@@ -275,7 +265,6 @@ class GitHubRepoSettingsApiTest {
 
     @Test
     fun a_refused_change_to_the_site_fails() = runTest {
-        // No certificate yet for the domain: HTTPS can't be enforced.
         val result = api { if (it.method == HttpMethod.Put) json("""{"message":"The certificate does not exist yet"}""", HttpStatusCode.NotFound) else json(pagesJson) }
             .changePages("tok", repo, PagesChange.Https(true))
 
@@ -291,7 +280,6 @@ class GitHubRepoSettingsApiTest {
 
         assertThat(api { user("gist, read:org, repo, workflow") }.mayDelete("tok")).isEqualTo(ForgeResult.Success(false))
         assertThat(api { user("delete_repo, notifications, read:user, repo, user:follow") }.mayDelete("tok")).isEqualTo(ForgeResult.Success(true))
-        // A fine-grained token lists none: it isn't judged before the deletion itself.
         assertThat(api { user(null) }.mayDelete("tok")).isEqualTo(ForgeResult.Success(true))
         assertThat(requests.last().path).isEqualTo("/user")
         assertThat(api { json("""{"message":"Bad credentials"}""", HttpStatusCode.Unauthorized) }.mayDelete("tok")).isEqualTo(ForgeResult.Failure(ForgeError.Unauthorized))

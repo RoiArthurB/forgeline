@@ -11,12 +11,7 @@ import com.mikepenz.markdown.model.ImageTransformer
 import com.mikepenz.markdown.model.ImageWidth
 import com.mikepenz.markdown.model.PlaceholderConfig
 
-/**
- * Coil pictures, with a line-high placeholder until a picture's size is known. The renderer's own holds a 200dp
- * square for each: a row of badges still loading, or that never load, pushed the text a screen and more down.
- */
 internal object ForgelineImageTransformer : ImageTransformer {
-    /** The height of a badge, which is what most pictures set in a line of text are. */
     const val UNKNOWN_SIZE_DP = 20f
 
     @Composable

@@ -4,7 +4,6 @@ import androidx.annotation.DrawableRes
 import fr.arthurbrugiere.forgeline.core.model.LinkKind
 import fr.arthurbrugiere.forgeline.core.ui.R
 
-/** A profile link's logo (Simple Icons, CC0, in one colour); null for an email or a website, drawn with plain icons. */
 @get:DrawableRes
 val LinkKind.iconRes: Int?
     get() = when (this) {

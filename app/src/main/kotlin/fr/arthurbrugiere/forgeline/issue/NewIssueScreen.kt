@@ -83,14 +83,12 @@ fun NewIssueRoute(route: NewIssueRoute, session: SessionState, onBack: () -> Uni
     val key = if (editing == null) "new-issue:${repo.key}" else "edit-issue:${repo.key}${if (editing.isPullRequest == true) "!" else "#"}${editing.number}"
     val viewModel = hiltViewModel<NewIssueViewModel, NewIssueViewModel.Factory>(key = key) { it.create(repo, editing) }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    // A new issue's conversation takes the form's place; an edited one is already under it.
     LaunchedEffect(state.created) { state.created?.let { if (editing == null) onCreated(it) else onBack() } }
     val suggestions by viewModel.references.offer.collectAsStateWithLifecycle()
     NewIssueScreen(
         state = state,
         suggestions = suggestions,
         onReferenceTyped = viewModel.references::typed,
-        // Opening an issue takes an account on the repository's own forge.
         signedIn = session.signedInOn(repo.forge),
         onTitleChange = viewModel::titleChanged,
         onUseTemplate = viewModel::useTemplate,
@@ -106,10 +104,6 @@ fun NewIssueRoute(route: NewIssueRoute, session: SessionState, onBack: () -> Uni
     )
 }
 
-/**
- * Writing an issue: its title, then a description that grows with what is written, and one action. Signed out of the
- * repository's forge, it says so and offers to sign in. An issue that wasn't sent stays written.
- */
 @Composable
 fun NewIssueScreen(
     state: NewIssueUiState,
@@ -120,17 +114,13 @@ fun NewIssueScreen(
     onSignIn: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    /** The conversations the reference being typed in the description may mean. */
     suggestions: ReferenceOffer = ReferenceOffer(),
     onReferenceTyped: (TypedReference?) -> Unit = {},
     onUseTemplate: (IssueTemplate) -> Unit = {},
     onDropLabels: () -> Unit = {},
-    /** Opens where the repository sends people instead: a page, or a mail to write. */
     onOpenLink: (String) -> Unit = {},
     onBaseChange: (String) -> Unit = {},
-    /** Answers a field of the form being filled, by its place in it. */
     onAnswer: (Int, FormAnswer) -> Unit = { _, _ -> },
-    /** Leaves the form for the description it has written, to go on with as text. */
     onWriteAsText: () -> Unit = {},
 ) {
     val colors = Soft.colors
@@ -138,11 +128,9 @@ fun NewIssueScreen(
     val scroll = rememberScrollState()
     Box(modifier.fillMaxSize().background(colors.ground)) {
         Column(
-            // The fields stay above the keyboard (edge-to-edge doesn't resize the window for it).
             Modifier.fillMaxSize().sideSafeArea().imePadding().verticalScroll(scroll),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // The field an open conversation wears: that is what this becomes.
             SoftHeader(
                 title = stringResource(
                     when {
@@ -176,12 +164,10 @@ fun NewIssueScreen(
                     return@Column
                 }
                 if (state.offersTemplates) {
-                    // A repository that turned blank issues off asks for one of its templates; the API still takes either.
                     val hint = if (state.chooser.blankIssues) R.string.new_issue_templates_blank else R.string.new_issue_templates_asked
                     Templates(state.templates, state.pickingTemplate, state.templateError, onUseTemplate, hint = stringResource(hint))
                 }
                 if (state.offersLinks) ContactLinks(state.chooser.links, onOpenLink)
-                // Where a pull request goes, said the way the form that opens one says it.
                 if (state.offersBase) {
                     val names = state.branches.let { if (state.base in it) it else listOfNotNull(state.base) + it }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), itemVerticalAlignment = Alignment.CenterVertically) {
@@ -200,7 +186,6 @@ fun NewIssueScreen(
                     onValueChange = onTitleChange,
                     label = stringResource(R.string.new_issue_title_placeholder),
                     placeholder = "",
-                    // Not to be changed while it is on its way.
                     readOnly = state.isSending,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
                     modifier = Modifier.fillMaxWidth(),
@@ -217,12 +202,9 @@ fun NewIssueScreen(
                         modifier = Modifier.padding(start = 20.dp),
                     )
                 }
-                // The description, what is suggested under it and the action: kept in sight together above the keyboard.
                 Column(Modifier.fillMaxWidth().staysAboveKeyboard(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    // The cursor is the field's own: it says where a reference is being typed, and goes after one picked.
                     val marks = state.repo.referenceMarks
                     var field by remember { mutableStateOf(TextFieldValue(state.body, TextRange(state.body.length))) }
-                    // Text that came from elsewhere (a draft read from disk, an issue to edit) leaves the cursor at its end.
                     LaunchedEffect(state.body) {
                         if (field.text != state.body) field = TextFieldValue(state.body, TextRange(state.body.length))
                     }
@@ -257,7 +239,6 @@ fun NewIssueScreen(
                             onReferenceTyped(null)
                         }
                     }
-                    // Send waits for what the form requires: it says so, beside what can't be pressed yet.
                     if (!state.formAnswered) {
                         Text(stringResource(R.string.issue_form_incomplete), style = Soft.type.secondary, color = colors.inkMuted, modifier = Modifier.align(Alignment.End))
                     }
@@ -280,13 +261,11 @@ fun NewIssueScreen(
             }
             Spacer(Modifier.height(listBottomPadding()))
         }
-        // Read as a flag: the scroll position itself changes at every frame of a fling.
         val scrolled by remember { derivedStateOf { scroll.value > 0 } }
         SoftStatusBarScrim(scrolled)
     }
 }
 
-/** The labels the template picked puts on the issue, with a way to open it without them. */
 @Composable
 private fun TemplateLabels(labels: List<String>, enabled: Boolean, onDrop: () -> Unit) {
     val colors = Soft.colors
@@ -307,7 +286,6 @@ private fun TemplateLabels(labels: List<String>, enabled: Boolean, onDrop: () ->
     }
 }
 
-/** Why an issue wasn't opened, or its changes not saved ([edits]), in words that say what to do next. */
 @Composable
 private fun issueErrorText(error: ForgeError, forge: String, edits: Boolean): String = when {
     error == ForgeError.Unauthorized -> stringResource(if (edits) R.string.edit_issue_error_expired else R.string.new_issue_error_expired, forge)
@@ -316,5 +294,4 @@ private fun issueErrorText(error: ForgeError, forge: String, edits: Boolean): St
     else -> stringResource(if (edits) R.string.edit_issue_error else R.string.new_issue_error)
 }
 
-// 410 is GitHub's answer when a repository's issues are switched off.
 private val REFUSED = setOf(403, 404, 410)

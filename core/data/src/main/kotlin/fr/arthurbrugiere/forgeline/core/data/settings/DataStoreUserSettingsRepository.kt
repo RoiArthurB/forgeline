@@ -21,10 +21,8 @@ import javax.inject.Inject
 class DataStoreUserSettingsRepository @Inject constructor(
     @param:SettingsDataStore private val dataStore: DataStore<Preferences>,
 ) : UserSettingsRepository {
-
     override val settings: Flow<UserSettings> = dataStore.data.map { it.toSettings() }.distinctUntilChanged()
 
-    /** A name stored by an older or newer version that no longer means anything reads as the default. */
     private inline fun <reified T : Enum<T>> Preferences.choice(key: Preferences.Key<String>, default: T): T =
         this[key]?.let { stored -> enumValues<T>().firstOrNull { it.name == stored } } ?: default
 
@@ -37,7 +35,6 @@ class DataStoreUserSettingsRepository @Inject constructor(
             inboxSwipeRight = choice(SWIPE_RIGHT, defaults.inboxSwipeRight),
             inboxSwipeLeft = choice(SWIPE_LEFT, defaults.inboxSwipeLeft),
             undoDelay = choice(UNDO_DELAY, defaults.undoDelay),
-            // A button a later version no longer has is skipped; none stored yet is the defaults.
             notificationButtons = prefs[NOTIFICATION_BUTTONS]?.let { names -> NotificationButton.entries.filterTo(mutableSetOf()) { it.name in names } }
                 ?: defaults.notificationButtons,
             shareTap = choice(SHARE_TAP, defaults.shareTap),
@@ -58,7 +55,6 @@ class DataStoreUserSettingsRepository @Inject constructor(
             textSize = choice(TEXT_SIZE, defaults.textSize),
             systemFont = prefs[SYSTEM_FONT] ?: defaults.systemFont,
             roomyTargets = prefs[ROOMY_TARGETS] ?: defaults.roomyTargets,
-            // A hint a later version no longer has is skipped.
             hintsSeen = Hint.entries.filterTo(mutableSetOf()) { it.name in prefs[HINTS_SEEN].orEmpty() },
             welcomeSeen = prefs[WELCOME_SEEN] ?: defaults.welcomeSeen,
             themeMode = prefs[THEME_MODE]
@@ -111,7 +107,6 @@ class DataStoreUserSettingsRepository @Inject constructor(
             prefs[TEXT_SIZE] = wanted.textSize.name
             prefs[SYSTEM_FONT] = wanted.systemFont
             prefs[ROOMY_TARGETS] = wanted.roomyTargets
-            // Kept: hints seen in a newer version, met again after going back to this one.
             prefs[HINTS_SEEN] = prefs[HINTS_SEEN].orEmpty().filterTo(mutableSetOf()) { name -> Hint.entries.none { it.name == name } } +
                 wanted.hintsSeen.map { it.name }
             prefs[WELCOME_SEEN] = wanted.welcomeSeen
@@ -130,7 +125,6 @@ class DataStoreUserSettingsRepository @Inject constructor(
         dataStore.edit { it[INBOX_CHECK] = interval.name }
     }
 
-    // Stored as differences from the defaults, so kinds added later still get their own default.
     override suspend fun setFeedKindShown(kind: FeedKind, shown: Boolean) {
         dataStore.edit { prefs ->
             prefs[FEED_SHOWN] = prefs[FEED_SHOWN].orEmpty() - kind.name + listOfNotNull(kind.name.takeIf { shown && !kind.shownByDefault })

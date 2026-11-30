@@ -34,10 +34,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
-/**
- * A Forgejo or Gitea profile (`/user/settings`) and an organisation's (`PATCH /orgs/{org}`, its owners alone).
- * Pronouns, and hiding them, are Forgejo's: a Gitea server doesn't send them, and they aren't offered there.
- */
 class ForgejoOwnerSettingsApi(private val httpClient: HttpClient, private val forge: ForgeInstance) : OwnerSettingsApi {
     override val profileSupported = true
     override val organizationsSupported = true
@@ -78,7 +74,6 @@ class ForgejoOwnerSettingsApi(private val httpClient: HttpClient, private val fo
         }
     }
 
-    /** Only an organisation's owners change its settings: its Owners team. */
     override suspend fun administers(token: String, organization: String): ForgeResult<Boolean> = forgeCall {
         val me = httpClient.forgejoApi(forge, token, "user")
         if (!me.status.isSuccess()) return@forgeCall me.failure()
@@ -88,10 +83,6 @@ class ForgejoOwnerSettingsApi(private val httpClient: HttpClient, private val fo
 
     override fun blocksSupported(owner: Owner) = true
 
-    /**
-     * Gitea lists who is blocked (`/user/blocks`); Forgejo only their ids (`/user/list_blocked`), each then looked up
-     * (`/users/search?uid=`).
-     */
     override suspend fun blocked(token: String, owner: Owner): ForgeResult<List<UserSummary>> = forgeCall {
         val gitea = forge.type == ForgeType.GITEA
         val list = httpClient.forgejoApi(forge, token, *owner.base(), if (gitea) "blocks" else "list_blocked", query = mapOf("limit" to "50"))
@@ -110,7 +101,6 @@ class ForgejoOwnerSettingsApi(private val httpClient: HttpClient, private val fo
         ForgeResult.Success(people)
     }
 
-    /** Gitea's is one address, put and deleted; Forgejo's two, each put. */
     override suspend fun setBlocked(token: String, owner: Owner, login: String, blocked: Boolean): ForgeResult<Unit> = forgeCall {
         val response = if (forge.type == ForgeType.GITEA) {
             httpClient.forgejoApi(forge, token, *owner.base(), "blocks", login, method = if (blocked) HttpMethod.Put else HttpMethod.Delete)
@@ -131,7 +121,6 @@ class ForgejoOwnerSettingsApi(private val httpClient: HttpClient, private val fo
 
     override fun avatarRemovable(owner: Owner) = true
 
-    /** Sent whole, base64, as `{"image": …}`: Forgejo and Gitea crop and size it themselves. */
     override suspend fun setAvatar(token: String, owner: Owner, image: ByteArray, mimeType: String): ForgeResult<Unit> = forgeCall {
         val body = buildJsonObject { put("image", java.util.Base64.getEncoder().encodeToString(image)) }
         httpClient.forgejoApi(forge, token, *owner.base(), "avatar", method = HttpMethod.Post, body = body).toResult { }
@@ -151,16 +140,10 @@ class ForgejoOwnerSettingsApi(private val httpClient: HttpClient, private val fo
             .toResult { name }
     }
 
-    /** Refused while it still owns repositories: they are moved or deleted first. */
     override suspend fun deleteOrganization(token: String, organization: String): ForgeResult<RepoDeletion> = forgeCall {
         httpClient.forgejoApi(forge, token, "orgs", organization, method = HttpMethod.Delete).toResult { RepoDeletion.DELETED }
     }
 
-    /**
-     * An organisation's members, each named by the most trusted of its teams they are in (owner, then admin, write,
-     * read): on Forgejo and Gitea one's role is one's teams. Someone is added to a team, and a member removed from
-     * all of them; nobody is asked by email.
-     */
     override suspend fun members(token: String, organization: String): ForgeResult<OrgMembers> = forgeCall {
         coroutineScope {
             val teamsAsked = async { httpClient.forgejoApi(forge, token, "orgs", organization, "teams", query = mapOf("limit" to "50")) }
@@ -192,12 +175,10 @@ class ForgejoOwnerSettingsApi(private val httpClient: HttpClient, private val fo
         httpClient.forgejoApi(forge, token, "orgs", organization, "members", member, method = HttpMethod.Delete).toResult { }
     }
 
-    /** Into the team [role] names, at once: Forgejo and Gitea ask nobody first. */
     override suspend fun invite(token: String, organization: String, invitee: String, role: String): ForgeResult<Unit> = forgeCall {
         httpClient.forgejoApi(forge, token, "teams", role, "members", invitee, method = HttpMethod.Put).toResult { }
     }
 
-    /** Gitea before 1.18 answered its settings as a list of one. */
     private fun JsonElement.settingsObject(): JsonObject = (this as? JsonArray)?.firstOrNull() as? JsonObject ?: this as JsonObject
 
     private fun JsonObject.toProfile() = OwnerSettings(
@@ -221,16 +202,12 @@ class ForgejoOwnerSettingsApi(private val httpClient: HttpClient, private val fo
 
         val DIFF_STYLES = listOf("unified", "split")
 
-        /** The most trusted team first. */
         val PERMISSION_ORDER = listOf("owner", "admin", "write", "read", "none")
 
-        /** Past these, a member is named by none of the rest. */
         const val MAX_TEAMS_READ = 10
 
-        /** The most open first. */
         val VISIBILITIES = listOf("public", "limited", "private")
 
-        /** In the order they are shown. */
         val PROFILE_TEXTS = linkedMapOf(
             OwnerText.NAME to "full_name",
             OwnerText.BIO to "description",

@@ -21,10 +21,6 @@ import fr.arthurbrugiere.forgeline.R
 import fr.arthurbrugiere.forgeline.core.ui.soft.Soft
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
 
-/**
- * The repository a page belongs to, on its band above the title, one tap away: muted, with a chevron that says it leads
- * there, and as tall as a finger whatever the line's own height when links are asked to be roomy.
- */
 @Composable
 fun HeaderRepoLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = Soft.colors

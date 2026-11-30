@@ -14,12 +14,6 @@ private const val FLING_TRIES = 3
 private const val BACK_PRESSES = 4
 private const val SHORT_WAIT_MS = 1_000L
 
-/**
- * Flings the list on screen, found again for each fling, and again when it was redrawn under the gesture: a screen
- * that swaps its loading state for its content replaces its list, and a list held from before goes stale.
- * Regression: First issues finished loading between finding its list and flinging it, and the benchmark failed with a
- * StaleObjectException (2026-11-09).
- */
 private fun MacrobenchmarkScope.flingList(direction: Direction, margin: Int = 0) {
     repeat(FLING_TRIES) {
         val list = device.findObject(By.scrollable(true)) ?: return
@@ -33,18 +27,12 @@ private fun MacrobenchmarkScope.flingList(direction: Direction, margin: Int = 0)
     }
 }
 
-/**
- * A tab is named by its description, not by its text (the label under the icon is hidden from accessibility so the
- * tab is announced once). Regression: looking for the text found nothing and skipped the tab without a word, so the
- * profile was recorded without the tabs. A tab that can't be found now fails the recording.
- */
 fun MacrobenchmarkScope.openTab(label: String) {
     check(device.wait(Until.hasObject(By.desc(label)), TIMEOUT_MS)) { "No \"$label\" tab on screen" }
     device.findObject(By.desc(label)).click()
     device.waitForIdle()
 }
 
-/** The daily tab tour; everything signed-out users see. */
 fun MacrobenchmarkScope.browseTabs() {
     openTab("Feed")
     openTab("Trending")
@@ -52,13 +40,8 @@ fun MacrobenchmarkScope.browseTabs() {
     openTab("Inbox")
 }
 
-/**
- * The daily ritual: Trending, scroll it, open a repo and read its README. Content comes from the
- * real GitHub, so every wait tolerates a slow or rate-limited network instead of failing.
- */
 fun MacrobenchmarkScope.readTrending() {
     openTab("Trending")
-    // A row says "+120 today" to accessibility only (it shows "+120"), so it is found by description.
     if (!device.wait(Until.hasObject(By.descContains("today")), NETWORK_TIMEOUT_MS)) return
     flingList(Direction.DOWN, margin = device.displayWidth / 5)
     flingList(Direction.UP, margin = device.displayWidth / 5)
@@ -80,11 +63,6 @@ fun MacrobenchmarkScope.search(query: String) {
     backToTabs()
 }
 
-/**
- * Goes back until the tabs are on screen, looking before each press so the app is never left: every journey ends there,
- * so the next one starts from the tabs. Regression: a single press didn't always get back, and the next journey found no
- * tabs ("No "Trending" tab on screen", 2026-11-09).
- */
 fun MacrobenchmarkScope.backToTabs() {
     repeat(BACK_PRESSES) {
         if (device.wait(Until.hasObject(By.desc("Trending")), SHORT_WAIT_MS)) return
@@ -94,7 +72,6 @@ fun MacrobenchmarkScope.backToTabs() {
     check(device.wait(Until.hasObject(By.desc("Trending")), TIMEOUT_MS)) { "Not back on the tabs" }
 }
 
-/** Opens a header button by its description, waits for its screen, and comes back. */
 private fun MacrobenchmarkScope.visit(description: String, until: androidx.test.uiautomator.BySelector) {
     check(device.wait(Until.hasObject(By.desc(description)), TIMEOUT_MS)) { "No \"$description\" button on screen" }
     device.findObject(By.desc(description)).click()
@@ -103,10 +80,6 @@ private fun MacrobenchmarkScope.visit(description: String, until: androidx.test.
     backToTabs()
 }
 
-/**
- * The discovery screens added in 0.10, as someone signed out meets them: First issues from Trending's header, the
- * collections from the You tab's, and a topic's page from a link to it (the app is the link's target).
- */
 fun MacrobenchmarkScope.discover() {
     openTab("Trending")
     visit("First issues", By.text("First issues"))

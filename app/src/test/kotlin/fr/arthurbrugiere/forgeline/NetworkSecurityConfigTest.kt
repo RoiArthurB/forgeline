@@ -8,10 +8,6 @@ import org.w3c.dom.Element
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
-/**
- * Which certificate authorities each server is trusted with. A self-hosted forge may sit behind one the person
- * installed; the public forges never do, so there an installed authority could only read the tokens sent to them.
- */
 class NetworkSecurityConfigTest {
     private val config = DocumentBuilderFactory.newInstance().newDocumentBuilder()
         .parse(File("src/main/res/xml/network_security_config.xml")).documentElement
@@ -42,7 +38,6 @@ class NetworkSecurityConfigTest {
         assertThat(configs.map { it.getAttribute("cleartextTrafficPermitted") }.toSet()).containsExactly("false")
     }
 
-    /** The authorities [host] is trusted with: those of the domain-config naming it, else the base-config's. */
     private fun anchorsFor(host: String): List<String> {
         val domain = config.elements("domain-config").firstOrNull { domainConfig ->
             domainConfig.elements("domain").any { domain ->

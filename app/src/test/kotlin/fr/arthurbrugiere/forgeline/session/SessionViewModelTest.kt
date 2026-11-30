@@ -64,7 +64,6 @@ class SessionViewModelTest {
 
     @Test
     fun sign_out_deletes_what_was_kept_for_the_account() = runTest {
-        // Regression: signing out only removed the account, and everything read with it stayed on the phone.
         val github = accounts.signIn(ForgeInstance.GitHub, ForgeUser("octocat", null, null), "t")
         val codeberg = accounts.signIn(ForgeInstance.Codeberg, ForgeUser("octocat", null, null), "c")
         val viewModel = SessionViewModel(accounts, signedOutData, clients)
@@ -77,7 +76,6 @@ class SessionViewModelTest {
 
     @Test
     fun being_signed_in_counts_on_the_accounts_own_forge_only() {
-        // A GitHub account can't star or run CI on Codeberg: screens there ask to sign in to Codeberg instead.
         val gitHub = Account(Account.idFor(ForgeInstance.GitHub, "me"), ForgeInstance.GitHub, ForgeUser("me", null, null))
         val codeberg = Account(Account.idFor(ForgeInstance.Codeberg, "me"), ForgeInstance.Codeberg, ForgeUser("me", null, null))
 
@@ -89,7 +87,6 @@ class SessionViewModelTest {
 
     @Test
     fun an_account_whose_sign_in_stops_at_public_repositories_is_marked() = runTest {
-        // Sign-ins made before private repositories were asked for stay limited until renewed.
         auth.privateAccess["old"] = false
         val viewModel = SessionViewModel(accounts, signedOutData, clients)
 
@@ -156,7 +153,6 @@ class SessionViewModelTest {
         val codeberg = accounts.signIn(ForgeInstance.Codeberg, ForgeUser("octocat", null, null), "c")
 
         assertThat(viewModel.session.value.actingOn(ForgeInstance.GitHub)).isEqualTo(mine)
-        // One account on a forge: nobody else to tell it from.
         assertThat(viewModel.session.value.actingOn(ForgeInstance.Codeberg)).isNull()
 
         var opened = false

@@ -34,7 +34,6 @@ class GitHubStarApiTest {
     private fun MockRequestHandleScope.graphQl(body: String) =
         respond(body, HttpStatusCode.OK, io.ktor.http.headersOf(HttpHeaders.ContentType, "application/json"))
 
-    // Regression: a repository's page asked GitHub twice, once whether it is starred and again whether it is watched.
     @Test
     fun whether_a_repository_is_starred_and_watched_is_one_request() = runTest {
         val viewer = api { graphQl("""{"data":{"repository":{"viewerHasStarred":true,"viewerSubscription":"SUBSCRIBED"}}}""") }
@@ -104,7 +103,6 @@ class GitHubStarApiTest {
         val variables = body["variables"]!!.jsonObject
         assertThat(variables["o0"]!!.jsonPrimitive.content).isEqualTo("paperclipai")
         assertThat(variables["n1"]!!.jsonPrimitive.content).isEqualTo("hindsight")
-        // Names travel as variables, never spliced into the query text.
         assertThat(body["query"]!!.jsonPrimitive.content).doesNotContain("paperclipai")
     }
 
@@ -127,7 +125,6 @@ class GitHubStarApiTest {
 
     @Test
     fun no_subscription_is_not_watching_rather_than_a_failure() = runTest {
-        // GitHub answers 404 when the account never set anything for the repository.
         val watching = api { respond("""{"message":"Not Found"}""", HttpStatusCode.NotFound) }.isWatching("tok", paperclip)
 
         assertThat(watching).isEqualTo(ForgeResult.Success(false))

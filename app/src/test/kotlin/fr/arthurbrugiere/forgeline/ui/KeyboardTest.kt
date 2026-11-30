@@ -31,7 +31,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** A place to write at the end of a list, as the comment box is, and a keyboard the test raises by hand. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE)
 class KeyboardTest {
@@ -43,7 +42,6 @@ class KeyboardTest {
 
     private fun setContent(kept: Boolean = true) = composeRule.setContent {
         val keyboardDp = with(LocalDensity.current) { keyboard.toDp() }
-        // The list gives the keyboard its room, as the conversation's does.
         LazyColumn(Modifier.fillMaxSize().padding(bottom = keyboardDp)) {
             item { Box(Modifier.fillMaxWidth().height(1200.dp)) }
             item {
@@ -57,7 +55,6 @@ class KeyboardTest {
         }
     }
 
-    /** Where a node ends, whether or not that is in sight: its bounds are cut to what shows, its place and size are not. */
     private fun bottomOf(tag: String) = composeRule.onNodeWithTag(tag).fetchSemanticsNode().let { it.positionInRoot.y + it.size.height }
 
     private fun aboveKeyboard() = composeRule.onRoot().fetchSemanticsNode().boundsInRoot.bottom - keyboard
@@ -80,7 +77,6 @@ class KeyboardTest {
 
     @Test
     fun the_field_and_what_stands_under_it_stay_in_sight_when_the_keyboard_comes_up() {
-        // Regression: the comment box stayed under the keyboard that came up for it.
         setContent()
         writeAtTheEnd()
 
@@ -115,13 +111,11 @@ class KeyboardTest {
         suggestions = true
         composeRule.waitForIdle()
 
-        // Not focused, no keyboard: the list stays at its top, the field still far below.
         assertThat(composeRule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().all { it.boundsInRoot.top >= before.bottom - 1f }).isTrue()
     }
 
     @Test
     fun left_to_itself_the_action_under_the_field_ends_up_under_the_keyboard() {
-        // What the fix is for: without it, only the field's own cursor line is kept in sight, if that.
         setContent(kept = false)
         writeAtTheEnd()
 

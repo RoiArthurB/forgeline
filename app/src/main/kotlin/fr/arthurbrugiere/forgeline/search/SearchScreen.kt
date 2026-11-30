@@ -143,15 +143,12 @@ fun SearchScreen(
     onSelectForge: (ForgeInstance?) -> Unit = {},
     onSelectSort: (SearchSort) -> Unit = {},
     nowMillis: Long = rememberNow(state.results),
-    /** Opens what an address typed or pasted in the field names. */
     onOpenLink: (NavKey) -> Unit = {},
     onSignIn: () -> Unit = {},
 ) {
-    // An address of a forge Forgeline knows is somewhere to go, not words to look for.
     val link = remember(state.query) { ForgeLinks.routeFor(state.query.trim()) }
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = remember { FocusRequester() }
-    // A fresh search starts with the keyboard up; coming back to results doesn't.
     LaunchedEffect(Unit) { if (!state.results.submitted && state.query.isEmpty()) focus.requestFocus() }
 
     val colors = Soft.colors
@@ -168,7 +165,6 @@ fun SearchScreen(
             state = listState,
             horizontalAlignment = Alignment.CenterHorizontally,
             contentPadding = PaddingValues(bottom = listBottomPadding()),
-            // Results stay above the keyboard (edge-to-edge doesn't resize the window for it).
             modifier = Modifier.fillMaxSize().sideSafeArea().imePadding(),
         ) {
             item(key = "header") {
@@ -186,7 +182,6 @@ fun SearchScreen(
                             )
                         }
                         if (state.forges.size > 1) {
-                            // All forges, or one: beside Back, where the row is otherwise empty.
                             SoftChoicePill(
                                 name = stringResource(R.string.choice_forge),
                                 options = listOf(stringResource(R.string.search_all_forges)) + state.forges.map { it.displayName },
@@ -242,15 +237,12 @@ fun SearchScreen(
             }
             val items = state.forgeItems
             when {
-                // The address stands for itself: nothing more to explain under it.
                 !results.submitted && link != null -> Unit
-                // One's own repositories answer already: the forges are asked on submit.
                 !results.submitted && state.yours.isNotEmpty() -> Unit
                 !results.submitted -> item(key = "intro") {
                     val target = state.searchTarget()
                     SoftNotice(
                         target?.let { stringResource(R.string.search_intro_title, it.displayName) } ?: stringResource(R.string.search_intro_title_all),
-                        // GitHub's qualifiers only mean something on GitHub.
                         stringResource(if (target == ForgeInstance.GitHub) R.string.search_intro_body else R.string.search_intro_body_forgejo),
                     )
                 }
@@ -265,9 +257,7 @@ fun SearchScreen(
                         onAction = onRetry,
                     )
                 }
-                // Every forge searched turned it away, or can't sort so: the notices above say why nothing came.
                 items.isEmpty() && results.forges.isNotEmpty() && (results.refused + results.unsorted).containsAll(results.forges) -> Unit
-                // Everything found was one's own, already shown.
                 items.isEmpty() && state.yours.isNotEmpty() -> Unit
                 items.isEmpty() -> item(key = "empty") {
                     SoftNotice(stringResource(R.string.search_empty_title), stringResource(R.string.search_empty_body, results.query.orEmpty()), icon = Icons.Outlined.SearchOff)
@@ -284,9 +274,7 @@ fun SearchScreen(
                             )
                         }
                     }
-                    // Keyed by position: GitHub search pages can repeat an item across pages.
                     itemsIndexed(items, key = { index, _ -> index }, contentType = { _, item -> item::class }) { _, item ->
-                        // Which forge, once more than one is searched.
                         fun ForgeInstance.named() = takeIf { results.showForge }
                         when (item) {
                             is SearchResult.Repository -> RepoSummaryRow(item.repo, onOpenRepo, forge = item.repo.id.forge.named())
@@ -320,11 +308,9 @@ fun SearchScreen(
     }
 }
 
-/** One's own repositories matching what is typed: a few, and the rest when asked. */
 private fun LazyListScope.yours(state: SearchUiState, onOpenRepo: (RepoId) -> Unit) {
     item(key = "yours-title") { SoftSectionTitle(stringResource(R.string.search_yours)) }
     item(key = "yours") {
-        // A new query folds them again.
         var expanded by rememberSaveable(state.query) { mutableStateOf(false) }
         val shown = if (expanded) state.yours else state.yours.take(YOURS_FOLDED)
         val showForge = state.forges.size > 1
@@ -336,10 +322,8 @@ private fun LazyListScope.yours(state: SearchUiState, onOpenRepo: (RepoId) -> Un
     }
 }
 
-/** How many of one's own repositories show before "more". */
 private const val YOURS_FOLDED = 3
 
-/** The query in the one text field, on the ground over the lilac field: a search glyph and a clear button. */
 @Composable
 private fun SearchField(query: String, onQueryChange: (String) -> Unit, onSubmit: () -> Unit, onClear: () -> Unit, focus: FocusRequester, target: ForgeInstance?) {
     val colors = Soft.colors
@@ -406,5 +390,4 @@ private val SearchSort.label: Int
         SearchSort.NEWEST -> R.string.search_sort_newest
     }
 
-/** The one forge a search goes to (the chosen one, or the only one signed in), or null when it spans several. */
 private fun SearchUiState.searchTarget(): ForgeInstance? = onlyForge ?: forges.singleOrNull() ?: ForgeInstance.GitHub.takeIf { forges.isEmpty() }

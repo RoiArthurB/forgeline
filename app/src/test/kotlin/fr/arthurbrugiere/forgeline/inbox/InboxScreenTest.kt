@@ -52,7 +52,6 @@ class InboxScreenTest {
     private val review = notificationThread("43", repo = "acme/rocket", title = "Add retry", reason = NotificationReason.REVIEW_REQUESTED)
     private val release = notificationThread("9", repo = "octo/tools", title = "v2.0.0", reason = NotificationReason.SUBSCRIBED, number = null)
 
-    /** What Settings holds for the test; every default unless it says otherwise. */
     private var userSettings = fr.arthurbrugiere.forgeline.core.model.UserSettings()
 
     private fun setContent(state: InboxUiState, prompt: NotificationPrompt? = null) {
@@ -96,11 +95,9 @@ class InboxScreenTest {
         setContent(grouped)
 
         composeRule.onNodeWithText("Needs you").assertIsDisplayed()
-        // Why it waits on you leads its line, then where.
         composeRule.onNodeWithText("Mentioned · acme/\u2060rocket #42", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("Review requested", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("Launch fails on cold start").assertIsDisplayed()
-        // Every thread says when, on the right where the times line up.
         composeRule.onAllNodes(hasText("1 hr. ago")).assertCountEquals(3)
     }
 
@@ -109,7 +106,6 @@ class InboxScreenTest {
         setContent(grouped)
 
         composeRule.onNodeWithText("Everything else").assertIsDisplayed()
-        // What it is and why, on the line above its title; when, on the right.
         composeRule.onNodeWithText("Issue", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("octo/\u2060tools").assertIsDisplayed()
         composeRule.onNodeWithText("Watching", substring = true).assertIsDisplayed()
@@ -127,7 +123,6 @@ class InboxScreenTest {
 
     @Test
     fun everything_else_says_where_a_pull_request_or_issue_stands() {
-        // Regression: every pull request read "Pull request", merged or not.
         val merged = notificationThread("7", repo = "octo/tools", type = SubjectType.PULL_REQUEST, reason = NotificationReason.SUBSCRIBED)
             .copy(state = SubjectState.MERGED)
         val open = notificationThread("8", repo = "octo/tools", type = SubjectType.PULL_REQUEST, reason = NotificationReason.SUBSCRIBED)
@@ -203,7 +198,6 @@ class InboxScreenTest {
         composeRule.onNodeWithText("Undo").performClick()
         composeRule.waitForIdle()
 
-        // Back, in place, and not marked done a second time.
         assertThat(events).containsExactly("undo")
         composeRule.onAllNodes(hasText("Marked as done")).assertCountEquals(0)
         val row = composeRule.onNodeWithText("Add retry").fetchSemanticsNode().boundsInRoot
@@ -264,21 +258,17 @@ class InboxScreenTest {
 
     @Test
     fun the_read_swipe_marks_a_read_thread_unread_again() {
-        // The read swipe had nothing to do on a thread already read, which is every thread but a few under All.
         setContent(InboxUiState(filter = InboxFilter.ALL, groups = listOf(SectionGroup(InboxSection.NEEDS_YOU, listOf(readThread))), syncedAtMillis = 1))
 
         composeRule.onNodeWithText("Docs typo").performTouchInput { swipeRight() }
         composeRule.waitForIdle()
 
         assertThat(events).containsExactly("unread:44")
-        // The row stays, back in place.
         composeRule.onNodeWithText("Docs typo").assertIsDisplayed()
     }
 
     @Test
     fun one_read_swipe_toggles_once_though_the_thread_changes_under_it() {
-        // Regression: the swipe marked the thread, the thread changed, and the swipe (still on its way back) marked
-        // what it had become: read, unread, read, for as long as it took to settle, which each turn pushed back.
         var thread by androidx.compose.runtime.mutableStateOf(readThread)
         composeRule.setContent {
             InboxScreen(
@@ -295,7 +285,6 @@ class InboxScreenTest {
         composeRule.waitForIdle()
         assertThat(events).containsExactly("unread:44")
 
-        // And the next swipe is a new one.
         composeRule.onNodeWithText("Docs typo").performTouchInput { swipeRight() }
         composeRule.waitForIdle()
         assertThat(events).containsExactly("unread:44", "read:44").inOrder()
@@ -327,13 +316,11 @@ class InboxScreenTest {
         composeRule.onNodeWithText("Add retry").performTouchInput { longClick() }
 
         assertThat(events).containsExactly("pick:43")
-        // Nothing picked yet as far as the screen was told: no bar.
         composeRule.onNodeWithContentDescription("Cancel selection").assertDoesNotExist()
     }
 
     @Test
     fun a_long_press_drawn_down_the_list_picks_every_thread_it_passes_over() {
-        // Issue 31: picking many threads one tap at a time was slow.
         setContent(grouped)
         val from = composeRule.onNodeWithText("Launch fails on cold start").fetchSemanticsNode().boundsInRoot.center
         val to = composeRule.onNodeWithText("v2.0.0").fetchSemanticsNode().boundsInRoot.center
@@ -348,7 +335,6 @@ class InboxScreenTest {
 
         assertThat(events.first()).isEqualTo("pick:42")
         assertThat(events.last()).isEqualTo("picked:42,43,9")
-        // Nothing was opened or swiped on the way.
         assertThat(events.filter { it.startsWith("open") || it.startsWith("done") || it.startsWith("read") }).isEmpty()
     }
 
@@ -378,7 +364,6 @@ class InboxScreenTest {
         composeRule.waitForIdle()
 
         assertThat(events).containsExactly("pick:43")
-        // The one-thread menus step aside.
         composeRule.onAllNodes(hasContentDescription("More actions")).assertCountEquals(0)
     }
 
@@ -440,7 +425,6 @@ class InboxScreenTest {
 
     @Test
     fun an_inbox_of_forges_without_notifications_says_so_rather_than_load() {
-        // Regression: signed in to SourceHut alone, the Inbox loaded for ever.
         val sourceHut = fr.arthurbrugiere.forgeline.core.model.ForgeInstance(fr.arthurbrugiere.forgeline.core.model.ForgeType.SOURCEHUT, "git.sr.ht")
         setContent(InboxUiState(silentForges = listOf(sourceHut)))
 
@@ -498,7 +482,6 @@ class InboxScreenTest {
 
     @Test
     fun the_same_thread_id_on_two_forges_shows_twice() {
-        // Regression guard: rows were keyed by thread id alone, and duplicate keys crash the list.
         val github = notificationThread("1", repo = "octo/tools", reason = NotificationReason.SUBSCRIBED).copy(accountId = "github:github.com:me")
         val codeberg = notificationThread("1", repo = "forgejo/forgejo", reason = NotificationReason.SUBSCRIBED)
             .let { it.copy(repo = it.repo.copy(forge = ForgeInstance.Codeberg), accountId = "forgejo:codeberg.org:me") }
@@ -521,7 +504,6 @@ class InboxScreenTest {
             )
         }
 
-        // One pill in the header's title row; its menu names each account's forge in words (two can share a login).
         composeRule.onNodeWithContentDescription("Account").performClick()
         composeRule.onNodeWithText("@me · GitHub").assertIsDisplayed()
         composeRule.onNodeWithText("@me · Codeberg").performClick()
@@ -533,7 +515,6 @@ class InboxScreenTest {
 
     @Test
     fun screen_readers_hear_which_notifications_are_unread() {
-        // Regression: unread was only a colour dot and a bolder title.
         val read = notificationThread("44", repo = "acme/rocket", title = "Already seen", reason = NotificationReason.MENTION, unread = false)
         setContent(InboxUiState(groups = listOf(SectionGroup(InboxSection.NEEDS_YOU, listOf(mention, read))), syncedAtMillis = 1))
 
@@ -548,17 +529,14 @@ class InboxScreenTest {
     private fun others(vararg threads: NotificationThread, showForge: Boolean = true) =
         setContent(InboxUiState(groups = listOf(SectionGroup(InboxSection.OTHERS, threads.toList())), syncedAtMillis = 1, showForge = showForge))
 
-    /** Headings that say which forge their repositories live on (the logo is on each thread's tile, not after the name). */
     private fun forgeIcons(name: String) = composeRule.onAllNodes(hasContentDescription(name) and isHeading())
 
-    /** Threads whose tile wears the forge's badge. */
     private fun forgeBadges(name: String) = composeRule.onAllNodes(hasContentDescription(name) and !isHeading())
 
     @Test
     fun a_repository_heading_wears_its_forge_after_the_name() {
         others(onForge(ForgeInstance.Codeberg, "1", "octo/tools"), onForge(ForgeInstance.GitHub, "2", "acme/rocket"))
 
-        // Each lone repository's heading names its forge for screen readers; each thread's tile wears its logo.
         forgeIcons("Codeberg").assertCountEquals(1)
         forgeIcons("GitHub").assertCountEquals(1)
         forgeBadges("Codeberg").assertCountEquals(1)
@@ -572,14 +550,12 @@ class InboxScreenTest {
             onForge(ForgeInstance.Codeberg, "2", "octo/docs"),
         )
 
-        // The owner's heading and each repository's say the forge; each thread's tile wears its logo.
         forgeIcons("Codeberg").assertCountEquals(3)
         forgeBadges("Codeberg").assertCountEquals(2)
     }
 
     @Test
     fun the_same_owner_on_two_forges_gets_two_headings() {
-        // Regression: threads were grouped by owner name alone, so "acme" on GitHub and on Codeberg shared one heading.
         others(onForge(ForgeInstance.GitHub, "1", "acme/rocket"), onForge(ForgeInstance.Codeberg, "2", "acme/rocket"))
 
         forgeIcons("GitHub").assertCountEquals(1)
@@ -614,7 +590,6 @@ class InboxScreenTest {
         composeRule.onNodeWithText("tools", substring = true).performTouchInput { swipeLeft() }
         composeRule.waitForIdle()
 
-        // Its two threads, and not the other repository's.
         assertThat(events).containsExactly("all-done:50,51")
     }
 
@@ -699,7 +674,6 @@ class InboxScreenTest {
         assertThat(events).isEmpty()
     }
 
-    /** On a screen tall enough to hold it all: a target cut by the edge of a shorter one measures as less than it is. */
     @Test
     @Config(qualifiers = "w411dp-h2400dp-xhdpi")
     fun every_target_is_48dp_at_least() {

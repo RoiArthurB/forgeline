@@ -11,10 +11,6 @@ import fr.arthurbrugiere.forgeline.core.model.SearchSort
 import fr.arthurbrugiere.forgeline.core.model.UserSummary
 import fr.arthurbrugiere.forgeline.core.model.WorkKind
 
-/**
- * Serves every query the same results, split into pages of [pageSize], in the order given whatever the sort: a sort
- * other than best match is recorded in [calls] after a `~`.
- */
 class FakeSearchApi(private val pageSize: Int = 30) : SearchApi {
     var repositories: List<RepoSummary> = emptyList()
     var issues: List<IssueSearchResult> = emptyList()
@@ -23,7 +19,6 @@ class FakeSearchApi(private val pageSize: Int = 30) : SearchApi {
     val calls = mutableListOf<String>()
     val tokens = mutableListOf<String?>()
 
-    /** The orders it sorts in: every one each scope offers, unless a test says otherwise. */
     var sorts: (SearchScope) -> Set<SearchSort> = { it.sorts.toSet() }
 
     override fun sorts(scope: SearchScope): Set<SearchSort> = sorts.invoke(scope)
@@ -42,7 +37,6 @@ class FakeSearchApi(private val pageSize: Int = 30) : SearchApi {
 
     override suspend fun users(token: String?, query: String, page: Int) = page("users", token, query, page, users)
 
-    /** The first issues each repository has; one missing has none. */
     val firstIssues = mutableMapOf<fr.arthurbrugiere.forgeline.core.model.RepoId, List<IssueSearchResult>>()
 
     override suspend fun firstIssues(token: String?, repos: List<fr.arthurbrugiere.forgeline.core.model.RepoId>): ForgeResult<List<IssueSearchResult>> {
@@ -52,16 +46,13 @@ class FakeSearchApi(private val pageSize: Int = 30) : SearchApi {
         return ForgeResult.Success(repos.flatMap { firstIssues[it].orEmpty() }.sortedByDescending { it.issue.createdAt })
     }
 
-    /** What a topic answers, whichever it is. */
     var topicRepositories: List<RepoSummary> = emptyList()
 
     override suspend fun topic(token: String?, topic: String, page: Int) = page("topic", token, topic, page, topicRepositories)
 
-    /** What each kind of work answers; a kind in [workFailures] fails instead. */
     val work = mutableMapOf<WorkKind, List<IssueSearchResult>>()
     val workFailures = mutableMapOf<WorkKind, ForgeError>()
 
-    /** Completed by the test to let the answers to [work] through, when set. */
     var workGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
 
     override suspend fun work(token: String, login: String, kind: WorkKind): ForgeResult<List<IssueSearchResult>> {

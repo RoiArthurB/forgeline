@@ -79,7 +79,6 @@ class FileViewModelTest {
 
     @Test
     fun a_picture_is_shown_from_where_its_bytes_are_served_without_being_read_as_text() = test {
-        // Regression: a picture was read as text, found to be binary, and only said to be so.
         val viewModel = viewModel("docs/logo.PNG")
         advanceUntilIdle()
 
@@ -104,7 +103,6 @@ class FileViewModelTest {
 
     @Test
     fun blame_is_offered_where_the_forge_can_tell_it() {
-        // Forgejo's API has no blame (see issue #15): the file's page doesn't offer what it can't show.
         val onCodeberg = FileViewModel(FileTarget(RepoId("forgejo", "forgejo", fr.arthurbrugiere.forgeline.core.model.ForgeInstance.Codeberg), "go.mod", "forgejo"), repos, pulls)
 
         assertThat(viewModel("src/Main.kt").state.value.canBlame).isTrue()

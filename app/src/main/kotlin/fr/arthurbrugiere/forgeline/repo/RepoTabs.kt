@@ -65,17 +65,12 @@ import fr.arthurbrugiere.forgeline.ui.Badge
 import fr.arthurbrugiere.forgeline.ui.loadable
 import fr.arthurbrugiere.forgeline.ui.relative
 
-/** What an empty list says: nothing matches the words, or there is none open, or none closed. */
 internal fun IssueQuery.emptyMessage(noneOpen: Int, noneClosed: Int): Int = when {
     text.isNotBlank() -> R.string.repo_no_match
     open -> noneOpen
     else -> noneClosed
 }
 
-/**
- * What heads a list of issues or pull requests: the open or the closed ones, the action that opens a new one where
- * there is one, and a field to look for words among them.
- */
 @Composable
 internal fun ListControls(
     query: IssueQuery,
@@ -88,7 +83,6 @@ internal fun ListControls(
     val colors = Soft.colors
     Column(RowModifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val options = listOf(stringResource(R.string.repo_list_open), stringResource(R.string.repo_list_closed))
-        // Side by side, the switch's words shrink at large text: there, the action goes under it.
         if (onNewIssue != null && LocalDensity.current.fontScale > 1.3f) {
             SoftSwitch(options, selected = if (query.open) 0 else 1, onSelect = { onShowOpen(it == 0) })
             SoftTonalButton(newLabel, onClick = onNewIssue)
@@ -116,7 +110,6 @@ internal fun ListControls(
     }
 }
 
-/** A quiet word above a group of rows. */
 @Composable
 internal fun ListTitle(text: String) {
     Text(
@@ -127,7 +120,6 @@ internal fun ListTitle(text: String) {
     )
 }
 
-/** One discussion in its repository's list: what it asks or says, where it was filed, and whether it was answered. */
 @Composable
 internal fun DiscussionRow(discussion: DiscussionSummary, nowMillis: Long, onOpen: () -> Unit) {
     val colors = Soft.colors
@@ -154,10 +146,6 @@ internal fun DiscussionRow(discussion: DiscussionSummary, nowMillis: Long, onOpe
     }
 }
 
-/**
- * The end of a list that has more: reaching it asks for the next page, by itself. A page that couldn't be loaded is
- * asked for by hand instead, so a forge that is down isn't asked again and again.
- */
 internal fun LazyListScope.more(paging: ListPaging, onLoadMore: () -> Unit) {
     val next = paging.next ?: return
     item(key = "more") {
@@ -214,7 +202,6 @@ internal fun LazyListScope.code(
     loadable(code.entries, R.string.repo_empty_folder, onRetry) { entries ->
         items(entries, key = { "file-${it.path}" }) { file ->
             val colors = Soft.colors
-            // A link or a submodule leads nowhere the app can follow: it says what it is, and isn't offered as a tap.
             val opens = when (file.type) {
                 RepoFileType.DIR -> ({ onOpenDirectory(file.path) })
                 RepoFileType.FILE -> ({ onOpenFile(file) })
@@ -246,7 +233,6 @@ internal fun LazyListScope.code(
     }
 }
 
-/** One release in the list: what it is called, its tag and age, where it stands, and how much it ships. Its page holds the rest. */
 @Composable
 internal fun ReleaseRow(release: Release, nowMillis: Long, onClick: () -> Unit) {
     val colors = Soft.colors

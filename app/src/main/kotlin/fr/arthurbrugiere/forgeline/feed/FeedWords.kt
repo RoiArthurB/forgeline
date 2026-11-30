@@ -16,16 +16,10 @@ import fr.arthurbrugiere.forgeline.core.model.FeedAction
 import fr.arthurbrugiere.forgeline.core.model.IssueAction
 import fr.arthurbrugiere.forgeline.core.model.PullRequestAction
 
-/** A word joiner after each slash, so "owner/name" never breaks across lines. */
 internal fun String.unbreakable(): String = replace("/", "/\u2060")
 
-/** The steps a repository's name gives way by before a row takes another line: see [feedRepoLabel]. */
 internal const val LAST_SQUEEZE = 2
 
-/**
- * A repository's name in a Feed line, shortened as [squeeze] grows: whole, then a nested path without its middle
- * (`group/…/project`), then the project alone. Tapping the row still opens the repository, which says where it is.
- */
 internal fun feedRepoLabel(fullName: String, squeeze: Int): String {
     val parts = fullName.split('/')
     return when {
@@ -36,10 +30,6 @@ internal fun feedRepoLabel(fullName: String, squeeze: Int): String {
     }
 }
 
-/**
- * The step after [squeeze] for a line that still doesn't fit: the next one that changes the name (a step that leaves
- * the line as it was would never be laid out again), then the extra line, which is the last.
- */
 internal fun nextFeedSqueeze(fullName: String, squeeze: Int): Int {
     val current = feedRepoLabel(fullName, squeeze)
     return ((squeeze + 1)..LAST_SQUEEZE).firstOrNull { feedRepoLabel(fullName, it) != current } ?: (LAST_SQUEEZE + 1)
@@ -61,7 +51,6 @@ private fun FeedItem.rawHeadline(repoLabel: String): String {
         is FeedAction.Forked -> stringResource(R.string.feed_line_forked, who, a.fork.fullName)
         is FeedAction.CreatedRepo -> stringResource(R.string.feed_line_created, who)
         FeedAction.MadePublic -> stringResource(R.string.feed_line_made_public, who)
-        // A release is the project's news: the line names the project, the row leads with its logo.
         is FeedAction.Released -> stringResource(R.string.feed_line_repo_released, repo)
         is FeedAction.Announced -> stringResource(R.string.feed_line_announced, who, repo)
         is FeedAction.Issue -> stringResource(
@@ -96,7 +85,6 @@ private fun FeedItem.rawHeadline(repoLabel: String): String {
             who,
             repo,
         )
-        // GitHub names the invitee as the event's actor once they accept: "alice added alice" reads as a bug.
         is FeedAction.AddedMember -> if (actors.singleOrNull()?.login.equals(a.login, ignoreCase = true)) {
             stringResource(R.string.feed_member_joined, who, repo)
         } else {
@@ -105,7 +93,6 @@ private fun FeedItem.rawHeadline(repoLabel: String): String {
     }
 }
 
-/** The people and repos a headline names, emphasized so the timeline can be skimmed. */
 internal fun FeedItem.names(repoLabel: String): List<String> = rawNames(repoLabel).map { it.unbreakable() }
 
 private fun FeedItem.rawNames(repoLabel: String): List<String> = buildList {

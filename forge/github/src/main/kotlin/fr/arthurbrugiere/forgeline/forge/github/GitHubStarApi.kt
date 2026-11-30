@@ -27,13 +27,11 @@ class GitHubStarApi(
     private val httpClient: HttpClient,
     private val apiBaseUrl: String = "https://api.github.com",
 ) : StarApi {
-
     override suspend fun setStarred(token: String, repo: RepoId, starred: Boolean): ForgeResult<Unit> = forgeCall {
         httpClient.gitHubApi(apiBaseUrl, token, "user", "starred", repo.owner, repo.name, method = if (starred) HttpMethod.Put else HttpMethod.Delete)
             .toResult { }
     }
 
-    /** GitHub answers 404 for a repository the account has no subscription to: that is a no, not a failure. */
     override suspend fun isWatching(token: String, repo: RepoId): ForgeResult<Boolean> = forgeCall {
         val response = httpClient.gitHubApi(apiBaseUrl, token, "repos", repo.owner, repo.name, "subscription")
         if (response.status == HttpStatusCode.NotFound) ForgeResult.Success(false) else response.toResult { body<SubscriptionJson>().subscribed }
@@ -48,10 +46,6 @@ class GitHubStarApi(
         response.toResult { }
     }
 
-    /**
-     * One GraphQL request where REST takes two (`/user/starred/...` and `/subscription`). Watching is SUBSCRIBED: an
-     * IGNORED repository, or one followed only for what involves the account (UNSUBSCRIBED), isn't watched.
-     */
     override suspend fun viewer(token: String, repo: RepoId): RepoViewer {
         val answer = forgeCall { httpClient.gitHubOperation(apiBaseUrl, token, ViewerQuery(repo.owner, repo.name)) }
         val node = (answer as? ForgeResult.Success)?.value?.repository ?: return RepoViewer(starred = null, watching = null)
@@ -76,7 +70,6 @@ class GitHubStarApi(
                 put("n$i", repo.name)
             }
         }
-        // A repository deleted since is left out; the others are still known.
         return forgeCall {
             httpClient.gitHubGraphQl(apiBaseUrl, token, "query StarredStatus($params) { $fields }", variables, partial = true).map { data ->
                 repos.withIndex().mapNotNull { (index, repo) ->

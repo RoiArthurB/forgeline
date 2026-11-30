@@ -25,11 +25,6 @@ import fr.arthurbrugiere.forgeline.core.data.reading.ReadingMarkEntity
 import fr.arthurbrugiere.forgeline.core.data.trending.TrendingMeasurementDao
 import fr.arthurbrugiere.forgeline.core.data.trending.TrendingMeasurementEntity
 
-/**
- * What the reader did, which no forge can give back: where reading stopped, the threads marked done where the forge
- * can't, the Trending history measured on the phone. Unlike [ForgelineDatabase] it is never rebuilt from nothing:
- * every change to its schema needs a migration.
- */
 @Database(
     entities = [
         ReadingMarkEntity::class, DoneEntity::class, TrendingMeasurementEntity::class, KeptUnreadEntity::class, BaselineEntity::class,
@@ -37,9 +32,6 @@ import fr.arthurbrugiere.forgeline.core.data.trending.TrendingMeasurementEntity
     ],
     version = 6,
     exportSchema = true,
-    // 2: the threads kept unread, a table of their own. 3: the accounts whose Inbox has followed the forge's site.
-    // 4: the reader's collections of repositories. 5: the Inbox actions not yet answered by the forge. 6: the threads
-    // read here on a forge that can't be told.
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5),
         AutoMigration(from = 5, to = 6),
@@ -64,7 +56,6 @@ abstract class UserStateDatabase : RoomDatabase() {
 const val CACHE_DATABASE = "forgeline.db"
 const val USER_STATE_DATABASE = "forgeline-state.db"
 
-/** Opens the reader's state. Created for the first time, it takes over what the cache database held until 0.3.0. */
 fun userStateDatabase(context: Context, configure: RoomDatabase.Builder<UserStateDatabase>.() -> Unit = {}): UserStateDatabase =
     Room.databaseBuilder(context, UserStateDatabase::class.java, USER_STATE_DATABASE)
         .addCallback(
@@ -75,7 +66,6 @@ fun userStateDatabase(context: Context, configure: RoomDatabase.Builder<UserStat
         .apply(configure)
         .build()
 
-/** The tables that moved here, with their columns: the same in both databases. */
 private val MOVED = mapOf(
     "reading_marks" to "list, itemKey, position, markedAtMillis",
     "inbox_done" to "accountId, threadId, updatedAtMillis",
@@ -85,7 +75,6 @@ private val MOVED = mapOf(
 private fun carryOver(context: Context, state: SupportSQLiteDatabase) {
     val file = context.getDatabasePath(CACHE_DATABASE)
     if (!file.exists()) return
-    // Losing what was there is no worse than before: a cache database that can't be read is not worth a crash.
     try {
         SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { cache ->
             MOVED.forEach { (table, columns) ->
@@ -104,11 +93,9 @@ private fun carryOver(context: Context, state: SupportSQLiteDatabase) {
                         }
                     }
                 } catch (e: SQLiteException) {
-                    // The table is gone from the cache database: nothing to carry over.
                 }
             }
         }
     } catch (e: SQLiteException) {
-        // Not a database that opens.
     }
 }

@@ -49,10 +49,6 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
-/**
- * One Feed preview, kept as JSON: a repository (`repo:host/owner/name`), a release (`release:host/owner/name tag`)
- * or an issue or pull request (`talk:host/owner/name#12`, `!12` for a GitLab merge request).
- */
 @Entity(tableName = "feed_previews")
 data class FeedPreviewEntity(
     @PrimaryKey val key: String,
@@ -71,7 +67,6 @@ interface FeedPreviewDao {
     @Upsert
     suspend fun upsert(previews: List<FeedPreviewEntity>)
 
-    /** Deletes the previews of [host]'s repositories, releases and conversations. */
     @Query(
         "DELETE FROM feed_previews WHERE key LIKE 'repo:' || :host || '/%' OR key LIKE 'release:' || :host || '/%' " +
             "OR key LIKE 'talk:' || :host || '/%'",
@@ -87,10 +82,6 @@ data class PreviewFreshness(val key: String, val fetchedAtMillis: Long)
 interface FeedPreviewRepository {
     fun observe(): Flow<FeedPreviews>
 
-    /**
-     * Fetches what's missing or stale among [keys]. The fetches finish even if the caller leaves; a failed one is
-     * tried again on a later visit, after a short wait.
-     */
     suspend fun ensure(keys: Set<FeedDetailKey>)
 }
 
@@ -103,16 +94,10 @@ class DefaultFeedPreviewRepository @Inject constructor(
     @param:BackgroundScope private val scope: CoroutineScope,
     @param:Computation private val computation: CoroutineDispatcher,
 ) : FeedPreviewRepository {
-
     private val lock = Mutex()
 
-    /** Keys being fetched now, so scrolling back and forth never asks twice at once. */
     private val inFlight = mutableSetOf<String>()
 
-    /**
-     * When each key last failed. Regression: failures (and fetches cut off by leaving the Feed) were remembered as
-     * asked for the whole process, so a pull request's title stayed blank until the app restarted.
-     */
     private val failedAt = mutableMapOf<String, Long>()
 
     override fun observe(): Flow<FeedPreviews> = dao.observeAll().map { rows ->
@@ -120,7 +105,6 @@ class DefaultFeedPreviewRepository @Inject constructor(
         val releases = mutableMapOf<ReleaseRef, ReleasePreview>()
         val conversations = mutableMapOf<IssueRef, ConversationPreview>()
         rows.forEach { row ->
-            // A row this version can't read (written by another one) is skipped, and fetched again when it's stale.
             val stored = runCatching { PreviewJson.decodeFromString<StoredPreview>(row.json) }.getOrNull() ?: return@forEach
             when (val key = keyOf(row.key)) {
                 is FeedDetailKey.Repo -> stored.repo?.let { repos[key.id] = it.toModel() }
@@ -141,7 +125,6 @@ class DefaultFeedPreviewRepository @Inject constructor(
             }.also { inFlight += it.keys }
         }
         if (wanted.isEmpty()) return
-        // In the app's scope: leaving the Feed mid-fetch no longer loses the answers.
         scope.async { fetch(wanted, now) }.await()
     }
 
@@ -162,10 +145,6 @@ class DefaultFeedPreviewRepository @Inject constructor(
         dao.deleteOlderThan(now - KEEP.inWholeMilliseconds)
     }
 
-    /**
-     * The details of [keys], all on [forge]: in one go where the forge answers many at once, otherwise one by one.
-     * What couldn't be had is left out: one bad answer never takes the others down with it.
-     */
     private suspend fun details(forge: ForgeInstance, keys: List<FeedDetailKey>): Map<FeedDetailKey, FeedDetail> {
         val token = accounts.tokenOn(forge)
         if (token != null) {
@@ -181,7 +160,6 @@ class DefaultFeedPreviewRepository @Inject constructor(
         }
     }
 
-    /** One row's details with the forge's ordinary calls. */
     private suspend fun oneByOne(token: String?, key: FeedDetailKey): FeedDetail? = when (key) {
         is FeedDetailKey.Repo -> (clients.repos(key.id.forge).repo(token, key.id) as? ForgeResult.Success)?.value?.let {
             FeedDetail.Repo(RepoPreview(it.description, it.language, it.stars, it.pushedAt))
@@ -205,7 +183,6 @@ class DefaultFeedPreviewRepository @Inject constructor(
             }
         }
         is FeedDetailKey.Conversation -> (clients.issues(key.ref.repo.forge).issue(token, key.ref) as? ForgeResult.Success)?.value?.let { issue ->
-            // GitLab lists a merge request without counting its lines: nothing counted is shown as unknown, not as none.
             val size = issue.pullRequest?.takeIf { it.additions + it.deletions > 0 }
             FeedDetail.Conversation(
                 ConversationPreview(issue.title, issue.labels, issue.comments, size?.additions, size?.deletions, issue.pullRequest?.changedFiles?.takeIf { it > 0 }),
@@ -226,11 +203,9 @@ class DefaultFeedPreviewRepository @Inject constructor(
         const val RELEASE = "release:"
         const val TALK = "talk:"
 
-        /** Rows looked up at once one by one: far forges answer slowly, so small waves add up. */
         const val CONCURRENCY = 8
         val MAX_AGE = 24.hours
 
-        /** A failed preview waits this long before being asked again. */
         val RETRY_AFTER = 1.minutes
         val KEEP = 7.days
 
@@ -244,11 +219,9 @@ class DefaultFeedPreviewRepository @Inject constructor(
 
         fun RepoId.storage() = key.lowercase(Locale.ROOT)
 
-        // A tag never holds a space (git refuses one), so a space parts it from its repository.
         fun FeedDetailKey.storageKey(): String = when (this) {
             is FeedDetailKey.Repo -> REPO + id.storage()
             is FeedDetailKey.Release -> RELEASE + ref.repo.storage() + " " + ref.tag
-            // "!" for a merge request where those are numbered apart (GitLab), so it isn't kept as the issue of that number.
             is FeedDetailKey.Conversation ->
                 TALK + ref.repo.storage() + (if (ref.repo.forge.type.numbersMergeRequestsApart && ref.isPullRequest == true) "!" else "#") + ref.number
         }

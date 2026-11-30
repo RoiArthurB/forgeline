@@ -16,16 +16,11 @@ import io.ktor.http.isSuccess
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 
-/**
- * A Forgejo instance's Trending, which Forgejo doesn't have: a daily job measures it for everyone and publishes
- * [TrendingFile] at [url] (see docs/CODEBERG.md). One request, and none of them to the forge itself.
- */
 class ForgejoTrendingApi(
     private val httpClient: HttpClient,
     override val forge: ForgeInstance,
     private val url: String,
 ) : TrendingApi {
-
     override suspend fun trending(period: TrendingPeriod): ForgeResult<List<TrendingRepo>> = forgeCall {
         val response = httpClient.get(url)
         if (!response.status.isSuccess()) return@forgeCall ForgeResult.Failure(ForgeError.Http(response.status.value, null))
@@ -38,7 +33,6 @@ class ForgejoTrendingApi(
     }
 }
 
-/** What the daily job publishes: the three lists, each already in its final order. */
 @Serializable
 data class TrendingFile(
     val generatedAt: String,
@@ -65,7 +59,6 @@ data class TrendingEntry(
     val periodForks: Int = 0,
     val ownerAvatarUrl: String? = null,
 ) {
-    // No colour: Forgejo names languages without one, and the app colours them from its own table.
     fun toModel(forge: ForgeInstance) = TrendingRepo(
         id = RepoId(owner, name, forge),
         description = description,

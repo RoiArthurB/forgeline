@@ -47,7 +47,6 @@ import fr.arthurbrugiere.forgeline.core.testing.trendingRepo
 import fr.arthurbrugiere.forgeline.core.testing.userProfile
 import javax.inject.Singleton
 
-/** App-level tests never touch the network: forge clients are fakes with a fixed ranking. */
 @Module
 @TestInstallIn(components = [SingletonComponent::class], replaces = [ForgeModule::class])
 object FakeForgeModule {
@@ -109,7 +108,6 @@ object FakeForgeModule {
         val ref = IssueRef(RepoId("paperclipai", "paperclip"), 14127)
         issues[ref] = issueDetails(ref, "Heartbeat recovery escalates too early")
         pages[ref to 1] = TimelinePage(listOf(comment(1, "I can reproduce this on every restart.", login = "hubot")), null)
-        // Whoever signs in owns the repository: everything can be managed.
         access[ref.repo] = fr.arthurbrugiere.forgeline.core.model.RepoAccess.ADMIN
     }
 
@@ -133,7 +131,6 @@ object FakeForgeModule {
     fun provideSearchApi(): SearchApi = FakeSearchApi().apply {
         repositories = listOf(repoSummary("paperclipai/paperclip", stars = 85_955, description = "Open-source orchestration for teams of AI agents"))
         users = listOf(UserSummary("octocat", null, isOrganization = false))
-        // What waits on whoever signs in: a review asked of them, and the issue the fake forge serves.
         work[fr.arthurbrugiere.forgeline.core.model.WorkKind.REVIEW_REQUESTED] = listOf(
             fr.arthurbrugiere.forgeline.core.model.IssueSearchResult(RepoId("octo", "tools"), issueSummary(88, "Retry uploads on slow links", isPullRequest = true)),
         )

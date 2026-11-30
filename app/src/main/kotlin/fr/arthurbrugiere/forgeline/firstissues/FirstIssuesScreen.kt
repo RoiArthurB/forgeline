@@ -62,10 +62,6 @@ fun FirstIssuesRoute(onBack: () -> Unit, onOpenIssue: (IssueRef) -> Unit, viewMo
     )
 }
 
-/**
- * Open issues their maintainers marked for a first contribution, in the repositories one starred lately and in
- * today's Trending, the newest first: a way in to a project, not just a look at it.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FirstIssuesScreen(
@@ -82,7 +78,6 @@ fun FirstIssuesScreen(
     val snackbar = remember { SnackbarHostState() }
     val refreshFailed = stringResource(R.string.first_issues_refresh_failed)
     val shown = state.shown
-    // With issues on screen, a failed refresh is a word in passing; without, the notice below says it.
     LaunchedEffect(state.error, shown.isNotEmpty()) {
         if (state.error != null && shown.isNotEmpty()) {
             snackbar.showSnackbar(refreshFailed)

@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** Each forge's own ranking, kept apart: the page merges them as it reads them. */
 @Entity(tableName = "trending_repos", primaryKeys = ["host", "period", "rank"])
 data class TrendingRepoEntity(
     val host: String,
@@ -33,7 +32,6 @@ data class TrendingRepoEntity(
     val forks: Int,
     val periodStars: Int,
     val ownerAvatarUrl: String?,
-    /** JSON list of contributors; only read back whole, never queried. */
     val builtBy: String,
 )
 
@@ -44,7 +42,6 @@ data class TrendingFetchEntity(
     val fetchedAtMillis: Long,
 )
 
-/** A forge's Trending history measured on the phone: opaque to the app, handed back to the next measurement. */
 @Entity(tableName = "trending_measurements")
 data class TrendingMeasurementEntity(
     @PrimaryKey val host: String,
@@ -52,7 +49,6 @@ data class TrendingMeasurementEntity(
     val measuredAtMillis: Long,
 )
 
-/** Kept in the reader's own database ([fr.arthurbrugiere.forgeline.core.data.database.UserStateDatabase]): a history can't be fetched again. */
 @Dao
 interface TrendingMeasurementDao {
     @Query("SELECT * FROM trending_measurements WHERE host = :host")
@@ -67,7 +63,6 @@ interface TrendingMeasurementDao {
 
 @Dao
 interface TrendingDao {
-    /** Every forge's ranking for [period], each in its own order. */
     @Query("SELECT * FROM trending_repos WHERE period = :period ORDER BY host, rank")
     fun observeRepos(period: String): Flow<List<TrendingRepoEntity>>
 

@@ -19,7 +19,6 @@ class SnackbarContrastTest {
 
     @Test
     fun every_snackbar_action_reads_by_default() {
-        // Snackbars that don't pick an action colour take Material's inversePrimary: it must hold too.
         listOf("light" to SoftLight, "dark" to SoftDark, "amoled" to SoftDark.amoled()).forEach { (name, colors) ->
             val scheme = colors.toMaterial()
             val ratio = contrastRatio(scheme.inversePrimary, scheme.inverseSurface)

@@ -63,7 +63,6 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.softPressable
 import fr.arthurbrugiere.forgeline.repo.Loadable
 import fr.arthurbrugiere.forgeline.ui.message
 
-/** The sheet for starting one of [repo]'s workflows by hand, with its own state; [onStarted] once the forge accepted. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WorkflowDispatchSheet(repo: RepoId, defaultBranch: String, onDismiss: () -> Unit, onStarted: () -> Unit) {
@@ -134,7 +133,6 @@ fun DispatchContent(
                 SoftTextField(
                     value = state.ref,
                     onValueChange = onRefChange,
-                    // Its heading above already names it: the placeholder says it again for whoever can't see that.
                     placeholder = stringResource(R.string.dispatch_ref),
                     leading = { Icon(Icons.AutoMirrored.Outlined.CallSplit, contentDescription = null, tint = colors.inkMuted, modifier = Modifier.size(18.dp)) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -173,10 +171,6 @@ fun DispatchContent(
     }
 }
 
-/**
- * A workflow to pick. [startable] is null while its file is being read; false greys it out, since it only runs on
- * events, and it can't be picked.
- */
 @Composable
 private fun WorkflowRow(workflow: Workflow, startable: Boolean?, onClick: () -> Unit) {
     val colors = Soft.colors
@@ -213,7 +207,6 @@ private fun WorkflowRow(workflow: Workflow, startable: Boolean?, onClick: () -> 
     }
 }
 
-/** A labelled field: the name, then what the workflow says about it, then the control. */
 @Composable
 private fun Field(label: String, description: String?, required: Boolean = false, code: Boolean = false, control: @Composable () -> Unit) {
     val colors = Soft.colors
@@ -230,7 +223,6 @@ private fun Field(label: String, description: String?, required: Boolean = false
 @Composable
 private fun InputField(input: DispatchInput, value: String, onChange: (String) -> Unit) {
     val colors = Soft.colors
-    // Named by what it is for, as the forge's own form does; the workflow's own name for it stays beside, for whoever wrote it.
     Field(input.description ?: input.name, input.name.takeIf { input.description != null }, input.required, code = true) {
         when (input.type) {
             DispatchInputType.BOOLEAN -> SoftSwitch(

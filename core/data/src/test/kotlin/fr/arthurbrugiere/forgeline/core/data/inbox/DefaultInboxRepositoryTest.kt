@@ -82,7 +82,6 @@ class DefaultInboxRepositoryTest {
 
     @After
     fun closeDatabase() {
-        // Background work still running would read a closed database: stop it first.
         runBlocking { background.coroutineContext.job.cancelAndJoin() }
         database.close()
         state.close()
@@ -90,7 +89,6 @@ class DefaultInboxRepositoryTest {
 
     @Test
     fun the_list_is_built_off_the_thread_that_reads_it() = runTest {
-        // Regression: threads were mapped and filtered on the collector's thread, the main thread in the app.
         signIn()
 
         repository.observe().first()
@@ -107,7 +105,6 @@ class DefaultInboxRepositoryTest {
 
     @Test
     fun a_forge_without_notifications_is_synced_with_none() = runTest {
-        // Regression: never synced, it held the Inbox's "synced" back for good, and alone it loaded for ever.
         val sourceHut = ForgeInstance(fr.arthurbrugiere.forgeline.core.model.ForgeType.SOURCEHUT, "git.sr.ht")
         accounts.signIn(sourceHut, ForgeUser("~me", null, null), "s")
         signIn()
@@ -118,7 +115,6 @@ class DefaultInboxRepositoryTest {
         val snapshot = repository.observe().first()
         assertThat(snapshot.threads.map { it.id }).containsExactly("1")
         assertThat(snapshot.syncedAtMillis).isEqualTo(now.toEpochMilli())
-        // Nothing asked of it: it has nothing to give.
         assertThat(api.calls.count { it.startsWith("threads") }).isEqualTo(1)
     }
 
@@ -169,8 +165,6 @@ class DefaultInboxRepositoryTest {
 
     @Test
     fun the_inbox_on_screen_asks_for_the_list_not_only_for_what_is_new() = runTest {
-        // Regression: opening the Inbox asked GitHub "anything new since?", which a thread read or done on
-        // github.com doesn't change. It stayed unread here until something else happened.
         signIn()
         api.threads = listOf(notificationThread("1"))
         repository.sync(force = true, waitForFollowUps = true)
@@ -185,8 +179,6 @@ class DefaultInboxRepositoryTest {
 
     @Test
     fun a_thread_read_on_the_forges_site_leaves_the_inbox() = runTest {
-        // Regression: GitHub lists a thread marked done on github.com among the read ones, so it stayed in All and
-        // had to be marked done a second time here.
         signIn()
         api.threads = listOf(notificationThread("1"), notificationThread("2"))
         repository.sync(force = true, waitForFollowUps = true)
@@ -195,7 +187,6 @@ class DefaultInboxRepositoryTest {
         repository.sync(force = true, waitForFollowUps = true)
         assertThat(repository.observe().first().threads.map { it.id }).containsExactly("2")
 
-        // It stays away for as long as it is listed read, and is back with new activity.
         repository.sync(force = true, waitForFollowUps = true)
         assertThat(repository.observe().first().threads.map { it.id }).containsExactly("2")
         api.threads = listOf(notificationThread("1", updatedAt = "2026-09-27T11:00:00Z"), notificationThread("2"))
@@ -242,8 +233,6 @@ class DefaultInboxRepositoryTest {
 
     @Test
     fun a_thread_done_here_stays_done_though_github_lists_it_again_as_read() = runTest {
-        // Regression: GitHub's list of read threads includes the ones marked done. Done here, a thread was back in
-        // All at the next refresh. Whatever the setting: this one was done here, not guessed.
         userSettings.update { it.copy(readElsewhereIsDone = false) }
         signIn()
         api.threads = listOf(notificationThread("1"), notificationThread("2"))
@@ -258,9 +247,6 @@ class DefaultInboxRepositoryTest {
 
     @Test
     fun threads_left_read_by_an_earlier_version_leave_the_inbox_once() = runTest {
-        // Regression: before threads done on the forge's site were followed, GitHub's list brought every done thread
-        // back as a read one, and they were kept as such. Updating the app left them all there: nothing told them
-        // from threads read here. The first sync that follows the forge's site takes what is read as dealt with.
         signIn()
         database.inboxDao().insert(listOf(notificationThread("1", unread = false).toEntity(me), notificationThread("2").toEntity(me)))
         api.threads = listOf(notificationThread("1", unread = false), notificationThread("2"))
@@ -268,7 +254,6 @@ class DefaultInboxRepositoryTest {
         repository.sync(force = true, waitForFollowUps = true)
         assertThat(repository.observe().first().threads.map { it.id }).containsExactly("2")
 
-        // Once: from then on a thread read here stays.
         repository.markRead(me, "2")
         api.threads = listOf(notificationThread("1", unread = false), notificationThread("2", unread = false))
         repository.sync(force = true, waitForFollowUps = true)
@@ -277,7 +262,6 @@ class DefaultInboxRepositoryTest {
 
     @Test
     fun a_thread_done_here_stays_done_while_the_forge_still_calls_it_unread() = runTest {
-        // A forge that takes a thread away without marking it read goes on listing it unread: that is not news.
         signIn()
         api.threads = listOf(notificationThread("1"), notificationThread("2"))
         repository.sync(force = true, waitForFollowUps = true)
@@ -287,21 +271,17 @@ class DefaultInboxRepositoryTest {
         repository.sync(force = true, waitForFollowUps = true)
         assertThat(repository.observe().first().threads.map { it.id }).containsExactly("2")
 
-        // Something new on it is news.
         api.threads = listOf(notificationThread("1", updatedAt = "2026-09-27T11:00:00Z"), notificationThread("2"))
         repository.sync(force = true, waitForFollowUps = true)
         assertThat(repository.observe().first().threads.map { it.id to it.unread }).containsExactly("1" to true, "2" to true)
     }
 
-    /** The app as it starts again: the same databases, nothing remembered in memory. */
     private fun restarted() = DefaultInboxRepository(
         database.inboxDao(), state.doneDao(), state.keptUnreadDao(), state.baselineDao(), state.heldActionDao(), clients, accounts, conversations, discussions, clock, background, computation, userSettings,
     )
 
     @Test
     fun a_thread_held_done_when_the_app_closed_stays_away_and_is_sent_at_the_next_sync() = runTest {
-        // Regression: threads marked done in the last seconds before the app was swiped away (Undo still offered, or
-        // the forge not yet answered) were never sent, and came back at the next start.
         signIn()
         api.threads = listOf(notificationThread("1"), notificationThread("2"))
         repository.sync(force = true, waitForFollowUps = true)
@@ -319,7 +299,6 @@ class DefaultInboxRepositoryTest {
 
     @Test
     fun what_the_screens_still_hold_is_left_to_them() = runTest {
-        // Undo is still offered: a sync meanwhile mustn't send it.
         signIn()
         api.threads = listOf(notificationThread("1"))
         repository.sync(force = true, waitForFollowUps = true)
@@ -328,7 +307,6 @@ class DefaultInboxRepositoryTest {
         repository.sync(force = true, waitForFollowUps = true)
         assertThat(api.calls).doesNotContain("done:1")
 
-        // Undone: back, and nothing is sent at the next start either.
         repository.release(listOf("$me|1"))
         assertThat(repository.observe().first().threads.map { it.id }).containsExactly("1")
         restarted().sync(force = true, waitForFollowUps = true)
@@ -355,7 +333,6 @@ class DefaultInboxRepositoryTest {
 
     @Test
     fun a_thread_being_marked_done_stays_done_when_a_sync_lists_it_meanwhile() = runTest {
-        // Regression: a sync while the forge was still answering put the thread back, unread, until the next one.
         signIn()
         api.threads = listOf(notificationThread("1"), notificationThread("2"))
         repository.sync(force = true, waitForFollowUps = true)
@@ -375,7 +352,6 @@ class DefaultInboxRepositoryTest {
 
     @Test
     fun a_thread_marked_unread_stays_unread_though_the_forge_still_lists_it_read() = runTest {
-        // GitHub has no "mark as unread": the Inbox remembers it, sync after sync.
         signIn()
         api.threads = listOf(notificationThread("1"))
         repository.sync(force = true, waitForFollowUps = true)
@@ -390,7 +366,6 @@ class DefaultInboxRepositoryTest {
         repository.sync(force = true, waitForFollowUps = true)
         assertThat(repository.observe().first().threads.map { it.id to it.unread }).containsExactly("1" to true)
 
-        // Until it is read here again: then it is read for good, and stays in the Inbox.
         repository.markRead(me, "1")
         repository.sync(force = true, waitForFollowUps = true)
         repository.sync(force = true, waitForFollowUps = true)
@@ -428,8 +403,6 @@ class DefaultInboxRepositoryTest {
 
     @Test
     fun a_list_asked_before_a_thread_was_read_does_not_bring_it_back_unread() = runTest {
-        // The Inbox opens, its sync is on its way, and a thread is opened before the answer: the answer still
-        // calls it unread. Stored as such, the next sync would have taken it for read somewhere else, and hidden it.
         signIn()
         api.threads = listOf(notificationThread("1"))
         repository.sync(force = true, waitForFollowUps = true)
@@ -464,7 +437,6 @@ class DefaultInboxRepositoryTest {
 
         val states = repository.observe().first().threads.associate { it.id to it.state }
         assertThat(states).containsExactly("1", SubjectState.MERGED, "2", SubjectState.OPEN, "r", null)
-        // Releases have no state to ask for.
         assertThat(api.calls.last()).isEqualTo("states:acme/rocket#1,acme/rocket#2")
     }
 
@@ -475,7 +447,6 @@ class DefaultInboxRepositoryTest {
             notificationThread("1", type = SubjectType.ISSUE),
             notificationThread("6", type = SubjectType.DISCUSSION),
             notificationThread("7", type = SubjectType.DISCUSSION),
-            // GitHub sent no number for this one: there is nothing to ask by.
             notificationThread("d", type = SubjectType.DISCUSSION, number = null),
         )
         api.states[IssueRef(RepoId("acme", "rocket"), 1)] = SubjectState.OPEN
@@ -487,7 +458,6 @@ class DefaultInboxRepositoryTest {
         val states = repository.observe().first().threads.associate { it.id to it.state }
         assertThat(states).containsExactly("1", SubjectState.OPEN, "6", SubjectState.ANSWERED, "7", SubjectState.CLOSED, "d", null)
         assertThat(api.calls).containsAtLeast("states:acme/rocket#1", "discussionStates:acme/rocket#6,acme/rocket#7")
-        // Known and nothing moved: neither is asked again.
         repository.sync(force = true, waitForFollowUps = true)
         assertThat(api.calls.count { it.startsWith("discussionStates:") }).isEqualTo(1)
     }
@@ -501,7 +471,6 @@ class DefaultInboxRepositoryTest {
 
         repository.sync(force = true, waitForFollowUps = true)
         assertThat(api.calls.count { it.startsWith("states:") }).isEqualTo(2)
-        // #2 got no answer (gone), so it's asked again; #1 is known and nothing moved.
         assertThat(api.calls.last()).isEqualTo("states:acme/rocket#2")
 
         api.threads = listOf(notificationThread("1", type = SubjectType.PULL_REQUEST, updatedAt = "2026-09-27T09:30:00Z"))
@@ -528,7 +497,6 @@ class DefaultInboxRepositoryTest {
 
     @Test
     fun a_forge_that_turns_the_token_down_ends_that_accounts_sign_in_and_only_its() = runTest {
-        // Regression: the refusal was silent, the Inbox just failed with "something went wrong" at every sync.
         val account = signIn()
         val other = signIn("you")
         api.failure = ForgeError.Unauthorized
@@ -630,7 +598,6 @@ class DefaultInboxRepositoryTest {
 
     @Test
     fun every_signed_in_account_shows_in_one_inbox() = runTest {
-        // Each forge numbers its own threads: the same id on two forges is two threads.
         val codeberg = FakeNotificationsApi().apply { threads = listOf(notificationThread("1", repo = "forgejo/forgejo", updatedAt = "2026-09-27T09:30:00Z")) }
         clients.put(ForgeInstance.Codeberg, FakeForgeClients(notifications = codeberg))
         signIn()
@@ -690,16 +657,13 @@ class DefaultInboxRepositoryTest {
 
         repository.sync(force = true, waitForFollowUps = true)
 
-        // Waiting on you, read or not, with a conversation to load: #1 and #2. Not #3 (only subscribed) or the release.
         assertThat(issueApi.calls).containsExactly("issue:acme/rocket#1", "timeline:acme/rocket#1@1", "issue:acme/rocket#2", "timeline:acme/rocket#2@1")
-        // Kept, and nothing new since: the next sync doesn't ask again.
         repository.sync(force = true, waitForFollowUps = true)
         assertThat(issueApi.calls).hasSize(4)
     }
 
     @Test
     fun a_read_conversation_waiting_on_you_is_loaded_ahead_too() = runTest {
-        // Regression: only unread ones were loaded ahead, so reopening one you had already read waited on the network.
         signIn()
         api.threads = listOf(notificationThread("7", reason = NotificationReason.MENTION, unread = false))
         val ref = IssueRef(RepoId("acme", "rocket"), 7)
@@ -714,7 +678,6 @@ class DefaultInboxRepositoryTest {
     fun unread_conversations_are_loaded_ahead_before_read_ones_when_there_are_too_many() = runTest {
         signIn()
         val cap = DefaultInboxRepository.PREFETCHED_CONVERSATIONS
-        // Read ones are the newest; the one unread conversation is the oldest of all.
         api.threads = (1..cap + 3).map { notificationThread("$it", reason = NotificationReason.MENTION, unread = false, updatedAt = "2026-09-27T09:%02d:00Z".format(30 + it)) } +
             notificationThread("99", reason = NotificationReason.MENTION, unread = true, updatedAt = "2026-09-27T08:00:00Z")
 
@@ -751,17 +714,14 @@ class DefaultInboxRepositoryTest {
 
         assertThat(codeberg.calls).contains("done:7")
         assertThat(repository.observe().first().threads).isEmpty()
-        // Still listed by the forge, as read: still hidden.
         codeberg.threads = listOf(notificationThread("7", repo = "forgejo/forgejo", unread = false))
         repository.sync(force = true, waitForFollowUps = true)
         assertThat(repository.observe().first().threads).isEmpty()
 
-        // New activity brings it back, like GitHub's done.
         codeberg.threads = listOf(notificationThread("7", repo = "forgejo/forgejo", updatedAt = "2026-09-27T11:00:00Z"))
         repository.sync(force = true, waitForFollowUps = true)
         assertThat(repository.observe().first().threads.map { it.id }).containsExactly("7")
 
-        // Back for good: only read later, it stays listed.
         repository.markRead(me, "7")
         codeberg.threads = listOf(notificationThread("7", repo = "forgejo/forgejo", updatedAt = "2026-09-27T11:00:00Z", unread = false))
         repository.sync(force = true, waitForFollowUps = true)
@@ -770,19 +730,16 @@ class DefaultInboxRepositoryTest {
 
     @Test
     fun a_thread_read_on_a_forge_that_can_t_be_told_stays_read_until_it_has_news() = runTest {
-        // Regression: a GitLab todo has no read, so one opened here was back among the unread at the next sync.
         val gitlab = FakeNotificationsApi(marksRead = false).apply { threads = listOf(notificationThread("7", repo = "inkscape/inkscape")) }
         clients.put(ForgeInstance.GitLab, FakeForgeClients(notifications = gitlab))
         val me = accounts.signIn(ForgeInstance.GitLab, ForgeUser("me", null, null), "gl_token").id
         repository.sync(force = true, waitForFollowUps = true)
 
         repository.markRead(me, "7")
-        // Still pending on GitLab, and the app started again: read still.
         val again = restarted()
         again.sync(force = true, waitForFollowUps = true)
         assertThat(again.observe().first().threads.map { it.id to it.unread }).containsExactly("7" to false)
 
-        // Something new on it: unread again.
         gitlab.threads = listOf(notificationThread("7", repo = "inkscape/inkscape", updatedAt = "2026-09-27T11:00:00Z"))
         again.sync(force = true, waitForFollowUps = true)
         assertThat(again.observe().first().threads.map { it.id to it.unread }).containsExactly("7" to true)
@@ -790,8 +747,6 @@ class DefaultInboxRepositoryTest {
 
     @Test
     fun a_thread_done_stays_done_though_reading_it_moved_its_date() = runTest {
-        // Regression: Forgejo dates a thread from its last change, and marking it read is one (seen on Codeberg,
-        // 2026-10-04). Done looked like new activity at the next sync, and the thread came back.
         val codeberg = FakeNotificationsApi(supportsDone = false).apply { threads = listOf(notificationThread("7", repo = "forgejo/forgejo")) }
         val me = codebergAccount(codeberg)
         repository.sync(force = true, waitForFollowUps = true)
@@ -805,7 +760,6 @@ class DefaultInboxRepositoryTest {
 
     @Test
     fun the_state_of_a_conversation_long_gone_from_the_inbox_is_forgotten() = runTest {
-        // Regression: every state ever asked for was kept, and read whole each time the Inbox changed.
         signIn()
         api.threads = listOf(notificationThread("1", number = 1))
         api.states[IssueRef(RepoId("acme", "rocket"), 1)] = SubjectState.OPEN
@@ -833,12 +787,10 @@ class DefaultInboxRepositoryTest {
         assertThat(codeberg.calls.none { it.startsWith("states:") }).isTrue()
     }
 
-    /** Waits on the real clock: the work runs on real threads, which the test's virtual time doesn't wait for. */
     private suspend fun <T> realTime(block: suspend () -> T): T = withContext(Dispatchers.Default) { withTimeout(5_000) { block() } }
 
     @Test
     fun accounts_sync_at_the_same_time_not_one_after_another() = runTest {
-        // Regression: one lock for every account made each wait for the one before, a round trip to Europe each.
         signIn()
         val codebergApi = FakeNotificationsApi(supportsDone = false)
         clients.put(ForgeInstance.Codeberg, FakeForgeClients(notifications = codebergApi))
@@ -847,8 +799,6 @@ class DefaultInboxRepositoryTest {
         api.gate = slow
 
         val sync = async { repository.sync(force = true, waitForFollowUps = true) }
-        // GitHub is still answering; Codeberg is asked all the same. Both run on real threads, so wait for both to have
-        // been asked: asserting GitHub's call the instant Codeberg's shows raced on a slow machine (CI, 2026-10-01).
         realTime { while (codebergApi.calls.isEmpty() || api.calls.isEmpty()) delay(10) }
         assertThat(api.calls).containsExactly("threads")
         slow.complete(Unit)
@@ -865,7 +815,6 @@ class DefaultInboxRepositoryTest {
         val slow = CompletableDeferred<Unit>()
         issueApi.gate = slow
 
-        // The conversation is still loading, yet the sync is over and the thread on screen.
         assertThat(realTime { repository.sync(force = true) }).isInstanceOf(SyncResult.Updated::class.java)
         assertThat(repository.observe().first().threads.map { it.id }).containsExactly("1")
 
@@ -875,7 +824,6 @@ class DefaultInboxRepositoryTest {
 
     @Test
     fun conversations_are_loaded_ahead_several_at_a_time() = runTest {
-        // Regression: they were loaded one after another, a few round trips each to a far forge.
         signIn()
         api.threads = listOf(
             notificationThread("1", reason = NotificationReason.REVIEW_REQUESTED, type = SubjectType.PULL_REQUEST),
@@ -900,7 +848,6 @@ class DefaultInboxRepositoryTest {
         signIn()
         api.threads = listOf(
             notificationThread("6", reason = NotificationReason.MENTION, type = SubjectType.DISCUSSION),
-            // Not waiting on you: left to be read when opened.
             notificationThread("7", reason = NotificationReason.SUBSCRIBED, type = SubjectType.DISCUSSION),
             notificationThread("d", reason = NotificationReason.MENTION, type = SubjectType.DISCUSSION, number = null),
         )
@@ -912,8 +859,6 @@ class DefaultInboxRepositoryTest {
 
     @Test
     fun on_gitlab_an_issue_and_a_merge_request_with_one_number_each_show_where_they_stand() = runTest {
-        // Regression: states were kept by number alone and looked up without the kind. On GitLab, where #1 and !1 are
-        // two conversations, neither thread found its state and one row overwrote the other.
         val gitlab = FakeNotificationsApi().apply {
             threads = listOf(
                 notificationThread("10", repo = "acme/rocket", type = SubjectType.PULL_REQUEST, number = 1).copy(state = SubjectState.MERGED),
@@ -939,7 +884,6 @@ class DefaultInboxRepositoryTest {
 
         repository.sync(force = true, waitForFollowUps = true)
 
-        // The thread is in, and nothing was asked about its conversation.
         assertThat(repository.observe().first().threads.map { it.id }).containsExactly("1")
         assertThat(issueApi.calls.filter { it.startsWith("issue:") || it.startsWith("timeline:") }).isEmpty()
     }

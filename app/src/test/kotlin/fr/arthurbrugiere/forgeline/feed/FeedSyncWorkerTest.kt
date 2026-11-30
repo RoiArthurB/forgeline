@@ -73,7 +73,6 @@ class FeedSyncWorkerTest {
 
         assertThat(run()).isEqualTo(ListenableWorker.Result.success())
 
-        // Not forced: only what is due is asked, and only for changes.
         assertThat(feed.refreshes).containsExactly(false)
         assertThat(previews.requested).containsExactly(
             FeedDetailKey.Release(ReleaseRef(RepoId("acme", "rocket"), "v2.0.0")),

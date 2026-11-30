@@ -157,9 +157,6 @@ class GitLabIssueApiTest {
         assertThat(requests.last().url.parameters["duration"]).isEqualTo("1800s")
     }
 
-    // What follows was tried on gitlab.com on 2026-10-07, on a scratch project: the addresses, the verbs and the
-    // answers' status are GitLab's own.
-
     @Test
     fun a_remark_on_a_line_is_left_to_its_thread_not_the_conversation() = runTest {
         val ref = IssueRef(repo, 12, isPullRequest = true)
@@ -180,7 +177,6 @@ class GitLabIssueApiTest {
 
     @Test
     fun a_note_is_rewritten_where_it_was_written() = runTest {
-        // A note's address goes through its issue or its merge request: the same id under the other kind is not found.
         val api = api { json("""{"id":3969166511,"body":"probe note, edited","created_at":"2026-10-07T09:43:36.405Z","system":false}""") }
 
         api.editComment("tok", IssueRef(repo, 10, isPullRequest = true), 3969166511, "probe note, edited").value()
@@ -231,7 +227,6 @@ class GitLabIssueApiTest {
 
     @Test
     fun the_merge_requests_that_close_an_issue_are_the_project_s_closed_by() = runTest {
-        // fdroid/fdroidserver#1355 was closed by !1848 (gitlab.com, 2026-10-25), trimmed to what is read.
         val closers = api {
             json("""[{"iid":1848,"title":"Don't ignore errors in sign_jar","state":"merged","references":{"full":"fdroid/fdroidserver!1848"}}]""")
         }.closingPulls("tok", IssueRef(RepoId("fdroid", "fdroidserver", ForgeInstance.GitLab), 1355, isPullRequest = false)).value()
@@ -244,7 +239,6 @@ class GitLabIssueApiTest {
 
     @Test
     fun the_reader_s_saved_replies_are_read_by_graphql() = runTest {
-        // gitlab.com names them name and content (2026-10-25).
         val replies = api { json("""{"data":{"currentUser":{"savedReplies":{"nodes":[{"id":"gid://gitlab/Users::SavedReply/1","name":"Duplicate","content":"Closing as a duplicate."}]}}}}""") }
             .savedReplies("tok").value()
 
@@ -262,8 +256,6 @@ class GitLabIssueApiTest {
         assertThat((requests.single().body as TextContent).text).isEqualTo("""{"title":"Crash","description":"","labels":"bug,triage"}""")
     }
 
-    // The list is the shape gitlab.com answered on 2026-10-07 (one award per person, with its id and who gave it),
-    // as are 201 for an award given and 204 for one taken back.
     private fun mergeRequest(title: String, draft: Boolean, reviewers: String = "[]") =
         """{"id":900,"iid":12,"project_id":278964,"title":"$title","state":"opened","created_at":"2026-10-01T10:00:00Z","draft":$draft,"reviewers":$reviewers}"""
 
@@ -330,7 +322,6 @@ class GitLabIssueApiTest {
         val api = api { req ->
             when {
                 req.method == HttpMethod.Get -> json("""{"iid":12,"subscribed":true}""")
-                // Already unsubscribed: GitLab says nothing changed, which is what was asked.
                 req.url.encodedPath.endsWith("/unsubscribe") -> respond("", HttpStatusCode.NotModified)
                 else -> json("""{"iid":12,"subscribed":true}""", HttpStatusCode.Created)
             }
@@ -348,7 +339,6 @@ class GitLabIssueApiTest {
         ).inOrder()
     }
 
-    // gitlab-org/gitlab-runner's templates, 2026-10-24: listed by name, the list cut to four, and the Bug one's text.
     private fun captured(name: String) = requireNotNull(javaClass.getResource("/gitlab/captured/$name")).readText()
 
     @Test
@@ -359,7 +349,6 @@ class GitLabIssueApiTest {
         assertThat(templates.map { it.name }).containsExactly("AI Agent template", "AI Flow template", "interlock_template", "Bug").inOrder()
         assertThat(templates.all { it.body == null }).isTrue()
         val bug = api.issueTemplate("tok", repo, templates.last()).value()
-        // Asked again with its text, nothing more is asked.
         api.issueTemplate("tok", repo, bug)
 
         assertThat(bug.body).startsWith("## Summary")
@@ -396,7 +385,6 @@ class GitLabIssueApiTest {
 
     @Test
     fun one_s_own_award_is_taken_back_by_its_id_never_given_twice() = runTest {
-        // Given twice, GitLab answers 404 "Award Emoji Name has already been taken": it is looked for first.
         val api = reacting(award(1, "thumbsup", "alice"), award(58620369, "thumbsup", "Me"))
 
         val counts = api.toggleReaction("tok", "me", IssueRef(repo, 10, isPullRequest = true), 555, Reaction.THUMBS_UP).value()
@@ -419,7 +407,6 @@ class GitLabIssueApiTest {
 
     @Test
     fun every_reaction_has_a_gitlab_name_that_reads_back_as_itself() = runTest {
-        // Regression guard: "laughing" is what GitLab calls the laugh, and it was not read back as one.
         Reaction.entries.forEach { reaction ->
             requests.clear()
             val counts = reacting().toggleReaction("tok", "me", IssueRef(repo, 10), null, reaction).value()
@@ -443,7 +430,6 @@ class GitLabIssueApiTest {
 
     @Test
     fun a_picture_is_uploaded_to_the_project_and_comes_back_as_markdown_with_its_whole_address() = runTest {
-        // The answer gitlab.com gave on 2026-10-07 for "dot one.png": the name tidied, an address relative to the project.
         val api = api {
             json(
                 """{"id":1397270798,"alt":"dot_one","url":"/uploads/8a8e0a17979bb00e7eba35cbfad366ee/dot_one.png",
@@ -455,7 +441,6 @@ class GitLabIssueApiTest {
 
         val markdown = api.attach("tok", IssueRef(repo, 10), "dot one.png", "image/png", byteArrayOf(1, 2, 3)).value()
 
-        // Not GitLab's own "/uploads/...": that only means something to GitLab.
         assertThat(markdown).isEqualTo("![dot_one](https://gitlab.com/-/project/87334283/uploads/8a8e0a17979bb00e7eba35cbfad366ee/dot_one.png)")
         val request = requests.single()
         assertThat(request.method).isEqualTo(HttpMethod.Post)

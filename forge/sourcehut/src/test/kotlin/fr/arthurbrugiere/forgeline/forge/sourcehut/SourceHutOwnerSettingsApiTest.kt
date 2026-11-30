@@ -14,7 +14,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Test
 
-/** Answers shaped as meta.sr.ht's schema (`api/graph/schema.graphqls`, read 2026-11-23) describes them. */
 class SourceHutOwnerSettingsApiTest {
     private fun <T> ForgeResult<T>.value(): T = if (this is ForgeResult.Success) value else error("$this")
 

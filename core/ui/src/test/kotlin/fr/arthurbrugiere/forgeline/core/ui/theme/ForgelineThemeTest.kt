@@ -22,10 +22,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/**
- * Regression: a screenshot once rendered "pure black" as brown because the setting reached the
- * screen but not the theme. These tests check what the composable actually provides.
- */
 @RunWith(RobolectricTestRunner::class)
 class ForgelineThemeTest {
     @get:Rule
@@ -86,7 +82,6 @@ class ForgelineThemeTest {
         assertThat(listOf(soft.title, soft.body, soft.control, soft.meta, soft.tag).map { it.fontFamily }.toSet()).containsExactly(FontFamily.Default)
         assertThat(listOf(material.titleLarge, material.bodyLarge, material.labelLarge).map { it.fontFamily }.toSet()).containsExactly(FontFamily.Default)
         assertThat(listOf(soft.code, soft.codeDense, soft.gutter).map { it.fontFamily }.toSet()).containsExactly(FontFamily.Monospace)
-        // Only the face changes: sizes and weights stay those of the design.
         assertThat(soft.title.copy(fontFamily = Geist)).isEqualTo(SoftType().title)
     }
 
@@ -125,7 +120,6 @@ class ForgelineThemeTest {
         val amoled = softColors(darkTheme = true, amoledBlack = true)
 
         assertThat(light.band).isEqualTo(Color(0xFF16181A))
-        // Dark and AMOLED: the band is lighter than the page, so it still reads as the top of the screen.
         assertThat(dark.band.luminance()).isGreaterThan(dark.ground.luminance())
         assertThat(amoled.band.luminance()).isGreaterThan(amoled.ground.luminance())
         listOf(light, dark, amoled).forEach { assertThat(it.bandIsDark).isTrue() }
@@ -142,7 +136,6 @@ class ForgelineThemeTest {
         assertThat(softColors(darkTheme = true, amoledBlack = false, headerStyle = HeaderStyle.BLACK).band).isEqualTo(Color.Black)
         val white = softColors(darkTheme = true, amoledBlack = false, headerStyle = HeaderStyle.WHITE)
         assertThat(white.bandIsDark).isFalse()
-        // Only the band changes: the page stays the theme's.
         assertThat(white.copy(band = SoftDark.band)).isEqualTo(SoftDark)
     }
 }

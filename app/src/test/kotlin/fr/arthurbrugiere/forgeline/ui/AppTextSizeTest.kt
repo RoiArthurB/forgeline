@@ -17,7 +17,6 @@ class AppTextSizeTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    /** How tall [sp] of text comes out, in dp, at [size] and then at the phone's own size. */
     private fun measured(size: TextSize, sp: Float): Pair<Dp, Dp> {
         var app = Dp.Unspecified
         var phone = Dp.Unspecified
@@ -51,7 +50,6 @@ class AppTextSizeTest {
     @Test
     @Config(fontScale = 2.0f)
     fun on_a_phone_set_to_large_text_the_phone_s_own_curve_still_applies() {
-        // The phone grows big text less than small: the app's larger size is that curve read 1.3 times further on.
         var app = Dp.Unspecified
         var curve = Dp.Unspecified
         composeRule.setContent {

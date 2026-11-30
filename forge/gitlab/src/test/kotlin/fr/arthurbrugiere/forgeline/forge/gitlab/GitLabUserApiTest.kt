@@ -67,7 +67,6 @@ class GitLabUserApiTest {
 
     @Test
     fun a_person_s_full_profile_and_links_come_from_their_id() = runTest {
-        // A lookup by username answers only the name and avatar (checked 2026-10-16): the rest comes with the id.
         val api = userApi { req ->
             when {
                 req.url.encodedPath.endsWith("/projects") -> respond("[]", HttpStatusCode.OK, headersOf("X-Total" to listOf("3")))
@@ -178,7 +177,6 @@ class GitLabUserApiTest {
     @Test
     fun a_project_is_watched_only_when_it_notifies_of_everything() = runTest {
         assertThat(starApi { json("""{"level":"watch"}""") }.isWatching("token", repo).value()).isTrue()
-        // What the account does everywhere, or less, is not watching this project.
         assertThat(starApi { json("""{"level":"global"}""") }.isWatching("token", repo).value()).isFalse()
         assertThat(starApi { json("""{"level":"participating"}""") }.isWatching("token", repo).value()).isFalse()
 

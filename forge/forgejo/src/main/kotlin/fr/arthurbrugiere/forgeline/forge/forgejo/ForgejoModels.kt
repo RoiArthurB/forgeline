@@ -24,12 +24,6 @@ import fr.arthurbrugiere.forgeline.forge.forgejo.api.Label as LabelJson
 import fr.arthurbrugiere.forgeline.forge.forgejo.api.Milestone as MilestoneJson
 import fr.arthurbrugiere.forgeline.forge.forgejo.api.Release as ReleaseJson
 
-// The shapes of Forgejo's answers are generated from its OpenAPI description (forge/forgejo/spec, refreshed by
-// tools/specs/fetch.py) by OpenAPI Generator, in the `api` package. Every field there may be missing, as the description
-// promises nothing: what follows is how the app reads them, with the defaults it always had, and a field the app can't
-// do without missing makes the answer unreadable rather than a blank screen.
-
-/** [value], which an answer the app can read always has: its absence makes the answer [ForgeError.Unreadable]. */
 internal fun <T : Any> required(value: T?, field: String): T = requireNotNull(value) { "Forgejo answered without $field" }
 
 internal val User.name: String get() = required(login, "a user's login")
@@ -40,7 +34,6 @@ internal fun User.toSummary(forge: ForgeInstance) = UserSummary(name, avatarUrl,
 
 internal fun Repository.id(forge: ForgeInstance) = RepoId(required(owner, "a repository's owner").name, required(name, "a repository's name"), forge)
 
-/** The repository's own avatar, else its owner's, as Forgejo itself shows it; its own is empty when it has none. */
 internal val Repository.logoUrl: String? get() = avatarUrl?.ifBlank { null } ?: owner?.avatarUrl
 
 internal fun Repository.toDetails(forge: ForgeInstance) = RepoDetails(
@@ -52,7 +45,6 @@ internal fun Repository.toDetails(forge: ForgeInstance) = RepoDetails(
     forks = forksCount.count(),
     watchers = watchersCount.count(),
     language = language?.ifBlank { null },
-    // Forgejo's API doesn't name a repository's license.
     license = null,
     defaultBranch = defaultBranch ?: "main",
     ownerAvatarUrl = logoUrl,
@@ -62,7 +54,6 @@ internal fun Repository.toDetails(forge: ForgeInstance) = RepoDetails(
     hasActions = hasActions == true,
     hasIssues = hasIssues != false,
     hasWiki = hasWiki == true,
-    // Open issues, pull requests apart: Forgejo counts the two separately.
     openIssues = openIssuesCount?.toInt(),
     openPulls = openPrCounter?.toInt(),
     isEmpty = empty == true,
@@ -80,14 +71,12 @@ internal fun Repository.toSummary(forge: ForgeInstance) = RepoSummary(
     isPrivate = private == true,
 )
 
-/** A count Forgejo leaves out is none. */
 internal fun Long?.count(): Int = this?.toInt() ?: 0
 
 internal fun LabelJson.toModel() = Label(required(name, "a label's name"), color?.removePrefix("#"))
 
 internal fun MilestoneJson.toModel() = Milestone(id ?: 0, title.orEmpty())
 
-/** An issue, or a pull request as the issue list shows it (`pull_request` set). */
 internal val Issue.isPullRequest: Boolean get() = pullRequest != null
 
 internal fun Issue.state(): IssueState = when {
@@ -109,7 +98,6 @@ internal fun Issue.toSummary() = IssueSummary(
     updatedAt = instant(updatedAt),
 )
 
-/** A pull request as the pull request list shows it, with whether it is merged or a draft at the top level. */
 internal fun PullRequest.toSummary() = IssueSummary(
     number = required(number, "a pull request's number").toInt(),
     title = required(title, "a pull request's title"),
@@ -129,7 +117,6 @@ internal fun PullRequest.toSummary() = IssueSummary(
 internal val ReleaseJson.isDraft: Boolean get() = draft == true
 
 internal fun ReleaseJson.toModel(): Release {
-    // A release can leave out the source archives Forgejo makes for its tag.
     val archives = hideArchiveLinks != true
     return Release(
         tag = required(tagName, "a release's tag"),
@@ -148,11 +135,9 @@ internal fun ReleaseJson.toModel(): Release {
 private fun Attachment.toAsset() =
     ReleaseAsset(required(name, "an asset's name"), propertySize ?: 0, downloadCount?.toInt(), required(browserDownloadUrl, "an asset's address"))
 
-/** One entry of a git tree level: its path is its name; `type` is blob, tree or commit (a submodule). */
 internal val GitEntry.entryPath: String get() = required(path, "a tree entry's path")
 
 internal val GitEntry.entryType: String get() = required(type, "a tree entry's type")
 
-/** Forgejo's search answers: `{"ok": true, "data": [...]}`, of repositories or users. */
 @Serializable
 internal data class SearchJson<T>(val data: List<T> = emptyList())

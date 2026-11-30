@@ -5,7 +5,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- To find a browser for the pages Forgeline can't show (Android 11+ package visibility). -->
     <queries>
         <intent>
             <action android:name="android.intent.action.VIEW" />
@@ -14,7 +13,6 @@
         </intent>
     </queries>
 
-    <!-- The language list for the system's per-app setting, which Android 13 brought: older ones skip it. -->
     <application
         android:name=".ForgelineApplication"
         android:allowBackup="true"
@@ -36,8 +34,6 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- github.com, codeberg.org, gitlab.com, gitea.com, tangled.org, git.sr.ht and todo.sr.ht links open in-app. Not auto-verified (we don't own the
-                 domains): Android asks, or people enable it under "Open by default". -->
             <intent-filter tools:ignore="AppLinkWarning">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -52,8 +48,6 @@
                 <data android:host="git.sr.ht" />
                 <data android:host="todo.sr.ht" />
             </intent-filter>
-            <!-- Android only lets an app claim the hosts it names here, so a self-hosted server's links can't open
-                 in-app by themselves: sharing a page to Forgeline opens it instead, whatever its host. -->
             <intent-filter android:label="@string/share_open_label">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -61,12 +55,10 @@
             </intent-filter>
         </activity>
 
-        <!-- "Mark as read" and "Done" on an Inbox notification. -->
         <receiver
             android:name=".notifications.InboxActionReceiver"
             android:exported="false" />
 
-        <!-- The Inbox on the home screen. -->
         <receiver
             android:name=".widget.InboxWidgetProvider"
             android:exported="false"
@@ -79,7 +71,6 @@
                 android:resource="@xml/inbox_widget_info" />
         </receiver>
 
-        <!-- WorkManager initializes on demand (see ForgelineApplication) so it never slows down launch. -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"

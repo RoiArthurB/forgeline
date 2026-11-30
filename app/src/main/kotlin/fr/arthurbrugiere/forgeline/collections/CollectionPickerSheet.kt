@@ -41,7 +41,6 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftCheck
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftIconButton
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTextField
 
-/** Puts one repository in or out of each collection, or in a new one named here. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CollectionPickerSheet(

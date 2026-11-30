@@ -13,7 +13,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowToast
 
-/** Where a link written by anyone (a README, a comment, a profile) is sent once tapped. */
 @RunWith(RobolectricTestRunner::class)
 class LinkOpenerTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
@@ -21,7 +20,6 @@ class LinkOpenerTest {
     @Before
     fun installApps() {
         val packages = shadowOf(context.packageManager)
-        // A browser for every web page, and a mail app, like any real phone has.
         val browser = ComponentName("org.example.browser", "org.example.browser.Main")
         packages.addActivityIfNotPresent(browser)
         packages.addIntentFilterForActivity(
@@ -60,7 +58,6 @@ class LinkOpenerTest {
 
     @Test
     fun a_link_into_the_phone_or_to_code_opens_nothing() {
-        // Regression: a file:// link crashed the app, and the others were handed to the browser.
         listOf(
             "file:///data/data/fr.arthurbrugiere.forgeline/shared_prefs/intent_proof.xml",
             "content://com.example.provider/secrets",

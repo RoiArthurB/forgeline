@@ -55,13 +55,6 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTonalButton
 import fr.arthurbrugiere.forgeline.issue.Comment
 import fr.arthurbrugiere.forgeline.issue.CommentMenu
 
-/**
- * Remarks on lines of a pull request's change: the open threads each with the code it is on, what was said, and a way
- * to answer or resolve it; the resolved ones folded behind one row. Under the review that started them, as the forge
- * shows them, untitled; the rest near the end, after the conversation, under a title saying how many ([titled]).
- * [canReply] is whether the reader may write here at all; resolving also takes the forge's say ([ReviewThread.canResolve]).
- * [branch] is where a suggestion goes once committed, for whoever may push there ([canCommit]).
- */
 @Composable
 fun ReviewThreads(
     threads: List<ReviewThread>,
@@ -130,17 +123,12 @@ fun ReviewThreads(
     }
 }
 
-/**
- * [threads] split by where they go: under the review that started them, by its id, where that review is among [items];
- * the others (from a forge that doesn't say, or a review not read yet) after the conversation, in their order.
- */
 internal fun placeThreads(items: List<TimelineItem>, threads: List<ReviewThread>): Pair<Map<Long, List<ReviewThread>>, List<ReviewThread>> {
     val reviews = items.mapNotNullTo(HashSet()) { (it as? TimelineItem.Review)?.id }
     val (nested, rest) = threads.partition { it.reviewId != null && it.reviewId in reviews }
     return nested.groupBy { it.reviewId!! } to rest
 }
 
-/** How many lines of the code a remark is on are shown above it: the line itself and a few before it. */
 private const val HUNK_LINES_SHOWN = 4
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -158,11 +146,9 @@ private fun Thread(
     onLinkClick: (String) -> Unit,
 ) {
     val colors = Soft.colors
-    // The suggestion asked to be committed, as "comment:suggestion", until the reader has said yes or no.
     var committing by rememberSaveable(thread.id) { mutableStateOf<String?>(null) }
     var replying by rememberSaveable(thread.id) { mutableStateOf(false) }
     var reply by rememberSaveable(thread.id) { mutableStateOf("") }
-    // A reply that went through empties its field and puts it away.
     LaunchedEffect(state.replied) {
         if (state.replied?.first == thread.id) {
             reply = ""
@@ -170,7 +156,6 @@ private fun Thread(
         }
     }
     val busy = state.busyThread == thread.id
-    // The reader's own remark being rewritten in its place, and the one they asked to take back.
     var editing by rememberSaveable(thread.id) { mutableStateOf<Long?>(null) }
     var edited by rememberSaveable(thread.id) { mutableStateOf("") }
     var deleting by rememberSaveable(thread.id) { mutableStateOf<Long?>(null) }
@@ -178,10 +163,8 @@ private fun Thread(
         if (state.threadEdited != null && state.threadEdited.first == editing) editing = null
     }
     Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Where it is: the file and the line, and whether the code it was on has moved on since.
         Text(
             listOfNotNull(
-                // On several lines, from the first to the last; on no line, the whole file.
                 "${thread.path}${thread.line?.let { line -> ":" + (thread.startLine?.let { "$it–" }.orEmpty()) + line }.orEmpty()}",
                 stringResource(R.string.thread_on_file).takeIf { thread.line == null },
                 stringResource(R.string.thread_outdated).takeIf { thread.outdated },
@@ -191,7 +174,6 @@ private fun Thread(
             color = colors.inkMuted,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            // To the file in the change, for more of the code than the few lines below.
             modifier = (
                 actions.onOpenChangesAt?.let { open ->
                     val label = stringResource(R.string.thread_open_in_change)
@@ -205,7 +187,6 @@ private fun Thread(
             Column(Modifier.fillMaxWidth().clip(SoftTokens.RowCorner)) { lines.forEach { LineRow(it, largest, onClick = null) } }
         }
         val over = remember(thread) { thread.suggestedOver }
-        // Only where the lines it replaces are known, and still where the remark was made.
         val commits = canCommit && state.appliesSuggestions && over.isNotEmpty() && !thread.outdated
         thread.comments.forEachIndexed { at, comment ->
             val split = remember(comment.body) { splitSuggestions(comment.body) }
@@ -251,7 +232,6 @@ private fun Thread(
             }
             split.suggestions.forEachIndexed { index, suggested ->
                 val key = "$at:$index"
-                // Where the forge keeps it (GitLab), it says itself what it replaces and whether it can still be made.
                 val kept = comment.suggestions.getOrNull(index)?.takeIf { it.lines == suggested }
                 SuggestedChange(
                     suggested,
@@ -311,7 +291,6 @@ private fun Thread(
     }
 }
 
-/** The reader's own remark, rewritten where it stands: its words in a field, then saved or left as they were. */
 @Composable
 internal fun ThreadCommentEditor(text: String, onChange: (String) -> Unit, busy: Boolean, onCancel: () -> Unit, onSave: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -326,11 +305,6 @@ internal fun ThreadCommentEditor(text: String, onChange: (String) -> Unit, busy:
     }
 }
 
-/**
- * A change a reviewer suggests, as it would read once made: the lines the remark is on taken away, where the forge
- * gave them ([over]), and the suggested ones in their place from [line]; or that the reviewer would take them away.
- * [onCommit] offers to make it, where the reader may; [applied] says it was made, where the forge tells.
- */
 @Composable
 private fun SuggestedChange(suggested: List<String>, over: List<DiffLine>, line: Int?, busy: Boolean, onCommit: (() -> Unit)?, applied: Boolean = false) {
     val colors = Soft.colors

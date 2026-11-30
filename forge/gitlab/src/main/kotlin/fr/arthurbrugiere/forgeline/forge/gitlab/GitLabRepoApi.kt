@@ -39,7 +39,6 @@ class GitLabRepoApi(
 
     override suspend fun repoAndRights(token: String?, id: RepoId): ForgeResult<Pair<RepoDetails, RepoRights?>> = forgeCall {
         coroutineScope {
-            // Asked alongside: a project says how many issues are open, not how many merge requests.
             val openPulls = async { openMergeRequests(token, id) }
             httpClient.gitlabApi(id.forge, token, "projects", id.fullName)
                 .toResult { body<GitLabProjectJson>().let { it.toDetails(id.forge) to token?.let { _ -> it.toRights() } } }
@@ -47,7 +46,6 @@ class GitLabRepoApi(
         }
     }
 
-    /** How many merge requests are open, from the total GitLab sends with a one-item page; null when it can't be told. */
     private suspend fun openMergeRequests(token: String?, id: RepoId): Int? = try {
         httpClient.gitlabApi(
             id.forge, token, "projects", id.fullName, "merge_requests", query = mapOf("state" to "opened", "per_page" to "1"),
@@ -55,11 +53,9 @@ class GitLabRepoApi(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        // A count is a nicety: the repository opens without it.
         null
     }
 
-    /** GitLab gives percentages rather than bytes: shares all the same. */
     override suspend fun languages(token: String?, id: RepoId): ForgeResult<List<RepoLanguage>> = forgeCall {
         httpClient.gitlabApi(id.forge, token, "projects", id.fullName, "languages").toResult { languageShares(body<Map<String, Double>>()) }
     }
@@ -71,7 +67,6 @@ class GitLabRepoApi(
             projectResponse.body<GitLabProjectJson>().defaultBranch ?: "main"
         }
 
-        // Try standard README.md directly
         val directResponse = httpClient.gitlabApi(
             id.forge, token, "projects", id.fullName, "repository", "files", "README.md", "raw",
             query = mapOf("ref" to branch),
@@ -80,7 +75,6 @@ class GitLabRepoApi(
             return@forgeCall ForgeResult.Success(Readme("README.md", directResponse.bodyAsText()))
         }
 
-        // Otherwise scan tree at root for any file matching readme.*
         val treeResponse = httpClient.gitlabApi(
             id.forge, token, "projects", id.fullName, "repository", "tree",
             query = mapOf("ref" to branch, "per_page" to "100"),
@@ -151,7 +145,6 @@ class GitLabRepoApi(
     }
 
     override suspend fun pullRequests(token: String?, id: RepoId, query: IssueQuery): ForgeResult<List<IssueSummary>> = forgeCall {
-        // GitLab lists one state at a time: those no longer open are the merged and the closed, asked together.
         val states = if (query.open) listOf("opened") else listOf("merged", "closed")
         val answers = coroutineScope {
             states.map { state ->
@@ -169,7 +162,6 @@ class GitLabRepoApi(
     override suspend fun pinnedIssues(token: String?, id: RepoId): ForgeResult<List<IssueSummary>> =
         ForgeResult.Success(emptyList())
 
-    /** GitLab names a wiki's first page "home", in lower case. */
     override val wikiHome: String = "home"
 
     override suspend fun wikiPages(token: String?, id: RepoId): ForgeResult<List<WikiPageSummary>> = forgeCall {
@@ -177,7 +169,6 @@ class GitLabRepoApi(
             .toResult { body<List<GitLabWikiPageJson>>().map { WikiPageSummary(it.slug, it.title) } }
     }
 
-    /** A page's words as written, in Markdown or another format GitLab renders (AsciiDoc, Org, RDoc): shown as Markdown. */
     override suspend fun wikiPage(token: String?, id: RepoId, key: String): ForgeResult<WikiPage> = forgeCall {
         httpClient.gitlabApi(id.forge, token, "projects", id.fullName, "wikis", key).toResult {
             val page = body<GitLabWikiPageJson>()

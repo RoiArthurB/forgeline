@@ -7,12 +7,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/**
- * Regression: DataStore allows one active instance per file per process. Providers created a new
- * one per Hilt component, so on a device the second test's instance could never load and the
- * splash screen waited forever (a 40-minute CI hang). Robolectric can't reproduce the hang itself
- * (it gives each test fresh storage), so this pins the invariant instead.
- */
 @RunWith(RobolectricTestRunner::class)
 class DataStoreSingletonTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()

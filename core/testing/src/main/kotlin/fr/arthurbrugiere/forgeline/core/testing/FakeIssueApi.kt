@@ -40,16 +40,13 @@ class FakeIssueApi : IssueApi {
     val pages = mutableMapOf<Pair<IssueRef, Int>, TimelinePage>()
     var failure: ForgeError? = null
 
-    /** Timeline pages the forge fails to serve, while the others come. */
     val failingPages = mutableSetOf<Int>()
 
     override var issueOnly: Set<ConversationAction> = emptySet()
 
-    // Conversations are loaded ahead several at a time, on background threads: what records them takes that.
     val calls: MutableList<String> = CopyOnWriteArrayList()
     val tokens: MutableList<String?> = CopyOnWriteArrayList()
 
-    /** When set, issues wait for it: a slow forge. */
     var gate: CompletableDeferred<Unit>? = null
 
     override suspend fun issue(token: String?, ref: IssueRef): ForgeResult<IssueDetails> {
@@ -68,10 +65,8 @@ class FakeIssueApi : IssueApi {
         return ForgeResult.Success(pages[ref to page] ?: TimelinePage(emptyList(), null))
     }
 
-    /** Comments posted, as "owner/name#number: body". */
     val posted = mutableListOf<String>()
 
-    /** What posting a comment fails with, apart from [failure], which is for reading. */
     var commentFailure: ForgeError? = null
 
     override suspend fun comment(token: String, ref: IssueRef, body: String): ForgeResult<TimelineItem.Comment> {
@@ -83,10 +78,8 @@ class FakeIssueApi : IssueApi {
         return ForgeResult.Success(comment(1_000L + posted.size, body, login = "me"))
     }
 
-    /** Comments rewritten and deleted, as "edit octo/repo#7 comment 12: body" and "delete octo/repo#7 comment 12". */
     val commentChanges = mutableListOf<String>()
 
-    /** What rewriting or deleting a comment, or editing an issue, fails with, apart from [failure], which is for reading. */
     var editFailure: ForgeError? = null
 
     private suspend fun change(token: String, call: String, what: String, apply: () -> Unit = {}): ForgeResult<Unit> {
@@ -105,10 +98,8 @@ class FakeIssueApi : IssueApi {
     override suspend fun deleteComment(token: String, ref: IssueRef, commentId: Long) =
         change(token, "deleteComment:${ref.label}", "delete ${ref.label} comment $commentId")
 
-    /** Who gave what, by conversation and comment (null for the conversation's own text); others' are put here by tests. */
     val reacted = mutableMapOf<Pair<IssueRef, Long?>, MutableList<Pair<String, Reaction>>>()
 
-    /** What giving or taking back a reaction fails with. */
     var reactionFailure: ForgeError? = null
 
     override suspend fun toggleReaction(token: String, login: String, ref: IssueRef, commentId: Long?, reaction: Reaction): ForgeResult<Map<Reaction, Int>> {
@@ -121,13 +112,10 @@ class FakeIssueApi : IssueApi {
         return ForgeResult.Success(given.groupingBy { it.second }.eachCount())
     }
 
-    /** Who may attach here; anyone unless a test says otherwise. */
     override var attachments: AttachmentRule = AttachmentRule.ANYONE
 
-    /** Files uploaded, as "octo/repo#7: name (type, 3 bytes)". */
     val attached = mutableListOf<String>()
 
-    /** What uploading a file fails with. */
     var attachFailure: ForgeError? = null
 
     override suspend fun attach(token: String, ref: IssueRef, name: String, mimeType: String, bytes: ByteArray): ForgeResult<String> {
@@ -139,7 +127,6 @@ class FakeIssueApi : IssueApi {
         return ForgeResult.Success("![${name.substringBeforeLast('.')}](https://files.example/${attached.size}/$name)")
     }
 
-    /** Issues given a new title and text, as "octo/repo#7: title / body". */
     val edited = mutableListOf<String>()
 
     override suspend fun edit(token: String, ref: IssueRef, title: String, body: String) = change(token, "edit:${ref.label}", "issue ${ref.label}") {
@@ -147,20 +134,15 @@ class FakeIssueApi : IssueApi {
         issues[ref]?.let { issues[ref] = it.copy(title = title, body = body.ifBlank { null }) }
     }
 
-    /** Issues opened, as "owner/name: title / body", then " [label, label]" when some were asked for. */
     val opened = mutableListOf<String>()
 
-    /** What opening an issue fails with, apart from [failure], which is for reading. */
     var createFailure: ForgeError? = null
 
-    /** The number the forge gives the next issue opened. */
     var nextNumber = 100
 
-    /** The templates every repository offers; listed without their text where [templateTexts] has it, as GitLab does. */
     var templates = emptyList<IssueTemplate>()
     var templateTexts = emptyMap<String, String>()
 
-    /** What every repository says beside its templates. */
     var chooser = IssueChooser()
 
     override suspend fun issueTemplates(token: String, repo: RepoId) = read(token, "templates:${repo.fullName}", templates)
@@ -182,10 +164,8 @@ class FakeIssueApi : IssueApi {
         return ForgeResult.Success(created)
     }
 
-    /** Conversations closed and reopened, as "owner/name#number: closed". */
     val stateChanges = mutableListOf<String>()
 
-    /** What closing or reopening fails with, apart from [failure], which is for reading. */
     var stateFailure: ForgeError? = null
 
     override suspend fun setOpen(token: String, ref: IssueRef, open: Boolean, reason: CloseReason?): ForgeResult<Unit> {
@@ -198,7 +178,6 @@ class FakeIssueApi : IssueApi {
         return ForgeResult.Success(Unit)
     }
 
-    /** What this forge can do; everything unless a test says otherwise. */
     override var actions: Set<ConversationAction> = ConversationAction.entries.toSet()
 
     var repoLabels = listOf(Label("bug", "d73a4a"), Label("enhancement", "a2eeef"), Label("question", "d876e3"))
@@ -206,13 +185,10 @@ class FakeIssueApi : IssueApi {
     var repoMilestones = listOf(Milestone(4, "2026.10"), Milestone(5, "2026.11"))
     val pinned = mutableSetOf<IssueRef>()
 
-    /** Where a transferred issue lands: the same number, unless said otherwise. */
     var transferredNumber: Int? = null
 
-    /** Everything done through the calls below, as "labels octo/repo#7: bug, question". */
     val managed = mutableListOf<String>()
 
-    /** What the calls below fail with, apart from [failure], which is for reading. */
     var manageFailure: ForgeError? = null
 
     private suspend fun <T> manage(token: String, what: String, change: () -> T): ForgeResult<T> {
@@ -237,7 +213,6 @@ class FakeIssueApi : IssueApi {
 
     override var keepsSavedReplies: Boolean = true
 
-    /** The reader's saved replies. */
     var replies: List<SavedReply> = emptyList()
 
     override suspend fun savedReplies(token: String) = read(token, "savedReplies", replies)
@@ -255,7 +230,6 @@ class FakeIssueApi : IssueApi {
 
     override var tracksSubIssues: Boolean = true
 
-    /** Each issue's parent and sub-issues. */
     val subs = mutableMapOf<IssueRef, SubIssues>()
 
     override suspend fun subIssues(token: String?, ref: IssueRef): ForgeResult<SubIssues> {
@@ -275,7 +249,6 @@ class FakeIssueApi : IssueApi {
 
     override var tracksProjects: Boolean = true
 
-    /** The boards each conversation is on. */
     val projects = mutableMapOf<IssueRef, List<ProjectItem>>()
 
     override suspend fun projects(token: String, ref: IssueRef): ForgeResult<List<ProjectItem>> {
@@ -287,7 +260,6 @@ class FakeIssueApi : IssueApi {
         projects.replaceAll { _, items -> items.map { if (it.id == item.id) it.copy(status = status?.name) else it } }
     }
 
-    /** The pull requests that close each issue once merged. */
     val closers = mutableMapOf<IssueRef, List<LinkedIssue>>()
 
     override suspend fun closingPulls(token: String?, ref: IssueRef): ForgeResult<List<LinkedIssue>> {
@@ -301,7 +273,6 @@ class FakeIssueApi : IssueApi {
 
     override var reacts: Boolean = true
 
-    /** Hides the comment in the pages kept, as a forge then tells it. */
     override suspend fun setCommentHidden(token: String, ref: IssueRef, comment: TimelineItem.Comment, reason: HideReason?) =
         manage(token, "hide ${ref.label} comment ${comment.id}: $reason") {
             pages.replaceAll { key, page ->
@@ -359,7 +330,6 @@ class FakeIssueApi : IssueApi {
         Unit
     }
 
-    /** The conversations the signed-in user hears of; null for a forge whose API has no subscriptions. */
     var subscribed: MutableSet<IssueRef>? = mutableSetOf()
 
     override suspend fun isSubscribed(token: String, login: String, ref: IssueRef): ForgeResult<Boolean> {
@@ -391,11 +361,9 @@ class FakeIssueApi : IssueApi {
         Unit
     }
 
-    /** Seconds spent on each conversation, and the ones the signed-in user's timer runs on. */
     val spent = mutableMapOf<IssueRef, Long>()
     val timers = mutableMapOf<IssueRef, Instant>()
 
-    /** How long a timer ran when it is stopped. */
     var timerSeconds = 600L
 
     override suspend fun timeTracking(token: String, ref: IssueRef) = read(token, "tracking:${ref.label}", TimeTracking(spent[ref] ?: 0, timers[ref]))
@@ -426,13 +394,10 @@ class FakeIssueApi : IssueApi {
         dependsOn[ref] = dependsOn[ref].orEmpty().filterNot { it.ref == on }
     }
 
-    /** What the signed-in user may do in each repository; nothing where not said. */
     val access = mutableMapOf<RepoId, RepoAccess>()
 
-    /** What asking for it fails with. */
     var accessFailure: ForgeError? = null
 
-    /** What each repository switches off; nothing where not said. */
     val switchedOff = mutableMapOf<RepoId, Set<ConversationAction>>()
 
     override suspend fun access(token: String, repo: RepoId): ForgeResult<RepoRights> {
@@ -458,7 +423,6 @@ class FakeUserApi : UserApi {
 
     override suspend fun user(token: String?, login: String) = answer(token) { users[login] }
 
-    /** How each list was asked for: whose, and whether as one's own or an organisation's. */
     val reposAsked: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
 
     override suspend fun repos(token: String?, login: String, mine: Boolean, organization: Boolean) = answer(token) {
@@ -468,18 +432,15 @@ class FakeUserApi : UserApi {
 
     override suspend fun starred(token: String?, login: String) = answer(token) { starred[login] ?: emptyList() }
 
-    /** The lists the signed-in person sorted their stars into. */
     var lists: List<fr.arthurbrugiere.forgeline.core.model.StarList> = emptyList()
 
     override suspend fun starLists(token: String) = answer(token) { lists }
 
-    /** Each person's contributions; one missing is a forge that doesn't tell. */
     val contributions = mutableMapOf<String, fr.arthurbrugiere.forgeline.core.model.Contributions>()
 
     override suspend fun contributions(token: String?, login: String) =
         contributions[login]?.let { found -> answer(token) { found } } ?: ForgeResult.Failure(ForgeError.Unsupported)
 
-    /** Every repository the token reaches, and its organisations; each ask counted in [reachableAsked]. */
     var reachable: List<RepoSummary> = emptyList()
     var organizations: List<fr.arthurbrugiere.forgeline.core.model.UserSummary> = emptyList()
     val reachableAsked = java.util.concurrent.atomic.AtomicInteger()

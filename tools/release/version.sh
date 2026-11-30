@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Prints a release's version.txt from its tag (vX.Y.Z): the version name, and the version code worked out from it as
-# X × 10000 + Y × 100 + Z. The release workflow builds with both and attaches the file to the GitHub release, where
-# F-Droid's update check reads it (docs/DISTRIBUTION.md).
-#
-# Every code must be higher than the one before. If the formula ever changes, its weights can only grow.
 set -euo pipefail
 
 tag="${1:?usage: version.sh vX.Y.Z}"

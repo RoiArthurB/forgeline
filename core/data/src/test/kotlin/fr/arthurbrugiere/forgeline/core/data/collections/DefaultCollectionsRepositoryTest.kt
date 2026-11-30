@@ -52,7 +52,6 @@ class DefaultCollectionsRepositoryTest {
         assertThat(repository.observeAll().first().single().let { it.name to it.repoCount }).isEqualTo("Matrix tools" to 2)
         assertThat(repository.observeRepos(id).first().map { it.id.key }).containsExactly("codeberg.org/forgejo/forgejo", "github.com/matrix-org/synapse").inOrder()
         assertThat(repository.observeHolding(repoSummary("forgejo/forgejo", forge = ForgeInstance.Codeberg).id).first()).containsExactly(id)
-        // The same name on another forge is another repository.
         assertThat(repository.observeHolding(repoSummary("forgejo/forgejo").id).first()).isEmpty()
     }
 
@@ -85,10 +84,8 @@ class DefaultCollectionsRepositoryTest {
         assertThat(repository.import(account)).isEqualTo(ForgeResult.Success(ImportReport(lists = 2, added = 3)))
         val matrix = repository.observeAll().first().first()
         assertThat(matrix.name).isEqualTo("⛓️ Matrix tools")
-        // Kept in the list's order.
         assertThat(repository.observeRepos(matrix.id).first().map { it.id.fullName }).containsExactly("matrix-org/synapse", "maunium/stickerpicker").inOrder()
 
-        // Here, the collection is renamed and a repository taken out; on GitHub, one is added to the list.
         repository.rename(matrix.id, "Matrix")
         repository.remove(matrix.id, repoSummary("maunium/stickerpicker").id)
         users.lists = listOf(users.lists.first().copy(repos = users.lists.first().repos + repoSummary("element-hq/element-web")), users.lists[1])

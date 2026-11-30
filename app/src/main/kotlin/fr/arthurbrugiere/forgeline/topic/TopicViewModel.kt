@@ -24,29 +24,23 @@ import kotlinx.coroutines.launch
 data class TopicUiState(
     val topic: String,
     val repos: List<RepoSummary> = emptyList(),
-    /** Null before the first page came. */
     val totalCount: Int? = null,
     val next: SearchCursor? = null,
     val isLoading: Boolean = true,
     val error: ForgeError? = null,
-    /** The forges asked; a choice among them is offered, and each row names its own, when there are several. */
     val forges: List<ForgeInstance> = emptyList(),
-    /** The one forge asked, or null for all of them. */
     val onlyForge: ForgeInstance? = null,
-    /** The forges that turned the topic away for want of an account there: the page offers to sign in. */
     val refused: List<ForgeInstance> = emptyList(),
 ) {
     val hasMore: Boolean get() = next != null
     val showForge: Boolean get() = onlyForge == null && forges.size > 1
 }
 
-/** A topic's repositories: each forge's most starred, interleaved, a page at a time. */
 @HiltViewModel(assistedFactory = TopicViewModel.Factory::class)
 class TopicViewModel @AssistedInject constructor(
     @Assisted topic: String,
     private val search: SearchRepository,
 ) : ViewModel() {
-
     @AssistedFactory
     interface Factory {
         fun create(topic: String): TopicViewModel
@@ -59,7 +53,6 @@ class TopicViewModel @AssistedInject constructor(
 
     init {
         load(cursor = null)
-        // Signed in where the topic was turned away, it is asked again from the top.
         viewModelScope.launch {
             search.signedIn.drop(1).collect { signedIn ->
                 if (_state.value.refused.any { it in signedIn }) {
@@ -81,7 +74,6 @@ class TopicViewModel @AssistedInject constructor(
         load(if (current.repos.isEmpty()) null else current.next ?: return)
     }
 
-    /** Asks [forge] alone, or every forge when null, from the first page. */
     fun selectForge(forge: ForgeInstance?) {
         if (forge == _state.value.onlyForge) return
         _state.update { TopicUiState(it.topic, forges = it.forges, onlyForge = forge) }
@@ -99,7 +91,6 @@ class TopicViewModel @AssistedInject constructor(
                 is ForgeResult.Success -> _state.update {
                     val page = result.value
                     it.copy(
-                        // A repository can come twice when a forge's pages shift under it.
                         repos = (if (cursor == null) page.items else it.repos + page.items).distinctBy { repo -> repo.id },
                         totalCount = if (cursor == null) page.totalCount else it.totalCount,
                         next = page.next,

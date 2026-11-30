@@ -11,7 +11,6 @@ import java.time.Instant
 class JobLogLocatorTest {
     private fun bytes(name: String) = requireNotNull(javaClass.getResource("/logs/$name")) { name }.readBytes()
 
-    /** Reads [log] as a forge would, counting what is asked of it. */
     private class Storage(val log: ByteArray) {
         var reads = 0
         var bytesRead = 0L
@@ -26,14 +25,12 @@ class JobLogLocatorTest {
 
     @Test
     fun steps_are_found_from_the_seconds_the_forge_tells() = runTest {
-        // This repository's CI job of 2026-10-17, and when GitHub says its steps started (Upload reports was skipped).
         val log = bytes("github_ci_job.txt")
         val ran = listOf("02:36:20", "02:36:23", "02:36:23", "02:36:38", "02:40:17", "02:40:29", "02:40:29", "02:40:29")
             .map { Instant.parse("2026-10-17T${it}Z") }
 
         val found = JobLogLocator(Storage(log).reader, LogFormat.GITHUB, partBytes = 2048).locate(ran).value()
 
-        // Where the log's own opening lines are: three steps share 02:40:29, and the step before still wrote in it.
         val expected = JobLogSteps.index(log.inputStream(), LogFormat.GITHUB).drop(1).map { it.start }
         assertThat(found).containsExactlyElementsIn(expected).inOrder()
     }
@@ -48,7 +45,6 @@ class JobLogLocatorTest {
 
         assertThat(found).containsExactlyElementsIn(JobLogSteps.index(log.inputStream(), LogFormat.GITHUB).drop(1).map { it.start }).inOrder()
         assertThat(log.size).isGreaterThan(5_000_000)
-        // A few dozen small parts of a 5 MB log.
         assertThat(storage.reads).isLessThan(80)
         assertThat(storage.bytesRead).isLessThan(log.size / 4L)
     }
@@ -81,7 +77,6 @@ class JobLogLocatorTest {
 
     @Test
     fun a_gitlab_step_reads_without_its_lines_stamps_and_with_its_split_lines_joined() = runTest {
-        // Regression: each line showed its stream ("00O "), and a section's header stood apart from it.
         val log = bytes("gitlab_failed_job.txt")
         val prepare = JobLogSteps.index(log.inputStream(), LogFormat.GITLAB)[1]
 
@@ -91,11 +86,9 @@ class JobLogLocatorTest {
         assertThat(texts.first()).isEqualTo("Preparing the \"docker\" executor")
         assertThat(texts[1]).isEqualTo("Using Docker executor with image briar/ci-image-android-emulator:trixie ...")
         assertThat(texts).hasSize(5)
-        // As the log counts them: the header's line is still one of the step's.
         assertThat(read.lines).isEqualTo(prepare.lines)
     }
 
-    /** 60,000 lines: a short setup, a three-minute build, and two post steps in the build's last second. */
     private fun longLog(): ByteArray {
         val out = StringBuilder()
         fun line(time: String, text: String) = out.append("2026-10-17T").append(time).append("Z ").append(text).append('\n')

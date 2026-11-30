@@ -13,7 +13,6 @@ class FakeStarRepository : StarRepository {
     var setFailure: ForgeError? = null
     val lookups = mutableListOf<List<RepoId>>()
 
-    /** When set, setStarred suspends until it completes: lets tests observe in-flight state. */
     var gate: CompletableDeferred<Unit>? = null
 
     override suspend fun starredStatus(repos: List<RepoId>): Map<RepoId, Boolean> {
@@ -30,10 +29,8 @@ class FakeStarRepository : StarRepository {
 
     val watched = mutableSetOf<RepoId>()
 
-    /** Null where the forge can't say whether a repository is watched. */
     var watchKnown = true
 
-    /** Where a fork lands; null refuses it. */
     var forkedTo: RepoId? = null
     var forkFailure: ForgeError = ForgeError.Http(403, null)
     val forks = mutableListOf<RepoId>()
@@ -47,7 +44,6 @@ class FakeStarRepository : StarRepository {
         return ForgeResult.Success(Unit)
     }
 
-    /** How many times a repository's page asked whether it is starred and watched. */
     val viewerLookups = mutableListOf<RepoId>()
 
     override suspend fun viewer(repo: RepoId): RepoViewer {

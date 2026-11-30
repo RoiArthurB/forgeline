@@ -26,7 +26,6 @@ import org.junit.Test
 import java.time.Instant
 import java.util.Base64
 
-/** Fixtures are real api.github.com responses for paperclipai/paperclip captured on 2026-09-29, some trimmed. */
 class GitHubActionsApiTest {
     private val requests = java.util.concurrent.CopyOnWriteArrayList<HttpRequestData>()
     private val paperclip = RepoId("paperclipai", "paperclip")
@@ -60,8 +59,6 @@ class GitHubActionsApiTest {
         assertThat(requests.single().url.encodedPath).isEqualTo("/repos/paperclipai/paperclip/actions/runs/36539745670")
     }
 
-    // RoiArthurB/GAMA-GC-Benchmark's run 39932423734 (2026-10-23), its "report" artifact and two of its 120 others,
-    // the last marked expired for the test.
     private val benchmark = RepoId("RoiArthurB", "GAMA-GC-Benchmark")
     private val report = RunArtifact(12520640926, "report", 1154768, expired = false)
 
@@ -89,7 +86,6 @@ class GitHubActionsApiTest {
         }.toByteArray()
         val api = api { request ->
             when (request.url.host) {
-                // The API answers with a redirect to blob storage, as it does for logs.
                 "api.github.com" -> respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "https://blob.example/report.zip?sig=1"))
                 else -> respond(archive, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/zip"))
             }
@@ -100,7 +96,6 @@ class GitHubActionsApiTest {
         assertThat(documents).containsExactly(ArtifactDocument("report/report.md", "# GAMA garbage-collector benchmark"))
         assertThat(requests.first().url.encodedPath).isEqualTo("/repos/RoiArthurB/GAMA-GC-Benchmark/actions/artifacts/12520640926/zip")
         assertThat(requests.first().headers[HttpHeaders.Authorization]).isEqualTo("Bearer tok")
-        // The signed address needs no token, and must not be handed one.
         assertThat(requests.last().url.host).isEqualTo("blob.example")
         assertThat(requests.last().headers[HttpHeaders.Authorization]).isNull()
     }
@@ -109,7 +104,6 @@ class GitHubActionsApiTest {
     fun an_artifact_is_read_only_signed_in_and_only_when_it_can_be() = runTest {
         val api = api { json("{}") }
 
-        // GitHub hands an archive over to an account only (401 signed out, checked 2026-10-25).
         assertThat(api.artifactDocuments(null, benchmark, report)).isEqualTo(ForgeResult.Failure(ForgeError.Unauthorized))
         assertThat(api.artifactDocuments("tok", benchmark, report.copy(expired = true))).isEqualTo(ForgeResult.Failure(ForgeError.Http(410, "Expired")))
         assertThat(api.artifactDocuments("tok", benchmark, report.copy(sizeBytes = ArtifactArchive.MAX_ARCHIVE_BYTES + 1L)))
@@ -133,7 +127,6 @@ class GitHubActionsApiTest {
 
     @Test
     fun a_running_job_reports_its_steps_as_they_go() = runTest {
-        // Captured while the job ran: its log doesn't exist yet (the logs endpoint answers 404), its steps do.
         val job = api { json(fixture("job_running.json")) }.job(null, paperclip, 1, 109371394234).value()
 
         assertThat(job.status).isEqualTo(RunStatus.IN_PROGRESS)
@@ -146,7 +139,6 @@ class GitHubActionsApiTest {
         assertThat(requests.single().url.encodedPath).isEqualTo("/repos/paperclipai/paperclip/actions/jobs/109371394234")
     }
 
-    /** The API redirecting to storage, which answers [storage] for each range asked. */
     private fun redirectingApi(storage: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData) = api {
         if (it.url.host == "api.github.com") {
             respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "https://logs.example/job.txt?sig=abc"))
@@ -173,7 +165,6 @@ class GitHubActionsApiTest {
         assertThat(requests[0].headers[HttpHeaders.Authorization]).isEqualTo("Bearer token")
         assertThat(requests[1].headers[HttpHeaders.Range]).isEqualTo("bytes=0-0")
         assertThat(requests[2].headers[HttpHeaders.Range]).isEqualTo("bytes=29-33")
-        // The signed storage URL must never receive the forge token.
         assertThat(requests.drop(1).map { it.headers[HttpHeaders.Authorization] }).containsExactly(null, null)
     }
 
@@ -192,7 +183,6 @@ class GitHubActionsApiTest {
         expired = true
 
         assertThat(String(reader.read(29L..33L).value().bytes)).isEqualTo("hello")
-        // Opened, refused, opened again, read.
         assertThat(requests.map { it.url.host }).containsExactly("api.github.com", "logs.example", "logs.example", "api.github.com", "logs.example", "logs.example").inOrder()
     }
 

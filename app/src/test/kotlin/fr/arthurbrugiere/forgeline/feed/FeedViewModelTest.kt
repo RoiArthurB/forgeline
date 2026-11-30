@@ -57,7 +57,6 @@ class FeedViewModelTest {
         viewModel.readThrough(viewModel.state.value.items.first())
         advanceUntilIdle()
         assertThat(feed.readUpTo).isEqualTo(Instant.parse("2026-09-27T09:30:00Z"))
-        // Fixed for the visit: reading doesn't move the mark shown.
         assertThat(viewModel.state.value.leftOffBefore).isEqualTo("2")
     }
 
@@ -78,7 +77,6 @@ class FeedViewModelTest {
 
     @Test
     fun the_rows_are_not_rebuilt_when_a_preview_arrives_or_a_refresh_ends() = test {
-        // Regression: every preview fetched while scrolling, and every refresh, sorted and merged the whole Feed again.
         feed.set(feedEvent("2", createdAt = "2026-09-27T09:00:00Z"), feedEvent("1", repo = "octo/tools", createdAt = "2026-09-27T08:00:00Z"))
         val viewModel = viewModel()
         advanceUntilIdle()
@@ -131,7 +129,6 @@ class FeedViewModelTest {
 
     @Test
     fun pages_on_past_activity_settings_hide_until_something_shows() = test {
-        // Regression: a first page of nothing but pushes left the Feed saying it was quiet, with older activity unasked.
         feed.set(feedEvent("4", action = FeedAction.Pushed("main")), hasMore = true)
         feed.olderPages += listOf(feedEvent("3", action = FeedAction.Pushed("main")))
         feed.olderPages += listOf(feedEvent("2"), feedEvent("1", action = FeedAction.Pushed("main")))
@@ -147,7 +144,6 @@ class FeedViewModelTest {
 
     @Test
     fun a_page_with_nothing_shown_asks_for_the_next() = test {
-        // Regression: a page of hidden kinds added no rows, so nothing came into view to ask for the one after.
         feed.set(feedEvent("4", repo = "octo/four"), hasMore = true)
         feed.olderPages += listOf(feedEvent("3", action = FeedAction.Pushed("main")))
         feed.olderPages += listOf(feedEvent("2", repo = "octo/two"))
@@ -250,7 +246,6 @@ class FeedViewModelTest {
 
     @Test
     fun the_refresh_indicator_stays_until_every_forge_has_answered() = test {
-        // Regression: it stopped at the first forge to answer, and a slower forge's rows then landed under the reader.
         val slowForge = kotlinx.coroutines.CompletableDeferred<Unit>()
         feed.gate = slowForge
         val viewModel = viewModel()

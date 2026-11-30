@@ -39,7 +39,6 @@ import kotlinx.serialization.json.jsonObject
 import org.junit.Test
 import java.time.Instant
 
-/** Fixtures: real paperclipai/paperclip issue #5462 and merged PR #14187, captured 2026-09-27. */
 class GitHubIssueApiTest {
     private val requests = java.util.concurrent.CopyOnWriteArrayList<HttpRequestData>()
     private val repo = RepoId("paperclipai", "paperclip")
@@ -92,7 +91,6 @@ class GitHubIssueApiTest {
     fun the_issue_timeline_keeps_conversation_and_drops_noise() = runTest {
         val page = api { json(fixture("issue_timeline.json")) }.timeline(null, issue, page = 1).value()
 
-        // 10 raw events: 5 comments, 2 cross-references, 1 close; mention and subscription dropped.
         assertThat(page.items).hasSize(8)
         assertThat(page.items.filterIsInstance<TimelineItem.Comment>()).hasSize(5)
         assertThat(page.items.filterIsInstance<TimelineItem.CrossReferenced>()).hasSize(2)
@@ -133,9 +131,7 @@ class GitHubIssueApiTest {
         assertThat(review.state).isEqualTo(ReviewState.COMMENTED)
         assertThat(review.body).isNull()
         assertThat(review.createdAt).isEqualTo(Instant.parse("2026-09-27T02:03:32Z"))
-        // GitHub writes a close a second after the merge: only the merge is told, as on GitHub's page (#26).
         assertThat(items.filterIsInstance<TimelineItem.StateChanged>().map { it.change }).containsExactly(StateChange.MERGED)
-        // Then the branch deleted, which GitHub doesn't name.
         val deleted = items.filterIsInstance<TimelineItem.Event>().single()
         assertThat(deleted.event).isEqualTo(ConversationEvent.BRANCH_DELETED)
         assertThat(deleted.subject).isNull()
@@ -180,7 +176,6 @@ class GitHubIssueApiTest {
 
     @Test
     fun an_issue_closed_by_a_commit_says_which_and_what_it_said() = runTest {
-        // gama-platform/gama#1118 (2026-06-30): the event names the commit only; its message is asked of it.
         val events = """[
           {"event":"closed","actor":{"login":"AlexisDrogoul"},"created_at":"2026-06-30T13:13:16Z","state_reason":"completed",
            "commit_id":"c2a01032c89c63026099bacb814e8786fce8e9a8",
@@ -201,7 +196,6 @@ class GitHubIssueApiTest {
                 "https://github.com/gama-platform/gama/commit/c2a01032c89c63026099bacb814e8786fce8e9a8",
             ),
         )
-        // Closed by hand: nothing more to ask.
         assertThat(closed[2].commit).isNull()
         assertThat(requests.map { it.url.encodedPath })
             .containsExactly("/repos/paperclipai/paperclip/issues/5462/timeline", "/repos/gama-platform/gama/commits/c2a01032c89c63026099bacb814e8786fce8e9a8")
@@ -209,7 +203,6 @@ class GitHubIssueApiTest {
 
     @Test
     fun a_closing_commit_that_can_t_be_read_still_names_itself() = runTest {
-        // A commit since force-pushed away, or in a repository the reader can't see.
         val events = """[{"event":"closed","actor":{"login":"a"},"created_at":"2026-07-02T00:00:00Z","commit_id":"abc1234def",
           "commit_url":"https://api.github.com/repos/other/repo/commits/abc1234def"}]"""
 
@@ -220,7 +213,6 @@ class GitHubIssueApiTest {
 
     @Test
     fun a_hidden_comment_says_why_and_who_may_hide_one_is_told_by_graphql() = runTest {
-        // The REST timeline names each comment's node; GraphQL says which are hidden (gama-platform/gama, 2026-10-25).
         val events = """[
           {"event":"commented","id":1,"node_id":"IC_one","user":{"login":"a"},"body":"Spam here","created_at":"2026-10-20T10:00:00Z"},
           {"event":"commented","id":2,"node_id":"IC_two","user":{"login":"b"},"body":"Useful","created_at":"2026-10-20T11:00:00Z"}
@@ -234,7 +226,6 @@ class GitHubIssueApiTest {
         assertThat(comments.map { it.hidden }).containsExactly(HideReason.SPAM, null).inOrder()
         assertThat(comments.all { it.canHide }).isTrue()
         assertThat(api.hidesComments).isTrue()
-        // Signed out, GraphQL can't be asked: nothing is said hidden, and nobody may hide.
         requests.clear()
         val signedOut = api.timeline(null, issue, 1).value().items.filterIsInstance<TimelineItem.Comment>()
         assertThat(signedOut.none { it.canHide || it.hidden != null }).isTrue()
@@ -257,7 +248,6 @@ class GitHubIssueApiTest {
 
     @Test
     fun the_pull_requests_that_will_close_an_issue_are_told_by_graphql() = runTest {
-        // gama-platform/gama#999 is closed by #1020 once merged (2026-10-25); one in another repository too, here.
         val answer = """{"data":{"repository":{"issue":{"closedByPullRequestsReferences":{"nodes":[""" +
             """{"number":1020,"title":"Fix horizontal viewport jumping","state":"CLOSED","repository":{"name":"gama","owner":{"login":"gama-platform"}}},""" +
             """{"number":7,"title":"Port the fix","state":"MERGED","repository":{"name":"gama.experimental","owner":{"login":"gama-platform"}}}]}}}}}"""
@@ -270,13 +260,11 @@ class GitHubIssueApiTest {
             LinkedIssue(IssueRef(RepoId("gama-platform", "gama.experimental"), 7, isPullRequest = true), "Port the fix", IssueState.MERGED),
         ).inOrder()
         assertThat((requests.single().body as io.ktor.http.content.TextContent).text).contains("closedByPullRequestsReferences(first: 10, includeClosedPrs: true)")
-        // Signed out, GraphQL can't be asked: none are told.
         requests.clear()
         assertThat(api.closingPulls(null, IssueRef(RepoId("gama-platform", "gama"), 999)).value()).isEmpty()
         assertThat(requests).isEmpty()
     }
 
-    // cli/cli#10093 and its sub-issues, as GitHub's REST API answered them (2026-10-25), trimmed to what is read.
     private val epic = IssueRef(RepoId("cli", "cli"), 10093)
     private fun child(id: Long, number: Int, title: String, state: String = "open") =
         """{"id":$id,"number":$number,"title":"$title","state":"$state","repository_url":"https://api.github.com/repos/cli/cli"}"""
@@ -323,7 +311,6 @@ class GitHubIssueApiTest {
         api.addSubIssue("tok", epic, sub).value()
         api.removeSubIssue("tok", epic, sub).value()
 
-        // Each is asked for its id first: the sub-issue is named by it, not by its number.
         assertThat(requests.map { "${it.method.value} ${it.url.encodedPath}" }).containsExactly(
             "GET /repos/cli/cli/issues/14512", "POST /repos/cli/cli/issues/10093/sub_issues",
             "GET /repos/cli/cli/issues/14512", "DELETE /repos/cli/cli/issues/10093/sub_issue",
@@ -334,7 +321,6 @@ class GitHubIssueApiTest {
 
     @Test
     fun an_issue_says_its_type_the_repository_names_its_types_and_one_is_set_by_name() = runTest {
-        // gama-platform/gama's types and gama#1239's, as GitHub answered (2026-10-25), trimmed.
         val types = """{"data":{"repository":{"issueTypes":{"nodes":[{"name":"Task","color":"YELLOW","description":"A specific piece of work"},""" +
             """{"name":"Bug","color":"RED","description":"An unexpected problem or behavior"}]}}}}"""
         val issueJson = """{"number":1239,"title":"Crash","state":"open","created_at":"2026-10-01T10:00:00Z","type":{"id":208386,"name":"Bug","color":"red"}}"""
@@ -377,7 +363,6 @@ class GitHubIssueApiTest {
         val page = api { json("[]", mapOf("Link" to link)) }.timeline(null, issue, 1).value()
 
         assertThat(page.nextPage).isEqualTo(2)
-        // The last one too: the pages in between can be asked together.
         assertThat(page.lastPage).isEqualTo(4)
     }
 
@@ -396,8 +381,6 @@ class GitHubIssueApiTest {
         assertThat(requests.single().url.encodedPath).isEqualTo("/repos/paperclipai/paperclip/issues/14187")
     }
 
-    // The answer below follows GitHub's documented shape for a created comment: posting can't be captured from a
-    // real account in tests.
     private val created = """{"id":4242,"user":{"login":"octocat","avatar_url":"https://avatars.githubusercontent.com/u/583231?v=4"},
         "body":"Thanks, **fixed** in 1.2","created_at":"2026-10-01T09:30:00Z","reactions":{"+1":0,"-1":0,"laugh":0,"hooray":0,"confused":0,"heart":0,"rocket":0,"eyes":0}}"""
 
@@ -420,15 +403,12 @@ class GitHubIssueApiTest {
 
     @Test
     fun a_comment_the_forge_refuses_is_a_failure() = runTest {
-        // A locked conversation, or a sign-in that can't write there.
         val result = api { json("""{"message":"Unable to create comment because issue is locked."}""", status = HttpStatusCode.Forbidden) }
             .comment("tok", issue, "Hello")
 
         assertThat(result).isEqualTo(ForgeResult.Failure(ForgeError.Http(403, "Unable to create comment because issue is locked.")))
     }
 
-    // The answer below follows GitHub's documented shape for a created issue: opening one can't be captured from a
-    // real account in tests.
     private val opened = """{"number":5501,"title":"Crash when the list is empty","body":"Steps:\n1. Open it","state":"open",
         "user":{"login":"octocat","avatar_url":"https://avatars.githubusercontent.com/u/583231?v=4"},"labels":[],"comments":0,
         "created_at":"2026-10-02T02:20:00Z","closed_at":null}"""
@@ -460,7 +440,6 @@ class GitHubIssueApiTest {
 
     @Test
     fun an_issue_the_forge_refuses_is_a_failure() = runTest {
-        // What GitHub answers when a repository's issues are switched off.
         val result = api { json("""{"message":"Issues are disabled for this repo"}""", status = HttpStatusCode.Gone) }.create("tok", repo, "Hello", "")
 
         assertThat(result).isEqualTo(ForgeResult.Failure(ForgeError.Http(410, "Issues are disabled for this repo")))
@@ -468,14 +447,12 @@ class GitHubIssueApiTest {
 
     @Test
     fun closing_and_reopening_change_the_state_of_the_issue_or_pull_request() = runTest {
-        // The answer is the issue as GitHub keeps it; only its success is read.
         val changing = api { json(opened) }
 
         assertThat(changing.setOpen("tok", issue, open = false)).isEqualTo(ForgeResult.Success(Unit))
         assertThat(changing.setOpen("tok", pr, open = true)).isEqualTo(ForgeResult.Success(Unit))
 
         assertThat(requests.map { it.method }).containsExactly(HttpMethod.Patch, HttpMethod.Patch)
-        // A pull request goes through the issue endpoint too.
         assertThat(requests.map { it.url.toString() }).containsExactly(
             "https://api.github.com/repos/paperclipai/paperclip/issues/5462",
             "https://api.github.com/repos/paperclipai/paperclip/issues/14187",
@@ -507,11 +484,9 @@ class GitHubIssueApiTest {
 
     @Test
     fun a_repository_that_doesn_t_state_permissions_grants_nothing() = runTest {
-        // Read without the right to know, GitHub leaves the permissions out.
         assertThat(api { json("""{"name":"paperclip"}""") }.access("tok", repo).value().access).isEqualTo(RepoAccess.NONE)
     }
 
-    // Fixtures: netbirdio/netbird issue #5434, locked then converted to a discussion, captured 2026-10-02.
     private val locked = IssueRef(RepoId("netbirdio", "netbird"), 5434)
 
     @Test
@@ -522,7 +497,6 @@ class GitHubIssueApiTest {
         assertThat(details.state).isEqualTo(IssueState.CLOSED)
         assertThat(details.assignees).isEmpty()
         assertThat(details.milestone).isNull()
-        // The issues captured earlier are not.
         assertThat(api { json(fixture("issue_closed.json")) }.issue(null, issue).value().isLocked).isFalse()
     }
 
@@ -537,7 +511,6 @@ class GitHubIssueApiTest {
 
     @Test
     fun who_it_is_assigned_to_and_its_milestone_are_read_from_the_issue() = runTest {
-        // GitHub's documented shape, added to a captured issue: no public issue to capture holds both for long.
         val triaged = JsonObject(
             Json.parseToJsonElement(fixture("issue_closed.json")).jsonObject + mapOf(
                 "assignees" to Json.parseToJsonElement("""[{"login":"octocat","avatar_url":"https://avatars.githubusercontent.com/u/583231?v=4"},{"login":"hubot"}]"""),
@@ -552,7 +525,6 @@ class GitHubIssueApiTest {
 
     @Test
     fun triage_events_name_who_and_what() = runTest {
-        // GitHub's documented shapes for events the captured timelines don't hold.
         fun event(name: String, extra: String = "") =
             """{"event":"$name","actor":{"login":"maintainer"},"created_at":"2026-10-02T03:00:00Z"$extra}"""
         val timeline = listOf(
@@ -575,15 +547,12 @@ class GitHubIssueApiTest {
 
     private val gama = IssueRef(RepoId("gama-platform", "gama"), 1295)
 
-    /** The triage fixture's events, read as gama-platform/gama#1295 signed in, GraphQL answering [nodes]. */
     private suspend fun triage(timeline: String = fixture("triage_timeline.json"), nodes: String = fixture("triage_timeline_nodes.json"), at: IssueRef = gama) =
         api { if (it.url.encodedPath == "/graphql") json(nodes) else if ("/commits/" in it.url.encodedPath) json("{}", status = HttpStatusCode.NotFound) else json(timeline) }
             .timeline("tok", at, 1).value().items
 
     @Test
     fun every_triage_event_of_an_issue_is_told() = runTest {
-        // Real events, one of each, from gama-platform/gama#1295, #1248 and #1249, zed-industries/zed#66286 and #66369,
-        // github/spec-kit#5060 and #5071, astral-sh/ruff#29512 and github/docs#15980 and #35725 (2026-11-05).
         val items = triage()
         val events = items.filterIsInstance<TimelineItem.Event>()
 
@@ -602,18 +571,15 @@ class GitHubIssueApiTest {
             "#1249 #nan value as agent position exhaust memory", "#1248 Setting a 3d location hang and exhaust the memory",
             "github/spec-kit#5060 [Feature]: Replace hand-written workflow expression parser with a Lark LALR grammar",
             "github/spec-kit#5071 [Bug]: Chained comparisons such as `0 <= x <= 10` in workflow expressions silently return the wrong result",
-            // The project's name needs the read:project scope; its new column doesn't.
             null, "Todo", null,
             """zed-industries/zed#66369 Windows: closing an active window logs "window not found" and "Invalid window handle"""",
             null, null, null, null,
             "github/docs#35747 Rust: Add instructions for building and testing",
         ).inOrder()
-        // The conversations they name open.
         assertThat(events.first { it.event == ConversationEvent.SUB_ISSUE_ADDED }.target).isEqualTo(IssueRef(gama.repo, 1249))
         assertThat(events.first { it.event == ConversationEvent.DEPENDENCY_ADDED }.target).isEqualTo(IssueRef(RepoId("github", "spec-kit"), 5060))
         assertThat(events.first { it.event == ConversationEvent.MARKED_DUPLICATE }.target).isEqualTo(IssueRef(RepoId("zed-industries", "zed"), 66369))
         assertThat(events.first { it.event == ConversationEvent.ADDED_TO_PROJECT }.actor?.login).isEqualTo("github-project-automation[bot]")
-        // A commit that mentions it is told with its page, its message asked of the commit (gone here).
         val reference = items.filterIsInstance<TimelineItem.CommitReferenced>().single()
         assertThat(reference.commit).isEqualTo(
             ClosingCommit("675df2e1a797a3dd088aa7675d702d8c3ad8244b", null, "https://github.com/gama-platform/gama/commit/675df2e1a797a3dd088aa7675d702d8c3ad8244b"),
@@ -625,11 +591,9 @@ class GitHubIssueApiTest {
     fun the_details_of_events_are_asked_of_graphql_by_their_nodes_once() = runTest {
         triage()
 
-        // The boards' names are asked apart (ProjectEventPlaces): a sign-in without their scope is refused only those.
         val asked = requests.filter { it.url.encodedPath == "/graphql" && "TimelineNodes" in (it.body as TextContent).text }
         assertThat(asked).hasSize(1)
         val ids = Json.parseToJsonElement((asked.single().body as TextContent).text).jsonObject["variables"]!!.jsonObject["ids"].toString()
-        // Only those REST leaves short: a project's new column, a duplicate's original, an environment; not every event.
         assertThat(ids).contains("PVTISC_lADOLUle7M8AAAABcsepps8AAAAIM5Sc7w")
         assertThat(ids).contains("MADE_lADOFExXwM8AAAABbjz2cM8AAAAII0XScg")
         assertThat(ids).doesNotContain("ATPVTE_")
@@ -638,7 +602,6 @@ class GitHubIssueApiTest {
 
     @Test
     fun events_read_without_graphql_still_say_what_happened() = runTest {
-        // Signed out GraphQL can't be asked, and an answer that fails is no answer: the events read without what it adds.
         val signedOut = api { json(fixture("triage_timeline.json")) }.timeline(null, gama, 1).value().items.filterIsInstance<TimelineItem.Event>()
         val failed = triage(nodes = """{"errors":[{"message":"Something went wrong"}]}""").filterIsInstance<TimelineItem.Event>()
 
@@ -653,7 +616,6 @@ class GitHubIssueApiTest {
 
     @Test
     fun the_original_of_a_duplicate_names_its_duplicate() = runTest {
-        // zed-industries/zed#66400 was marked a duplicate of #66369: only #66369's timeline holds the event (2026-11-02).
         val zed = IssueRef(RepoId("zed-industries", "zed"), 66369)
         val event = triage(at = zed).filterIsInstance<TimelineItem.Event>().single { it.event == ConversationEvent.DUPLICATE_ADDED }
 
@@ -663,7 +625,6 @@ class GitHubIssueApiTest {
 
     @Test
     fun every_triage_event_of_a_pull_request_is_told() = runTest {
-        // Real events, one of each, from cli/cli#12444, #8698 and #13541, gama-platform/gama#1207 and github/docs#30890.
         val events = triage(fixture("pr_triage_timeline.json")).filterIsInstance<TimelineItem.Event>()
 
         assertThat(events.map { it.event to it.subject }).containsExactly(
@@ -685,7 +646,6 @@ class GitHubIssueApiTest {
 
     @Test
     fun documented_events_no_captured_timeline_holds_are_told() = runTest {
-        // GitHub's documented shapes, and GraphQL's for a pull request's new base.
         fun event(name: String, extra: String = "") =
             """{"event":"$name","node_id":"N_$name","actor":{"login":"maintainer"},"created_at":"2026-10-02T03:00:00Z"$extra}"""
         val timeline = listOf(
@@ -726,7 +686,6 @@ class GitHubIssueApiTest {
 
     @Test
     fun a_commit_is_told_once_however_many_forks_reference_it() = runTest {
-        // gama-platform/gama#1248, 2026-10-08: closed by 625c632, then referenced by a fork's push of it a day later.
         val closing = """{"event":"closed","actor":{"login":"a"},"commit_id":"625c6329","commit_url":"https://api.github.com/repos/gama-platform/gama/commits/625c6329","created_at":"2026-10-08T04:24:21Z"}"""
         val fork = """{"event":"referenced","actor":{"login":"a"},"commit_id":"625c6329","commit_url":"https://api.github.com/repos/hqnghi88/gama/commits/625c6329","created_at":"2026-10-09T06:36:12Z"}"""
         val other = """{"event":"referenced","actor":{"login":"b"},"commit_id":"abcdef12","commit_url":"https://api.github.com/repos/gama-platform/gama/commits/abcdef12","created_at":"2026-10-10T00:00:00Z"}"""
@@ -738,8 +697,6 @@ class GitHubIssueApiTest {
 
     @Test
     fun the_project_boards_a_conversation_is_on_read_with_their_columns() = runTest {
-        // GitHub's documented shape (no token here may read projects): an open board the reader may move it on, a
-        // closed one, an archived item and someone else's board.
         val api = api { json(fixture("project_items.json")) }
 
         val projects = api.projects("tok", gama).value()
@@ -763,7 +720,6 @@ class GitHubIssueApiTest {
                 url = "https://github.com/orgs/gama-platform/projects/7",
             ),
         )
-        // A closed board, and one the reader may not update, can't be moved on; one without a column says so.
         assertThat(projects.map { it.canChange }).containsExactly(true, false, false).inOrder()
         assertThat(projects[1].status).isNull()
         val variables = Json.parseToJsonElement((requests.single().body as TextContent).text).jsonObject["variables"]!!.jsonObject
@@ -772,7 +728,6 @@ class GitHubIssueApiTest {
 
     @Test
     fun a_sign_in_without_the_project_scope_reads_no_boards() = runTest {
-        // What GitHub answers a token made before Forgeline asked the scope (gh's, 2026-11-05).
         val refused = """{"errors":[{"type":"INSUFFICIENT_SCOPES","message":"Your token has not been granted the required scopes to execute this query. The 'title' field requires one of the following scopes: ['read:project']"}]}"""
 
         assertThat(api { json(refused) }.projects("tok", gama)).isInstanceOf(ForgeResult.Failure::class.java)
@@ -793,13 +748,11 @@ class GitHubIssueApiTest {
             .isEqualTo("""{"project":"PVT_kwDOLUle7M4Aw1qF","item":"PVTI_lADOLUle7M4Aw1qFzgk3n9I","field":"PVTSSF_lADOLUle7M4Aw1qFzgmyfE0","option":"47fc9ee4"}""")
         assertThat(sent[1]["query"].toString()).contains("clearProjectV2ItemFieldValue")
         assertThat(sent[1]["variables"].toString()).isEqualTo("""{"project":"PVT_kwDOLUle7M4Aw1qF","item":"PVTI_lADOLUle7M4Aw1qFzgk3n9I","field":"PVTSSF_lADOLUle7M4Aw1qFzgmyfE0"}""")
-        // A board without a Status column has nothing to move it in.
         assertThat(api.setProjectStatus("tok", board.copy(statusFieldId = null), null)).isEqualTo(ForgeResult.Failure(ForgeError.Unsupported))
     }
 
     @Test
     fun project_events_name_their_board_to_a_sign_in_that_may_read_it() = runTest {
-        // The places answer apart: a sign-in without the scope is refused them, and keeps the rest.
         val places = """{"data":{"nodes":[{"__typename":"AddedToProjectV2Event","id":"ATPVTE_lADOLUle7M8AAAABcsepps8AAAAIM5SQrA","project":{"title":"GAMA 2025"}},""" +
             """{"__typename":"ProjectV2ItemStatusChangedEvent","id":"PVTISC_lADOLUle7M8AAAABcsepps8AAAAIM5Sc7w","project":{"title":"GAMA 2025"}}]}}"""
         fun run(placesAnswer: String) = api {
@@ -865,7 +818,6 @@ class GitHubIssueApiTest {
 
         assertThat(made).isEqualTo(Label("needs repro", "0e8a16"))
         assertThat(requests.single().url.encodedPath).isEqualTo("/repos/paperclipai/paperclip/labels")
-        // Without its hash.
         assertThat((requests.single().body as io.ktor.http.content.TextContent).text).isEqualTo("""{"name":"needs repro","color":"0e8a16"}""")
     }
 
@@ -911,7 +863,6 @@ class GitHubIssueApiTest {
         ).inOrder()
     }
 
-    /** The captured pull request, asked of two people: GitHub lists them as it lists any user. */
     private val askedOfTwo = fixture("pr.json").replace(
         "\"requested_reviewers\":[]",
         "\"requested_reviewers\":[{\"login\":\"octocat\",\"id\":1},{\"login\":\"hubot\",\"id\":2}]",
@@ -930,7 +881,6 @@ class GitHubIssueApiTest {
     fun reviewers_are_asked_and_let_off_by_who_changes_only() = runTest {
         val changing = api { request -> if (request.method == HttpMethod.Get) json(askedOfTwo) else json("{}", status = HttpStatusCode.Created) }
 
-        // Hubot stays asked, octocat is let off, monalisa is asked.
         assertThat(changing.setReviewers("tok", pr, listOf("Hubot", "monalisa"))).isEqualTo(ForgeResult.Success(Unit))
 
         assertThat(requests.map { "${it.method.value} ${it.url.encodedPath}" }).containsExactly(
@@ -988,8 +938,6 @@ class GitHubIssueApiTest {
         ).inOrder()
     }
 
-    // The answers below follow GitHub's GraphQL schema: pinning, transferring and deleting can't be captured from a
-    // real account in tests.
     private fun graphQl(answer: (body: String) -> String) = api { request ->
         check(request.url.encodedPath == "/graphql" && request.method == HttpMethod.Post) { request.url }
         json(answer((request.body as TextContent).text))
@@ -1021,7 +969,6 @@ class GitHubIssueApiTest {
         mutations.forEach { assertThat(it).contains(""""variables":{"id":"I_abc"}""") }
     }
 
-    // GitHub's answer for gama-platform/gama#1265, 2026-10-24: a pull request, found by its number as an issue is.
     private val subscribable = """{"data":{"repository":{"issueOrPullRequest":{"__typename":"PullRequest","id":"PR_kwDOLUle7M8AAAABKK38FQ","viewerSubscription":"UNSUBSCRIBED"}}}}"""
 
     @Test
@@ -1058,10 +1005,6 @@ class GitHubIssueApiTest {
         assertThat(bodies.single()).isEqualTo("""{"base":"release/2.0"}""")
     }
 
-    /**
-     * Templates as GitHub answers them: [markdown] from GraphQL, and the files of `.github/ISSUE_TEMPLATE` by path from
-     * the contents API, where a path not in [files] answers 404 (most repositories have no such folder).
-     */
     private fun templates(markdown: String, files: Map<String, String> = emptyMap()) = api { request ->
         val path = request.url.encodedPath
         when {
@@ -1076,7 +1019,6 @@ class GitHubIssueApiTest {
 
     @Test
     fun a_repository_s_markdown_templates_come_with_their_text() = runTest {
-        // GitHub's answer for gama-platform/gama, 2026-10-24.
         val captured = requireNotNull(javaClass.getResource("/github/issue_templates.json")).readText()
 
         val templates = templates(captured).issueTemplates("tok", issue.repo).value()
@@ -1088,13 +1030,11 @@ class GitHubIssueApiTest {
         assertThat(templates[0].body).startsWith("**Describe the bug**")
         assertThat(templates[0].labels).isEmpty()
         assertThat(graphQlBodies.single()).contains(""""variables":{"owner":"paperclipai","name":"paperclip"}""")
-        // No folder of forms beside them.
         assertThat(requests.map { it.url.encodedPath }).contains("/repos/paperclipai/paperclip/contents/.github/ISSUE_TEMPLATE")
     }
 
     @Test
     fun a_template_says_which_labels_its_issues_wear() = runTest {
-        // GitHub's answer for rust-lang/rust, 2026-10-24, cut to two templates: one with labels, one without.
         val captured = requireNotNull(javaClass.getResource("/github/issue_templates_labels.json")).readText()
 
         val templates = templates(captured).issueTemplates("tok", issue.repo).value()
@@ -1110,7 +1050,6 @@ class GitHubIssueApiTest {
 
     @Test
     fun a_repository_s_issue_forms_come_beside_its_markdown_templates_in_file_order() = runTest {
-        // GitHub's answers for facebook/react, 2026-10-25: one Markdown template in GraphQL, two forms and config.yml in the folder.
         val templates = templates(
             resource("issue_templates_react.json"),
             mapOf(
@@ -1129,19 +1068,16 @@ class GitHubIssueApiTest {
         assertThat(compiler.body).contains("- [ ] React Compiler core (the JS output is incorrect, or your app works incorrectly after optimization)\n")
         assertThat(compiler.body).contains("### How often does this bug happen?\n\n<!-- Following the repro steps above, how easily are you able to reproduce this bug? -->\n- Every time\n")
         assertThat(templates[2].labels).contains("Component: Developer Tools")
-        // A form keeps its fields, to fill one by one; a Markdown template has none.
         assertThat(templates[0].fields).isEmpty()
         assertThat(compiler.fields.map { it.type }).containsAtLeast("checkboxes", "input", "textarea", "dropdown").inOrder()
         val repro = compiler.fields.first { it.label == "Link to repro" }
         assertThat(repro.required).isTrue()
         assertThat(repro.placeholder).startsWith("e.g. public GitHub repo")
-        // config.yml isn't asked for: it is no form.
         assertThat(requests.map { it.url.encodedPath }).doesNotContain("/repos/paperclipai/paperclip/contents/.github/ISSUE_TEMPLATE/config.yml")
     }
 
     @Test
     fun a_repository_s_config_turns_blank_issues_off_and_sends_people_elsewhere() = runTest {
-        // facebook/react's config.yml through the contents API, 2026-10-25.
         val chooser = templates("{}", mapOf(".github/ISSUE_TEMPLATE/config.yml" to resource("issue_config_react.json"))).issueChooser("tok", issue.repo).value()
 
         assertThat(chooser.blankIssues).isFalse()
@@ -1217,7 +1153,6 @@ class GitHubIssueApiTest {
 
     @Test
     fun a_comment_is_rewritten_by_its_id() = runTest {
-        // Comments are numbered across the repository: the conversation's number is not in the address.
         api { json(created) }.editComment("tok", issue, 4242, "Thanks, fixed in **1.3**").value()
 
         val request = requests.single()
@@ -1251,11 +1186,9 @@ class GitHubIssueApiTest {
         val request = requests.single()
         assertThat(request.method).isEqualTo(HttpMethod.Patch)
         assertThat(request.url.toString()).isEqualTo("https://api.github.com/repos/paperclipai/paperclip/issues/14187")
-        // An emptied description is sent empty: left out, the forge would keep the old one.
         assertThat((request.body as TextContent).text).isEqualTo("""{"title":"Crash when the list is empty","body":""}""")
     }
 
-    // GitHub's documented answers: 201 for a reaction it made, 200 with the one that was already there.
     private fun reacting(alreadyThere: Boolean) = api { request ->
         when {
             request.method == HttpMethod.Post -> json("""{"id":77,"content":"+1"}""", status = if (alreadyThere) HttpStatusCode.OK else HttpStatusCode.Created)

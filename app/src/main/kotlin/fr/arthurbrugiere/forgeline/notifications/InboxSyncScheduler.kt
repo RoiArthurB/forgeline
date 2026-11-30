@@ -16,11 +16,8 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Keeps the periodic Inbox check in line with the chosen interval and the signed-in account. */
 @Singleton
 class InboxSyncScheduler @Inject constructor(
-    // Lazy: WorkManager (and its database) must initialize on the background collector, not
-    // during Application.onCreate, where the scheduler is injected on the main thread.
     private val workManager: Lazy<WorkManager>,
     private val settings: UserSettingsRepository,
     private val accounts: AccountRepository,

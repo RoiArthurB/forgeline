@@ -5,11 +5,6 @@ import fr.arthurbrugiere.forgeline.core.model.LogFormat
 import fr.arthurbrugiere.forgeline.core.model.RunConclusion
 import org.junit.Test
 
-/**
- * Fixtures are real logs: this repository's own CI job of 2026-10-17 (github_ci_job), a failed paperclipai/paperclip
- * job (github_failed_job), a failed Codeberg one (forgejo_failed_job) and a timed-out fdroid/fdroidclient job on
- * gitlab.com of 2026-10-23, its first 60 and last 15 lines (gitlab_failed_job).
- */
 class JobLogStepsTest {
     private fun bytes(name: String) = requireNotNull(javaClass.getResource("/logs/$name")) { name }.readBytes()
 
@@ -23,7 +18,6 @@ class JobLogStepsTest {
             finish()
         }
 
-        // The star is three bytes; a line's \r goes with its \n, and the last line needs no newline.
         assertThat(lines).containsExactly(0L to "⭐ a", 7L to "b", 9L to "last").inOrder()
     }
 
@@ -32,8 +26,6 @@ class JobLogStepsTest {
         val log = bytes("github_ci_job.txt")
         val steps = JobLogSteps.index(log.inputStream(), LogFormat.GITHUB)
 
-        // Set up job, checkout, setup-java, setup-gradle, the check, three post steps and Complete job: the skipped
-        // upload wrote nothing.
         assertThat(steps.map { it.title }).containsExactly(
             null,
             "Run actions/checkout@v7",
@@ -45,7 +37,6 @@ class JobLogStepsTest {
             "Post job cleanup",
             "Complete job",
         ).inOrder()
-        // One after the other, over the whole log.
         assertThat(steps.first().start).isEqualTo(0)
         assertThat(steps.zipWithNext().all { (a, b) -> a.end == b.start }).isTrue()
         assertThat(steps.last().end).isEqualTo(log.size.toLong())
@@ -95,15 +86,12 @@ class JobLogStepsTest {
 
         val steps = index(trace, LogFormat.GITLAB)
 
-        // The header GitLab shows, or the section's name when it shows none; a section within another isn't a step.
         assertThat(steps.map { it.title }).containsExactly(null, "Preparing the \"docker\" executor", "step script", "Cleaning up project directory").inOrder()
         assertThat(steps.map { it.errors }).containsExactly(0, 0, 1, 0).inOrder()
     }
 
     @Test
     fun a_gitlab_trace_stamped_line_by_line_is_read_into_its_sections_by_their_headers() {
-        // Regression: gitlab.com's runners stamp each line "<time> 00O " and write a section's header on the next line,
-        // marked "+"; the steps were named by their sections' names and the job's failure went uncounted.
         val steps = JobLogSteps.index(bytes("gitlab_failed_job.txt").inputStream(), LogFormat.GITLAB)
 
         assertThat(steps.map { it.title }).containsExactly(

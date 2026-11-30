@@ -61,7 +61,6 @@ import fr.arthurbrugiere.forgeline.you.NavigationRow
 @Composable
 fun CollectionsRoute(onBack: () -> Unit, onOpenCollection: (String) -> Unit, viewModel: CollectionsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    // A collection just made opens, to be filled.
     LaunchedEffect(viewModel) { viewModel.created.collect(onOpenCollection) }
     CollectionsScreen(
         state = state,
@@ -73,10 +72,6 @@ fun CollectionsRoute(onBack: () -> Unit, onOpenCollection: (String) -> Unit, vie
     )
 }
 
-/**
- * The reader's collections: lists of repositories from any forge, kept on the phone. Made here, filled from a
- * repository's page, or brought over from one's GitHub lists.
- */
 @Composable
 fun CollectionsScreen(
     state: CollectionsUiState,
@@ -154,7 +149,6 @@ private fun importedMessage(report: ImportReport): String = when {
         pluralStringResource(R.plurals.collections_imported_repos, report.added, report.added)
 }
 
-/** A name, then Done: the collection is made and opens. */
 @Composable
 private fun NewCollectionField(onCreate: (String) -> Unit) {
     val colors = Soft.colors

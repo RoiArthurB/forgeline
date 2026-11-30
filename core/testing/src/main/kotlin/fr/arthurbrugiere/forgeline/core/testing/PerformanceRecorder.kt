@@ -3,13 +3,6 @@ package fr.arthurbrugiere.forgeline.core.testing
 import androidx.sqlite.db.SupportSQLiteDatabase
 import java.util.Locale
 
-/**
- * Benchmark and performance measurement harness for unit and integration tests.
- *
- * Measures execution timings across warm-up and timed iterations, extracts SQLite query plans
- * to detect unindexed table scans or temporary B-tree disk sorts, and provides comparison
- * metrics before and after optimizations.
- */
 class PerformanceRecorder(
     private val warmupIterations: Int = 5,
     private val iterations: Int = 25,
@@ -26,14 +19,12 @@ class PerformanceRecorder(
         val totalMillis: Double,
         val notes: Map<String, String> = emptyMap(),
     ) {
-        /** Formats a compact single-line performance summary. */
         fun formatSummary(): String = String.format(
             Locale.US,
             "[%s] %d runs | min=%.2fms | median=%.2fms | p90=%.2fms | mean=%.2fms | max=%.2fms",
             name, iterations, minMillis, medianMillis, p90Millis, meanMillis, maxMillis,
         )
 
-        /** Compares this result with a baseline result, returning speedup factor and savings. */
         fun compareWithBaseline(baseline: BenchmarkResult): Comparison {
             val speedupFactor = if (meanMillis > 0.0) baseline.meanMillis / meanMillis else 1.0
             val savingsPercent = if (baseline.meanMillis > 0.0) ((baseline.meanMillis - meanMillis) / baseline.meanMillis) * 100.0 else 0.0
@@ -67,13 +58,10 @@ class PerformanceRecorder(
         val sql: String,
         val rawLines: List<String>,
     ) {
-        /** Whether the SQLite query plan uses an index. */
         val usesIndex: Boolean = rawLines.any { it.contains("USING INDEX", ignoreCase = true) || it.contains("USING COVERING INDEX", ignoreCase = true) }
 
-        /** Whether SQLite requires building a temporary B-tree (e.g. for ORDER BY without an index). */
         val usesTempBTree: Boolean = rawLines.any { it.contains("USE TEMP B-TREE", ignoreCase = true) }
 
-        /** Whether the query performs an unindexed full table scan. */
         val scansTableWithoutIndex: Boolean = rawLines.any {
             it.contains("SCAN", ignoreCase = true) && !it.contains("USING INDEX", ignoreCase = true) && !it.contains("USING COVERING INDEX", ignoreCase = true)
         }
@@ -85,10 +73,6 @@ class PerformanceRecorder(
 
     fun allResults(): List<BenchmarkResult> = recordedResults.toList()
 
-    /**
-     * Executes [block] for [warmupIterations] to warm up JIT, caches, and memory,
-     * then executes [iterations] times measuring execution duration in nanoseconds.
-     */
     fun measure(name: String, notes: Map<String, String> = emptyMap(), block: () -> Unit): BenchmarkResult {
         repeat(warmupIterations) {
             block()
@@ -105,9 +89,6 @@ class PerformanceRecorder(
         return result
     }
 
-    /**
-     * Coroutine-friendly variant of [measure].
-     */
     suspend fun measureSuspend(name: String, notes: Map<String, String> = emptyMap(), block: suspend () -> Unit): BenchmarkResult {
         repeat(warmupIterations) {
             block()
@@ -138,9 +119,6 @@ class PerformanceRecorder(
         return BenchmarkResult(name, size, min, max, mean, median, p90, p99, total, notes)
     }
 
-    /**
-     * Queries SQLite for the execution plan of [sql] via `EXPLAIN QUERY PLAN <sql>`.
-     */
     fun explainQueryPlan(db: SupportSQLiteDatabase, sql: String, args: Array<out Any?> = emptyArray()): QueryPlan {
         val lines = mutableListOf<String>()
         db.query("EXPLAIN QUERY PLAN $sql", args).use { cursor ->
@@ -152,9 +130,6 @@ class PerformanceRecorder(
         return QueryPlan(sql, lines)
     }
 
-    /**
-     * Clears recorded results.
-     */
     fun clear() {
         recordedResults.clear()
     }

@@ -12,10 +12,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/**
- * Every text/background pair the Soft world draws must meet WCAG AA for normal text (4.5:1), in every theme, on every
- * meaning tint, and on the header band in each of its styles. Regression: muted labels on a tint once sat near 4.1:1.
- */
 @RunWith(RobolectricTestRunner::class)
 class SoftTest {
     @get:Rule
@@ -23,7 +19,6 @@ class SoftTest {
 
     private val palettes = mapOf("light" to SoftLight, "dark" to SoftDark, "amoled" to SoftDark.amoled())
 
-    /** Every theme with every header style: the band and what is drawn on it change with both. */
     private val banded = palettes.flatMap { (theme, c) ->
         fr.arthurbrugiere.forgeline.core.model.HeaderStyle.entries.map { style -> "$theme/${style.name.lowercase()}" to c.withHeader(style) }
     }
@@ -63,7 +58,6 @@ class SoftTest {
 
     @Test
     fun the_chosen_tab_s_underline_stands_out_on_a_dark_band() {
-        // A non-text mark (3:1). On a white band it sits beside the bold label, which says the choice on its own.
         banded.filter { (_, c) -> c.bandIsDark }.forEach { (name, c) ->
             assertWithMessage("$name underline").that(contrast(c.thumb, c.band)).isAtLeast(3f)
         }
@@ -74,7 +68,6 @@ class SoftTest {
         assertThat(SoftLight.bandNeedsRule).isFalse()
         assertThat(SoftDark.bandNeedsRule).isFalse()
         assertThat(SoftDark.amoled().bandNeedsRule).isFalse()
-        // True black on the true-black page, white on the light page: the hairline says where the band ends.
         assertThat(SoftDark.amoled().withHeader(fr.arthurbrugiere.forgeline.core.model.HeaderStyle.BLACK).bandNeedsRule).isTrue()
         assertThat(SoftLight.withHeader(fr.arthurbrugiere.forgeline.core.model.HeaderStyle.WHITE).bandNeedsRule).isTrue()
     }
@@ -113,7 +106,6 @@ class SoftTest {
             assertReadable("$theme quiet button that can't be pressed", c.inkMuted, c.surface)
             assertReadable("$theme picked choice ring on the ground", c.accent, c.ground)
             assertReadable("$theme text on a pressed surface", c.ink, c.surface)
-            // A focused row keeps this surface on screen, so its marigold text must stay readable on it.
             assertReadable("$theme accent on a pressed surface", c.accent, c.surface)
             assertReadable("$theme muted ink on a pressed surface", c.inkMuted, c.surface)
             assertReadable("$theme ink on a floating surface", c.ink, c.raised)
@@ -140,7 +132,6 @@ class SoftTest {
 
     @Test
     fun forge_label_text_stays_readable_on_githubs_default_label_colors() {
-        // Regression: text was picked by luminance > 0.5, which put white on mid-tone labels (question, #e99695).
         val defaults = listOf("d73a4a", "0075ca", "cfd3d7", "a2eeef", "7057ff", "008672", "e4e669", "d876e3", "ffffff", "e99695", "fbca04", "0e8a16", "5319e7", "1d76db", "b60205")
         defaults.forEach { hex ->
             val label = Color(0xFF000000 or hex.toLong(16))

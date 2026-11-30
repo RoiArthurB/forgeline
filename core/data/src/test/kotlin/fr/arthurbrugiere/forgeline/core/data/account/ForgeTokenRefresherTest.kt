@@ -12,7 +12,6 @@ class ForgeTokenRefresherTest {
     fun the_forges_clients_are_built_when_a_token_runs_out_not_when_the_accounts_are_read() = runTest {
         var built = 0
         val refresher = ForgeTokenRefresher(Lazy { built++; FakeForgeClients() })
-        // The accounts' store is made at launch, on the main thread: building every HTTP client there cost milliseconds.
         assertThat(built).isEqualTo(0)
 
         refresher.refresh(ForgeInstance.GitHub, "refresh")

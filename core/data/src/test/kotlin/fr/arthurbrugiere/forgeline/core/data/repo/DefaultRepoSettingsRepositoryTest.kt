@@ -35,7 +35,6 @@ class DefaultRepoSettingsRepositoryTest {
         accounts.signIn(ForgeInstance.GitHub, ForgeUser("me", null, null), "tok")
 
         assertThat(repository.settings(tools)).isEqualTo(ForgeResult.Success(gitHub.settings))
-        // Signed in on GitHub only: GitLab is asked nothing.
         assertThat(repository.settings(app)).isEqualTo(ForgeResult.Failure(ForgeError.Unauthorized))
         assertThat(repository.change(app, RepoSettingsChange.Description("x"))).isEqualTo(ForgeResult.Failure(ForgeError.Unauthorized))
         assertThat(gitHub.calls).containsExactly("settings:octo/tools")
@@ -51,7 +50,6 @@ class DefaultRepoSettingsRepositoryTest {
         assertThat((result as ForgeResult.Success).value.switches[RepoSwitch.WIKI]).isTrue()
         assertThat(gitLab.changes).containsExactly(RepoSettingsChange.Switch(RepoSwitch.WIKI, true))
         assertThat(gitHub.calls).isEmpty()
-        // Its page shows what changed: it is asked for again whatever its age.
         assertThat(repos.refreshes).containsExactly(true)
     }
 
@@ -101,7 +99,6 @@ class DefaultRepoSettingsRepositoryTest {
     @Test
     fun whether_deleting_is_allowed_is_the_forge_s_word_and_not_knowing_is_not_a_no() = runTest {
         accounts.signIn(ForgeInstance.GitHub, ForgeUser("me", null, null), "tok")
-        // Signed in nowhere else: nothing can be deleted there.
         assertThat(repository.mayDelete(app)).isFalse()
 
         gitHub.mayDelete = false

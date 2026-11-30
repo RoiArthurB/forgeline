@@ -42,12 +42,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
-/**
- * A GitLab group's settings (`PUT /groups/:id`, its Owners alone), and what a person sets on their own profile through
- * the API. GitLab lets only its administrators change a profile's name, bio, location or links (`PUT /users/:id`):
- * those are set on the website. What is left is the status (`/user/status`) and how its website shows changes
- * (`/user/preferences`).
- */
 class GitLabOwnerSettingsApi(private val httpClient: HttpClient, private val forge: ForgeInstance) : OwnerSettingsApi {
     override val profileSupported = true
     override val organizationsSupported = true
@@ -69,7 +63,6 @@ class GitLabOwnerSettingsApi(private val httpClient: HttpClient, private val for
         when (owner) {
             Owner.Me -> {
                 if (change is OwnerSettingsChange.Status) {
-                    // A PUT clears what it doesn't name: an empty status is no status.
                     val body = buildJsonObject {
                         val status = change.status
                         status.emoji.trim().trim(':').takeIf { it.isNotEmpty() }?.let { put("emoji", it) }
@@ -82,7 +75,6 @@ class GitLabOwnerSettingsApi(private val httpClient: HttpClient, private val for
                     return@forgeCall settings(token, owner)
                 }
                 val field = (change as? OwnerSettingsChange.Switch)?.field?.let(PREFERENCES::get) ?: return@forgeCall unsupported
-                // Older GitLab wants both preferences on every change: the other is sent as it stands.
                 val current = httpClient.gitlabApi(forge, token, "user", "preferences")
                 if (!current.status.isSuccess()) return@forgeCall current.failure()
                 val now = current.body<JsonObject>()
@@ -95,7 +87,6 @@ class GitLabOwnerSettingsApi(private val httpClient: HttpClient, private val for
                 val body = buildJsonObject {
                     when (change) {
                         is OwnerSettingsChange.Text -> put(GROUP_TEXTS[change.field] ?: return@forgeCall unsupported, change.value)
-                        // Mentions are said switched off by GitLab: on here is not disabled there.
                         is OwnerSettingsChange.Switch -> when (change.field) {
                             OwnerSwitch.MENTIONS -> put("mentions_disabled", !change.on)
                             else -> put(GROUP_SWITCHES[change.field] ?: return@forgeCall unsupported, change.on)
@@ -109,7 +100,6 @@ class GitLabOwnerSettingsApi(private val httpClient: HttpClient, private val for
         }
     }
 
-    /** A group's Owners (access level 50), inherited from a parent group too, change its settings. */
     override suspend fun administers(token: String, organization: String): ForgeResult<Boolean> = forgeCall {
         val me = httpClient.gitlabApi(forge, token, "user")
         if (!me.status.isSuccess()) return@forgeCall me.failure()
@@ -121,10 +111,6 @@ class GitLabOwnerSettingsApi(private val httpClient: HttpClient, private val for
 
     override fun avatarSupported(owner: Owner) = true
 
-    /**
-     * A file part named `avatar`: one's own with `PUT /user/avatar` (GitLab 17.0 and later; an older server answers 404,
-     * said as it is), a group's with its `PUT`. GitLab takes away neither through the API.
-     */
     override suspend fun setAvatar(token: String, owner: Owner, image: ByteArray, mimeType: String): ForgeResult<Unit> = forgeCall {
         val path = when (owner) {
             Owner.Me -> listOf("user", "avatar")
@@ -159,21 +145,15 @@ class GitLabOwnerSettingsApi(private val httpClient: HttpClient, private val for
     override val renamesOrganizations = true
     override val deletesOrganizations = true
 
-    /** A group's path, the last part of its address: its name is one of its texts. */
     override suspend fun renameOrganization(token: String, organization: String, name: String): ForgeResult<String> = forgeCall {
         httpClient.gitlabApi(forge, token, "groups", organization, method = HttpMethod.Put, body = buildJsonObject { put("path", name) })
             .toResult { body<JsonObject>().text("full_path").ifEmpty { organization.substringBeforeLast('/', "").let { if (it.isEmpty()) name else "$it/$name" } } }
     }
 
-    /** Accepted, not done: GitLab deletes a group in the background, after a while where it keeps deleted groups. */
     override suspend fun deleteOrganization(token: String, organization: String): ForgeResult<RepoDeletion> = forgeCall {
         httpClient.gitlabApi(forge, token, "groups", organization, method = HttpMethod.Delete).toResult { RepoDeletion.SCHEDULED }
     }
 
-    /**
-     * A group's own members with their access levels (inherited ones are its parent's to change), and the emails asked
-     * to join (`/invitations`). Someone already on GitLab is added at once, by username; anyone else is invited by email.
-     */
     override suspend fun members(token: String, organization: String): ForgeResult<OrgMembers> = forgeCall {
         coroutineScope {
             val invitations = async { httpClient.gitlabApi(forge, token, "groups", organization, "invitations", query = mapOf("per_page" to "100")) }
@@ -207,7 +187,6 @@ class GitLabOwnerSettingsApi(private val httpClient: HttpClient, private val for
         httpClient.gitlabApi(forge, token, "groups", organization, if (email) "invitations" else "members", method = HttpMethod.Post, body = body).toResult { }
     }
 
-    /** An invitation is named by its email. */
     override suspend fun cancelInvitation(token: String, organization: String, invitation: String): ForgeResult<Unit> = forgeCall {
         httpClient.gitlabApi(forge, token, "groups", organization, "invitations", invitation, method = HttpMethod.Delete).toResult { }
     }
@@ -229,7 +208,6 @@ class GitLabOwnerSettingsApi(private val httpClient: HttpClient, private val for
         texts = GROUP_TEXTS.mapValuesTo(LinkedHashMap()) { (_, field) -> text(field) },
         switches = buildMap {
             GROUP_SWITCHES.forEach { (switch, field) -> bool(field)?.let { put(switch, it) } }
-            // Older GitLab says it the other way round.
             if (OwnerSwitch.EMAILS !in this) bool("emails_disabled")?.let { put(OwnerSwitch.EMAILS, !it) }
             bool("mentions_disabled")?.let { put(OwnerSwitch.MENTIONS, !it) }
         }.toSortedMap(compareBy { it.ordinal }),
@@ -246,7 +224,6 @@ class GitLabOwnerSettingsApi(private val httpClient: HttpClient, private val for
 
         const val OWNER = 50
 
-        /** Guest, Planner, Reporter, Developer, Maintainer, Owner. */
         val ACCESS_LEVELS = listOf("10", "15", "20", "30", "40", "50")
 
         val CLEAR_AFTER = mapOf(
@@ -269,7 +246,6 @@ class GitLabOwnerSettingsApi(private val httpClient: HttpClient, private val for
             OwnerSwitch.LFS to "lfs_enabled",
         )
 
-        /** Each choice's field, and its options as GitLab names them, the most open first. */
         val GROUP_CHOICES = linkedMapOf(
             OwnerChoice.VISIBILITY to ("visibility" to listOf("public", "internal", "private")),
             OwnerChoice.PROJECT_CREATION to ("project_creation_level" to listOf("developer", "maintainer", "owner", "noone")),

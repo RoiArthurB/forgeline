@@ -20,7 +20,6 @@ class ArtifactArchiveTest {
 
     @Test
     fun an_artifact_s_markdown_files_are_read_and_the_rest_left() {
-        // As RoiArthurB/GAMA-GC-Benchmark's "report" artifact holds them (2026-10-23): the report, its data, every result.
         val archive = zip(
             "all-results/gha-1-ants-r0.jsonl" to "{}",
             "report/summary.csv" to "config,sim time",
@@ -31,7 +30,6 @@ class ArtifactArchiveTest {
 
         val documents = ArtifactArchive.documentsIn(archive.inputStream())
 
-        // The shallowest first, as a reader looks for the main one.
         assertThat(documents).containsExactly(
             ArtifactDocument("notes/README.MD", "Notes"),
             ArtifactDocument("report/report.md", "# GAMA garbage-collector benchmark"),
@@ -63,7 +61,6 @@ class ArtifactArchiveTest {
         assertThat(ArtifactArchive.documentsIn(archive.inputStream())).containsExactly(ArtifactDocument("tests/index.html", "# All Results"))
     }
 
-    /** A tar as GNU tar lays one out: each file's header, its content, and its padding to a whole block. */
     private fun tar(vararg files: Triple<String, String, Char>): ByteArray = ByteArrayOutputStream().also { out ->
         for ((name, text, type) in files) {
             val header = ByteArray(512)
@@ -95,7 +92,6 @@ class ArtifactArchiveTest {
 
     @Test
     fun the_site_in_github_pages_artifact_is_read_out_of_its_tar() {
-        // As upload-pages-artifact packs it: a tar of "./"-led paths.
         val long = "docs/" + "a".repeat(120) + "/page.html"
         val posix = "docs/" + "é".repeat(60) + ".md"
         val record = " path=$posix\n".let { rest -> (rest.toByteArray().size + 3).toString() + rest }

@@ -34,14 +34,8 @@ data class FeedUiState(
     val isRefreshing: Boolean = false,
     val isLoadingMore: Boolean = false,
     val error: ForgeError? = null,
-    /** Previews of repositories, releases and conversations fetched so far; rows fill in as these arrive. */
     val previews: FeedPreviews = FeedPreviews(),
-    /**
-     * The row the last visit's reading reached, which "Where you left off" sits above: everything above it is newer.
-     * Null when nothing is new, or before any reading. Fixed for the visit so the mark doesn't chase the reader.
-     */
     val leftOffBefore: String? = null,
-    /** Rows say which forge they're from only when more than one forge is signed in. */
     val showForge: Boolean = false,
 )
 
@@ -53,20 +47,14 @@ class FeedViewModel @Inject constructor(
     accounts: AccountRepository,
     @param:Computation private val computation: CoroutineDispatcher,
 ) : ViewModel() {
-
     private data class Status(val isRefreshing: Boolean = false, val isLoadingMore: Boolean = false, val error: ForgeError? = null)
 
     private val status = MutableStateFlow(Status())
 
-    /** How far the last visit read, read once when the Feed opens. */
     private val readUpTo = MutableStateFlow<Instant?>(null)
 
     private data class Rows(val snapshot: FeedSnapshot, val items: List<FeedItem>)
 
-    /**
-     * The rows, built only when the events or the kinds shown change, and off the main thread. Regression: they were
-     * rebuilt on the main thread for every preview that arrived and every refresh that started or ended.
-     */
     private val rows = combine(feed.observe(), settings.settings.map { it.feedKinds to it.feedHideSettled }.distinctUntilChanged()) { snapshot, (kinds, hideSettled) ->
         Rows(snapshot, feedItems(snapshot.events, kinds, hideSettled))
     }.flowOn(computation)
@@ -95,7 +83,6 @@ class FeedViewModel @Inject constructor(
         load(force = false)
     }
 
-    /** [item] was read: the next visit marks where reading stopped. */
     fun readThrough(item: FeedItem) {
         viewModelScope.launch { feed.markRead(item.key, item.createdAt) }
     }
@@ -112,11 +99,6 @@ class FeedViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Kinds hidden in Settings can leave a whole page with nothing to show, and then no row comes into view to ask for
-     * the next one. Regression: the Feed then said it was quiet, or stopped paging. Pages on until more than [shown]
-     * rows show or the Feed ends, a few pages at most.
-     */
     private suspend fun pageWhileHidden(shown: Int): ForgeResult<Unit> {
         repeat(MAX_HIDDEN_PAGES) {
             val (snapshot, items) = rows.first()
@@ -127,7 +109,6 @@ class FeedViewModel @Inject constructor(
         return ForgeResult.Success(Unit)
     }
 
-    /** Rows on screen: fetch the previews they need (repositories, releases, issues and pull requests). */
     fun onVisible(items: List<FeedItem>) {
         val keys = items.flatMap { it.details }.toSet()
         if (keys.isEmpty()) return
@@ -141,7 +122,6 @@ class FeedViewModel @Inject constructor(
     private fun load(force: Boolean) {
         status.value = status.value.copy(isRefreshing = true, error = null)
         viewModelScope.launch {
-            // The indicator stays until every forge has answered: the rows change once, when it stops.
             val result = feed.refresh(force)
             if (result is ForgeResult.Success && rows.first().let { it.items.isEmpty() && it.snapshot.hasMore }) {
                 status.update { it.copy(isRefreshing = false, isLoadingMore = true) }
@@ -154,7 +134,6 @@ class FeedViewModel @Inject constructor(
     }
 
     private companion object {
-        /** How many pages in a row may bring nothing to show before the Feed stops asking on its own. */
         const val MAX_HIDDEN_PAGES = 5
     }
 }

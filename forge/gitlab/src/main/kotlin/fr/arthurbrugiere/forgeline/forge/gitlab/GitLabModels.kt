@@ -42,7 +42,6 @@ internal data class GitLabProjectJson(
     val path: String,
     @SerialName("path_with_namespace") val pathWithNamespace: String,
     val description: String? = null,
-    /** `public`, `internal` (any signed-in person) or `private`. */
     val visibility: String? = null,
     val namespace: GitLabNamespaceJson? = null,
     @SerialName("default_branch") val defaultBranch: String? = null,
@@ -60,7 +59,6 @@ internal data class GitLabProjectJson(
     @SerialName("issues_enabled") val issuesEnabled: Boolean? = true,
     @SerialName("wiki_enabled") val wikiEnabled: Boolean? = false,
     @SerialName("merge_requests_enabled") val mergeRequestsEnabled: Boolean? = true,
-    /** Open issues; merge requests are not among them, and the project doesn't count those. */
     @SerialName("open_issues_count") val openIssues: Int? = null,
     @SerialName("empty_repo") val emptyRepo: Boolean? = false,
     val license: GitLabLicenseJson? = null,
@@ -71,10 +69,6 @@ internal data class GitLabProjectJson(
         return RepoId(owner, path, forge)
     }
 
-    /**
-     * The project's own avatar, else its group's or person's, as GitLab itself shows it. Uploaded avatars can come as
-     * paths on the forge.
-     */
     fun logoUrl(forge: ForgeInstance): String? =
         (avatarUrl?.ifBlank { null } ?: namespace?.avatarUrl?.ifBlank { null })?.let { if (it.startsWith("/")) forge.webUrl + it else it }
 
@@ -134,11 +128,9 @@ internal data class GitLabAccessJson(
     @SerialName("access_level") val accessLevel: Int? = null,
 )
 
-/** An issue template: listed with its [key] and [name], asked for by its key with its [content]. */
 @Serializable
 internal data class GitLabTemplateJson(val key: String = "", val name: String = "", val content: String? = null)
 
-/** Whether the signed-in user is subscribed to an issue or a merge request: said with the conversation itself. */
 @Serializable
 internal data class GitLabSubscribedJson(val subscribed: Boolean = false)
 
@@ -311,7 +303,6 @@ internal data class GitLabNoteJson(
     val author: GitLabUserJson? = null,
     @SerialName("created_at") val createdAt: String,
     val system: Boolean = false,
-    // "DiffNote" for a note on a line of a merge request's change: those are read as threads, not as the conversation.
     val type: String? = null,
 ) {
     fun toComment(reactions: Map<Reaction, Int> = emptyMap()): TimelineItem.Comment = TimelineItem.Comment(
@@ -323,13 +314,11 @@ internal data class GitLabNoteJson(
     )
 }
 
-/** A conversation closed, reopened or merged: `resource_state_events`, kept apart from its notes. */
 @Serializable
 internal data class GitLabStateEventJson(
     val user: GitLabUserJson? = null,
     val state: String,
     @SerialName("created_at") val createdAt: String,
-    /** The commit that closed the conversation, by its hash; null when someone closed it by hand. */
     @SerialName("source_commit") val sourceCommit: String? = null,
 ) {
     fun toTimelineItem(repo: RepoId): TimelineItem.StateChanged? {
@@ -344,7 +333,6 @@ internal data class GitLabStateEventJson(
     }
 }
 
-/** A label put on a conversation or taken off it: `resource_label_events`. Its label is null once deleted. */
 @Serializable
 internal data class GitLabLabelEventJson(
     val user: GitLabUserJson? = null,
@@ -359,7 +347,6 @@ internal data class GitLabLabelEventJson(
 @Serializable
 internal data class GitLabTitledJson(val title: String? = null, @SerialName("start_date") val startDate: String? = null, @SerialName("due_date") val dueDate: String? = null)
 
-/** A milestone set or taken away: `resource_milestone_events`. */
 @Serializable
 internal data class GitLabMilestoneEventJson(
     val user: GitLabUserJson? = null,
@@ -375,12 +362,10 @@ internal data class GitLabMilestoneEventJson(
     )
 }
 
-/** An issue's weight set, or taken away (null): `resource_weight_events`, on GitLab's paid tiers. */
 @Serializable
 internal data class GitLabWeightEventJson(
     val user: GitLabUserJson? = null,
     @SerialName("created_at") val createdAt: String,
-    /** Always there: what tells a weight event from anything else, its weight being null once taken away. */
     @SerialName("issue_id") val issueId: Long,
     val weight: Int? = null,
 ) {
@@ -392,7 +377,6 @@ internal data class GitLabWeightEventJson(
     )
 }
 
-/** An issue put in an iteration or taken out: `resource_iteration_events`. A cadence's iterations may have no title: their dates name them. */
 @Serializable
 internal data class GitLabIterationEventJson(
     val user: GitLabUserJson? = null,
@@ -411,11 +395,9 @@ internal data class GitLabIterationEventJson(
     }
 }
 
-/** A commit as `repository/commits/:sha` answers it; only its message is read. */
 @Serializable
 internal data class GitLabCommitMessageJson(val message: String? = null)
 
-/** A file uploaded to a project, as GitLab answered on 2026-10-07: [fullPath] is "/-/project/<id>/uploads/<hash>/<name>". */
 @Serializable
 internal data class GitLabUploadJson(val alt: String = "", @SerialName("full_path") val fullPath: String)
 
@@ -468,7 +450,6 @@ internal data class GitLabUserJson(
     val followers: Int = 0,
     val following: Int = 0,
     @SerialName("created_at") val createdAt: String? = null,
-    /** The rest only comes with `/users/:id`, not with a lookup by username. */
     val organization: String? = null,
     @SerialName("public_email") val publicEmail: String? = null,
     val linkedin: String? = null,
@@ -476,7 +457,6 @@ internal data class GitLabUserJson(
     val discord: String? = null,
     val github: String? = null,
 ) {
-    /** GitLab keeps handles, not addresses (a Discord account is its number): each is made the link it names. */
     fun links(): List<ProfileLink> = listOfNotNull(
         ProfileLink.email(publicEmail),
         twitter?.handleOn("https://x.com/"),
@@ -520,7 +500,6 @@ internal data class GitLabUserJson(
     )
 }
 
-/** Whose a project is: `user` or `group`, and their avatar. */
 @Serializable
 internal data class GitLabNamespaceJson(val kind: String? = null, @SerialName("avatar_url") val avatarUrl: String? = null)
 
@@ -716,7 +695,6 @@ internal data class GitLabEventJson(
     @SerialName("project_id") val projectId: Long? = null,
     @SerialName("action_name") val actionName: String,
     @SerialName("target_id") val targetId: Long? = null,
-    // A comment's is the note's own id, far past an Int; its conversation's number is in [note].
     @SerialName("target_iid") val targetIid: Long? = null,
     @SerialName("target_type") val targetType: String? = null,
     val note: GitLabEventNoteJson? = null,
@@ -727,7 +705,6 @@ internal data class GitLabEventJson(
     @SerialName("push_data") val pushData: GitLabPushDataJson? = null,
 )
 
-/** The note of a "commented on" event: what it is on, and its number there. */
 @Serializable
 internal data class GitLabEventNoteJson(
     @SerialName("noteable_type") val noteableType: String? = null,

@@ -56,12 +56,10 @@ class SettingsScreenTest {
     private var openedSection: SettingsSection? = null
     private var actingAs: Account? = null
 
-    /** The settings as the last simple choice left them; null while none was made. */
     private var changed: UserSettings? = null
     private var language: AppLanguageChoice? = null
     private val languages = mutableListOf<String?>()
 
-    /** The page shown when a test moves between them; [setContent]'s own section wins when it is given. */
     private val shownSection = androidx.compose.runtime.mutableStateOf<SettingsSection?>(null)
 
     private fun setContent(
@@ -101,7 +99,6 @@ class SettingsScreenTest {
 
         composeRule.onNodeWithText("@octocat").assertIsDisplayed()
         composeRule.onNodeWithText("@alice").assertIsDisplayed()
-        // Each account says its forge in words under its login, beside the logo on its avatar.
         composeRule.onNodeWithText("Codeberg").assertIsDisplayed()
         composeRule.onNodeWithText("GitHub").assertIsDisplayed()
         composeRule.onNodeWithText("Add an account").assertIsDisplayed()
@@ -116,7 +113,6 @@ class SettingsScreenTest {
     fun shows_current_settings() {
         setContent(UserSettings(themeMode = ThemeMode.DARK, amoledBlack = true), section = SettingsSection.APPEARANCE)
 
-        // The app's theme comes first; the code theme below says Light and Dark too.
         composeRule.onAllNodesWithText("Dark").onFirst().assertIsSelected()
         composeRule.onNodeWithText("Pure black").assertIsOn()
     }
@@ -184,7 +180,6 @@ class SettingsScreenTest {
 
         composeRule.onNodeWithText("Acts on GitHub").assertIsDisplayed()
         composeRule.onNodeWithText("GitHub, another account acts there").assertIsDisplayed()
-        // Alone on its forge, an account says only its forge, with nothing to choose.
         composeRule.onNodeWithText("Codeberg").assertIsDisplayed()
         composeRule.onAllNodesWithText("Use").assertCountEquals(1)
 
@@ -252,7 +247,6 @@ class SettingsScreenTest {
         composeRule.onNodeWithText("Dark").assertIsDisplayed()
         composeRule.onNodeWithText("Checks: Every hour").assertIsDisplayed()
         composeRule.onNodeWithText("Showing 10 of 15").assertIsDisplayed()
-        // Settings themselves live on the pages.
         composeRule.onNodeWithText("Pure black").assertDoesNotExist()
 
         composeRule.onNodeWithText("Appearance").performClick()
@@ -284,7 +278,6 @@ class SettingsScreenTest {
             )
         }
 
-        // GitHub has its own list: only the Forgejo server is offered.
         composeRule.onNodeWithText("Measure git.example.org here").performClick()
         composeRule.onNodeWithText("Measure GitHub here").assertDoesNotExist()
 
@@ -304,7 +297,6 @@ class SettingsScreenTest {
             )
         }
 
-        // gitea.com's list is published daily, like Codeberg's: measuring here is instead of it.
         composeRule.onNodeWithText("Instead of the list published for everyone each day").assertIsDisplayed()
         composeRule.onNodeWithText("Measure gitea.example.org here").assertIsDisplayed()
         composeRule.onAllNodesWithText("Instead of the list published for everyone each day").assertCountEquals(1)
@@ -312,7 +304,6 @@ class SettingsScreenTest {
 
     @Test
     fun a_forge_that_can_t_be_measured_is_not_offered() {
-        // Regression: Tangled, SourceHut and a GitLab of one's own were offered, and measuring did nothing.
         val tangled = ForgeInstance(ForgeType.TANGLED, "tangled.org")
         val home = ForgeInstance(ForgeType.FORGEJO, "git.example.org")
         val accounts = listOf(tangled, home).map { Account(Account.idFor(it, "me"), it, ForgeUser("me", null, null)) }
@@ -585,7 +576,6 @@ class SettingsScreenTest {
         composeRule.onNodeWithText("Language").assertDoesNotExist()
     }
 
-    /** On a screen tall enough to hold it all: a target cut by the edge of a shorter one measures as less than it is. */
     @Test
     @Config(qualifiers = "w411dp-h2400dp-xhdpi")
     fun every_target_is_48dp_at_least_on_every_page() {

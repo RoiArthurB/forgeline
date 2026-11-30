@@ -40,27 +40,18 @@ import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
 
-/** How many weeks the graph spans: a year, ending with the current one. */
 private const val WEEKS = 53
 
-/** The squares and the space between them. */
 private val Cell = 11.dp
 private val Gap = 3.dp
 
-/**
- * A year of someone's activity, a square a day and a column a week, the busier the more marigold, as forges draw it.
- * It opens on the latest weeks; the earlier ones are a scroll to the left.
- */
 @Composable
 internal fun ContributionGraph(contributions: Contributions, today: LocalDate, modifier: Modifier = Modifier) {
     val colors = Soft.colors
-    // The app's own language when it has one (Android 13 and later), else the phone's.
     val locale = LocalConfiguration.current.locales[0]
-    // Weeks start on Monday, as in most of the world; the last column is the current week.
     val lastWeek = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val firstWeek = lastWeek.minusWeeks(WEEKS - 1L)
     val levels = remember(contributions) { Levels.of(contributions.days.values) }
-    // Marigold as a fill (accent is its text shade, a deep amber in light).
     val shades = listOf(colors.surface) + listOf(0.3f, 0.52f, 0.76f, 1f).map { colors.thumb.copy(alpha = it).compositeOver(colors.surface) }
     val measurer = rememberTextMeasurer()
     val monthStyle = Soft.type.meta.copy(color = colors.inkMuted)
@@ -81,8 +72,6 @@ internal fun ContributionGraph(contributions: Contributions, today: LocalDate, m
             .clearAndSetSemantics { contentDescription = listOfNotNull(summary, busiest).joinToString(". ") },
     ) {
         Text(summary, style = Soft.type.section, color = colors.ink)
-        // As tall as the month names are at the reader's text size, and a little room under them. Regression: a fixed
-        // 18dp, and at 2x the names drew over the first row of squares.
         val density = LocalDensity.current
         val monthRow = remember(monthStyle, density) { with(density) { measurer.measure("Ag", monthStyle).size.height.toDp() } + 4.dp }
         Canvas(
@@ -98,7 +87,6 @@ internal fun ContributionGraph(contributions: Contributions, today: LocalDate, m
             var labelEnd = Float.NEGATIVE_INFINITY
             for (week in 0 until WEEKS) {
                 val monday = firstWeek.plusWeeks(week.toLong())
-                // A month is named over the first week that begins in it.
                 if (monday.monthValue != lastMonth) {
                     if (lastMonth != -1 || monday.dayOfMonth <= 7) {
                         val name = measurer.measure(monday.month.getDisplayName(TextStyle.SHORT, locale), monthStyle)
@@ -126,17 +114,11 @@ internal fun ContributionGraph(contributions: Contributions, today: LocalDate, m
 
 const val CONTRIBUTION_GRAPH_TAG = "contribution-graph"
 
-/**
- * Where a month's name of [width] starts, over its first week at [at]: pulled back from the graph's right edge
- * ([end]) rather than cut there, which "Nov" was, to "N". Null when that would run into the name before it, which
- * ended at [previousEnd]: a month begun in the last days of the graph goes unnamed.
- */
 internal fun monthLabelX(at: Float, width: Float, end: Float, previousEnd: Float, gap: Float): Float? {
     val x = minOf(at, end - width).coerceAtLeast(0f)
     return x.takeIf { it >= previousEnd + gap }
 }
 
-/** Four shades above nothing, split at the quartiles of the busy days, so one huge day doesn't wash the rest out. */
 internal class Levels private constructor(private val bounds: List<Int>) {
     fun of(count: Int): Int = if (count <= 0) 0 else 1 + bounds.count { count > it }.coerceAtMost(3)
 

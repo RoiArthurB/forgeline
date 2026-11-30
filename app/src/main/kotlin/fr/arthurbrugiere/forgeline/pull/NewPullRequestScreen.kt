@@ -62,7 +62,6 @@ fun NewPullRequestRoute(route: NewPullRequestRoute, onBack: () -> Unit, onCreate
     )
 }
 
-/** The form that opens a pull request: where the change goes, where it comes from, what it is called and why. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NewPullRequestScreen(
@@ -113,7 +112,6 @@ fun NewPullRequestScreen(
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.new_pull_from), style = Soft.type.secondary, color = colors.inkMuted)
-                        // Nothing is picked for the reader: the first option says to pick.
                         val heads = listOf(pick) + names
                         SoftChoicePill(
                             name = stringResource(R.string.new_pull_head),
@@ -127,7 +125,6 @@ fun NewPullRequestScreen(
                         Text(stringResource(R.string.new_pull_same_branch), style = Soft.type.secondary, color = colors.accent)
                     }
                     SoftTextField(value = state.title, onValueChange = onTitleChange, placeholder = "", label = stringResource(R.string.new_issue_title_placeholder))
-                    // Over the description it fills: offered until the reader writes in it.
                     if (state.offersTemplates) Templates(state.templates, state.pickingTemplate, state.templateError, onUseTemplate, selected = state.template)
                     SoftTextField(
                         value = state.body, onValueChange = onBodyChange, placeholder = stringResource(R.string.new_pull_body_hint), label = stringResource(R.string.new_issue_body_label),

@@ -9,12 +9,6 @@ import io.ktor.client.request.HttpRequestData
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
-/**
- * Regression: no one on Tangled had a picture. Tangled's index names a profile picture only by its blob's CID, and its
- * web app serves it through a signed address of its own; the picture is read as Tangled's avatar service reads it
- * (`avatar/src/index.js` in tangled.org/core, read 2026-11-05): the blob in the person's Tangled profile, from their
- * own server, and their Bluesky picture when that profile has none.
- */
 class TangledAvatarTest {
     private fun <T> ForgeResult<T>.value(): T = (this as? ForgeResult.Success)?.value ?: error("$this")
 
@@ -45,7 +39,6 @@ class TangledAvatarTest {
         val fake = fake("org.tangled.actor.getProfile" to profile(avatar = true), "app.bsky.actor.getProfile" to blueskyProfile)
 
         assertThat(profilePicture(fake)).isEqualTo(blob)
-        // The Tangled picture wins: Bluesky isn't asked.
         assertThat(fake.to("app.bsky.actor.getProfile")).isEmpty()
     }
 
@@ -59,7 +52,6 @@ class TangledAvatarTest {
 
     @Test
     fun with_neither_there_is_none_and_the_handle_s_initial_stands_in() = runTest {
-        // Bluesky's AppView answers 400 for an account it doesn't know.
         val fake = fake("org.tangled.actor.getProfile" to profile(avatar = false))
 
         assertThat(profilePicture(fake)).isNull()
@@ -86,7 +78,6 @@ class TangledAvatarTest {
 
         assertThat(core.ownerAvatarUrl).isEqualTo(blob)
         assertThat(core.builtBy.single().avatarUrl).isEqualTo(blob)
-        // The CID was given: the profile isn't read again for it.
         assertThat(fake.to("org.tangled.actor.getProfile")).isEmpty()
     }
 
@@ -116,7 +107,6 @@ class TangledAvatarTest {
     }
 }
 
-/** A session token, as an AT Protocol server signs one, for [TangledAccount] to read whose it is. */
 internal object TangledAccountTestTokens {
     fun forSubject(did: String, exp: Long = 4_102_444_800): String {
         val enc = java.util.Base64.getUrlEncoder().withoutPadding()

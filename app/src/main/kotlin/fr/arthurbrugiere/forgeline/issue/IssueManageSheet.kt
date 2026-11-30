@@ -92,22 +92,18 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 
-/** Everything the sheet that manages a conversation can ask for. */
 class ManageActions(
     val onOpened: () -> Unit = {},
     val onDoneShown: () -> Unit = {},
     val onLoadLabels: () -> Unit = {},
     val onLoadAssignable: () -> Unit = {},
     val onLoadMilestones: () -> Unit = {},
-    /** Lists the kinds of issue the repository names, and sets one by its name (none when null). */
     val onLoadTypes: () -> Unit = {},
     val onSetType: (String?) -> Unit = {},
     val onSetLabels: (List<String>) -> Unit = {},
-    /** Makes a label for the repository by its name. */
     val onCreateLabel: (String) -> Unit = {},
     val onSetAssignees: (List<String>) -> Unit = {},
     val onSetReviewers: (List<String>) -> Unit = {},
-    /** Marks the pull request a draft, or ready for review. */
     val onSetDraft: (Boolean) -> Unit = {},
     val onSetMilestone: (Milestone?) -> Unit = {},
     val onClose: (CloseReason) -> Unit = {},
@@ -123,13 +119,11 @@ class ManageActions(
     val onLoadDependencies: () -> Unit = {},
     val onAddDependency: (String) -> Unit = {},
     val onRemoveDependency: (IssueRef) -> Unit = {},
-    /** Opens the conversation on its forge's site, for what only the site can do. */
     val onOpenOnForge: () -> Unit = {},
 )
 
 enum class ManagePage { MENU, LABELS, ASSIGNEES, REVIEWERS, MILESTONE, TYPE, DUE_DATE, TIME, DEPENDENCIES, TRANSFER, DELETE }
 
-/** Whether there is anything to manage: an action the reader may take, or an issue to start another from. */
 fun IssueUiState.canManage(signedIn: Boolean): Boolean = signedIn && issue != null && (actions.isNotEmpty() || issue.pullRequest == null)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -143,7 +137,6 @@ fun IssueManageSheet(
 ) {
     val colors = Soft.colors
     LaunchedEffect(Unit) { actions.onOpened() }
-    // A change that went through closes the sheet on what it changed.
     LaunchedEffect(state.manage.done) {
         if (state.manage.done) {
             actions.onDoneShown()
@@ -160,10 +153,6 @@ fun IssueManageSheet(
     }
 }
 
-/**
- * What can be done to a conversation, one row each, then a page for the ones that take a choice. Only what the forge
- * can do and the reader may do is listed.
- */
 @Composable
 fun IssueManageContent(
     state: IssueUiState,
@@ -171,12 +160,10 @@ fun IssueManageContent(
     onDismiss: () -> Unit,
     startPage: ManagePage = ManagePage.MENU,
     nowMillis: Long = rememberNow(state.issue),
-    /** The conversations a reference being typed may mean, for what this one is blocked by. */
     suggestions: ReferenceOffer = ReferenceOffer(),
     onReferenceTyped: (TypedReference?) -> Unit = {},
 ) {
     var page by rememberSaveable { mutableStateOf(startPage) }
-    // Something it carries was saved: back to the overview, for the next.
     var saved by rememberSaveable { mutableIntStateOf(state.manage.saved) }
     LaunchedEffect(state.manage.saved) {
         if (state.manage.saved != saved) {
@@ -216,11 +203,6 @@ fun IssueManageContent(
     }
 }
 
-/**
- * What can be done to a conversation, in three groups read top to bottom: what it carries (labels, people, dates,
- * time, what it depends on), where it stands (closed why, locked, pinned), and the rest, ending with what can't be
- * undone. A group the forge or the reader's role leaves empty isn't shown.
- */
 @Composable
 private fun Menu(state: IssueUiState, actions: ManageActions, onOpen: (ManagePage) -> Unit, onDismiss: () -> Unit) {
     val issue = state.issue ?: return
@@ -242,7 +224,6 @@ private fun Menu(state: IssueUiState, actions: ManageActions, onOpen: (ManagePag
                 onOpen(ManagePage.ASSIGNEES)
             }
         }
-        // Who is asked to review, beside who it is on: both are people the repository's assignable list offers.
         if (ConversationAction.REVIEWERS in can) add {
             val reviewers = issue.pullRequest?.reviewers.orEmpty()
             MenuRow(Icons.Outlined.RateReview, stringResource(R.string.manage_reviewers), reviewers.joinToString(", ") { it.login }.ifEmpty { none }, enabled) {
@@ -279,7 +260,6 @@ private fun Menu(state: IssueUiState, actions: ManageActions, onOpen: (ManagePag
         }
     }
     val standing = buildList<@Composable () -> Unit> {
-        // Back from a draft is the reader's turn's own button ("Ready for review"), where the rest is decided.
         if (ConversationAction.DRAFT in can && issue.pullRequest?.isDraft == false) add {
             MenuRow(Icons.Outlined.EditNote, stringResource(R.string.manage_to_draft), null, enabled) { actions.onSetDraft(true) }
         }
@@ -294,7 +274,6 @@ private fun Menu(state: IssueUiState, actions: ManageActions, onOpen: (ManagePag
                 null, enabled, onClick = actions.onToggleLocked,
             )
         }
-        // A forge whose API can't lock still locks on its site: whoever may is sent there.
         if (ConversationAction.LOCK !in state.supported && state.access >= RepoAccess.WRITE) add {
             MenuRow(
                 if (issue.isLocked) Icons.Outlined.LockOpen else Icons.Outlined.Lock,
@@ -307,7 +286,6 @@ private fun Menu(state: IssueUiState, actions: ManageActions, onOpen: (ManagePag
             }
         }
         if (ConversationAction.PIN in can) add {
-            // Not to be pressed until the forge has said whether it is pinned.
             MenuRow(
                 Icons.Outlined.PushPin,
                 stringResource(if (state.manage.pinned == true) R.string.manage_unpin else R.string.manage_pin),
@@ -325,7 +303,6 @@ private fun Menu(state: IssueUiState, actions: ManageActions, onOpen: (ManagePag
         if (ConversationAction.TRANSFER in can) add {
             MenuRow(Icons.Outlined.SwapHoriz, stringResource(R.string.manage_transfer), null, enabled) { onOpen(ManagePage.TRANSFER) }
         }
-        // Last, and in ink like the rest: what makes it final is its own page, which says so and asks.
         if (ConversationAction.DELETE in can) add {
             MenuRow(Icons.Outlined.DeleteOutline, stringResource(R.string.manage_delete), null, enabled) { onOpen(ManagePage.DELETE) }
         }
@@ -335,7 +312,6 @@ private fun Menu(state: IssueUiState, actions: ManageActions, onOpen: (ManagePag
     MenuGroup(stringResource(R.string.manage_group_more), more)
 }
 
-/** A titled group of the menu, left out when nothing in it can be done here. */
 @Composable
 private fun MenuGroup(title: String, rows: List<@Composable () -> Unit>) {
     if (rows.isEmpty()) return
@@ -372,7 +348,6 @@ private fun MenuRow(icon: ImageVector, label: String, value: String?, enabled: B
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Grows with the text beside it, so a large font doesn't leave it small, up to what a row can carry.
         val glyph = with(LocalDensity.current) { 22.sp.toDp() }.coerceAtMost(34.dp)
         Icon(icon, contentDescription = null, tint = if (enabled) tint else colors.inkMuted, modifier = Modifier.size(glyph))
         Spacer(Modifier.width(14.dp))
@@ -383,7 +358,6 @@ private fun MenuRow(icon: ImageVector, label: String, value: String?, enabled: B
     }
 }
 
-/** A row that is chosen or not, with its check on the leading side like the branch picker's. */
 @Composable
 private fun ChoiceRow(chosen: Boolean, enabled: Boolean, onToggle: () -> Unit, content: @Composable () -> Unit) {
     Row(
@@ -403,7 +377,6 @@ private fun ChoiceRow(chosen: Boolean, enabled: Boolean, onToggle: () -> Unit, c
     }
 }
 
-/** A list the repository offers: placeholder rows while it loads, a way to ask again when it failed. */
 @Composable
 private fun <T> Choices(loadable: Loadable<List<T>>, empty: String, onRetry: () -> Unit, content: @Composable (List<T>) -> Unit) {
     when (loadable) {
@@ -434,7 +407,6 @@ private fun LabelsPage(state: IssueUiState, actions: ManageActions, onBack: () -
     val current = state.issue?.labels.orEmpty().map { it.name }
     var chosen by rememberSaveable { mutableStateOf(current) }
     var making by rememberSaveable { mutableStateOf("") }
-    // A label made here, or found already there by its name, comes ticked; its field empties.
     LaunchedEffect(state.manage.labelMade) {
         state.manage.labelMade?.first?.let { made ->
             if (made !in chosen) chosen = chosen + made
@@ -462,7 +434,6 @@ private fun LabelsPage(state: IssueUiState, actions: ManageActions, onBack: () -
     }
 }
 
-/** People to choose among those the repository can assign, [current] picked: its assignees, or who reviews it. */
 @Composable
 private fun PeoplePage(title: Int, current: List<ForgeUser>, state: IssueUiState, actions: ManageActions, onSave: (List<String>) -> Unit, onBack: () -> Unit) {
     val colors = Soft.colors
@@ -481,10 +452,8 @@ private fun PeoplePage(title: Int, current: List<ForgeUser>, state: IssueUiState
     }
 }
 
-/** Above this many choices, a field narrows them down by what is typed. */
 private const val FILTER_FROM = 10
 
-/** A field narrowing [count] choices down by name, where there are enough to need it; what it holds, or nothing. */
 @Composable
 private fun choiceFilter(count: Int): String {
     if (count <= FILTER_FROM) return ""
@@ -496,7 +465,6 @@ private fun choiceFilter(count: Int): String {
     return filter.trim()
 }
 
-/** One milestone at most, so choosing is saving: there is nothing to confirm. */
 @Composable
 private fun MilestonePage(state: IssueUiState, actions: ManageActions, onBack: () -> Unit) {
     val colors = Soft.colors
@@ -514,7 +482,6 @@ private fun MilestonePage(state: IssueUiState, actions: ManageActions, onBack: (
     }
 }
 
-/** What kind of issue it is, among those the repository's owner named; or none. */
 @Composable
 private fun TypePage(state: IssueUiState, actions: ManageActions, onBack: () -> Unit) {
     val colors = Soft.colors
@@ -535,13 +502,11 @@ private fun TypePage(state: IssueUiState, actions: ManageActions, onBack: () -> 
     }
 }
 
-/** The day it is due, picked on a calendar. Taking it away is its own action: there is no "no day" to pick. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DueDatePage(state: IssueUiState, actions: ManageActions, onBack: () -> Unit) {
     val colors = Soft.colors
     val current = state.issue?.dueDate
-    // The calendar counts days in UTC, which is how the day is kept.
     val picker = rememberDatePickerState(initialSelectedDateMillis = current?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli())
     val picked = picker.selectedDateMillis?.let { Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalDate() }
     PageTitle(stringResource(R.string.manage_due_date), onBack)
@@ -581,14 +546,12 @@ private fun DueDatePage(state: IssueUiState, actions: ManageActions, onBack: () 
     }
 }
 
-/** How long, in hours and minutes: seconds don't matter to time spent on an issue. */
 @Composable
 internal fun duration(seconds: Long): String {
     val minutes = seconds / 60
     return if (minutes >= 60) stringResource(R.string.duration_hours_minutes, minutes / 60, minutes % 60) else stringResource(R.string.duration_minutes, minutes)
 }
 
-/** The time spent by everyone, the reader's own timer, and a way to record time after the fact. */
 @Composable
 private fun TimePage(state: IssueUiState, actions: ManageActions, nowMillis: Long, onBack: () -> Unit) {
     val colors = Soft.colors
@@ -634,7 +597,6 @@ private fun TimePage(state: IssueUiState, actions: ManageActions, nowMillis: Lon
     }
 }
 
-/** What this conversation waits on: each can be taken away, and another added by its number. */
 @Composable
 private fun DependenciesPage(state: IssueUiState, actions: ManageActions, suggestions: ReferenceOffer, onReferenceTyped: (TypedReference?) -> Unit, onBack: () -> Unit) {
     val colors = Soft.colors
@@ -654,7 +616,6 @@ private fun DependenciesPage(state: IssueUiState, actions: ManageActions, sugges
                 Text(stringResource(R.string.manage_dependencies_none), style = Soft.type.body, color = colors.inkMuted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
             }
             dependencies.value.forEach { linked ->
-                // One in another repository names it.
                 val name = (if (linked.ref.repo == state.ref.repo) "" else linked.ref.repo.fullName) + "#${linked.ref.number}"
                 Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -671,7 +632,6 @@ private fun DependenciesPage(state: IssueUiState, actions: ManageActions, sugges
                 }
             }
             Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                // By number or title in this repository; one elsewhere is written in full.
                 ReferenceField(
                     "dependency", written, { written = it }, stringResource(R.string.manage_dependency_example), state.ref.repo.referenceMarks, suggestions, onReferenceTyped,
                     Modifier.fillMaxWidth(), label = stringResource(R.string.manage_dependency_label), readOnly = working,
@@ -709,7 +669,6 @@ private fun TransferPage(state: IssueUiState, actions: ManageActions, onBack: ()
     }
 }
 
-/** Deleting can't be undone: it is said, and takes a second press. */
 @Composable
 private fun DeletePage(state: IssueUiState, actions: ManageActions, onBack: () -> Unit) {
     PageTitle(stringResource(R.string.manage_delete), onBack)

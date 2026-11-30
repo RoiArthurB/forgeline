@@ -24,7 +24,6 @@ class AnsiTest {
 
     @Test
     fun colors_apply_until_reset_and_codes_disappear() {
-        // From a real vitest summary line.
         val text = ansiAnnotated("\u001B[1m\u001B[31m1 failed\u001B[39m\u001B[22m | \u001B[32m76 passed\u001B[39m", AnsiLight)
 
         assertThat(text.text).isEqualTo("1 failed | 76 passed")
@@ -62,7 +61,6 @@ class AnsiTest {
 
     @Test
     fun every_log_colour_reads_on_the_log_and_on_the_error_band() {
-        // Regression: light green, cyan and dim fell to 4.2-4.4:1 on the error band behind ERROR lines.
         val grounds = listOf(
             "light ground" to (AnsiLight to SoftLight.ground), "light error band" to (AnsiLight to SoftLight.fields[0]),
             "dark ground" to (AnsiDark to SoftDark.ground), "dark error band" to (AnsiDark to SoftDark.fields[0]),

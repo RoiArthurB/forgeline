@@ -120,7 +120,6 @@ class ForgejoUserApiTest {
         assertThat(repos.items.first().id).isEqualTo(RepoId("rindeal", "__openpgp-proof-forgejo", ForgeInstance.Codeberg))
         assertThat(repos.totalCount).isEqualTo(240)
         assertThat(users.items.map { it.login }).contains("0xllx0-forgejo")
-        // People found on Codeberg open on Codeberg.
         assertThat(users.items.map { it.forge }.toSet()).containsExactly(ForgeInstance.Codeberg)
     }
 
@@ -134,7 +133,6 @@ class ForgejoUserApiTest {
                     when {
                         path == "/api/v1/orgs/forgejo/labels" -> json("""[{"name": "good first issue"}]""")
                         path.endsWith("/labels") -> json("""[{"name": "bug/confirmed"}, {"name": "Kind/Good First Issue"}]""")
-                        // A label Forgejo didn't know would have been dropped, and every issue listed: those are left out.
                         else -> json(
                             """[
                             {"number": 1, "title": "Easy one", "state": "open", "created_at": "2026-10-20T10:00:00Z", "labels": [{"name": "good first issue"}]},
@@ -181,7 +179,6 @@ class ForgejoUserApiTest {
 
     @Test
     fun issue_search_results_carry_their_repository() = runTest {
-        // The search answers issues like a repository's list, plus each one's repository.
         val issue = """[{"number":3,"title":"Crash","state":"open","created_at":"2026-09-29T15:09:06+02:00","repository":{"owner":"alice","name":"tool"}}]"""
         val results = with(codeberg) { ForgejoSearchApi(client { json(issue) }, ForgeInstance.Codeberg) }.issues("t", "crash").value()
 
@@ -209,7 +206,6 @@ class ForgejoUserApiTest {
         val api = with(codeberg) { ForgejoStarApi(client { status(HttpStatusCode.InternalServerError) }, ForgeInstance.Codeberg) }
 
         assertThat(api.setStarred("t", repo, starred = true)).isInstanceOf(ForgeResult.Failure::class.java)
-        // Unknown, not "not starred": the button then doesn't pretend either way.
         assertThat(api.starredStatus("t", listOf(repo)).value()).isEmpty()
     }
 
@@ -221,7 +217,6 @@ class ForgejoUserApiTest {
         assertThat(signedIn.all { it.id.forge == ForgeInstance.Codeberg }).isTrue()
         assertThat(codeberg.requests.last().url.encodedPath).isEqualTo("/api/v1/users/alice/starred")
 
-        // Codeberg answered 401 to anonymous star lists (2026-09-29).
         val anonymous = with(codeberg) { ForgejoUserApi(client { status(HttpStatusCode.Unauthorized) }, ForgeInstance.Codeberg) }
             .starred(null, "alice")
         assertThat(anonymous).isEqualTo(ForgeResult.Failure(ForgeError.Unauthorized))
@@ -236,7 +231,6 @@ class ForgejoUserApiTest {
         assertThat(watched).isEqualTo(ForgeResult.Success(true))
         assertThat(codeberg.requests.last().url.encodedPath).isEqualTo("/api/v1/repos/forgejo/forgejo/subscription")
 
-        // Forgejo answers 404 when the account doesn't watch the repository.
         val unwatched = with(codeberg) { ForgejoStarApi(client { status(HttpStatusCode.NotFound) }, ForgeInstance.Codeberg) }
             .isWatching("t", forgejoRepo)
         assertThat(unwatched).isEqualTo(ForgeResult.Success(false))
@@ -267,7 +261,6 @@ class ForgejoUserApiTest {
 
     @Test
     fun a_fork_the_account_already_has_is_refused() = runTest {
-        // Forgejo answers 409 to a second fork.
         val fork = with(codeberg) { ForgejoStarApi(client { status(HttpStatusCode.Conflict) }, ForgeInstance.Codeberg) }.fork("t", forgejoRepo)
 
         assertThat(fork).isEqualTo(ForgeResult.Failure(ForgeError.Http(409, null)))
@@ -286,14 +279,12 @@ class ForgejoUserApiTest {
         val asked = codeberg.requests.map { it.url.parameters }
         assertThat(codeberg.requests.map { it.url.encodedPath }.toSet()).containsExactly("/api/v1/repos/issues/search")
         assertThat(asked.map { it["state"] }.toSet()).containsExactly("open")
-        // Most recently touched first, as on the other forges: Forgejo's own order is by creation.
         assertThat(asked.map { it["sort"] }.toSet()).containsExactly("recentupdate")
         assertThat(asked.map { Triple(it["review_requested"], it["created"], it["assigned"]) }).containsExactly(
             Triple("true", null, null),
             Triple(null, "true", null),
             Triple(null, null, "true"),
         ).inOrder()
-        // Reviews and one's own are pull requests; what is assigned may be either.
         assertThat(asked.map { it["type"] }).containsExactly("pulls", "pulls", null).inOrder()
         assertThat(codeberg.requests.map { it.headers["Authorization"] }.toSet()).containsExactly("token t")
     }
@@ -307,7 +298,6 @@ class ForgejoUserApiTest {
 
     @Test
     fun work_is_given_the_time_codeberg_takes_to_search_every_repository() = runTest {
-        // Regression: Codeberg answers these in 7 to 11 s, and the 10 s every call is given made them fail as "offline".
         val api = with(codeberg) { ForgejoSearchApi(client { json("[]") }, ForgeInstance.Codeberg) }
 
         api.work("t", "alice", WorkKind.REVIEW_REQUESTED)
@@ -340,14 +330,12 @@ class ForgejoUserApiTest {
         val repos = api.reachableRepos("tok").value()
 
         assertThat(pages).containsExactly("1", "2")
-        // Forgejo can't sort this list: it's sorted here, latest first.
         assertThat(repos.map { it.id.name }).containsExactly("r2", "r1").inOrder()
         assertThat(api.organizations("tok").value().map { it.login }).containsExactly("forgejo")
     }
 
     @Test
     fun the_heatmap_s_quarters_of_an_hour_add_up_to_days_where_the_reader_is() = runTest {
-        // 23:30 and 00:15 UTC fall on two days in UTC, on one in Paris (UTC+2 on 2026-10-20).
         val heatmap = """[{"timestamp": 1792452600, "contributions": 2}, {"timestamp": 1792455300, "contributions": 3}, {"timestamp": 1792540800, "contributions": 1}]"""
         val paris = with(codeberg) { ForgejoUserApi(client { json(heatmap) }, ForgeInstance.Codeberg, java.time.ZoneId.of("Europe/Paris")) }
         val utc = with(Codeberg()) { ForgejoUserApi(client { json(heatmap) }, ForgeInstance.Codeberg, java.time.ZoneOffset.UTC) }

@@ -21,10 +21,6 @@ import org.w3c.dom.Element
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
-/**
- * Every language Forgeline is written in says everything English does, with the same blanks to fill: a translation
- * that forgets a string shows English in the middle of a sentence, and one that forgets a blank crashes when it is filled.
- */
 @RunWith(RobolectricTestRunner::class)
 class TranslationsTest {
     @get:Rule
@@ -33,7 +29,6 @@ class TranslationsTest {
     private val res = File("src/main/res")
     private val languages = res.listFiles { file -> file.isDirectory && Regex("values-[a-z]{2}").matches(file.name) }!!.map { it.name.removePrefix("values-") }
 
-    /** What a file says, by name; a plural is one entry per quantity ("name/one"). What isn't to be translated is left out. */
     private fun strings(file: File): Map<String, String> {
         val root = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).documentElement
         val children = (0 until root.childNodes.length).map { root.childNodes.item(it) }.filterIsInstance<Element>()
@@ -55,8 +50,6 @@ class TranslationsTest {
 
     @Test
     fun french_calls_one_thing_by_one_name() {
-        // Regression: a review was a "revue" in the timeline and a "relecture" everywhere else, and Settings named the
-        // All filter "Tout" where its tab reads "Toutes".
         val french = strings(File(res, "values-fr/strings.xml"))
 
         assertWithMessage("strings saying \"revue\"").that(french.filterValues { Regex("\\brevues?\\b").containsMatchIn(it) }.keys).isEmpty()
@@ -72,7 +65,6 @@ class TranslationsTest {
     fun every_language_says_everything_english_does_and_nothing_else() {
         languages.forEach { language ->
             val translated = strings(File(res, "values-$language/strings.xml"))
-            // A language may count in more ways than English does (French sets millions apart).
             val names = translated.keys.filterNot { it.endsWith("/many") || it.endsWith("/few") || it.endsWith("/two") || it.endsWith("/zero") }.toSet()
 
             assertWithMessage("strings of $language").that(names).isEqualTo(english.keys)
@@ -85,7 +77,6 @@ class TranslationsTest {
         languages.forEach { language ->
             strings(File(res, "values-$language/strings.xml")).forEach { (name, text) ->
                 val source = english[name] ?: english[name.substringBefore('/') + "/other"] ?: return@forEach
-                // The one plural of a language may name the count in words ("the error") where others give it.
                 if (name.endsWith("/one") && blanks(text).size < blanks(source).size) return@forEach
                 assertWithMessage("blanks of $name in $language").that(blanks(text)).isEqualTo(blanks(source))
             }
@@ -119,7 +110,6 @@ class TranslationsTest {
         composeRule.setContent { ForgelineTheme { YouScreen(SessionState.SignedIn(account), onSignIn = {}, onOpenSettings = {}) } }
 
         composeRule.onNodeWithText("Vous").assertIsDisplayed()
-        // Settings is the header's icon now: its name is read out, in French.
         composeRule.onNode(androidx.compose.ui.test.hasContentDescription("Réglages")).assertIsDisplayed()
         composeRule.onNodeWithText("Ajouter un compte").assertExists()
         composeRule.onNode(androidx.compose.ui.test.hasContentDescription("Settings")).assertDoesNotExist()
@@ -132,10 +122,8 @@ class TranslationsTest {
 
         assertThat(resources.getQuantityString(R.plurals.repo_comments, 1, 1)).isEqualTo("1 commentaire")
         assertThat(resources.getQuantityString(R.plurals.repo_comments, 3, 3)).isEqualTo("3 commentaires")
-        // French counts nothing as one.
         assertThat(resources.getQuantityString(R.plurals.repo_comments, 0, 0)).isEqualTo("0 commentaire")
         assertThat(resources.getString(R.string.feed_member_added, "alice", "octo/tools", "bob")).isEqualTo("alice a ajouté bob à octo/tools")
-        // The brand keeps its name.
         assertThat(resources.getString(R.string.app_name)).isEqualTo("Forgeline")
     }
 

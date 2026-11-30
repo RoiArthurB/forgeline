@@ -15,7 +15,6 @@ class BalanceForgesTest {
 
     @Test
     fun each_forge_gets_about_the_same_room_on_a_mixed_page() {
-        // GitHub's 25 and Codeberg's 10: GitHub, far deeper, gets its two extra, no more.
         val page = balanceForges(rankByGrowth(listOf(list(ForgeInstance.GitHub, 25), list(ForgeInstance.Codeberg, 10)), TrendingPeriod.DAILY))
 
         assertThat(page.countOn(ForgeInstance.GitHub)).isEqualTo(PER_FORGE + MAX_ACTIVE_EXTRA)

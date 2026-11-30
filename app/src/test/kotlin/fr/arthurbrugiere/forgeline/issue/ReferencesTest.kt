@@ -20,7 +20,6 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
-/** Issue #11: a conversation is named by its number, and found by it or by its title while it is typed. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReferencesTest {
     private val repo = RepoId("octo", "repo")
@@ -28,7 +27,6 @@ class ReferencesTest {
 
     private fun typed(text: String, marks: String = "#") = typedReference(text, text.length, marks)
 
-    /** Lets what was launched in the test's background scope finish: `advanceUntilIdle` does not run it. */
     private fun kotlinx.coroutines.test.TestScope.settle() {
         advanceTimeBy(5_000)
         runCurrent()
@@ -39,7 +37,6 @@ class ReferencesTest {
         assertThat(typedReferenceAlone("crash", 5, "#")).isEqualTo(TypedReference(0, '#', "crash"))
         assertThat(typedReferenceAlone("12", 2, "#")).isEqualTo(TypedReference(0, '#', "12"))
         assertThat(typedReferenceAlone("#12", 3, "#")).isEqualTo(TypedReference(0, '#', "12"))
-        // One in another repository is written in full, and nothing is nothing.
         assertThat(typedReferenceAlone("octo/tools#12", 13, "#")).isNull()
         assertThat(typedReferenceAlone("", 0, "#")).isNull()
     }
@@ -63,7 +60,6 @@ class ReferencesTest {
 
     @Test
     fun what_is_not_a_reference_starts_none() {
-        // Glued to a word, a heading, two spaces running, a sentence's end, no mark at all, a cursor out of the text.
         for (text in listOf("issue#12", "https://example.com/a#b", "# Title", "#fix  it", "#12. Then", "no mark here", "")) {
             assertThat(typed(text)).isNull()
         }
@@ -90,7 +86,6 @@ class ReferencesTest {
 
         val picked = field.withReference(typedReference(field.text, 12, "#")!!, 14127)
 
-        // No space is put before the comma that follows.
         assertThat(picked.text).isEqualTo("Same as #14127, I think")
         assertThat(picked.selection).isEqualTo(TextRange(14))
     }
@@ -127,12 +122,9 @@ class ReferencesTest {
         assertThat(repo.conversationContext().lineBreaks).isTrue()
         assertThat(RepoId("forgejo", "forgejo", ForgeInstance.Codeberg).conversationContext().lineBreaks).isTrue()
         assertThat(gitlab.conversationContext().lineBreaks).isFalse()
-        // Read from where it is told, with its numbers linked.
         assertThat(repo.conversationContext("v1.0").rawBaseUrl).contains("v1.0")
         assertThat(repo.conversationContext().references).isEqualTo(repo.referenceLinks())
     }
-
-    // --- what is suggested
 
     private val asked = mutableListOf<String>()
     private var issues: ForgeResult<List<IssueSummary>> = ForgeResult.Success(listOf(issueSummary(120, "Crash on start"), issueSummary(12, "Slow list"), issueSummary(7, "Typo")))
@@ -160,7 +152,6 @@ class ReferencesTest {
     fun words_are_looked_for_on_the_forge() = runTest {
         suggestions.suggest(repo, TypedReference(0, '#', "crash "))
 
-        // After the recent ones, listed once: those that match show while the search runs.
         assertThat(asked).containsExactly("issues", "pulls", "issues:crash", "pulls:crash")
     }
 
@@ -223,7 +214,6 @@ class ReferencesTest {
 
     @Test
     fun the_offer_shows_at_once_that_the_forge_is_asked_then_what_it_answered() = runTest {
-        // Regression: nothing showed until the forge had answered, which takes seconds from a far one.
         val typing = ReferenceTyping(backgroundScope, suggestions, repo)
 
         typing.typed(TypedReference(0, '#', ""))
@@ -262,7 +252,6 @@ class ReferencesTest {
         assertThat(typing.offer.value.suggestions.map { it.number }).containsExactly(121, 120).inOrder()
         advanceTimeBy(ReferenceTyping.PAUSE_MILLIS + 1)
 
-        // Only what is still typed was searched for.
         assertThat(asked).containsExactly("issues:cr", "pulls:cr")
         assertThat(typing.offer.value.isLoading).isFalse()
     }
@@ -273,7 +262,6 @@ class ReferencesTest {
         typing.typed(TypedReference(0, '#', ""))
         settle()
 
-        // The cursor moved without the reference changing.
         typing.typed(TypedReference(0, '#', ""))
         settle()
         assertThat(asked).hasSize(2)

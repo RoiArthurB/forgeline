@@ -64,7 +64,6 @@ class TrendingMeasureWorkerTest {
         accounts.signIn(home, ForgeUser("me", null, null), "t")
         accounts.signIn(ForgeInstance.Codeberg, ForgeUser("me", null, null), "c")
         settings.setTrendingMeasured(home.host, true)
-        // Turned on once, but signed out since: not measured.
         settings.setTrendingMeasured("gone.example.org", true)
 
         assertThat(run()).isEqualTo(ListenableWorker.Result.success())

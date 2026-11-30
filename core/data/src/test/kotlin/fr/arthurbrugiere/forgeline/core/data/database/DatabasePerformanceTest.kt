@@ -14,12 +14,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/**
- * Performance test suite to record execution timings and query plans on database operations.
- *
- * Verifies query execution times and checks whether SQLite uses indices or falls back to
- * unindexed table scans and temporary B-tree disk sorts.
- */
 @RunWith(RobolectricTestRunner::class)
 class DatabasePerformanceTest {
     private lateinit var database: ForgelineDatabase
@@ -84,21 +78,18 @@ class DatabasePerformanceTest {
         populateNotifications(1000)
         val db = database.openHelper.readableDatabase
 
-        // 1. Inspect execution plan for observeAll
         val observeAllSql = "SELECT * FROM notifications ORDER BY updatedAtMillis DESC"
         val observeAllPlan = recorder.explainQueryPlan(db, observeAllSql)
         println("EXPLAIN QUERY PLAN ($observeAllSql):\n${observeAllPlan.summary()}")
         assertThat(observeAllPlan.usesIndex).isTrue()
         assertThat(observeAllPlan.usesTempBTree).isFalse()
 
-        // 2. Measure execution time across iterations
         val result = recorder.measureSuspend("InboxDao.observeAll(1000 rows)") {
             val list = database.inboxDao().observeAll().first()
             assertThat(list).hasSize(1000)
         }
         println(result.formatSummary())
 
-        // 3. Inspect execution plan for account-specific query
         val accountSql = "SELECT * FROM notifications WHERE accountId = ? ORDER BY updatedAtMillis DESC"
         val accountPlan = recorder.explainQueryPlan(db, accountSql, arrayOf("github:octocat"))
         println("EXPLAIN QUERY PLAN ($accountSql):\n${accountPlan.summary()}")
@@ -117,7 +108,6 @@ class DatabasePerformanceTest {
         populateFeedEvents(1000)
         val db = database.openHelper.readableDatabase
 
-        // 1. Inspect execution plan for observeAll
         val observeAllSql = "SELECT * FROM feed_events ORDER BY createdAtMillis DESC, accountId, id DESC"
         val observeAllPlan = recorder.explainQueryPlan(db, observeAllSql)
         println("EXPLAIN QUERY PLAN ($observeAllSql):\n${observeAllPlan.summary()}")
@@ -130,7 +120,6 @@ class DatabasePerformanceTest {
         }
         println(observeResult.formatSummary())
 
-        // 2. Inspect execution plan for oldest()
         val oldestSql = "SELECT MIN(createdAtMillis) FROM feed_events WHERE accountId = ?"
         val oldestPlan = recorder.explainQueryPlan(db, oldestSql, arrayOf("github:octocat"))
         println("EXPLAIN QUERY PLAN ($oldestSql):\n${oldestPlan.summary()}")

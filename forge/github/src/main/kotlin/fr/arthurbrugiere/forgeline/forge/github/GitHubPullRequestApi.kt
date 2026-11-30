@@ -77,14 +77,12 @@ class GitHubPullRequestApi(
     private val httpClient: HttpClient,
     private val apiBaseUrl: String = "https://api.github.com",
 ) : PullRequestApi {
-
     override suspend fun files(token: String?, ref: IssueRef, page: Int): ForgeResult<ChangedFiles> = forgeCall {
         val response = pull(token, ref, "files", query = mapOf("per_page" to "$FILES_PER_PAGE", "page" to "$page"))
         response.toResult { ChangedFiles(body<List<PrFileJson>>().map { it.toModel() }, nextPage()) }
     }
 
     override suspend fun commits(token: String?, ref: IssueRef): ForgeResult<List<Commit>> = forgeCall {
-        // GitHub lists at most 250 commits of a pull request, whatever is asked.
         val first = pull(token, ref, "commits", query = mapOf("per_page" to "100"))
         if (first.status != HttpStatusCode.OK) return@forgeCall first.failure()
         val commits = first.body<List<PrCommitJson>>().toMutableList()
@@ -98,10 +96,6 @@ class GitHubPullRequestApi(
         ForgeResult.Success(withCoAuthors(token, ref.repo, commits.map { it.toModel() }))
     }
 
-    /**
-     * GitHub keeps two kinds apart: check runs (Actions and the apps built like it) and statuses (what older services
-     * report). Both are about a commit, so the pull request is asked for its latest one first.
-     */
     override suspend fun checks(token: String?, ref: IssueRef): ForgeResult<List<Check>> = forgeCall {
         val pull = pull(token, ref)
         if (pull.status != HttpStatusCode.OK) return@forgeCall pull.failure()
@@ -111,17 +105,11 @@ class GitHubPullRequestApi(
             val statuses = async { repo(token, ref.repo, "commits", sha, "status", query = mapOf("per_page" to "100")) }
             val runsResponse = runs.await()
             if (runsResponse.status != HttpStatusCode.OK) return@coroutineScope runsResponse.failure()
-            // Statuses are the lesser half: a repository that can't be asked for them still shows its check runs.
             val reported = statuses.await().takeIf { it.status == HttpStatusCode.OK }?.body<PrCombinedStatusJson>()?.statuses.orEmpty()
             ForgeResult.Success(runsResponse.body<PrCheckRunsJson>().checkRuns.map { it.toModel() } + reported.map { it.toModel() })
         }
     }
 
-    /**
-     * Each commit's check runs and statuses together, as GitHub rolls them up, for the last 100 commits in one GraphQL
-     * query. Its GraphQL API answers no one signed out, and the REST API would take two calls a commit: then there is
-     * nothing to show.
-     */
     override suspend fun commitChecks(token: String?, ref: IssueRef): ForgeResult<Map<String, CheckState>> {
         if (token == null) return ForgeResult.Failure(ForgeError.Unsupported)
         return operation(token, CommitChecksQuery(ref.repo.owner, ref.repo.name, ref.number)).map { data ->
@@ -151,15 +139,12 @@ class GitHubPullRequestApi(
             if (repoResponse.status != HttpStatusCode.OK) return@coroutineScope repoResponse.failure()
             val settings = repoResponse.body<PrRepoMergeJson>()
             val details = pullResponse.body<PrPullJson>()
-            // The repository only tells its merge settings to those who can push; it allows a merge commit by default.
             val methods = listOfNotNull(
                 MergeMethod.MERGE.takeIf { settings.allowMergeCommit ?: true },
                 MergeMethod.SQUASH.takeIf { settings.allowSquashMerge ?: false },
                 MergeMethod.REBASE.takeIf { settings.allowRebaseMerge ?: false },
             )
             val canMerge = settings.permissions?.push == true
-            // A branch of the repository itself can go with the merge; one of a fork isn't the repository's to delete,
-            // and a repository that deletes merged branches does so whatever is said.
             val ownBranch = details.head.repo?.fullName != null && details.head.repo.fullName.equals(details.base?.repo?.fullName, ignoreCase = true)
             val blockers = when (details.mergeableState) {
                 "dirty" -> listOf(MergeBlocker.CONFLICTS)
@@ -182,7 +167,6 @@ class GitHubPullRequestApi(
         }
     }
 
-    /** [head], when its branch is no longer there: asked for by its name, it is not found. */
     private suspend fun deletedBranch(token: String, repo: RepoId, head: PrHeadJson): DeletedBranch? {
         val name = head.ref ?: return null
         if (head.sha.isEmpty()) return null
@@ -200,7 +184,6 @@ class GitHubPullRequestApi(
         ).toResult { }
     }
 
-    /** GitHub's own Revert button: a branch undoing the merge, and a pull request of it into the same branch. */
     override suspend fun revert(token: String, ref: IssueRef): ForgeResult<IssueRef> {
         val id = when (val node = pullNode(token, ref)) {
             is ForgeResult.Failure -> return node
@@ -215,11 +198,6 @@ class GitHubPullRequestApi(
         }
     }
 
-    /**
-     * GitHub's REST API says only that a rule blocks the merge, not which: its GraphQL API says whether the reviews it
-     * needs are in and where the last commit's checks stand. A rule neither explains (a ruleset, conversations to
-     * resolve) is told as one the forge doesn't name.
-     */
     private suspend fun blockersOf(token: String, ref: IssueRef): List<MergeBlocker> {
         val pull = (operation(token, StandingQuery(ref.repo.owner, ref.repo.name, ref.number)) as? ForgeResult.Success)?.value
             ?.repository?.pullRequest
@@ -232,10 +210,6 @@ class GitHubPullRequestApi(
         ).ifEmpty { listOf(MergeBlocker.OTHER) }
     }
 
-    /**
-     * Merges now through the REST API, then deletes the branch when asked: GitHub's merge doesn't. Merging once the
-     * checks pass is GitHub's auto-merge, only in its GraphQL API, by the pull request's node id.
-     */
     override suspend fun merge(token: String, ref: IssueRef, method: MergeMethod, deleteBranch: Boolean, whenChecksPass: Boolean): ForgeResult<Unit> {
         if (whenChecksPass) {
             return onPullNode(token, ref) { id -> operation(token, EnableAutoMergeMutation(id, PullRequestMergeMethod.safeValueOf(method.name))).map { } }
@@ -251,10 +225,6 @@ class GitHubPullRequestApi(
         }
     }
 
-    /**
-     * Signed in, GitHub's GraphQL API says which threads are resolved and whether the reader may change that. Signed
-     * out, the REST API's comments are put back into threads by what each answers; none can be resolved then.
-     */
     override suspend fun threads(token: String?, ref: IssueRef): ForgeResult<List<ReviewThread>> {
         if (token == null) {
             return forgeCall {
@@ -266,7 +236,6 @@ class GitHubPullRequestApi(
         }
     }
 
-    /** A reply goes under the thread's first comment, by its id. */
     override suspend fun reply(token: String, ref: IssueRef, thread: ReviewThread, body: String): ForgeResult<Unit> = forgeCall {
         val first = thread.comments.firstOrNull() ?: return@forgeCall ForgeResult.Failure(ForgeError.Http(404, null))
         pull(token, ref, "comments", first.id.toString(), "replies", method = HttpMethod.Post, body = buildJsonObject { put("body", body) }).toResult { }
@@ -305,7 +274,6 @@ class GitHubPullRequestApi(
 
     override val appliesSuggestions: Boolean = true
 
-    /** The file is read and written whole through the contents API, by its blob's sha: a push in between answers 409. */
     override suspend fun applySuggestion(token: String, ref: IssueRef, thread: ReviewThread, suggestion: List<String>, message: String): ForgeResult<Unit> = forgeCall {
         val pull = pull(token, ref)
         if (pull.status != HttpStatusCode.OK) return@forgeCall pull.failure()
@@ -317,7 +285,6 @@ class GitHubPullRequestApi(
         val read = repo(token, at, "contents", *path, query = mapOf("ref" to branch))
         if (read.status != HttpStatusCode.OK) return@forgeCall read.failure()
         val file = read.body<PrContentJson>()
-        // Past 1 MB GitHub sends no content: such a file isn't changed from here.
         val text = file.content?.takeIf { file.encoding == "base64" }?.let { Base64.getMimeDecoder().decode(it).decodeToString() }
             ?: return@forgeCall ForgeResult.Failure(ForgeError.Unsupported)
         val changed = when (val replaced = suggestionApplied(text, thread, suggestion)) {
@@ -336,7 +303,6 @@ class GitHubPullRequestApi(
         if (write.status == HttpStatusCode.Conflict) ForgeResult.Failure(ForgeError.Conflict) else write.toResult { }
     }
 
-    /** GitHub merges the branch it goes into in, later: it answers 202 at once. */
     override suspend fun updateBranch(token: String, ref: IssueRef): ForgeResult<Unit> = forgeCall {
         pull(token, ref, "update-branch", method = HttpMethod.Put, body = buildJsonObject { }).toResult { }
     }
@@ -345,7 +311,6 @@ class GitHubPullRequestApi(
         operation(token, DisableAutoMergeMutation(id)).map { }
     }
 
-    /** [ref]'s id in GraphQL, read from the REST API, which names it. */
     private suspend fun pullNode(token: String, ref: IssueRef): ForgeResult<String> = forgeCall {
         val pull = pull(token, ref)
         if (pull.status != HttpStatusCode.OK) return@forgeCall pull.failure()
@@ -362,7 +327,6 @@ class GitHubPullRequestApi(
 
     override val marksFilesViewed: Boolean = true
 
-    /** Read a page of a hundred at a time; viewed before the file changed since ("DISMISSED") is to be viewed again. */
     override suspend fun viewedFiles(token: String, ref: IssueRef): ForgeResult<Set<String>> {
         val viewed = mutableSetOf<String>()
         var after: String? = null
@@ -377,7 +341,6 @@ class GitHubPullRequestApi(
         return ForgeResult.Success(viewed)
     }
 
-    /** By the pull request's own id, which is asked first. */
     override suspend fun setFileViewed(token: String, ref: IssueRef, path: String, viewed: Boolean): ForgeResult<Unit> {
         val id = when (val read = operation(token, ViewedQuery(ref.repo.owner, ref.repo.name, ref.number))) {
             is ForgeResult.Failure -> return read
@@ -393,10 +356,6 @@ class GitHubPullRequestApi(
 
     override val commentsOnFiles: Boolean = true
 
-    /**
-     * One review with its remarks on lines; a remark on a whole file can't be one of them, so each goes as a review
-     * comment of its own after it, on the commit the change ends at.
-     */
     override suspend fun review(token: String, ref: IssueRef, verdict: ReviewVerdict, body: String, comments: List<LineComment>): ForgeResult<Unit> = forgeCall {
         val (onFiles, onLines) = comments.partition { it.onFile }
         val reviewed = pull(
@@ -459,7 +418,6 @@ class GitHubPullRequestApi(
         ).toResult { IssueRef(repo, body<PrCreatedJson>().number, isPullRequest = true) }
     }
 
-    /** GitHub reads them from the default branch itself, wherever they are kept (the root, `.github`, `docs`). */
     override suspend fun pullRequestTemplates(token: String, repo: RepoId, branch: String): ForgeResult<List<IssueTemplate>> =
         operation(token, PullRequestTemplatesQuery(repo.owner, repo.name)).map { data ->
             data.repository?.pullRequestTemplates.orEmpty().mapNotNull { template ->
@@ -485,11 +443,6 @@ class GitHubPullRequestApi(
             .map { details -> details.copy(commit = withCoAuthors(token, repo, listOf(details.commit)).single()) }
     }
 
-    /**
-     * [commits] with the accounts GitHub matched to their co-authors' addresses, and so their avatars: REST names a
-     * commit's author only, GraphQL all of them. One request for the commits that name co-authors, none for the others;
-     * signed in only, as GitHub's GraphQL API wants an account. Should it fail, they're named without their accounts.
-     */
     private suspend fun withCoAuthors(token: String?, repo: RepoId, commits: List<Commit>): List<Commit> {
         if (token == null) return commits
         val shas = commits.filter { it.coAuthors.isNotEmpty() && SHA.matches(it.sha) }.map { it.sha }.distinct().take(CO_AUTHORED_PER_REQUEST)
@@ -517,11 +470,9 @@ class GitHubPullRequestApi(
 
     override val supportsBlame: Boolean = true
 
-    /** GitHub's REST API has no blame: its GraphQL one does, for signed-in users only. */
     override suspend fun blame(token: String?, repo: RepoId, ref: String, path: String): ForgeResult<List<BlameRange>> = forgeCall {
         if (token == null) return@forgeCall ForgeResult.Failure(ForgeError.Unauthorized)
         httpClient.gitHubOperation(apiBaseUrl, token, BlameQuery(repo.owner, repo.name, ref, path)).map { data ->
-            // A ref or a path that isn't there answers with nothing under it, not with an error.
             val ranges = data.repository?.target?.onCommit?.blame?.ranges
                 ?: return@forgeCall ForgeResult.Failure(ForgeError.Http(404, null))
             ranges.map { it.toModel() }
@@ -537,16 +488,13 @@ class GitHubPullRequestApi(
     ): HttpResponse = repo(token, ref.repo, "pulls", ref.number.toString(), *segments, method = method, query = query, body = body)
 
     private companion object {
-        /** A commit's full id, the only thing written into the co-authors' query rather than passed to it. */
         val SHA = Regex("[0-9a-f]{40}")
 
-        /** A page of history is 30 commits; a pull request's 250 at most, seldom many of them written together. */
         const val CO_AUTHORED_PER_REQUEST = 100
 
         const val FILES_PER_PAGE = 50
         const val HISTORY_PER_PAGE = 30
 
-        /** How many pages of a hundred files are read for which were viewed: a change of more is past reviewing on a phone. */
         const val VIEWED_PAGES = 30
     }
 }
@@ -598,11 +546,9 @@ private data class PrCommitJson(val sha: String, val commit: PrGitCommitJson, va
 @Serializable
 private data class PrBranchRepoJson(@SerialName("full_name") val fullName: String? = null)
 
-/** A file as the contents API sends it: [content] in base64, wrapped, up to 1 MB. */
 @Serializable
 private data class PrContentJson(val sha: String, val content: String? = null, val encoding: String? = null)
 
-/** Where a pull request's change is ([PullJson.head]) or goes ([PullJson.base]); a deleted fork has no repository. */
 @Serializable
 private data class PrHeadJson(val sha: String = "", val ref: String? = null, val repo: PrBranchRepoJson? = null)
 
@@ -614,9 +560,7 @@ private data class PrPullJson(
     @SerialName("node_id") val nodeId: String? = null,
     val state: String? = null,
     val merged: Boolean = false,
-    // "behind" when the branch it goes into moved on: one of GitHub's words for what stands in a merge's way.
     @SerialName("mergeable_state") val mergeableState: String? = null,
-    // Set while GitHub is to merge it once its checks pass.
     @SerialName("auto_merge") val autoMerge: JsonObject? = null,
 )
 
@@ -669,7 +613,6 @@ private data class PrCheckRunJson(
         state = state,
         description = output?.title,
         url = htmlUrl ?: detailsUrl,
-        // An Actions job says which run it is part of in its address: the app shows that run itself.
         runId = (htmlUrl ?: detailsUrl)?.let { actionsRun.find(it)?.groupValues?.get(1)?.toLongOrNull() },
         checkId = id,
     )
@@ -682,7 +625,6 @@ private data class PrCheckRunJson(
         summary = output?.summary?.trim()?.ifEmpty { null },
         text = output?.text?.trim()?.ifEmpty { null },
         completedAt = completedAt?.let { runCatching { Instant.parse(it) }.getOrNull() },
-        // The service's own page is where the forge's page for the check would only send on to.
         detailsUrl = detailsUrl?.takeIf { it != htmlUrl },
         url = htmlUrl,
     )
@@ -714,11 +656,9 @@ private data class PrAuthorJson(val email: String? = null, val avatarUrl: String
 @Serializable
 private data class PrAuthorsJson(val nodes: List<PrAuthorJson> = emptyList())
 
-/** A commit's authors, as GitHub's GraphQL API lists them: its author first, then whoever it says wrote it with them. */
 @Serializable
 private data class PrAuthorsCommitJson(val authors: PrAuthorsJson = PrAuthorsJson())
 
-/** A comment on a line, as GitHub's REST API lists them: a reply names the comment it answers. */
 @Serializable
 private data class PrReviewCommentJson(
     val id: Long,
@@ -737,7 +677,6 @@ private data class PrReviewCommentJson(
     fun toComment() = ThreadComment(id, user?.let { ForgeUser(it.login, null, it.avatarUrl) }, body, createdAt?.let { runCatching { Instant.parse(it) }.getOrNull() })
 }
 
-/** Each first comment with the replies under it, in the order GitHub listed them (oldest first). */
 private fun threadsOf(comments: List<PrReviewCommentJson>): List<ReviewThread> {
     val replies = comments.filter { it.inReplyTo != null }.groupBy { it.inReplyTo }
     return comments.filter { it.inReplyTo == null }.map { first ->
@@ -780,7 +719,6 @@ private fun ThreadsQuery.Node.toModel(): ReviewThread {
     )
 }
 
-/** The kinds anyone gave, by how many: GraphQL lists every kind, most at zero. */
 private fun ThreadsQuery.Node1.reactions(): Map<Reaction, Int> = reactionGroups.orEmpty().mapNotNull { group ->
     val kind = Reaction.entries.firstOrNull { it.name == group.content.rawValue } ?: return@mapNotNull null
     group.reactors.totalCount.takeIf { it > 0 }?.let { kind to it }

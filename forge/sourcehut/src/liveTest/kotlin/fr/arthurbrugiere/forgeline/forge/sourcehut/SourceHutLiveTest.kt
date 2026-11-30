@@ -11,16 +11,10 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 
-/**
- * The SourceHut client against the real git.sr.ht. Its queries were written from git.sr.ht's schema and resolvers
- * (2026-11-02); SourceHut answers nothing without a token, so these need SOURCEHUT_LIVE_TOKEN (a personal access token,
- * read-only is enough) and are skipped without it.
- */
 class SourceHutLiveTest {
     private val token = System.getenv("SOURCEHUT_LIVE_TOKEN").orEmpty()
     private val http = sourceHutHttpClient(OkHttp.create())
 
-    /** A small, long-lived repository with tags and signed release files. */
     private val scdoc = RepoId("~sircmpwn", "scdoc", ForgeInstance.SourceHut)
 
     private fun <T> ForgeResult<T>.value(): T = if (this is ForgeResult.Success) value else error("$this")
@@ -53,10 +47,6 @@ class SourceHutLiveTest {
         assertThat(api.release(token, scdoc, releases.first().tag).value().tag).isEqualTo(releases.first().tag)
     }
 
-    /**
-     * ~sircmpwn keeps a tracker named scdoc (todo.sr.ht/~sircmpwn/scdoc, its tickets #6 and #21 seen on 2026-11-06): read
-     * only, as the token's owner may only read it.
-     */
     @Test
     fun a_repository_s_tracker_its_tickets_and_their_events_read() = runBlocking<Unit> {
         val issues = SourceHutIssueApi(http)
@@ -80,7 +70,6 @@ class SourceHutLiveTest {
         assertThat(users.repos(token, "~sircmpwn", mine = false, organization = false).value().map { it.id.name }).contains("scdoc")
     }
 
-    /** Read only, and only with a token that reaches meta.sr.ht's profile: one made for git.sr.ht alone skips it. */
     @Test
     fun the_profile_reads_from_meta_sr_ht() = runBlocking<Unit> {
         val profile = SourceHutOwnerSettingsApi(http).settings(token, fr.arthurbrugiere.forgeline.core.model.Owner.Me)

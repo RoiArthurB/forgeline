@@ -15,7 +15,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.time.Instant
 
-/** Keyed by the forge and the name the repo was opened with, which may be an old name of a moved repo. */
 @Entity(tableName = "repo_cache")
 data class RepoCacheEntity(
     @PrimaryKey val requestedName: String,
@@ -36,11 +35,9 @@ interface RepoDao {
     @Upsert
     suspend fun upsert(entity: RepoCacheEntity)
 
-    /** Keeps the [keep] repositories fetched last. */
     @Query("DELETE FROM repo_cache WHERE requestedName NOT IN (SELECT requestedName FROM repo_cache ORDER BY fetchedAtMillis DESC LIMIT :keep)")
     suspend fun prune(keep: Int)
 
-    /** Deletes every repository kept from [host]. */
     @Query("DELETE FROM repo_cache WHERE requestedName LIKE :host || '/%'")
     suspend fun clear(host: String)
 }

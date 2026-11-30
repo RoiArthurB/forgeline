@@ -38,7 +38,6 @@ class InboxWidgetTest {
     private val crash = notificationThread("42", repo = "octo/tools", title = "Crash on start")
     private val review = notificationThread("7", repo = "alice/notes", title = "Add a dark theme", type = SubjectType.PULL_REQUEST)
 
-    // Under a widget host, as on a home screen: Android only fills a widget's list there.
     private fun drawn(state: InboxWidgetState): View = inboxWidgetViews(context, state).apply(context, android.appwidget.AppWidgetHostView(context))
 
     private fun View.text(id: Int) = findViewById<TextView>(id).text.toString()
@@ -96,13 +95,11 @@ class InboxWidgetTest {
         assertThat(issue.getBooleanExtra(EXTRA_UNREAD, false)).isTrue()
         assertThat(issue.getLongExtra(EXTRA_LAST_READ_AT, -1)).isEqualTo(read.toEpochMilli())
         assertThat(pull.dataString).isEqualTo("https://github.com/alice/notes/pull/7")
-        // Not known when it was last read: nothing is said of it.
         assertThat(pull.hasExtra(EXTRA_LAST_READ_AT)).isFalse()
     }
 
     @Test
     fun a_row_names_its_thread_so_opening_it_reads_it() {
-        // Regression: a thread opened from the widget stayed unread in the Inbox.
         val mine = crash.copy(accountId = "github:github.com:me")
 
         assertThat(openThread(context, mine).unreadThreadOpened(context)).isEqualTo("github:github.com:me" to "42")
@@ -111,7 +108,6 @@ class InboxWidgetTest {
 
     @Test
     fun another_app_s_look_alike_of_a_row_opens_its_page_and_nothing_more() {
-        // Any app can send Forgeline a link with the same extras: it must not read the thread or switch accounts.
         val mine = crash.copy(accountId = "github:github.com:me")
         val lookAlike = Intent(openThread(context, mine)).apply { removeExtra(EXTRA_PROOF) }
         val forged = Intent(lookAlike).putExtra(EXTRA_PROOF, "guessed")
@@ -130,15 +126,12 @@ class InboxWidgetTest {
         assertThat(rowHeading(elsewhere)).isEqualTo("octo/tools · Codeberg")
     }
 
-    // The updater, with a widget on the home screen or without.
-
     private val inbox = FakeInboxRepository()
     private val accounts = FakeAccountRepository()
     private val manager = AppWidgetManager.getInstance(context)
 
     private fun TestScope.updater() = InboxWidgetUpdater(context, { inbox }, { accounts }, TestScope(UnconfinedTestDispatcher(testScheduler)))
 
-    /** Puts a widget on the home screen without Android asking its provider to draw it. */
     private fun placeWidget(): Int = shadowOf(manager).createWidgets(NoProvider::class.java, R.layout.widget_inbox, 1).single().also { id ->
         shadowOf(manager).bindAppWidgetId(id, android.content.ComponentName(context, InboxWidgetProvider::class.java))
     }
@@ -164,7 +157,6 @@ class InboxWidgetTest {
         updater().refresh()
 
         assertThat(shadowOf(manager).getViewFor(id).text(R.id.widget_count)).isEqualTo("1 unread")
-        // Something new arrives, then everything is read.
         inbox.set(crash, review)
         assertThat(shadowOf(manager).getViewFor(id).text(R.id.widget_count)).isEqualTo("2 unread")
         inbox.set(crash.copy(unread = false), review.copy(unread = false))
@@ -205,12 +197,10 @@ class InboxWidgetTest {
                 fr.arthurbrugiere.forgeline.navigation.linkRoute(openThread(context, (if (pull) review else crash).let { it.copy(repo = it.repo.copy(owner = owner, forge = forge)) }).dataString!!)
 
             assertThat(opened(ForgeInstance.Codeberg, "alice", pull = true)).isEqualTo(fr.arthurbrugiere.forgeline.navigation.IssueRoute("codeberg.org", "alice", "notes", 7))
-            // GitLab numbers merge requests apart from issues: the row says which it is.
             assertThat(opened(ForgeInstance.GitLab, "group/sub", pull = true))
                 .isEqualTo(fr.arthurbrugiere.forgeline.navigation.IssueRoute("gitlab.com", "group/sub", "notes", 7, isPullRequest = true))
             assertThat(opened(ForgeInstance.GitLab, "group/sub", pull = false))
                 .isEqualTo(fr.arthurbrugiere.forgeline.navigation.IssueRoute("gitlab.com", "group/sub", "tools", 42, isPullRequest = false))
-            // A self-hosted server signed in to: its rows open in the app too.
             assertThat(opened(lab, "team", pull = true)).isEqualTo(fr.arthurbrugiere.forgeline.navigation.IssueRoute("lab.example.org", "team", "notes", 7, isPullRequest = true))
         } finally {
             fr.arthurbrugiere.forgeline.core.model.KnownForges.clear()

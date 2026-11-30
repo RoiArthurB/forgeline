@@ -19,8 +19,6 @@ class ForgeLinksTest {
 
     @Test
     fun a_link_with_dot_segments_names_no_page_of_the_app() {
-        // Regression: ".." became a repository's owner or name, which went into the API's address with the token,
-        // and the HTTP client resolved it: /repos/../user asked for the account itself, another endpoint than meant.
         listOf(
             "https://github.com/../user",
             "https://github.com/%2E%2E/user",
@@ -32,7 +30,6 @@ class ForgeLinksTest {
             "https://gitlab.com/g/%2E%2E/p",
             "https://todo.sr.ht/~me/../x/1",
         ).forEach { assertThat(ForgeLinks.routeFor(it)).isNull() }
-        // A name with dots in it is a name like any other.
         assertThat(ForgeLinks.routeFor("https://github.com/x/..dots..")).isEqualTo(RepoRoute("github.com", "x", "..dots.."))
     }
 
@@ -44,7 +41,6 @@ class ForgeLinksTest {
             .isEqualTo(RepoRoute("github.com", "square", "okhttp"))
     }
 
-    // Regression: a README's link to another of the repository's files opened the repository it was already on.
     @Test
     fun file_pages_open_the_file_at_its_ref() {
         assertThat(ForgeLinks.routeFor("https://github.com/square/okhttp/blob/master/README.md"))
@@ -144,7 +140,6 @@ class ForgeLinksTest {
             "https://github.com/settings/tokens",
             "https://github.com/orgs/square/repositories",
             "https://github.com/marketplace/actions/checkout",
-            // A topic is the exception: it has a page in the app (below).
             "https://github.com/topics",
             "https://github.com/user-attachments/assets/abc",
             "https://github.com",
@@ -197,7 +192,6 @@ class ForgeLinksTest {
         assertThat(ForgeLinks.routeFor("https://tangled.org/@oppi.li")).isEqualTo(UserRoute("tangled.org", "oppi.li"))
         assertThat(ForgeLinks.routeFor("https://tangled.org/tangled.org/core/blob/master/docs/hacking.md"))
             .isEqualTo(FileRoute("tangled.org", "tangled.org", "core", path = "docs/hacking.md", ref = "master"))
-        // What the app doesn't read from Tangled yet, and Tangled's own pages, stay in the browser.
         assertThat(ForgeLinks.routeFor("https://tangled.org/tangled.org/core/issues/12"))
             .isEqualTo(IssueRoute("tangled.org", "tangled.org", "core", 12, isPullRequest = false))
         assertThat(ForgeLinks.routeFor("https://tangled.org/tangled.org/core/pulls/4784"))
@@ -211,7 +205,6 @@ class ForgeLinksTest {
     fun todo_sr_ht_tickets_open_as_their_repository_s_in_app() {
         assertThat(ForgeLinks.routeFor("https://todo.sr.ht/~sircmpwn/scdoc/21")).isEqualTo(IssueRoute("git.sr.ht", "~sircmpwn", "scdoc", 21, isPullRequest = false))
         assertThat(ForgeLinks.routeFor("https://todo.sr.ht/~sircmpwn/scdoc")).isEqualTo(RepoRoute("git.sr.ht", "~sircmpwn", "scdoc"))
-        // Not a person's tracker, or a page under a ticket: the browser's.
         assertThat(ForgeLinks.routeFor("https://todo.sr.ht/trackers")).isNull()
         assertThat(ForgeLinks.routeFor("https://todo.sr.ht/~sircmpwn/scdoc/21/edit")).isNull()
     }
@@ -223,7 +216,6 @@ class ForgeLinksTest {
         assertThat(ForgeLinks.routeFor("https://git.sr.ht/~sircmpwn/scdoc/tree/master/item/src/main.c"))
             .isEqualTo(FileRoute("git.sr.ht", "~sircmpwn", "scdoc", path = "src/main.c", ref = "master"))
         assertThat(ForgeLinks.routeFor("https://git.sr.ht/~sircmpwn/scdoc/refs/1.11.3")).isEqualTo(ReleaseRoute("git.sr.ht", "~sircmpwn", "scdoc", "1.11.3"))
-        // Its log and SourceHut's own pages stay in the browser.
         assertThat(ForgeLinks.routeFor("https://git.sr.ht/~sircmpwn/scdoc/log")).isNull()
         assertThat(ForgeLinks.routeFor("https://git.sr.ht/projects")).isNull()
         assertThat(ForgeLinks.forgeOf("git.sr.ht")).isEqualTo(ForgeInstance.SourceHut)
@@ -251,7 +243,6 @@ class ForgeLinksTest {
 
     @Test
     fun codeberg_run_links_stay_in_the_browser() {
-        // 4235 is the run's number in its repository; the API knows it as 7368141, so the app would open the wrong run.
         assertThat(ForgeLinks.routeFor("https://codeberg.org/forgejo/website/actions/runs/4235")).isNull()
         assertThat(ForgeLinks.routeFor("https://codeberg.org/forgejo/website/actions/runs/4235/jobs/0")).isNull()
     }
@@ -262,7 +253,6 @@ class ForgeLinksTest {
             .isEqualTo(ReleaseRoute("github.com", "RoiArthurB", "forgeline", "v0.4.0"))
         assertThat(ForgeLinks.routeFor("https://codeberg.org/forgejo/forgejo/releases/tag/v16.0.5#notes"))
             .isEqualTo(ReleaseRoute("codeberg.org", "forgejo", "forgejo", "v16.0.5"))
-        // A tag may hold slashes.
         assertThat(ForgeLinks.routeFor("https://github.com/octo/repo/releases/tag/desktop/v1.2"))
             .isEqualTo(ReleaseRoute("github.com", "octo", "repo", "desktop/v1.2"))
     }
@@ -296,7 +286,6 @@ class ForgeLinksTest {
 
         assertThat(linkRoute(url, unread = true, lastReadAtMillis = 1_000L))
             .isEqualTo(IssueRoute("github.com", "acme", "rocket", 42, unread = true, lastReadAtMillis = 1_000L))
-        // Any other link opens what it names from the top.
         assertThat(linkRoute(url)).isEqualTo(IssueRoute("github.com", "acme", "rocket", 42))
         assertThat(linkRoute("https://github.com/acme/rocket", unread = true)).isEqualTo(RepoRoute("github.com", "acme", "rocket"))
         assertThat(linkRoute("https://example.com/acme/rocket/issues/42", unread = true)).isNull()
@@ -309,11 +298,8 @@ class ForgeLinksTest {
 
         assertThat(thread.copy(unread = true, lastReadAt = lastRead).route())
             .isEqualTo(IssueRoute("github.com", "acme", "rocket", 42, isPullRequest = false, unread = true, lastReadAtMillis = lastRead.toEpochMilli()))
-        // Read already: nothing new to go to.
         assertThat(thread.copy(unread = false).route()).isEqualTo(IssueRoute("github.com", "acme", "rocket", 42, isPullRequest = false))
-        // A thread about a pull request says so: on GitLab that is another conversation than the issue of its number.
         assertThat((thread.copy(type = fr.arthurbrugiere.forgeline.core.model.SubjectType.PULL_REQUEST).route() as IssueRoute).isPullRequest).isTrue()
-        // Not about a conversation: its repository opens instead.
         assertThat(thread.copy(type = fr.arthurbrugiere.forgeline.core.model.SubjectType.RELEASE).route()).isNull()
     }
 
@@ -322,31 +308,26 @@ class ForgeLinksTest {
         val thread = fr.arthurbrugiere.forgeline.core.testing.notificationThread("6", repo = "acme/rocket", type = fr.arthurbrugiere.forgeline.core.model.SubjectType.DISCUSSION)
 
         assertThat(thread.copy(unread = false).route()).isEqualTo(DiscussionRoute("github.com", "acme", "rocket", 6))
-        // Unread, it opens at what is new, as a conversation does: from the Inbox and from its phone notification.
         val lastRead = java.time.Instant.parse("2026-11-12T10:00:00Z")
         assertThat(thread.copy(unread = true, lastReadAt = lastRead).route())
             .isEqualTo(DiscussionRoute("github.com", "acme", "rocket", 6, unread = true, lastReadAtMillis = lastRead.toEpochMilli()))
         assertThat(linkRoute("https://github.com/acme/rocket/discussions/6", unread = true, lastReadAtMillis = 5L))
             .isEqualTo(DiscussionRoute("github.com", "acme", "rocket", 6, unread = true, lastReadAtMillis = 5L))
-        // One whose number GitHub didn't send: its repository opens instead.
         assertThat(thread.copy(number = null).route()).isNull()
     }
 
     @Test
     fun a_gitlab_issue_addressed_as_a_work_item_opens_as_the_issue() {
-        // What gitlab.com's API now gives as an issue's page (seen 2026-10-04).
         assertThat(ForgeLinks.routeFor("https://gitlab.com/RoiArthurB/forgeline-scratch/-/work_items/1"))
             .isEqualTo(IssueRoute("gitlab.com", "RoiArthurB", "forgeline-scratch", 1, isPullRequest = false))
     }
 
     @Test
     fun a_discussion_s_url_opens_it_on_github_only() {
-        // Regression: a discussion's link opened its repository.
         assertThat(ForgeLinks.routeFor("https://github.com/vercel/next.js/discussions/99839#discussioncomment-1"))
             .isEqualTo(DiscussionRoute("github.com", "vercel", "next.js", 99839))
         assertThat(ForgeLinks.routeFor("https://github.com/vercel/next.js/discussions")).isEqualTo(RepoRoute("github.com", "vercel", "next.js"))
         assertThat(ForgeLinks.routeFor("https://github.com/vercel/next.js/discussions/categories/help")).isEqualTo(RepoRoute("github.com", "vercel", "next.js"))
-        // Forgejo has none: whatever is at that address is its repository's.
         assertThat(ForgeLinks.routeFor("https://codeberg.org/forgejo/forgejo/discussions/3")).isEqualTo(RepoRoute("codeberg.org", "forgejo", "forgejo"))
     }
 
@@ -367,7 +348,6 @@ class ForgeLinksTest {
 
     @Test
     fun a_wiki_s_url_opens_the_page_it_names() {
-        // Regression: a link to a wiki opened its repository, or the browser.
         assertThat(ForgeLinks.routeFor("https://github.com/gama-platform/gama/wiki")).isEqualTo(WikiRoute("github.com", "gama-platform", "gama"))
         assertThat(ForgeLinks.routeFor("https://github.com/gama-platform/gama/wiki/Installation#linux"))
             .isEqualTo(WikiRoute("github.com", "gama-platform", "gama", "Installation"))
@@ -375,7 +355,6 @@ class ForgeLinksTest {
         assertThat(ForgeLinks.routeFor("https://gitlab.com/fdroid/wiki/-/wikis/home")).isEqualTo(WikiRoute("gitlab.com", "fdroid", "wiki", "home"))
         assertThat(ForgeLinks.routeFor("https://gitlab.com/fdroid/wiki/-/wikis/sub/page")).isEqualTo(WikiRoute("gitlab.com", "fdroid", "wiki", "sub/page"))
         assertThat(ForgeLinks.routeFor("https://gitlab.com/fdroid/wiki/-/wikis")).isEqualTo(WikiRoute("gitlab.com", "fdroid", "wiki"))
-        // The wiki's own lists and files are not pages: its first page stands in for them.
         assertThat(ForgeLinks.routeFor("https://codeberg.org/dnkl/foot/wiki/?action=_pages")).isEqualTo(WikiRoute("codeberg.org", "dnkl", "foot"))
         assertThat(ForgeLinks.routeFor("https://gitlab.com/fdroid/wiki/-/wikis/pages")).isEqualTo(WikiRoute("gitlab.com", "fdroid", "wiki"))
         assertThat(ForgeLinks.routeFor("https://github.com/gama-platform/gama/wiki/_history")).isEqualTo(WikiRoute("github.com", "gama-platform", "gama"))
@@ -398,13 +377,11 @@ class ForgeLinksTest {
 
     @Test
     fun a_commit_s_url_opens_its_changes() {
-        // Regression: a commit's link, a closing commit's among them, opened its repository.
         val sha = "c2a01032c89c63026099bacb814e8786fce8e9a8"
         assertThat(ForgeLinks.routeFor("https://github.com/gama-platform/gama/commit/$sha")).isEqualTo(ChangesRoute("github.com", "gama-platform", "gama", sha = sha))
         assertThat(ForgeLinks.routeFor("https://github.com/gama-platform/gama/commit/$sha#diff-1")).isEqualTo(ChangesRoute("github.com", "gama-platform", "gama", sha = sha))
         assertThat(ForgeLinks.routeFor("https://codeberg.org/dnkl/foot/commit/abc1234")).isEqualTo(ChangesRoute("codeberg.org", "dnkl", "foot", sha = "abc1234"))
         assertThat(ForgeLinks.routeFor("https://gitlab.com/fdroid/fdroidclient/-/commit/1b899d29")).isEqualTo(ChangesRoute("gitlab.com", "fdroid", "fdroidclient", sha = "1b899d29"))
-        // A commit's own history, or a word where a commit would be, are not a commit.
         assertThat(ForgeLinks.routeFor("https://github.com/gama-platform/gama/commits/main")).isEqualTo(RepoRoute("github.com", "gama-platform", "gama"))
         assertThat(ForgeLinks.routeFor("https://github.com/gama-platform/gama/commit/not-a-sha")).isEqualTo(RepoRoute("github.com", "gama-platform", "gama"))
     }
@@ -435,7 +412,6 @@ class ForgeLinksTest {
         assertThat(ForgeLinks.routeFor("https://git.example.org/alice/tool/pulls/3")).isEqualTo(IssueRoute("git.example.org", "alice", "tool", 3))
         assertThat(ForgeLinks.routeFor("https://GIT.example.org/alice/tool")).isEqualTo(RepoRoute("git.example.org", "alice", "tool"))
         assertThat(ForgeLinks.routeFor("https://git.example.org/alice/tool/releases/tag/v1.0")).isEqualTo(ReleaseRoute("git.example.org", "alice", "tool", "v1.0"))
-        // A GitLab's addresses are read as GitLab's: groups in groups, and merge requests numbered apart.
         assertThat(ForgeLinks.routeFor("https://lab.example.org/group/sub/tool/-/merge_requests/8"))
             .isEqualTo(IssueRoute("lab.example.org", "group/sub", "tool", 8, isPullRequest = true))
         assertThat(ForgeLinks.forgeOf("lab.example.org")).isEqualTo(ForgeInstance(ForgeType.GITLAB, "lab.example.org"))
@@ -451,7 +427,6 @@ class ForgeLinksTest {
             .isEqualTo(FileRoute("example.org/git", "alice", "tool", path = "README.md", ref = "main"))
         assertThat(ForgeLinks.routeFor("https://example.org/lab/group/tool/-/merge_requests/8"))
             .isEqualTo(IssueRoute("example.org/lab", "group", "tool", 8, isPullRequest = true))
-        // The rest of the server isn't the forge's.
         assertThat(ForgeLinks.routeFor("https://example.org/blog/2026/hello")).isNull()
         assertThat(ForgeLinks.routeFor("https://example.org/git/explore/repos")).isNull()
     }
@@ -460,7 +435,6 @@ class ForgeLinksTest {
     fun a_server_never_signed_in_to_stays_on_the_web() {
         KnownForges.remember(ForgeInstance(ForgeType.FORGEJO, "git.example.org"))
 
-        // What it runs is unknown, so its addresses can't be read.
         assertThat(ForgeLinks.routeFor("https://other.example.org/alice/tool")).isNull()
         assertThat(ForgeLinks.forgeOf("example.org")).isNull()
     }
@@ -476,9 +450,7 @@ class ForgeLinksTest {
     @Test
     fun the_address_is_found_in_what_another_app_shares() {
         assertThat(ForgeLinks.addressIn("https://github.com/square/okhttp")).isEqualTo("https://github.com/square/okhttp")
-        // Browsers share the page's title, then its address.
         assertThat(ForgeLinks.addressIn("square/okhttp: an HTTP client\nhttps://github.com/square/okhttp/issues/42")).isEqualTo("https://github.com/square/okhttp/issues/42")
-        // Written in a sentence, what closes the sentence isn't the address's.
         assertThat(ForgeLinks.addressIn("See (https://codeberg.org/forgejo/forgejo).")).isEqualTo("https://codeberg.org/forgejo/forgejo")
         assertThat(ForgeLinks.addressIn("first https://a.example/x then https://b.example/y")).isEqualTo("https://a.example/x")
     }
@@ -495,7 +467,6 @@ class ForgeLinksTest {
         assertThat(ForgeLinks.routeFor("https://github.com/topics/self-hosted")).isEqualTo(TopicRoute("self-hosted"))
         assertThat(ForgeLinks.routeFor("https://gitlab.com/explore/projects/topics/selfhosted")).isEqualTo(TopicRoute("selfhosted"))
         assertThat(ForgeLinks.routeFor("https://codeberg.org/explore/repos?q=self%20hosted&topic=1")).isEqualTo(TopicRoute("self hosted"))
-        // A plain search of Codeberg's, and GitHub's list of topics, aren't one topic.
         assertThat(ForgeLinks.routeFor("https://codeberg.org/explore/repos?q=selfhosted")).isNull()
         assertThat(ForgeLinks.routeFor("https://github.com/topics")).isNull()
     }

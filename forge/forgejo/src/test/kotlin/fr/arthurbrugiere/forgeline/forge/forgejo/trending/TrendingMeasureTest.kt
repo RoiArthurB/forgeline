@@ -16,7 +16,6 @@ class MeasureTest {
 
     private fun crawl(day: Int, vararg top: CrawledRepo, forks: List<CrawledFork> = emptyList()) = Crawl(at(day), top.toList(), forks)
 
-    /** Records one crawl per day, [counts] giving each day's star counts by id. */
     private fun history(vararg counts: Map<Long, Int>): Pair<TrendingState, Crawl> {
         var state = TrendingState()
         lateinit var last: Crawl
@@ -38,7 +37,6 @@ class MeasureTest {
 
     @Test
     fun an_old_repository_without_a_starting_point_is_left_out_not_guessed() {
-        // Repo 2 only just entered the tracked set, and it's years old: its gain today is unknown.
         val (state, today) = history(mapOf(1L to 100), mapOf(1L to 110, 2L to 400))
 
         assertThat(state.lists(today).daily.map { it.name }).containsExactly("repo1")
@@ -78,7 +76,6 @@ class MeasureTest {
     @Test
     fun a_missed_run_falls_back_to_the_latest_day_before_the_period() {
         var state = TrendingState().record(crawl(0, repo(1, 100)))
-        // No run on day 1.
         val today = crawl(2, repo(1, 120))
         state = state.record(today)
 
@@ -94,7 +91,6 @@ class MeasureTest {
             forks = listOf(
                 CrawledFork(at(1).minus(1, ChronoUnit.HOURS), parentId = 2),
                 CrawledFork(at(1).minus(2, ChronoUnit.HOURS), parentId = 2),
-                // Before the last run: already counted then.
                 CrawledFork(at(0).minus(1, ChronoUnit.HOURS), parentId = 1),
             ),
         )

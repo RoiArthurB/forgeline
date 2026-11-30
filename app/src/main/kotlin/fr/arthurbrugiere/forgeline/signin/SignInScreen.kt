@@ -75,9 +75,7 @@ import kotlinx.coroutines.launch
 fun SignInRoute(
     onBack: () -> Unit,
     onSignedIn: (ForgeInstance) -> Unit,
-    /** The forge to start at, past the list: the one whose content asked for an account. */
     forge: ForgeInstance? = null,
-    /** Or the choice to start at, picked before coming here (the tour's list of forges). */
     choice: SignInForge? = null,
     viewModel: SignInViewModel = hiltViewModel(),
 ) {
@@ -93,7 +91,6 @@ fun SignInRoute(
     LaunchedEffect(state.step) {
         when (val step = state.step) {
             SignInStep.SignedIn -> state.signedInOn?.let(onSignedIn)
-            // The forge's approval page opens once; "Open again" is there if the tab was closed.
             is SignInStep.AwaitingBrowser -> openUrl(step.authorizationUrl)
             else -> Unit
         }
@@ -143,13 +140,11 @@ fun SignInScreen(
 ) {
     val colors = Soft.colors
     val forgeName = state.forgeName
-    // A forge's form goes back to the list of forges, which is where signing in started.
     BackHandler(enabled = !state.choosingForge, onBack = onChooseForge)
     Column(
         modifier
             .fillMaxSize()
             .background(colors.ground)
-            // The token field scrolls above the keyboard (edge-to-edge doesn't resize the window for it).
             .sideSafeArea()
             .imePadding()
             .verticalScroll(rememberScrollState())
@@ -165,7 +160,6 @@ fun SignInScreen(
             onBack = if (state.choosingForge) onBack else onChooseForge,
             backDescription = stringResource(R.string.navigate_up),
         ) {
-            // The field says one thing: where a sign-in goes. What the forge will ask is said where it is asked for.
             Text(
                 if (state.choosingForge) {
                     stringResource(R.string.sign_in_privacy_any)
@@ -211,10 +205,6 @@ fun SignInScreen(
     }
 }
 
-/**
- * Every forge one can sign in to, each a row with its logo, its name and where it is. Seven forges don't fit a row of tabs
- * on a phone, and at larger text half of them went off its edge; a list wraps and scrolls like the rest of the app.
- */
 @Composable
 private fun ForgeList(onSelectForge: (SignInForge) -> Unit) {
     val colors = Soft.colors
@@ -238,7 +228,6 @@ internal val SignInForge.label: Int
         SignInForge.OTHER -> R.string.sign_in_forge_other_server
     }
 
-/** Where the forge is, or what it takes. */
 internal val SignInForge.where: Int
     get() = when (this) {
         SignInForge.GITHUB -> R.string.sign_in_where_github
@@ -268,7 +257,6 @@ private fun ChooseMethod(
     var token by rememberSaveable { mutableStateOf("") }
 
     if (state.forge == SignInForge.GITLAB) {
-        // GitLab is gitlab.com for most, and a server of their own for the others: the same choice, one step further.
         SoftSwitch(
             options = listOf(stringResource(R.string.sign_in_gitlab_com), stringResource(R.string.sign_in_gitlab_own)),
             selected = if (state.gitlabOwnServer) 1 else 0,
@@ -287,7 +275,6 @@ private fun ChooseMethod(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
             modifier = Modifier.fillMaxWidth(),
         )
-        // Once the server has said what it runs, the screen says it back, and asks for what that kind needs.
         val kind = when (state.otherType) {
             ForgeType.GITLAB -> stringResource(R.string.sign_in_kind_gitlab)
             ForgeType.FORGEJO -> stringResource(R.string.sign_in_kind_forgejo)
@@ -303,7 +290,6 @@ private fun ChooseMethod(
             style = Soft.type.secondary,
             color = colors.inkMuted,
         )
-        // Asked of a GitLab: one's own as soon as it is chosen, a server typed elsewhere once it says it is one.
         if (state.otherType == ForgeType.GITLAB || (state.forge == SignInForge.GITLAB && state.otherType == null)) {
             SoftTextField(
                 value = state.oauthClientId,
@@ -317,7 +303,6 @@ private fun ChooseMethod(
         }
     }
     if (error != null) {
-        // A refused app password isn't a token.
         val message = if (state.passwordSignInAvailable && error == SignInError.INVALID_TOKEN) R.string.sign_in_error_invalid_password else error.message
         Text(stringResource(message, state.forgeName.ifBlank { state.host }), color = colors.accent, style = Soft.type.body)
     }
@@ -332,7 +317,6 @@ private fun ChooseMethod(
             if (state.deviceFlowAvailable) onStartDeviceFlow else onStartBrowserSignIn,
             Modifier.fillMaxWidth(),
         )
-        // GitHub's own screen asks for "full control of private repositories" and to delete them: said why, before it does.
         if (state.forge == SignInForge.GITHUB) {
             Text(stringResource(R.string.sign_in_github_access), style = Soft.type.secondary, color = colors.inkMuted)
         }
@@ -391,7 +375,6 @@ private fun ChooseMethod(
     }
 }
 
-/** Tangled: an AT Protocol account, signed in with its handle and an app password made where the account lives. */
 @Composable
 private fun PasswordSignIn(
     state: SignInUiState,
@@ -401,7 +384,6 @@ private fun PasswordSignIn(
 ) {
     val colors = Soft.colors
     var handle by rememberSaveable { mutableStateOf("") }
-    // Not kept across process death: a password has no business in saved state.
     var password by remember { mutableStateOf("") }
     Text(stringResource(R.string.sign_in_password_title), style = Soft.type.section, color = colors.ink)
     Text(stringResource(R.string.sign_in_password_body_tangled), style = Soft.type.body, color = colors.inkMuted)
@@ -470,7 +452,6 @@ private fun AwaitingAuthorization(
     SoftTonalButton(stringResource(R.string.cancel), onCancel)
 }
 
-/** The forge's approval page is open in the browser; it comes back here on its own. */
 @Composable
 private fun AwaitingBrowser(forgeName: String, onOpenAgain: () -> Unit, onCancel: () -> Unit) {
     val colors = Soft.colors

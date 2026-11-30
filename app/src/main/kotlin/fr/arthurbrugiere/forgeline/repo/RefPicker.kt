@@ -55,10 +55,6 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
 import fr.arthurbrugiere.forgeline.core.ui.soft.softPressable
 import fr.arthurbrugiere.forgeline.ui.message
 
-/**
- * The branch or tag the README and Code tabs show, as a small button; tapping it opens [RefSheet].
- * Tags get a tag glyph once the refs are known, branches (and anything unknown) a branch glyph.
- */
 @Composable
 fun RefPill(ref: String, refs: Loadable<GitRefs>, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = Soft.colors
@@ -93,7 +89,6 @@ fun RefPill(ref: String, refs: Loadable<GitRefs>, onClick: () -> Unit, modifier:
                 color = colors.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                // The description already names the ref.
                 modifier = Modifier.weight(1f, fill = false).clearAndSetSemantics {},
             )
             Spacer(Modifier.width(4.dp))
@@ -102,10 +97,6 @@ fun RefPill(ref: String, refs: Loadable<GitRefs>, onClick: () -> Unit, modifier:
     }
 }
 
-/**
- * Picks a branch or tag: a Branches/Tags switch, a filter, and the names. The default branch comes first among the
- * branches with a "Default" tag; the one browsed now is checked.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RefSheet(
@@ -118,7 +109,6 @@ fun RefSheet(
 ) {
     val colors = Soft.colors
     val loaded = (refs as? Loadable.Loaded)?.value
-    // Start on the kind being browsed, so a tag's sheet opens on the tags.
     var kind by rememberSaveable { mutableIntStateOf(if (loaded != null && current in loaded.tags && current !in loaded.branches) 1 else 0) }
     var filter by rememberSaveable { mutableStateOf("") }
     ModalBottomSheet(

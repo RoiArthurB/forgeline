@@ -39,12 +39,6 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 
-/**
- * A GitHub profile (`PATCH /user`, and its social accounts) and an organisation's settings (`PATCH /orgs/{org}`).
- * Changing a profile wants the `user` scope, an organisation's blocks and members `admin:org`: sign-ins made before
- * Forgeline asked for them are refused, and told to sign in again ([ForgeError.Unauthorized]). GitHub has no API for a
- * profile picture. The status is the GraphQL API's alone (`changeUserStatus`).
- */
 class GitHubOwnerSettingsApi(
     private val httpClient: HttpClient,
     private val apiBaseUrl: String = "https://api.github.com",
@@ -63,7 +57,6 @@ class GitHubOwnerSettingsApi(
                 if (!user.status.isSuccess()) return@coroutineScope user.failure()
                 val accounts = links.await()
                 val urls = if (accounts.status.isSuccess()) accounts.body<JsonArray>().mapNotNull { ((it as? JsonObject)?.get("url") as? JsonPrimitive)?.contentOrNull } else emptyList()
-                // A status that can't be read is one not offered, not a profile that can't be.
                 val profile = user.body<JsonObject>().toProfile(urls)
                 ForgeResult.Success(profile.copy(status = (status.await() as? ForgeResult.Success)?.value, choices = profile.choices + limit.await()))
             }
@@ -77,14 +70,9 @@ class GitHubOwnerSettingsApi(
         }
     }
 
-    /**
-     * Who may interact with [owner]'s public repositories, and for how long a new limit holds (read from when the one
-     * in place ends); nothing where it can't be read (a sign-in without the scope for it).
-     */
     private suspend fun limit(token: String, owner: Owner): Map<OwnerChoice, OwnerChoiceValue> {
         val response = httpClient.gitHubApi(apiBaseUrl, token, *owner.limits())
         if (!response.status.isSuccess()) return emptyMap()
-        // No content, or an empty object, where there is no limit.
         val body = if (response.status == HttpStatusCode.NoContent) null else runCatching { response.body<JsonObject>() }.getOrNull()
         val limit = body?.text("limit").orEmpty()
         val left = body?.text("expires_at")?.takeIf { it.isNotEmpty() }?.let { runCatching { Duration.between(clock.instant(), Instant.parse(it)) }.getOrNull() }
@@ -95,7 +83,6 @@ class GitHubOwnerSettingsApi(
         )
     }
 
-    /** A limit, or how long it holds, put with the other as it stands; no limit is deleting it. */
     private suspend fun setLimit(token: String, owner: Owner, change: OwnerSettingsChange.Choice): ForgeResult<Unit> {
         val current = limit(token, owner)
         val limit = if (change.field == OwnerChoice.INTERACTION_LIMIT) change.value else current[OwnerChoice.INTERACTION_LIMIT]?.value.orEmpty()
@@ -169,12 +156,10 @@ class GitHubOwnerSettingsApi(
         }
     }
 
-    /** Owners are the organisation's admins; a pending invitation isn't one yet. */
     override suspend fun administers(token: String, organization: String): ForgeResult<Boolean> = forgeCall {
         val response = httpClient.gitHubApi(apiBaseUrl, token, "user", "memberships", "orgs", organization)
         when {
             response.status.isSuccess() -> response.toResult { body<JsonObject>().let { it.text("role") == "admin" && it.text("state") == "active" } }
-            // Not a member at all, or hidden from a sign-in that may not read organisations.
             response.status == HttpStatusCode.NotFound || response.status == HttpStatusCode.Forbidden -> response.refusal(ORGANIZATION_SCOPE).let {
                 if (it.error == ForgeError.Unauthorized) it else ForgeResult.Success(false)
             }
@@ -207,7 +192,6 @@ class GitHubOwnerSettingsApi(
 
     override val membersSupported = true
 
-    /** GitHub has no API to rename an organisation; deleting it takes its repositories with it. */
     override val deletesOrganizations = true
 
     override suspend fun deleteOrganization(token: String, organization: String): ForgeResult<RepoDeletion> = forgeCall {
@@ -215,10 +199,6 @@ class GitHubOwnerSettingsApi(
         if (!response.status.isSuccess()) response.refusal(ORGANIZATION_SCOPE) else ForgeResult.Success(RepoDeletion.DELETED)
     }
 
-    /**
-     * Owners and members apart (`/members?role=`), so each says which, and the invitations not yet taken
-     * (`/invitations`), which only owners may read.
-     */
     override suspend fun members(token: String, organization: String): ForgeResult<OrgMembers> = forgeCall {
         coroutineScope {
             val roles = MEMBER_ROLES.map { role ->
@@ -246,7 +226,6 @@ class GitHubOwnerSettingsApi(
         if (!response.status.isSuccess()) response.refusal(ORGANIZATION_SCOPE) else ForgeResult.Success(Unit)
     }
 
-    /** By email, or by login: GitHub wants the person's id for that, looked up first. */
     override suspend fun invite(token: String, organization: String, invitee: String, role: String): ForgeResult<Unit> = forgeCall {
         val body = if ('@' in invitee) {
             buildJsonObject {
@@ -272,7 +251,6 @@ class GitHubOwnerSettingsApi(
 
     private fun JsonObject.number(field: String) = (this[field] as? JsonPrimitive)?.longOrNull ?: 0L
 
-    /** The signed-in person's status, from the GraphQL API alone; an empty one for none. */
     private suspend fun status(token: String): ForgeResult<OwnerStatus> =
         httpClient.gitHubGraphQl(apiBaseUrl, token, "query { viewer { status { emoji message indicatesLimitedAvailability expiresAt } } }").map { data ->
             val status = ((data["viewer"] as? JsonObject)?.get("status") as? JsonObject) ?: return@map OwnerStatus()
@@ -284,7 +262,6 @@ class GitHubOwnerSettingsApi(
             )
         }
 
-    /** `changeUserStatus`; nothing written clears it. */
     private suspend fun setStatus(token: String, change: OwnerSettingsChange.Status): ForgeResult<JsonObject> {
         val status = change.status
         val input = buildJsonObject {
@@ -300,7 +277,6 @@ class GitHubOwnerSettingsApi(
         )
     }
 
-    /** Adds the links that are new and removes those let go; null when nothing changed. */
     private suspend fun changeLinks(token: String, wanted: List<String>): HttpResponse? {
         val current = httpClient.gitHubApi(apiBaseUrl, token, "user", "social_accounts", query = mapOf("per_page" to "100"))
         if (!current.status.isSuccess()) return current
@@ -318,10 +294,6 @@ class GitHubOwnerSettingsApi(
 
     private fun urls(urls: List<String>) = buildJsonObject { put("account_urls", JsonArray(urls.map(::JsonPrimitive))) }
 
-    /**
-     * A refusal for want of [scope], which sign-ins made before Forgeline asked for it lack, reads as a sign-in to make
-     * again; GitHub lists a classic or OAuth token's scopes with every answer (a fine-grained token's are not judged).
-     */
     private suspend fun HttpResponse.refusal(scope: String): ForgeResult.Failure {
         val scopes = headers["X-OAuth-Scopes"]?.split(',')?.map { it.trim() }
         val refused = status == HttpStatusCode.NotFound || status == HttpStatusCode.Forbidden
@@ -336,7 +308,6 @@ class GitHubOwnerSettingsApi(
     )
 
     private fun JsonObject.toOrganization() = OwnerSettings(
-        // The billing email is told to owners alone.
         texts = ORGANIZATION_TEXTS.filter { (text, field) -> text != OwnerText.BILLING_EMAIL || field in this }.mapValuesTo(LinkedHashMap()) { (_, field) -> text(field) },
         switches = ORGANIZATION_SWITCHES.mapNotNull { (switch, field) -> bool(field)?.let { switch to it } }.toMap(LinkedHashMap()),
         choices = text("default_repository_permission").takeIf { it.isNotEmpty() }
@@ -353,14 +324,12 @@ class GitHubOwnerSettingsApi(
         const val PROFILE_SCOPE = "user"
         const val ORGANIZATION_SCOPE = "admin:org"
 
-        /** GitHub keeps four social accounts on a profile. */
         const val MAX_SOCIAL_ACCOUNTS = 4
 
         val PERMISSIONS = listOf("none", "read", "write", "admin")
 
         val LIMIT_CHOICES = setOf(OwnerChoice.INTERACTION_LIMIT, OwnerChoice.INTERACTION_LIMIT_DURATION)
 
-        /** No limit first, then from the widest to the narrowest. */
         val LIMITS = listOf("", "existing_users", "contributors_only", "collaborators_only")
 
         val LIMIT_DURATIONS = listOf(
@@ -368,14 +337,9 @@ class GitHubOwnerSettingsApi(
             "one_month" to Duration.ofDays(30), "six_months" to Duration.ofDays(182),
         )
 
-        /** An organisation's owners are its admins. */
         val MEMBER_ROLES = listOf("admin", "member")
         val INVITE_ROLES = listOf("direct_member", "admin", "billing_manager")
 
-        /**
-         * In the order they are shown. The email is the public one, among the person's verified addresses; pronouns are
-         * the website's alone (not in `PATCH /user`).
-         */
         val PROFILE_TEXTS = linkedMapOf(
             OwnerText.NAME to "name",
             OwnerText.BIO to "bio",

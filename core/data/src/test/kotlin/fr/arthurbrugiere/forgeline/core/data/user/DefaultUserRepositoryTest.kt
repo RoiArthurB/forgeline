@@ -44,7 +44,6 @@ class DefaultUserRepositoryTest {
 
     private val repoApi = fr.arthurbrugiere.forgeline.core.testing.FakeRepoApi()
     private val clients = FakeForgeClients(users = api, repos = repoApi).also { all ->
-        // One fake answers for every forge here: each forge's keys say where they look.
         all.put(ForgeInstance.Codeberg, FakeForgeClients(users = api, repos = repoApi))
         all.put(ForgeInstance.GitLab, FakeForgeClients(users = api, repos = repoApi))
     }
@@ -68,12 +67,10 @@ class DefaultUserRepositoryTest {
         repoApi.files[public to "profile/README.md"] = "Welcome to Acme"
         repoApi.files[private to "profile/README.md"] = "Hello, team"
 
-        // Signed out: the private one isn't even asked.
         assertThat(withRepos.profileReadme(ForgeInstance.GitHub, "acme", organization = true)?.readme?.markdown).isEqualTo("Welcome to Acme")
         assertThat(repoApi.calls).doesNotContain("file:acme/.github-private:profile/README.md@HEAD")
         signIn()
         assertThat(withRepos.profileReadme(ForgeInstance.GitHub, "acme", organization = true)?.readme?.markdown).isEqualTo("Hello, team")
-        // A member of an organisation without a private one gets the public one.
         repoApi.files.remove(private to "profile/README.md")
         assertThat(withRepos.profileReadme(ForgeInstance.GitHub, "acme", organization = true)?.repo).isEqualTo(public)
     }
@@ -126,7 +123,6 @@ class DefaultUserRepositoryTest {
 
     @Test
     fun the_same_login_on_two_forges_is_two_people() = runTest {
-        // Codeberg's alice isn't GitHub's: each forge answers for its own, and the cache keeps them apart.
         val codeberg = FakeUserApi().apply { users["alice"] = userProfile("alice").copy(name = "Alice on Codeberg") }
         val clients = FakeForgeClients(users = api).apply { put(ForgeInstance.Codeberg, FakeForgeClients(users = codeberg)) }
         api.users["alice"] = userProfile("alice").copy(name = "Alice on GitHub")
@@ -146,7 +142,6 @@ class DefaultUserRepositoryTest {
         val clients = FakeForgeClients(users = api).apply { put(ForgeInstance.Codeberg, FakeForgeClients(users = codeberg)) }
         val repository = DefaultUserRepository(clients, accounts)
 
-        // Signed in on GitHub only: nothing to follow with on Codeberg.
         assertThat(repository.isFollowing(ForgeInstance.Codeberg, "alice")).isNull()
         assertThat(repository.setFollowing(ForgeInstance.Codeberg, "alice", true)).isEqualTo(ForgeResult.Failure(ForgeError.Unauthorized))
 

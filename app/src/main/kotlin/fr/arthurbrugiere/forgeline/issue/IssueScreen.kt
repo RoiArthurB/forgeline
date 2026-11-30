@@ -152,20 +152,13 @@ fun IssueRoute(
     onOpenUser: (String) -> Unit,
     session: SessionState,
     onSignIn: () -> Unit,
-    /** Opens the form for a new issue in a repository; a duplicate starts there. */
     onNewIssue: (RepoId) -> Unit,
-    /** The issue is now somewhere else: its conversation there takes this one's place. */
     onMoved: (IssueRef) -> Unit,
-    /** Opens the form that changes a conversation's title and description. */
     onEditIssue: (IssueRef) -> Unit = {},
-    /** Opens what a pull request changes, file by file. */
     onOpenChanges: (IssueRef) -> Unit = {},
-    /** Opens what a pull request changes on one file, by its path. */
     onOpenChangesAt: (IssueRef, String) -> Unit = { ref, _ -> onOpenChanges(ref) },
     onOpenCommits: (IssueRef) -> Unit = {},
-    /** Opens a CI run of the repository, by its id. */
     onOpenRun: (RepoId, Long) -> Unit = { _, _ -> },
-    /** Opens what a check of the repository reported, by its id; its name shows meanwhile. */
     onOpenCheck: (RepoId, Long, String) -> Unit = { _, _, _ -> },
 ) {
     val ref = route.issue
@@ -178,8 +171,6 @@ fun IssueRoute(
     val openFile = fr.arthurbrugiere.forgeline.ui.LocalOpenFile.current
     val openRelease = fr.arthurbrugiere.forgeline.ui.LocalOpenRelease.current
     val signedIn = session.signedInOn(ref.repo.forge)
-    // Who may close the conversation depends on who is signed in, and with two accounts on its forge on which acts:
-    // signing in from here, or choosing the other account, is asked about on the way back.
     LaunchedEffect(signedIn, session.actingOn(ref.repo.forge)?.id) { viewModel.checkPermissions() }
     LaunchedEffect(state.movedTo) { state.movedTo?.let(onMoved) }
     LaunchedEffect(state.deleted) { if (state.deleted) onBack() }
@@ -222,7 +213,6 @@ fun IssueRoute(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        // Nothing chosen, nothing said. What was chosen is read off the main thread: it can be megabytes.
         if (uri != null) scope.launch { viewModel.attach(withContext(Dispatchers.IO) { readPicture(context.contentResolver, uri) }) }
     }
     val comments = remember(viewModel, onEditIssue) {
@@ -245,12 +235,10 @@ fun IssueRoute(
             onPickPicture = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             onAttachErrorShown = viewModel::attachErrorShown,
             onReferenceTyped = viewModel.references::typed,
-            // Said with its kind: GitLab numbers merge requests apart from issues.
             onEditIssue = { onEditIssue(IssueRef(ref.repo, ref.number, viewModel.state.value.issue?.pullRequest != null)) },
         )
     }
     val suggestions by viewModel.references.offer.collectAsStateWithLifecycle()
-    // A pull request has more behind it than its conversation: asked for once it is known to be one.
     val pullRef = IssueRef(ref.repo, ref.number, isPullRequest = true)
     val pull = if (state.issue?.pullRequest != null) {
         hiltViewModel<PullRequestViewModel, PullRequestViewModel.Factory>(key = "pull-${ref.repo.key}-${ref.number}") { it.create(pullRef) }
@@ -258,15 +246,12 @@ fun IssueRoute(
         null
     }
     val pullState = pull?.state?.collectAsStateWithLifecycle()?.value
-    // Merged or reviewed from here: the conversation is read again, to show it.
     LaunchedEffect(pullState?.done) { if (pullState?.done != null) viewModel.refresh() }
-    // A revert opened a pull request of its own: it is gone to.
     LaunchedEffect(pullState?.reverted) {
         val reverted = pullState?.reverted ?: return@LaunchedEffect
         pull.revertedShown()
         onOpenIssue(reverted)
     }
-    // Checks still running are followed while the conversation is in sight, as on the forge's own page.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(pull, pullState?.checksRunning) {
         if (pull == null || pullState?.checksRunning != true) return@LaunchedEffect
@@ -311,7 +296,6 @@ fun IssueRoute(
         pullActions = pullActions,
         comments = comments,
         suggestions = suggestions,
-        // Commenting takes an account on the conversation's own forge.
         canComment = signedIn,
         onDraftChange = viewModel::draftChanged,
         onSendComment = viewModel::sendComment,
@@ -335,32 +319,24 @@ fun IssueRoute(
     )
 }
 
-/** What can be asked of a comment, and of the conversation's own text, beyond reading it. */
 class CommentActions(
-    /** Starts a reply quoting the text given. */
     val onQuote: (String) -> Unit = {},
     val onEdit: (Long) -> Unit = {},
     val onCancelEdit: () -> Unit = {},
     val onDelete: (Long) -> Unit = {},
     val onDeleteErrorShown: () -> Unit = {},
     val onEditIssue: () -> Unit = {},
-    /** Gives a reaction to a comment, or to the conversation's own text (null), or takes it back. */
     val onReact: (Long?, Reaction) -> Unit = { _, _ -> },
     val onReactionErrorShown: () -> Unit = {},
-    /** Asks the reader for a picture to attach to the comment being written. */
     val onPickPicture: () -> Unit = {},
     val onAttachErrorShown: () -> Unit = {},
-    /** Told the reference being typed at the cursor (`#12`, `#crash`), or null when there is none. */
     val onReferenceTyped: (TypedReference?) -> Unit = {},
-    /** Hides a comment, by its id, for a reason; or shows it again (null). */
     val onSetHidden: (Long, HideReason?) -> Unit = { _, _ -> },
-    /** Makes the issue typed ("#12") a sub-issue, or takes one out. */
     val onAddSubIssue: (String) -> Unit = {},
     val onRemoveSubIssue: (IssueRef) -> Unit = {},
     val onSubIssueErrorShown: () -> Unit = {},
     val onSetProjectStatus: (ProjectItem, ProjectStatus?) -> Unit = { _, _ -> },
     val onProjectErrorShown: () -> Unit = {},
-    /** Reads the reader's saved replies, and puts one in the comment being written. */
     val onLoadSavedReplies: () -> Unit = {},
     val onUseSavedReply: (SavedReply) -> Unit = {},
 )
@@ -388,17 +364,12 @@ fun IssueScreen(
     manage: ManageActions = ManageActions(),
     comments: CommentActions = CommentActions(),
     nowMillis: Long = rememberNow(state.issue, state.items),
-    /** The conversations the reference being typed may mean, and whether the forge is still being asked. */
     suggestions: ReferenceOffer = ReferenceOffer(),
-    /** Loads what is left of the conversation and asks, through the state, to be taken to its end. */
     onToEnd: () -> Unit = {},
     onScrolled: () -> Unit = {},
-    /** What stands behind a pull request, beside its conversation; null for an issue and until it is known. */
     pull: PullRequestUiState? = null,
     pullActions: PullActions = PullActions(),
-    /** Marks a draft pull request ready for review. */
     onMarkReady: () -> Unit = {},
-    /** Has the reader hear of everything said here, or no longer. */
     onToggleSubscribed: () -> Unit = {},
 ) {
     val issue = state.issue
@@ -406,7 +377,6 @@ fun IssueScreen(
     if (managing) IssueManageSheet(state, manage, onDismiss = { managing = false }, suggestions = suggestions, onReferenceTyped = comments.onReferenceTyped)
     val isPullRequest = issue?.pullRequest != null
     val webUrl = state.ref.webUrl(isPullRequest)
-    // Comments may link relative to the repo; HEAD resolves to the default branch on GitHub.
     val context = state.ref.repo.conversationContext()
     val snackbar = remember { SnackbarHostState() }
     val refreshFailed = stringResource(R.string.trending_refresh_failed)
@@ -432,15 +402,11 @@ fun IssueScreen(
     }
     SayOnce(attachFailed, snackbar, comments.onAttachErrorShown)
     SayOnce(stringResource(R.string.issue_reaction_failed).takeIf { state.reactionError != null }, snackbar, comments.onReactionErrorShown)
-    // A merge set for later leaves nothing else on screen to say it went through: not every forge says so afterwards.
-    // Nor does bringing its branch up to date: the forge may still be at it.
     val scheduled = stringResource(R.string.merge_scheduled)
     val updating = stringResource(R.string.pull_branch_updating)
     val committed = stringResource(R.string.thread_suggestion_committed)
     val restored = stringResource(R.string.pull_branch_restored, issue?.pullRequest?.headRef.orEmpty())
-    // The review being dismissed, until the forge took it or the reader called it off.
     var dismissing by rememberSaveable { mutableStateOf<Long?>(null) }
-    // Dismissing someone's verdict is for whoever can write to the repository, where the forge can.
     val canDismiss = canComment && state.access >= RepoAccess.WRITE && pull?.dismissesReviews == true
     dismissing?.let { id -> DismissReviewSheet(isSending = pull?.busyThread == "review-$id", onDismissReview = { message -> pullActions.onDismissReview(id, message) }) { dismissing = null } }
     LaunchedEffect(pull?.done) {
@@ -456,7 +422,6 @@ fun IssueScreen(
     val threadFailed = pull?.threadError?.let { error ->
         stringResource(
             when {
-                // A suggestion whose lines have changed since, or a file too large for the forge to send.
                 error == ForgeError.Conflict -> R.string.thread_suggestion_conflict
                 error == ForgeError.Unsupported -> R.string.thread_suggestion_unsupported
                 error is ForgeError.Http && (error.status == 403 || error.status == 404) -> R.string.issue_state_error_refused
@@ -465,12 +430,9 @@ fun IssueScreen(
         )
     }
     SayOnce(threadFailed, snackbar, pullActions.onThreadErrorShown)
-    // Neither has a refused restore, once the pull request is over, nor a refused revert once its sheet closed.
     SayOnce(stringResource(R.string.pull_restore_failed).takeIf { pull?.mergeError != null && issue?.state != IssueState.OPEN }, snackbar, pullActions.onMergeErrorShown)
     SayOnce(stringResource(R.string.pull_revert_failed).takeIf { pull?.revertError != null }, snackbar, pullActions.onRevertErrorShown)
-    // A refused update has no sheet to say it in.
     SayOnce(stringResource(R.string.pull_branch_update_failed).takeIf { pull?.updateError != null }, snackbar, pullActions.onUpdateErrorShown)
-    // The comment the reader asked to delete, until they have said yes or no.
     var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
     deleting?.let { id ->
         SoftConfirmSheet(
@@ -486,7 +448,6 @@ fun IssueScreen(
             onDismiss = { deleting = null },
         )
     }
-    // The comment the reader asked to hide, until they have said why.
     var hiding by rememberSaveable { mutableStateOf<Long?>(null) }
     hiding?.let { id ->
         SoftSheet(stringResource(R.string.issue_comment_hide_title), onDismiss = { hiding = null }) {
@@ -502,7 +463,6 @@ fun IssueScreen(
             }
         }
     }
-    // A reply needs the reader's turn: signed in, and let in when the conversation is locked.
     val canWrite = canComment && !(issue?.isLocked == true && state.access < RepoAccess.WRITE)
 
     val postedOutOfSight = stringResource(R.string.issue_comment_posted_out_of_sight)
@@ -516,15 +476,10 @@ fun IssueScreen(
     val colors = Soft.colors
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    // How many comments in sight still show their text unread: each changes size once its Markdown lands.
     val unread = remember { mutableIntStateOf(0) }
-    // Counts the times the list was sent somewhere: a place being held gives way to the next one asked for.
     var sent by remember { mutableIntStateOf(0) }
-    // An entry lands right below the status bar (and the band behind it), not under it; its own padding gives it air,
-    // and nothing of the entry before it peeks in above.
     val topInset = WindowInsets.statusBars.getTop(LocalDensity.current)
     LaunchedEffect(state.scrollTo) {
-        // The header and the description come first; the reader's turn comes last, after "Load more" if any.
         val (index, offset) = when (val target = state.scrollTo) {
             null -> return@LaunchedEffect
             ScrollTarget.End -> TIMELINE_START + state.items.size + (if (state.nextPage != null) 1 else 0) to 0
@@ -532,9 +487,6 @@ fun IssueScreen(
         }
         val mine = ++sent
         listState.scrollToItem(index, offset)
-        // Comments are laid out as their Markdown is read, off the main thread: those that grow afterwards push the
-        // place asked for away. It is put back each time, until every comment in sight is read and nothing has moved
-        // it for a while; unless the reader takes over, by hand or by asking for another place.
         fun inPlace() = when (state.scrollTo) {
             ScrollTarget.End -> !listState.canScrollForward
             else -> listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }?.offset == -offset
@@ -570,9 +522,7 @@ fun IssueScreen(
                 LazyColumn(
                     state = listState,
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    // Room under the reader's turn for the buttons that float over the list's end.
                     contentPadding = PaddingValues(bottom = listBottomPadding(extra = 24.dp + JumpSize)),
-                    // The comment box stays above the keyboard (edge-to-edge doesn't resize the window for it).
                     modifier = Modifier.fillMaxSize().sideSafeArea().imePadding(),
                 ) {
                     item(key = "header") {
@@ -581,7 +531,6 @@ fun IssueScreen(
                             backDescription = stringResource(R.string.navigate_up),
                             actions = {
                                 if (state.canManage(signedIn = canComment)) {
-                                    // Named, not a glyph to learn: what the issue's owner reaches for most.
                                     Row(
                                         Modifier
                                             .clip(SoftTokens.Pill)
@@ -632,18 +581,14 @@ fun IssueScreen(
                                         onQuote = issue.body?.takeIf { canWrite }?.let { text -> { comments.onQuote(text) } },
                                         onEdit = comments.onEditIssue.takeIf { state.canEditIssue },
                                         onDelete = null,
-                                        // Reacting takes an account, not the right to comment: a locked conversation still takes them.
                                         onReact = if (canComment && state.reacts) ({ reaction -> comments.onReact(null, reaction) }) else null,
                                     ),
                                 )
                             }
-                            // A thread is shown under the review that started it, as the forge does; the rest after the conversation.
                             val (threadsUnder, threadsAfter) = placeThreads(state.items, pull?.threads.orEmpty())
-                            // Its branch takes a commit from whoever may push to the repository, or opened it.
                             val canCommit = canWrite && issue.state == IssueState.OPEN &&
                                 (state.access >= RepoAccess.WRITE || (state.me != null && issue.author?.login == state.me))
                             itemsIndexed(state.items, key = { index, item -> item.key(index) }) { _, item ->
-                                // A comment being rewritten is rewritten where it stands: its words give way to the field.
                                 val editor: (@Composable () -> Unit)? = if (item is TimelineItem.Comment && item.id == state.editing) {
                                     { Composer(state, canComment, onDraftChange, onSendComment, onToggleOpen, onSignIn, comments.onCancelEdit, comments.onPickPicture, inPlace = true, suggestions = suggestions, onReferenceTyped = comments.onReferenceTyped) }
                                 } else null
@@ -679,7 +624,6 @@ fun IssueScreen(
                                     }
                                 }
                             }
-                            // What was said on lines of its change outside any review shown above, after the rest of what was said.
                             if (pull != null && threadsAfter.isNotEmpty()) {
                                 item(key = "threads") {
                                     ReviewThreads(
@@ -690,7 +634,6 @@ fun IssueScreen(
                                     )
                                 }
                             }
-                            // What would close an issue once merged: the work that answers it, at its end.
                             if (state.closingPulls.isNotEmpty()) {
                                 item(key = "closing-pulls") {
                                     Column(Modifier.widthIn(max = SoftTokens.MaxReadingWidth).fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 24.dp)) {
@@ -721,7 +664,6 @@ fun IssueScreen(
                                     }
                                 }
                             }
-                            // Where the issue stands among others: what it is part of, and the pieces it is split into.
                             state.subIssues?.let { subs ->
                                 val mayChange = canComment && state.access >= RepoAccess.TRIAGE
                                 if (subs.parent != null || subs.children.isNotEmpty() || mayChange) {
@@ -733,13 +675,11 @@ fun IssueScreen(
                                     }
                                 }
                             }
-                            // The boards it is on, and its column on each: whoever may move it there picks another.
                             state.projects?.takeIf { it.isNotEmpty() }?.let { projects ->
                                 item(key = "projects") {
                                     ProjectsSection(projects, mayChange = canComment, comments.onSetProjectStatus)
                                 }
                             }
-                            // What ran on a pull request, right above the turn where it is merged or not.
                             if (!pull?.checks.isNullOrEmpty()) {
                                 item(key = "checks") {
                                     PullRequestChecks(
@@ -749,8 +689,6 @@ fun IssueScreen(
                                     )
                                 }
                             }
-                            // Where the next comment will appear: the conversation ends with the reader's turn.
-                            // It waits while a comment is rewritten further up: one thing is written at a time.
                             item(key = "composer") {
                                 if (!state.isEditingInPlace) {
                                     Composer(
@@ -775,9 +713,6 @@ fun IssueScreen(
             }
             val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
             SoftStatusBarScrim(scrolled)
-            // A long conversation is crossed in one tap: each end is offered while the list isn't there. The end is also
-            // offered while some of the conversation is still to load, which is what stands between the reader and it.
-            // With the reader's turn in sight the end is as good as reached, and a button there would sit on "Comment".
             val turnInSight by remember {
                 derivedStateOf { listState.layoutInfo.run { visibleItemsInfo.lastOrNull()?.index == totalItemsCount - 1 } }
             }
@@ -807,21 +742,16 @@ fun IssueScreen(
     }
 }
 
-/** Marks each comment, and the conversation's own text: what a long press, a double tap or a pull is made on. */
 const val COMMENT_TAG = "comment"
 
-/** Where the timeline starts in the list: after the header and the description. */
 private const val TIMELINE_START = 2
 
 private val JumpSize = 48.dp
 
-/** How long nothing must have moved the list from the place it was sent to before it is left alone. */
 private const val SETTLE_MILLIS = 600L
 
-/** However restless what is around it, the list is the reader's again after this long. */
 private const val HOLD_LIMIT_MILLIS = 5_000L
 
-/** A tile floating over the conversation, above the navigation bar. */
 @Composable
 private fun JumpButton(icon: ImageVector, label: String, busy: Boolean = false, onClick: () -> Unit) {
     val colors = Soft.colors
@@ -843,10 +773,8 @@ private fun JumpButton(icon: ImageVector, label: String, busy: Boolean = false, 
     }
 }
 
-/** A day as the reader's language writes it, like "Oct 10, 2026". */
 internal fun formatDay(day: LocalDate): String = day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
 
-/** Why a review no longer counts, asked before it is dismissed: the forge shows it with the review. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DismissReviewSheet(isSending: Boolean, onDismissReview: (String) -> Unit, onDismiss: () -> Unit) {
@@ -861,10 +789,6 @@ private fun DismissReviewSheet(isSending: Boolean, onDismissReview: (String) -> 
     }
 }
 
-/**
- * The project boards a conversation is on, each with its column. Whoever may move it on a board (GitHub says who, per
- * board) taps it to pick another column, or none.
- */
 @Composable
 private fun ProjectsSection(projects: List<ProjectItem>, mayChange: Boolean, onSetStatus: (ProjectItem, ProjectStatus?) -> Unit) {
     val colors = Soft.colors
@@ -889,7 +813,6 @@ private fun ProjectsSection(projects: List<ProjectItem>, mayChange: Boolean, onS
         }
     }
     picking?.let { project ->
-        // The columns in the board's order, then none: what GitHub's own menu offers.
         val options = project.statuses.map { it.name } + stringResource(R.string.issue_project_no_status)
         SoftChoiceSheet(
             title = stringResource(R.string.issue_project_move, project.title),
@@ -904,10 +827,6 @@ private fun ProjectsSection(projects: List<ProjectItem>, mayChange: Boolean, onS
     }
 }
 
-/**
- * What an issue is part of, and the sub-issues it is split into with how many are done; whoever triages may add one by
- * its number or take one out.
- */
 @Composable
 private fun SubIssuesSection(
     subs: SubIssues,
@@ -916,13 +835,11 @@ private fun SubIssuesSection(
     onOpenIssue: (IssueRef) -> Unit,
     onAdd: (String) -> Unit,
     onRemove: (IssueRef) -> Unit,
-    /** The issues the number or title being typed may mean. */
     suggestions: ReferenceOffer = ReferenceOffer(),
     onReferenceTyped: (TypedReference?) -> Unit = {},
 ) {
     val colors = Soft.colors
     var typed by rememberSaveable { mutableStateOf("") }
-    // The field waits behind its button: it isn't one more box under every issue.
     var adding by rememberSaveable { mutableStateOf(false) }
     fun line(issue: LinkedIssue) = listOfNotNull("#${issue.ref.number} ${issue.title}", issue.ref.repo.fullName.takeIf { issue.ref.repo != home }).joinToString(" · ")
     Column(Modifier.widthIn(max = SoftTokens.MaxReadingWidth).fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 24.dp)) {
@@ -963,7 +880,6 @@ private fun SubIssuesSection(
         }
         if (mayChange && adding) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                // By number or title: the issues it may mean show under it as it is typed.
                 ReferenceField(
                     "sub-issue", typed, { typed = it }, stringResource(R.string.issue_sub_issue_number), home.referenceMarks, suggestions, onReferenceTyped,
                     Modifier.weight(1f),

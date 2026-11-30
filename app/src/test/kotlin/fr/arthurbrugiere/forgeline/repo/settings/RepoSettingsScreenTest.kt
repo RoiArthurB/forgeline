@@ -98,7 +98,6 @@ class RepoSettingsScreenTest {
 
     private fun shown(settings: RepoSettings = gitHub, repo: RepoId = tools) = RepoSettingsUiState(repo, settings)
 
-    /** Opens one of the groups under the header. */
     private fun tab(name: String) = composeRule.onNodeWithText(name).performClick()
 
     private fun switch(text: String) = composeRule.onNode(hasText(text) and isToggleable())
@@ -109,10 +108,8 @@ class RepoSettingsScreenTest {
 
         composeRule.onNode(hasText("Settings") and isHeading()).assertIsDisplayed()
         composeRule.onNodeWithText("octo/tools").assertIsDisplayed()
-        // About opens first.
         composeRule.onNodeWithText("Tools for octocats").assertIsDisplayed()
         composeRule.onNodeWithText("kotlin, tools").assertIsDisplayed()
-        // An empty website says so rather than nothing.
         composeRule.onNodeWithText("None").assertIsDisplayed()
         tab("Features")
         switch("Issues").assertIsOn()
@@ -139,7 +136,6 @@ class RepoSettingsScreenTest {
         setContent(shown())
 
         composeRule.onNodeWithText("Description").performClick()
-        // Nothing to save until something is written.
         composeRule.onNodeWithText("Save").assertIsNotEnabled()
         composeRule.onNode(hasSetTextAction()).performTextReplacement("  Faster tools ")
         composeRule.onNodeWithText("Save").performClick()
@@ -185,7 +181,6 @@ class RepoSettingsScreenTest {
     fun gitlab_shows_its_own_settings_in_its_own_words() {
         setContent(shown(gitLab, RepoId("group", "app", ForgeInstance.GitLab)))
 
-        // No website of its own, and one way of merging.
         composeRule.onNodeWithText("Website").assertDoesNotExist()
         tab("Features")
         switch("Merge requests").assertIsOn()
@@ -242,7 +237,6 @@ class RepoSettingsScreenTest {
         assertThat(pageColour()).isEqualTo(SoftLight.ground.toArgb())
     }
 
-    /** The page's colour at the foot of the screen, under every row. */
     private fun pageColour(): Int {
         composeRule.waitForIdle()
         val image = composeRule.onRoot().captureToImage().asAndroidBitmap()
@@ -255,7 +249,6 @@ class RepoSettingsScreenTest {
 
         tab("Danger zone")
         composeRule.onNodeWithText("Visibility").performClick()
-        // Nothing to confirm until another is picked.
         composeRule.onNodeWithText("Change visibility").assertIsNotEnabled()
         composeRule.onNodeWithText("Internal").performClick()
         assertThat(changes).isEmpty()
@@ -383,7 +376,6 @@ class RepoSettingsScreenTest {
         tab("Pages")
         composeRule.onNodeWithText("Not published").assertIsDisplayed()
         composeRule.onNodeWithText("Publish a website").performClick()
-        // A workflow unless said otherwise; a branch asks which, and which folder of it.
         composeRule.onNodeWithText("A branch").performClick()
         composeRule.onNodeWithText("gh-pages").performClick()
         composeRule.onNodeWithText("/docs").performClick()
@@ -413,7 +405,6 @@ class RepoSettingsScreenTest {
 
         tab("Pages")
         composeRule.onNodeWithText("main, /").performClick()
-        // Nothing to save while it is what the site is built from already.
         composeRule.onNodeWithText("Save").assertIsNotEnabled()
         composeRule.onNodeWithText("GitHub Actions").performClick()
         composeRule.onNodeWithText("Save").performClick()
@@ -460,10 +451,8 @@ class RepoSettingsScreenTest {
 
     @Test
     fun no_website_is_offered_where_nothing_can_be_set_of_one() {
-        // GitLab before its CI published one, then a forge without the setting.
         setContent(shown(gitLab, RepoId("group", "app", ForgeInstance.GitLab)).copy(pages = PagesSite(published = false, url = "https://app.gitlab.io", httpsEnforced = true)))
 
-        // No Pages tab to open.
         composeRule.onNodeWithText("Danger zone").assertIsDisplayed()
         composeRule.onNodeWithText("Pages").assertDoesNotExist()
         composeRule.onNodeWithText("Publish a website").assertDoesNotExist()
@@ -476,7 +465,6 @@ class RepoSettingsScreenTest {
         tab("Danger zone")
         composeRule.onNodeWithText("Delete this repository").performClick()
 
-        // Regression: the name was the field's placeholder, and looked already written beside a button that stayed off.
         composeRule.onNodeWithText("Write octo/tools").assertIsDisplayed()
         composeRule.onNode(hasSetTextAction()).assertTextEquals("")
         assertThat(events).contains("check-delete")
@@ -502,7 +490,6 @@ class RepoSettingsScreenTest {
         tab("Danger zone")
         composeRule.onNodeWithText("Delete this repository").performClick()
 
-        // No field to fill in for nothing: what is missing, and the way to get it.
         composeRule.onNode(hasText("made before Forgeline asked for the permission to delete", substring = true)).assertIsDisplayed()
         composeRule.onNode(hasSetTextAction()).assertDoesNotExist()
         composeRule.onNodeWithText("Delete for good").assertDoesNotExist()
@@ -529,7 +516,6 @@ class RepoSettingsScreenTest {
         assertThat(changes).isEmpty()
     }
 
-    /** On a screen tall enough to hold them all: a row cut by the edge of a shorter one measures as less than it is. */
     @Test
     @Config(qualifiers = "w411dp-h2400dp-xhdpi")
     fun every_row_is_a_target_of_48dp_at_least() {
@@ -545,11 +531,9 @@ class RepoSettingsScreenTest {
     fun the_groups_shown_are_those_this_forge_has_and_what_can_t_be_taken_back_comes_last() {
         setContent(shown(gitLab, RepoId("group", "app", ForgeInstance.GitLab)))
 
-        // GitLab without a published site: no Pages to open.
         val tabs = listOf("About", "Features", "Merging", "Danger zone")
         tabs.forEach { composeRule.onNodeWithText(it).assertIsDisplayed() }
         composeRule.onNodeWithText("Pages").assertDoesNotExist()
-        // Deleting is a press on its own, below the rest of the danger zone.
         tab("Danger zone")
         composeRule.onNodeWithText("Its code, issues and history, for good").assertIsDisplayed()
     }
@@ -558,7 +542,6 @@ class RepoSettingsScreenTest {
     fun a_row_that_edits_opens_its_editor_in_the_app() {
         setContent(shown().copy(pages = live))
 
-        // An editor opens on a row's tap; the address and the forge's settings leave the app.
         composeRule.onNodeWithText("Description").performClick()
         composeRule.onNodeWithText("Save").assertExists()
         assertThat(events).doesNotContain("url:https://github.com/octo/tools/settings")

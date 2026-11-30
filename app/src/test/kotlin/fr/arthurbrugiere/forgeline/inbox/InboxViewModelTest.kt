@@ -69,7 +69,6 @@ class InboxViewModelTest {
         assertThat(viewModel.state.value.isRefreshing).isFalse()
         advanceUntilIdle()
 
-        // Not forced: the forge's poll interval still holds. Not "only if new" either: reads don't count as new.
         assertThat(inbox.syncs).containsExactly(false, false)
         assertThat(inbox.onlyIfNew).containsExactly(false, false)
     }
@@ -96,8 +95,6 @@ class InboxViewModelTest {
 
     @Test
     fun a_repository_stays_where_it_is_when_its_newest_thread_is_done() = test {
-        // Regression: repositories were ordered by their newest thread each time the list changed. Marking that thread
-        // done sent the repository down the list while the next swipe was on its way.
         inbox.set(
             watched("1", "acme/rocket", "2026-09-27T09:50:00Z"),
             watched("2", "octo/tools", "2026-09-27T09:40:00Z"),
@@ -111,7 +108,6 @@ class InboxViewModelTest {
         viewModel.markDone(inbox.snapshot.value.threads.first { it.id == "1" })
         advanceUntilIdle()
 
-        // acme/rocket's newest is now older than octo/tools': it stays first all the same, here and once sent.
         assertThat(viewModel.others()).containsExactly("3", "2", "4").inOrder()
         assertThat(inbox.actions).containsExactly("done:1")
     }
@@ -245,7 +241,6 @@ class InboxViewModelTest {
 
     @Test
     fun a_held_action_is_kept_until_the_forge_is_told_or_it_is_undone() = test {
-        // Regression: held only in memory, an action the app closed on was lost, and its thread came back.
         inbox.set(mention, watching)
         val viewModel = viewModel()
         advanceUntilIdle()
@@ -266,7 +261,6 @@ class InboxViewModelTest {
 
     @Test
     fun the_same_thread_id_on_two_accounts_is_two_threads() = test {
-        // Regression guard: pending actions were keyed by thread id alone, which two forges can share.
         val onGitHub = notificationThread("1", reason = NotificationReason.SUBSCRIBED).copy(accountId = "github:github.com:me")
         val onCodeberg = notificationThread("1", repo = "forgejo/forgejo", reason = NotificationReason.SUBSCRIBED)
             .copy(accountId = "forgejo:codeberg.org:me")
@@ -391,7 +385,6 @@ class InboxViewModelTest {
         runCurrent()
         assertThat(viewModel.state.value.selected).containsExactly(mention.key, watching.key, read.key)
 
-        // Drawn back up: what it no longer covers is let go.
         viewModel.setSelected(setOf(mention.key))
         runCurrent()
         assertThat(viewModel.state.value.selected).containsExactly(mention.key)
@@ -423,7 +416,6 @@ class InboxViewModelTest {
         viewModel.toggleSelected(watching)
         runCurrent()
 
-        // Done on the forge's site meanwhile.
         inbox.set(watching)
         runCurrent()
 
@@ -463,7 +455,6 @@ class InboxViewModelTest {
         advanceUntilIdle()
         assertThat(viewModel.state.value.silentForges).containsExactly(sourceHut)
 
-        // Beside a forge that has them, it's an Inbox like any other; that forge's tab alone says so again.
         accounts.signIn(ForgeInstance.GitHub, ForgeUser("me", null, null), "g")
         settings.setSeparateInboxPerForge(true)
         advanceUntilIdle()
@@ -483,7 +474,6 @@ class InboxViewModelTest {
         val viewModel = viewModel()
         advanceUntilIdle()
 
-        // One list by default, and rows name their forge since two are signed in.
         assertThat(viewModel.state.value.accountTabs).isEmpty()
         assertThat(viewModel.state.value.showForge).isTrue()
         assertThat(viewModel.state.value.groups.flatMap { it.threads }).hasSize(2)
@@ -491,7 +481,6 @@ class InboxViewModelTest {
         settings.setSeparateInboxPerForge(true)
         advanceUntilIdle()
         assertThat(viewModel.state.value.accountTabs).containsExactly(github, codeberg).inOrder()
-        // Split, "All" stays the default: the unified list is one tab among the others.
         assertThat(viewModel.state.value.selectedAccountId).isNull()
         assertThat(viewModel.state.value.groups.flatMap { it.threads }).hasSize(2)
 
@@ -516,7 +505,6 @@ class InboxViewModelTest {
         viewModel.markAllDone(listOf(rocketA, rocketB))
         runCurrent()
 
-        // Gone at once, with one way back for both; nothing sent yet.
         assertThat(viewModel.state.value.groups.flatMap { g -> g.threads.map { it.id } }).containsExactly("2")
         assertThat(viewModel.state.value.undo).isEqualTo(PendingUndo(rocketA.key, InboxAction.DONE, serial = 1, others = listOf(rocketB.key)))
         assertThat(inbox.actions).isEmpty()
@@ -530,7 +518,6 @@ class InboxViewModelTest {
 
     @Test
     fun what_is_about_a_conversation_that_is_over_is_done_at_once() = test {
-        // GitHub's own inbox keeps these: in Forgeline they go in one tap (#29).
         val merged = mention.copy(state = SubjectState.MERGED)
         val closed = read.copy(state = SubjectState.CLOSED)
         val notPlanned = notificationThread("8", repo = "octo/tools", reason = NotificationReason.SUBSCRIBED, updatedAt = "2026-09-27T07:00:00Z").copy(state = SubjectState.NOT_PLANNED)
@@ -546,7 +533,6 @@ class InboxViewModelTest {
 
         assertThat(viewModel.state.value.threads.map { it.id }).containsExactly("2")
         assertThat(viewModel.state.value.finished).isEmpty()
-        // One way back for all of them.
         assertThat(viewModel.state.value.undo?.keys).containsExactly(merged.key, closed.key, notPlanned.key)
         advanceTimeBy(InboxViewModel.UNDO_MILLIS + 1)
         runCurrent()
@@ -555,7 +541,6 @@ class InboxViewModelTest {
 
     @Test
     fun only_what_is_listed_is_done_with_the_finished() = test {
-        // Unread only: a read one that is over stays, not seen.
         inbox.set(mention.copy(state = SubjectState.MERGED), read.copy(state = SubjectState.CLOSED))
         val viewModel = viewModel()
         viewModel.selectFilter(InboxFilter.UNREAD)
@@ -618,7 +603,6 @@ class InboxViewModelTest {
         viewModel.markAllDone(listOf(rocketA, rocketB))
         runCurrent()
         val undo = viewModel.state.value.undo!!
-        // Halfway through, one of them is acted on again: its wait starts over, the other's doesn't.
         advanceTimeBy(InboxViewModel.UNDO_MILLIS / 2)
         viewModel.markDone(rocketB)
         advanceTimeBy(InboxViewModel.UNDO_MILLIS / 2 + 1)
@@ -628,7 +612,6 @@ class InboxViewModelTest {
         viewModel.undo(undo)
         advanceUntilIdle()
 
-        // The first is with the forge; the second never left.
         assertThat(inbox.actions).containsExactly("done:10")
         assertThat(viewModel.state.value.groups.flatMap { g -> g.threads.map { it.id } }).contains("11")
     }
@@ -658,7 +641,6 @@ class InboxViewModelTest {
         viewModel.markDone(mention)
         advanceTimeBy(InboxViewModel.UNDO_MILLIS + 1)
         runCurrent()
-        // Past the usual five seconds, it still waits and can still be taken back.
         assertThat(inbox.actions).isEmpty()
         assertThat(viewModel.state.value.undo).isNotNull()
 
@@ -685,7 +667,6 @@ class InboxViewModelTest {
     fun the_swipes_are_told_of_once_there_is_a_thread_to_swipe_until_the_hint_is_put_away() = test {
         val viewModel = viewModel()
         advanceUntilIdle()
-        // Nothing listed: nothing to swipe yet.
         assertThat(viewModel.state.value.hint).isNull()
 
         inbox.set(mention)
@@ -693,7 +674,6 @@ class InboxViewModelTest {
         assertThat(viewModel.state.value.hint).isEqualTo(Hint.INBOX_SWIPES)
 
         viewModel.hintSeen(Hint.INBOX_SWIPES)
-        // Written from the app's scope, which outlives the screen: advanceUntilIdle leaves it alone.
         runCurrent()
         advanceUntilIdle()
 
@@ -720,7 +700,6 @@ class InboxViewModelTest {
 
         viewModel.selectFilter(InboxFilter.PARTICIPATING)
         advanceUntilIdle()
-        // Shown even with nothing listed: that is when what the filter means matters most.
         assertThat(viewModel.state.value.hint).isEqualTo(Hint.INBOX_PARTICIPATING)
 
         viewModel.selectFilter(InboxFilter.YOURS)

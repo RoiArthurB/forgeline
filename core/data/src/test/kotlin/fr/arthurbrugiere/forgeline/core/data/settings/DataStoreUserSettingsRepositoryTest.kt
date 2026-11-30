@@ -136,7 +136,6 @@ class DataStoreUserSettingsRepositoryTest {
 
     @Test
     fun no_choice_shares_its_default_with_what_the_test_changes() {
-        // Guards the test above: a field left at its default there would prove nothing.
         val defaults = UserSettings()
         assertThat(changed.startTab).isNotEqualTo(defaults.startTab)
         assertThat(changed.trendingPeriod).isNotEqualTo(defaults.trendingPeriod)
@@ -187,20 +186,14 @@ class DataStoreUserSettingsRepositoryTest {
         assertThat(defaults.inboxSwipeRight).isEqualTo(fr.arthurbrugiere.forgeline.core.model.SwipeAction.MARK_READ)
         assertThat(defaults.inboxSwipeLeft).isEqualTo(fr.arthurbrugiere.forgeline.core.model.SwipeAction.DONE)
         assertThat(defaults.undoDelay.millis).isEqualTo(5_000)
-        // Notifications carried "Mark as read" and "Done" before their buttons could be chosen.
         assertThat(defaults.notificationButtons).containsExactly(fr.arthurbrugiere.forgeline.core.model.NotificationButton.MARK_READ, fr.arthurbrugiere.forgeline.core.model.NotificationButton.DONE)
         assertThat(defaults.shareTap).isEqualTo(fr.arthurbrugiere.forgeline.core.model.ShareTap.SHARE)
         assertThat(defaults.headerStyle).isEqualTo(fr.arthurbrugiere.forgeline.core.model.HeaderStyle.INK)
-        // Code followed the app's theme before it could be chosen.
         assertThat(defaults.codeTheme).isEqualTo(fr.arthurbrugiere.forgeline.core.model.CodeTheme.APP)
         assertThat(listOf(defaults.loadConversationsAhead, defaults.readElsewhereIsDone, defaults.doubleTapReaction, defaults.swipeToReply, defaults.openAtUnread, defaults.readingMarks, defaults.feedPictures, defaults.otherSitesPictures)).doesNotContain(false)
-        // Asked for with the setting (2026-11-23): a pull request merged since shows once.
         assertThat(defaults.feedHideSettled).isTrue()
-        // Offered later: a failed job still opens on its folded steps.
         assertThat(defaults.openFailedStep).isFalse()
-        // Asked for with the setting (2026-11-30): a run shows its report, as on GitHub.
         assertThat(defaults.showRunReports).isTrue()
-        // The text as the phone sets it, in Geist; links in their compact lines, as before 2026-11-04.
         assertThat(defaults.textSize.scale).isEqualTo(1f)
         assertThat(defaults.systemFont).isFalse()
         assertThat(defaults.roomyTargets).isFalse()
@@ -243,7 +236,6 @@ class DataStoreUserSettingsRepositoryTest {
 
         DataStoreUserSettingsRepository(store).update { it.copy(notificationButtons = emptySet()) }
 
-        // Not read back as the defaults: none is a choice too.
         assertThat(DataStoreUserSettingsRepository(store).settings.first().notificationButtons).isEmpty()
     }
 }

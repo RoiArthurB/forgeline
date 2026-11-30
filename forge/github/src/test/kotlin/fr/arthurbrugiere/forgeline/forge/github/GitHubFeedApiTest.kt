@@ -22,11 +22,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.time.Instant
 
-/**
- * The fixture is synthetic (a public repo must not hold someone's real feed) but mirrors the shape
- * of a real /received_events response inspected on 2026-09-27, including the trimmed pull_request
- * objects (no title) and the "merged" action.
- */
 class GitHubFeedApiTest {
     private val requests = java.util.concurrent.CopyOnWriteArrayList<HttpRequestData>()
     private val fixture = requireNotNull(javaClass.getResource("/github/feed/received_events.json")).readText()
@@ -34,7 +29,6 @@ class GitHubFeedApiTest {
     private fun MockRequestHandleScope.json(body: String, headers: Map<String, String> = emptyMap(), status: HttpStatusCode = HttpStatusCode.OK) =
         respond(body, status, headersOf(*(headers + (HttpHeaders.ContentType to "application/json")).map { it.key to listOf(it.value) }.toTypedArray()))
 
-    /** What GitHub answers when asked for the newest repositories of the people followed and organisations joined. */
     private var newRepositories = """{"data":{"viewer":{"following":{"pageInfo":{"hasNextPage":false},"nodes":[]},"organizations":{"nodes":[]}}}}"""
 
     private fun api(handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData) =
@@ -49,7 +43,6 @@ class GitHubFeedApiTest {
 
     private fun HttpRequestData.isNewRepositories() = url.encodedPath == "/graphql" && "NewRepositories" in text()
 
-    /** The starred repositories' own GraphQL requests. */
     private fun HttpRequestData.isPublished() = url.encodedPath == "/graphql" && !isNewRepositories()
 
     private fun <T> ForgeResult<T>.value(): T = (this as ForgeResult.Success).value
@@ -154,7 +147,6 @@ class GitHubFeedApiTest {
 
     private fun HttpRequestData.text() = (body as io.ktor.http.content.TextContent).text
 
-    /** Two pages of stars; the repositories worth asking are immich, acme/draft, slow/project (page 1) and netbird (page 2). */
     private fun starredApi() = api { request ->
         when {
             request.url.encodedPath == "/user/starred" && request.url.parameters["page"] == "1" -> json(
@@ -173,7 +165,6 @@ class GitHubFeedApiTest {
     fun starred_repositories_give_their_latest_release_and_announcements() = runTest {
         val events = starredActivity()
 
-        // Every page of stars is read: netbird is on the second.
         assertThat(events.map { it.repo.fullName to it.action }).containsExactly(
             "immich-app/immich" to FeedAction.Released("v3.3.0-rc.1", "v3.3.0-rc.1", prerelease = true),
             "immich-app/immich" to FeedAction.Announced(880, "Immich turns three"),
@@ -185,14 +176,11 @@ class GitHubFeedApiTest {
     fun only_starred_repositories_active_lately_are_asked_and_discussions_only_where_they_exist() = runTest {
         starredActivity()
 
-        // One request of 100 repositories with releases and discussions timed out at GitHub (HTTP 504, 2026-10-01): the
-        // stars are listed first, and only those pushed to since [since], not archived, are asked about.
         val asked = requests.single { it.isPublished() }.text()
         assertThat(asked).contains("immich")
         assertThat(asked).contains("netbird")
         assertThat(asked).doesNotContain("quiet")
         assertThat(asked).doesNotContain("shelved")
-        // Discussions are asked only of the one repository that has them enabled.
         assertThat(Regex("discussions\\(").findAll(asked).count()).isEqualTo(1)
     }
 
@@ -200,9 +188,7 @@ class GitHubFeedApiTest {
     fun an_announcement_posted_with_its_release_shows_once_as_the_release() = runTest {
         val actions = starredActivity().filter { it.repo.name == "immich" }.map { it.action }
 
-        // Discussion #900 "v3.3.0-rc.1" was posted the second the release was: the release row says it.
         assertThat(actions).doesNotContain(FeedAction.Announced(900, "v3.3.0-rc.1"))
-        // Other discussion categories (feature requests, Q&A) never show.
         assertThat(actions.filterIsInstance<FeedAction.Announced>().map { it.number }).containsExactly(880)
     }
 
@@ -225,7 +211,6 @@ class GitHubFeedApiTest {
 
     @Test
     fun a_release_published_by_a_bot_is_signed_by_the_repository_owner() = runTest {
-        // Seen on the real API (2026-10-01): "github-actions[bot] released ..." names nobody worth reading.
         val byBot = """{"releases":{"nodes":[{"tagName":"v1","name":"v1","publishedAt":"2026-09-29T12:00:00Z","isPrerelease":false,"isDraft":false,"author":{"login":"github-actions[bot]","avatarUrl":"https://avatars.example/bot"}}]}}"""
         val api = api { request ->
             if (request.url.encodedPath == "/user/starred") json("[${star("acme/rocket")}]") else json("""{"data":{"r0":$byBot}}""")
@@ -236,7 +221,6 @@ class GitHubFeedApiTest {
 
     @Test
     fun many_starred_repositories_are_asked_in_small_batches_all_at_once() = runTest {
-        // 45 active stars: three requests of at most 20, together. One after another, each batch costs about 3 s.
         val arrived = java.util.concurrent.atomic.AtomicInteger()
         val all = kotlinx.coroutines.CompletableDeferred<Unit>()
         val batched = api { request ->
@@ -278,7 +262,6 @@ class GitHubFeedApiTest {
 
     @Test
     fun repositories_created_by_people_followed_and_organisations_joined_come_with_the_stars() = runTest {
-        // GitHub's events stopped saying it (2026-10-16): asked of the people and organisations themselves.
         newRepositories = """{"data":{"viewer":{
           "following":{"pageInfo":{"hasNextPage":false,"endCursor":"c1"},"nodes":[
             {"login":"lfpoulain","avatarUrl":"https://avatars.example/lfpoulain","repositories":{"nodes":[
@@ -292,11 +275,9 @@ class GitHubFeedApiTest {
 
         assertThat(created.map { Triple(it.actor.login, it.repo.fullName, it.action) }).containsExactly(
             Triple("lfpoulain", "lfpoulain/wakeword-generator", FeedAction.CreatedRepo("Train a wake word in minutes")),
-            // An organisation's repository is signed by the organisation: GitHub doesn't say which member made it.
             Triple("ACROSS-Lab", "ACROSS-Lab/GamaWebPlayer", FeedAction.CreatedRepo(null)),
         )
         assertThat(created.first().createdAt).isEqualTo(Instant.parse("2026-09-28T21:40:43Z"))
-        // Forks are left to their own events, which GitHub still sends.
         assertThat(requests.single { it.isNewRepositories() }.text()).contains("isFork: false")
     }
 
@@ -306,7 +287,6 @@ class GitHubFeedApiTest {
         starredApi().starredActivity("tok", since)
 
         val asked = requests.filter { it.isNewRepositories() }
-        // Five pages at most (500 people): the first page says there are more, and so do the next ones here.
         assertThat(asked).hasSize(5)
         assertThat(asked[1].text()).contains("\"after\":\"c1\"")
         assertThat(asked[1].text()).doesNotContain("organizations")

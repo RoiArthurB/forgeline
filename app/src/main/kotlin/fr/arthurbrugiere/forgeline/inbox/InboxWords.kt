@@ -36,7 +36,6 @@ internal val InboxFilter.label: Int
         InboxFilter.YOURS -> R.string.inbox_filter_yours
     }
 
-/** What a thread is about, and where it stands once known: "Merged pull request", "Closed issue", "Answered discussion". */
 @Composable
 internal fun NotificationThread.kindLabel(): String {
     val isPull = type == SubjectType.PULL_REQUEST
@@ -56,7 +55,6 @@ internal fun NotificationThread.kindLabel(): String {
     )
 }
 
-/** A thread's tile, tinted like the Feed's states: fresh while open, cool once merged or answered, warm once closed. */
 internal fun NotificationThread.stateTint(colors: SoftColors): Color = when (state) {
     SubjectState.OPEN -> colors.fields[2]
     SubjectState.MERGED, SubjectState.ANSWERED -> colors.fields[1]
@@ -64,7 +62,6 @@ internal fun NotificationThread.stateTint(colors: SoftColors): Color = when (sta
     null, SubjectState.DRAFT, SubjectState.NOT_PLANNED -> colors.surface
 }
 
-/** The tile's glyph: the kind, or how it ended. */
 internal val NotificationThread.tileIcon: ImageVector
     get() = when (state) {
         SubjectState.MERGED -> Icons.AutoMirrored.Outlined.CallMerge
@@ -77,7 +74,6 @@ internal val NotificationThread.tileIcon: ImageVector
 private val NotificationThread.reasonIsNeedsYou: Boolean
     get() = reason in setOf(NotificationReason.MENTION, NotificationReason.TEAM_MENTION, NotificationReason.REVIEW_REQUESTED, NotificationReason.ASSIGN, NotificationReason.SECURITY_ALERT)
 
-/** Why a thread waits on you, as a glyph. */
 private val NotificationReason.icon: ImageVector
     get() = when (this) {
         NotificationReason.MENTION, NotificationReason.TEAM_MENTION -> Icons.Outlined.AlternateEmail

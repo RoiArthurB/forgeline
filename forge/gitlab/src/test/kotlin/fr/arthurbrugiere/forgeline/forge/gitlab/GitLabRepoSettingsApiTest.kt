@@ -27,7 +27,6 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
-/** Answers are cut down from gitlab.com's for a project its reader owns, read on 2026-10-12. */
 class GitLabRepoSettingsApiTest {
     private val requests = java.util.concurrent.CopyOnWriteArrayList<HttpRequestData>()
     private val repo = RepoId("group/sub", "app", ForgeInstance.GitLab)
@@ -54,7 +53,6 @@ class GitLabRepoSettingsApiTest {
         val settings = api().settings("tok", repo).value()
 
         assertThat(settings.description).isEqualTo("Scratch project")
-        // A project has no website of its own.
         assertThat(settings.hasWebsite).isFalse()
         assertThat(settings.topics).containsExactly("ci")
         assertThat(settings.defaultBranch).isEqualTo("main")
@@ -86,7 +84,6 @@ class GitLabRepoSettingsApiTest {
             RepoSettingsChange.DefaultBranch("dev") to """{"default_branch":"dev"}""",
             RepoSettingsChange.Style(MergeStyle.FAST_FORWARD) to """{"merge_method":"ff"}""",
             RepoSettingsChange.Style(MergeStyle.MERGE_COMMIT) to """{"merge_method":"merge"}""",
-            // A feature switched on is on for everyone who can see the project.
             RepoSettingsChange.Switch(RepoSwitch.WIKI, true) to """{"wiki_access_level":"enabled"}""",
             RepoSettingsChange.Switch(RepoSwitch.CI, false) to """{"builds_access_level":"disabled"}""",
             RepoSettingsChange.Switch(RepoSwitch.PULL_REQUESTS, false) to """{"merge_requests_access_level":"disabled"}""",
@@ -157,7 +154,6 @@ class GitLabRepoSettingsApiTest {
 
     @Test
     fun a_project_gitlab_keeps_a_while_is_scheduled_for_deletion() = runTest {
-        // gitlab.com, read on 2026-10-12: the project stays, under another path, marked with the day it was deleted.
         val deletion = api {
             when {
                 it.method == HttpMethod.Delete -> json("""{"message":"202 Accepted"}""", HttpStatusCode.Accepted)
@@ -191,11 +187,9 @@ class GitLabRepoSettingsApiTest {
 
         assertThat(refused).isInstanceOf(ForgeResult.Failure::class.java)
         assertThat(unknown).isInstanceOf(ForgeResult.Failure::class.java)
-        // What couldn't be read isn't asked to be deleted.
         assertThat(requests.last().method).isEqualTo(HttpMethod.Get)
     }
 
-    // gitlab.com's answers for a project that publishes nothing yet, read on 2026-10-12, and for one that does.
     private val idleJson = """{"url":"https://app-be7c9b.gitlab.io","deployments":[],"is_unique_domain_enabled":true,"force_https":true,"pages_primary_domain":null}"""
     private val liveJson = """{"url":"https://app-be7c9b.gitlab.io","deployments":[{"created_at":"2026-10-01T10:00:00Z","url":"https://app-be7c9b.gitlab.io","path_prefix":""}],"force_https":false}"""
 
@@ -205,7 +199,6 @@ class GitLabRepoSettingsApiTest {
         val live = api { json(liveJson) }.pages("tok", repo).value()
         val none = api { json("""{"message":"404 Not Found"}""", HttpStatusCode.NotFound) }.pages("tok", repo).value()
 
-        // Nothing switches it on from here: a job of the project's CI does.
         assertThat(idle).isEqualTo(PagesSite(published = false, url = "https://app-be7c9b.gitlab.io", httpsEnforced = true))
         assertThat(live).isEqualTo(PagesSite(published = true, url = "https://app-be7c9b.gitlab.io", httpsEnforced = false))
         assertThat(none).isNull()

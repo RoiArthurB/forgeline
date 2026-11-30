@@ -152,7 +152,6 @@ class AppNavigatorTest {
 
     @Test
     fun replacing_the_current_screen_leaves_back_pointing_past_it() {
-        // A form that opened something: Back from the result returns to where the form was opened, not to the form.
         val navigator = navigator()
         navigator.selectTab(TopLevelDestination.YOU)
         navigator.navigate(SettingsRoute)
@@ -242,7 +241,6 @@ class AppNavigatorTest {
         navigator.signIn(ForgeInstance.Codeberg) { starred++ }
         navigator.goBack()
 
-        // Later, signing in from somewhere that asked for nothing.
         navigator.navigate(SignInRoute())
         navigator.signedIn(ForgeInstance.Codeberg)
 

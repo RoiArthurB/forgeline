@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Which commits are listed: a pull request's, or a repository's history from a ref, of one file when [History.path] is set. */
 sealed interface CommitsTarget {
     val repo: RepoId
 
@@ -32,10 +31,8 @@ sealed interface CommitsTarget {
 
 data class CommitsUiState(
     val target: CommitsTarget,
-    /** Null until the first page is in. A pull request's read oldest first, a history newest first. */
     val commits: List<Commit>? = null,
     val nextPage: Int? = null,
-    /** Where each commit's checks stand, by sha, where the forge says: a pull request's only. */
     val checks: Map<String, CheckState> = emptyMap(),
     val isLoading: Boolean = true,
     val isLoadingMore: Boolean = false,
@@ -47,7 +44,6 @@ class CommitsViewModel @AssistedInject constructor(
     @Assisted private val target: CommitsTarget,
     private val repository: PullRequestRepository,
 ) : ViewModel() {
-
     @AssistedFactory
     interface Factory {
         fun create(target: CommitsTarget): CommitsViewModel
@@ -62,7 +58,6 @@ class CommitsViewModel @AssistedInject constructor(
 
     fun refresh() {
         _state.update { it.copy(isLoading = true, error = null) }
-        // Asked beside the commits: a forge that can't say, or a failure, leaves the commits without badges.
         if (target is CommitsTarget.Pull) {
             viewModelScope.launch {
                 (repository.commitChecks(target.ref) as? ForgeResult.Success)?.value?.let { checks -> _state.update { it.copy(checks = checks) } }
@@ -84,7 +79,6 @@ class CommitsViewModel @AssistedInject constructor(
         }
     }
 
-    /** Reads the next page of a history, when the list's end comes in sight. */
     fun loadMore() {
         val current = _state.value
         val page = current.nextPage ?: return

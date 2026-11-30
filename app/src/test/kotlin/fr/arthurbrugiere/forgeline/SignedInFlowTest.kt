@@ -37,7 +37,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import javax.inject.Inject
 
-/** The whole way through the app, signed in: what someone does to a conversation, from the tab they start on. */
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE, application = HiltTestApplication::class)
@@ -48,20 +47,17 @@ class SignedInFlowTest {
     @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<MainActivity>()
 
-    /** Launched signed in nowhere, the app opens on the welcome: these tests are about what comes after it. */
     @Before
     fun leaveWelcome() = composeRule.leaveWelcome()
 
     @Inject lateinit var accounts: AccountRepository
 
-    /** The accounts are kept on disk, which the other app tests share: they expect nobody signed in. */
     @After
     fun signOut() = runBlocking { accounts.accounts.first().forEach { accounts.signOut(it.id) } }
 
     private fun waitFor(text: String) =
         composeRule.waitUntil(FLOW_WAIT_MILLIS) { composeRule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty() }
 
-    /** Signs in to GitHub, then goes to the Issues tab of the repository the fake forge serves. */
     private fun openIssuesSignedIn() {
         hiltRule.inject()
         runBlocking { accounts.signIn(ForgeInstance.GitHub, ForgeUser("octocat", "The Octocat", null), "tok") }
@@ -70,12 +66,10 @@ class SignedInFlowTest {
         composeRule.onNodeWithText("paperclip").performClick()
         waitFor("Issues")
         composeRule.onNodeWithText("Issues").performClick()
-        // The action shows before the list has loaded: wait for the list, which the tests open a conversation from.
         waitFor("New issue")
         waitFor("Heartbeat recovery escalates too early")
     }
 
-    /** The comment box closes the conversation: scroll down to it. */
     private fun reach(matcher: SemanticsMatcher) {
         composeRule.onNode(hasScrollAction()).performScrollToNode(matcher)
     }
@@ -83,7 +77,6 @@ class SignedInFlowTest {
     @Test
     fun one_s_own_work_is_a_filter_of_the_inbox_and_leads_to_its_conversations() {
         hiltRule.inject()
-        // Signed in once the app has settled on its signed-out start tab, as a slow runner had it (see PullRequestFlowTest).
         composeRule.waitUntil(FLOW_WAIT_MILLIS) { composeRule.onAllNodes(hasContentDescription("Trending") and isSelected()).fetchSemanticsNodes().isNotEmpty() }
         runBlocking { accounts.signIn(ForgeInstance.GitHub, ForgeUser("octocat", "The Octocat", null), "tok") }
         composeRule.onNode(hasContentDescription("Inbox") and isSelectable()).performClick()
@@ -94,26 +87,21 @@ class SignedInFlowTest {
         waitFor("Waiting for your review")
         composeRule.onNodeWithText("Retry uploads on slow links").assertIsDisplayed()
         composeRule.onNodeWithText("Assigned to you").assertIsDisplayed()
-        // Nothing of one's own is open: that heading is left out.
         composeRule.onNodeWithText("Your open pull requests").assertDoesNotExist()
         composeRule.onNodeWithText("Heartbeat recovery escalates too early").performClick()
         waitFor("Body of #14127")
-        // Back returns to the work, still under its filter.
         composeRule.onNode(hasContentDescription("Navigate up")).performClick()
         waitFor("Waiting for your review")
     }
 
     @Test
     fun choosing_the_other_account_on_a_forge_says_again_what_it_may_do_to_a_conversation() {
-        // Regression: a conversation open while the other account on its forge was chosen kept the first one's rights.
         openIssuesSignedIn()
         val work = runBlocking { accounts.signIn(ForgeInstance.GitHub, ForgeUser("work", null, null), "tok-work") }
-        // Signing in made it the one acting there: octocat acts again, as when the conversation was opened.
         runBlocking { accounts.actAs(accounts.accounts.first().first { it.user.login == "octocat" }.id) }
         composeRule.onNodeWithText("Heartbeat recovery escalates too early").performClick()
         waitFor("Mine happens after an update.")
         fun ownOffered(): Boolean {
-            // The second comment is octocat's own: its menu offers to edit it.
             composeRule.onAllNodes(hasContentDescription("Comment options"))[2].performClick()
             composeRule.waitForIdle()
             val offered = composeRule.onAllNodes(hasText("Edit")).fetchSemanticsNodes().isNotEmpty()
@@ -139,7 +127,6 @@ class SignedInFlowTest {
         reach(hasContentDescription("Comment"))
         composeRule.onNodeWithContentDescription("Comment").performClick()
 
-        // Posted: it is the last word of the conversation, and the box is ready for the next one.
         composeRule.waitUntil(FLOW_WAIT_MILLIS) { composeRule.onAllNodes(hasText("Add a comment")).fetchSemanticsNodes().isNotEmpty() }
         waitFor("Fixed in 2026.10, thanks.")
         composeRule.onNodeWithText("I can reproduce this on every restart.", substring = true).assertExists()
@@ -148,7 +135,6 @@ class SignedInFlowTest {
 
     @Test
     fun an_issue_closes_and_reopens_from_its_conversation() {
-        // Signed in as whoever opened it.
         openIssuesSignedIn()
         composeRule.onNodeWithText("Heartbeat recovery escalates too early").performClick()
         waitFor("I can reproduce this on every restart.")
@@ -171,7 +157,6 @@ class SignedInFlowTest {
     private fun openManage() {
         composeRule.onNodeWithText("Heartbeat recovery escalates too early").performClick()
         waitFor("I can reproduce this on every restart.")
-        // What the reader may do is asked once the conversation is known: the full menu follows.
         composeRule.onNodeWithText("Manage").performClick()
         waitFor("Delete issue")
     }
@@ -186,10 +171,8 @@ class SignedInFlowTest {
         composeRule.onNodeWithText("enhancement").performClick()
         composeRule.onNodeWithText("Save").performClick()
 
-        // Back on the sheet's overview, for the next change, which says the labels the forge now has.
         composeRule.waitUntil(FLOW_WAIT_MILLIS) { composeRule.onAllNodes(hasText("Save")).fetchSemanticsNodes().isEmpty() }
         composeRule.onNodeWithText("Delete issue").assertExists()
-        // Under the Labels row and in the header beneath the sheet alike.
         composeRule.waitUntil(FLOW_WAIT_MILLIS) { composeRule.onAllNodes(hasText("enhancement", substring = true)).fetchSemanticsNodes().size >= 2 }
     }
 
@@ -199,7 +182,6 @@ class SignedInFlowTest {
         openManage()
 
         composeRule.onNodeWithText("Transfer issue").performClick()
-        // The comment box is still there under the sheet: the destination is the field that asks for a repository.
         composeRule.onNode(hasSetTextAction() and hasContentDescription("Repository name")).performTextInput("docs")
         composeRule.onNodeWithText("Transfer").performClick()
 
@@ -243,7 +225,6 @@ class SignedInFlowTest {
         composeRule.onNode(hasSetTextAction() and hasContentDescription("Hours")).performTextInput("1")
         composeRule.onNode(hasSetTextAction() and hasContentDescription("Minutes")).performTextInput("30")
         composeRule.onNodeWithText("Add time").performClick()
-        // The sheet closed on the change.
         composeRule.waitUntil(FLOW_WAIT_MILLIS) { composeRule.onAllNodes(hasText("Add time")).fetchSemanticsNodes().isEmpty() }
 
         composeRule.onNodeWithText("Manage").performClick()
@@ -280,12 +261,10 @@ class SignedInFlowTest {
         composeRule.onAllNodes(hasSetTextAction())[1].performTextInput("It happens on every start.")
         composeRule.onNodeWithText("Open issue").performClick()
 
-        // The form gave way to the conversation, numbered by the forge and showing what was written.
         waitFor("Crash when the list is empty - #100")
         waitFor("It happens on every start.")
         composeRule.onNodeWithText("Open issue").assertDoesNotExist()
 
-        // Back skips the form: it returns to the repository's issues.
         composeRule.onNode(hasContentDescription("Navigate up")).performClick()
         composeRule.onNodeWithText("New issue").assertIsDisplayed()
         composeRule.onNodeWithText("Search issues").assertIsDisplayed()
@@ -301,7 +280,6 @@ class SignedInFlowTest {
 
         composeRule.onNodeWithText("Keep install flags on retry").performClick()
 
-        // Read up to the 30th remark: the 31st, on the second page, is where it opens.
         waitFor("Remark 31 on the retry.")
         composeRule.onNodeWithText("Remark 31 on the retry.").assertIsDisplayed()
         composeRule.onNodeWithText("Remark 30 on the retry.").assertIsNotDisplayed()
@@ -324,7 +302,6 @@ class SignedInFlowTest {
 
         composeRule.onNodeWithText("octo/\u2060tools").performTouchInput { swipeLeft() }
 
-        // Both of its threads, and only they.
         composeRule.waitUntil(FLOW_WAIT_MILLIS) { composeRule.onAllNodes(hasText("Flaky upload on slow links")).fetchSemanticsNodes().isEmpty() }
         composeRule.onNodeWithText("Bump the SDK").assertDoesNotExist()
         composeRule.onNodeWithText("Marked 2 as done").assertIsDisplayed()
@@ -336,7 +313,6 @@ class SignedInFlowTest {
         waitFor("Bump the SDK")
     }
 
-    /** Signs in to GitHub, then opens the repository the fake forge serves. */
     private fun openRepoSignedIn() {
         hiltRule.inject()
         runBlocking { accounts.signIn(ForgeInstance.GitHub, ForgeUser("octocat", "The Octocat", null), "tok") }
@@ -364,7 +340,6 @@ class SignedInFlowTest {
         waitFor("Fork paperclip?")
         composeRule.onAllNodes(hasText("Fork"))[1].performClick()
 
-        // The fork's own page, in the reader's name; back returns to the repository it was made of.
         waitFor("A fork to try things in")
         composeRule.onNode(hasContentDescription("Navigate up")).performClick()
         waitFor("About paperclipai/paperclip")
@@ -391,11 +366,9 @@ class SignedInFlowTest {
         composeRule.onNodeWithText("Heartbeat recovery escalates too early").performClick()
         waitFor("Mine happens after an update.")
 
-        // The description's menu, hubot's, then the reader's own.
         composeRule.onAllNodes(hasContentDescription("Comment options"))[2].performClick()
         composeRule.onNodeWithText("Edit").performClick()
         waitFor("Rewriting your comment")
-        // One field, holding the comment; the reader's turn waits at the end.
         composeRule.onNode(hasSetTextAction()).assert(hasText("Mine happens after an update."))
         composeRule.onNodeWithContentDescription("Comment").assertDoesNotExist()
 
@@ -409,7 +382,6 @@ class SignedInFlowTest {
 
     @Test
     fun a_conversation_named_by_its_number_in_a_comment_opens_when_tapped() {
-        // Issue #11: "#14129" was plain text.
         openIssuesSignedIn()
         composeRule.onNodeWithText("Heartbeat recovery escalates too early").performClick()
         waitFor("Mine happens after an update.")
@@ -422,7 +394,6 @@ class SignedInFlowTest {
 
     @Test
     fun a_conversation_is_found_by_its_title_while_a_comment_is_written() {
-        // Issue #11: nothing helped find a number while typing.
         openIssuesSignedIn()
         composeRule.onNodeWithText("Heartbeat recovery escalates too early").performClick()
         waitFor("Mine happens after an update.")

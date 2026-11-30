@@ -43,7 +43,6 @@ class YouScreenTest {
 
     @Test
     fun one_s_own_work_is_in_the_inbox_not_here() {
-        // It had a row here, leading to a page that read as a second inbox.
         val account = Account("id", ForgeInstance.GitHub, ForgeUser("octocat", "The Octocat", null))
         composeRule.setContent { YouScreen(SessionState.SignedIn(account), onSignIn = {}, onOpenSettings = {}) }
 
@@ -81,7 +80,6 @@ class YouScreenTest {
 
     @Test
     fun a_sign_in_that_stops_at_public_repositories_says_so_and_offers_to_renew_it() {
-        // Regression: private repositories were silently out of reach, on sign-ins that only asked for public ones.
         val account = Account("id", ForgeInstance.GitHub, ForgeUser("octocat", "The Octocat", null))
         var signIn = false
         composeRule.setContent {
@@ -104,7 +102,6 @@ class YouScreenTest {
 
     @Test
     fun a_sign_in_the_forge_refused_to_renew_names_the_account_and_offers_to_make_it_again() {
-        // Regression: the refusal was silent: every sync of that account failed with "something went wrong".
         val account = Account("id", ForgeInstance.Codeberg, ForgeUser("octocat", "The Octocat", null))
         var signIn = false
         composeRule.setContent {
@@ -126,7 +123,6 @@ class YouScreenTest {
         composeRule.onNodeWithText("ended", substring = true).assertDoesNotExist()
     }
 
-    /** On a screen tall enough to hold it all: a target cut by the edge of a shorter one measures as less than it is. */
     @Test
     @Config(qualifiers = "w411dp-h2400dp-xhdpi")
     fun every_target_is_48dp_at_least() {
@@ -136,9 +132,7 @@ class YouScreenTest {
         composeRule.assertEveryTargetIsAtLeast48dp()
     }
 
-    /** Regression: at twice the text size the forge's name beside the handle was cut to "GitH". */
     @Test
-    // Text is measured for real only with native graphics; the default fakes a width of a pixel a letter.
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "w360dp-h800dp-xhdpi", fontScale = 2.0f)
     fun at_large_text_the_handle_and_the_forge_are_both_whole() {
@@ -231,7 +225,6 @@ class YouScreenTest {
             YouScreen(SessionState.SignedIn(me, listOf(me, codeberg)), onSignIn = {}, onOpenSettings = {}, repos = repos(forges = listOf(ForgeInstance.GitHub, ForgeInstance.Codeberg)))
         }
 
-        // The same owner on two forges: each logo badged with its forge, as rows are elsewhere.
         assertThat(composeRule.onAllNodes(androidx.compose.ui.test.hasContentDescription("Codeberg"), useUnmergedTree = true).fetchSemanticsNodes()).isNotEmpty()
         assertThat(composeRule.onAllNodes(androidx.compose.ui.test.hasContentDescription("GitHub"), useUnmergedTree = true).fetchSemanticsNodes()).isNotEmpty()
     }
@@ -241,7 +234,6 @@ class YouScreenTest {
         composeRule.setContent { YouScreen(SessionState.SignedIn(me), onSignIn = {}, onOpenSettings = {}, repos = repos()) }
 
         composeRule.onNodeWithContentDescription("GitHub", useUnmergedTree = true).assertDoesNotExist()
-        // The tab's title, and one's own logo among the owners.
         assertThat(composeRule.onAllNodesWithText("You", useUnmergedTree = true).fetchSemanticsNodes()).hasSize(2)
     }
 
@@ -284,7 +276,6 @@ class YouScreenTest {
         composeRule.setContent { YouScreen(SessionState.SignedIn(me), onSignIn = {}, onOpenSettings = {}, repos = YouReposState(none)) }
 
         composeRule.onNodeWithText("Your repositories, in one list").assertIsDisplayed()
-        // Not "can't reach any of its repositories", which was said of everyone at once.
         composeRule.onNodeWithText("You can't reach any of its repositories.").assertDoesNotExist()
     }
 

@@ -32,7 +32,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import javax.inject.Inject
 
-/** From a repository its reader administers to its settings, and a change made there. */
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE, application = HiltTestApplication::class)
@@ -43,7 +42,6 @@ class RepoSettingsFlowTest {
     @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<MainActivity>()
 
-    /** Launched signed in nowhere, the app opens on the welcome: these tests are about what comes after it. */
     @Before
     fun leaveWelcome() = composeRule.leaveWelcome()
 
@@ -57,19 +55,11 @@ class RepoSettingsFlowTest {
     private fun waitFor(text: String) =
         composeRule.waitUntil(FLOW_WAIT_MILLIS) { composeRule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty() }
 
-    /**
-     * Presses [text] once it is enabled. Save only turns on once what was typed is in: a tap before that, which a busy
-     * full run made happen, does nothing, and the test then waited for a change that was never asked for.
-     */
     private fun pressWhenEnabled(text: String) {
         composeRule.waitUntil(FLOW_WAIT_MILLIS) { composeRule.onAllNodes(hasText(text) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNode(hasText(text) and isEnabled()).performClick()
     }
 
-    /**
-     * The settings are gone once their tabs are: the screen's title only says "Settings", so waiting on "Repository
-     * settings" text passed at once and the next tap could land on the screen that was leaving.
-     */
     private fun waitForSettingsToClose() =
         composeRule.waitUntil(FLOW_WAIT_MILLIS) { composeRule.onAllNodes(hasText("Danger zone")).fetchSemanticsNodes().isEmpty() }
 
@@ -93,16 +83,13 @@ class RepoSettingsFlowTest {
         composeRule.onNodeWithText("Features").performClick()
         composeRule.onNode(hasText("Wiki") and isToggleable()).performClick()
         composeRule.waitUntilAsked { settings.changes.size == 1 }
-        // Said, with the way back.
         waitFor("Wiki switched on")
-        // Regression: the switch's change landing closed whatever sheet had been opened meanwhile.
         composeRule.onNodeWithText("About").performClick()
         composeRule.onNodeWithText("Description").performClick()
         waitFor("Save")
         composeRule.onNode(hasSetTextAction()).performTextReplacement("Faster tools")
         pressWhenEnabled("Save")
 
-        // The sheet closes on what it saved, and the row says it.
         composeRule.waitUntilAsked { settings.changes.size == 2 }
         waitFor("Faster tools")
         assertThat(settings.changes).containsExactly(RepoSettingsChange.Switch(RepoSwitch.WIKI, true), RepoSettingsChange.Description("Faster tools")).inOrder()
@@ -138,7 +125,6 @@ class RepoSettingsFlowTest {
         assertThat(settings.deleted.map { it.fullName }).containsExactly("paperclipai/paperclip")
         composeRule.onNodeWithText("Done").performClick()
 
-        // Back where the repository was opened from.
         waitForSettingsToClose()
         composeRule.onNode(hasContentDescription("Trending") and isSelectable()).assertIsSelected()
         composeRule.onNode(hasContentDescription("Navigate up")).assertDoesNotExist()
@@ -153,7 +139,6 @@ class RepoSettingsFlowTest {
         composeRule.onNode(hasContentDescription("Repository settings")).performClick()
         waitFor("Tools for octocats")
 
-        // The forge takes its time to answer, as it does on a phone: nothing below may run ahead of it.
         settings.renameDelayMillis = 1_500
         composeRule.onNodeWithText("Danger zone").performClick()
         composeRule.onNodeWithText("Rename").performClick()
@@ -162,11 +147,9 @@ class RepoSettingsFlowTest {
         pressWhenEnabled("Save")
         composeRule.waitForIdle()
 
-        // The settings are left for the page, asked for where the repository now is.
         waitForSettingsToClose()
         composeRule.waitUntil(FLOW_WAIT_MILLIS) { composeRule.onAllNodes(hasText("clip")).fetchSemanticsNodes().isNotEmpty() }
         assertThat(settings.renamed).containsExactly("clip")
-        // One step back from the page is where the repository was opened from: the old page isn't under it.
         composeRule.onNode(hasContentDescription("Navigate up")).performClick()
         composeRule.waitUntil(FLOW_WAIT_MILLIS) { composeRule.onAllNodes(hasContentDescription("Navigate up")).fetchSemanticsNodes().isEmpty() }
         composeRule.onNode(hasContentDescription("Trending") and isSelectable()).assertIsSelected()
@@ -176,8 +159,6 @@ class RepoSettingsFlowTest {
     fun a_website_is_published_from_the_settings() {
         hiltRule.inject()
         settings.writeLatencyMillis = WRITE_LATENCY_MILLIS
-        // Regression: the site, read beside the settings, came after them on a busy CI runner, and "Pages" was tapped
-        // before it was there.
         settings.pagesReadLatencyMillis = WRITE_LATENCY_MILLIS
         runBlocking { accounts.signIn(ForgeInstance.GitHub, ForgeUser("octocat", "The Octocat", null), "tok") }
         openRepository()
@@ -185,7 +166,6 @@ class RepoSettingsFlowTest {
         composeRule.onNode(hasContentDescription("Repository settings")).performClick()
         waitFor("Tools for octocats")
 
-        // The site is read on its own: its section is there once it is, not with the settings.
         waitFor("Pages")
         composeRule.onNodeWithText("Pages").performClick()
         waitFor("Publish a website")
@@ -195,7 +175,6 @@ class RepoSettingsFlowTest {
         composeRule.waitForIdle()
 
         composeRule.waitUntilAsked { settings.pagesChanges.isNotEmpty() }
-        // The sheet closes on it, and the section says where the site now is.
         waitFor("https://paperclipai.example/paperclip/")
         assertThat(settings.pagesChanges).containsExactly(fr.arthurbrugiere.forgeline.core.model.PagesChange.Publish(fr.arthurbrugiere.forgeline.core.model.PagesBuild.Workflow))
     }

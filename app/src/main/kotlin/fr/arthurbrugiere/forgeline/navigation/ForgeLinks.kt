@@ -9,11 +9,9 @@ import fr.arthurbrugiere.forgeline.core.model.wikiBaseUrl
 import fr.arthurbrugiere.forgeline.core.model.wikiPageOf
 import java.net.URI
 
-/** Maps forge web URLs to in-app destinations; anything unrecognized stays on the web. */
 object ForgeLinks {
     private val forges = listOf(ForgeInstance.GitHub, ForgeInstance.Codeberg, ForgeInstance.GitLab, ForgeInstance.Gitea, ForgeInstance.Tangled, ForgeInstance.SourceHut)
 
-    // First path segments that are the forge's own pages, not user or organization names.
     private val FORGEJO_RESERVED = setOf(
         "-", "admin", "api", "assets", "attachments", "avatars", "captcha", "explore", "issues", "login", "milestones",
         "notifications", "org", "pulls", "repo", "user", "users", ".well-known",
@@ -35,34 +33,23 @@ object ForgeLinks {
             "api", "docs", "explore", "goodfirstissues", "knots", "login", "logout", "notifications", "oauth", "search",
             "settings", "signup", "spindles", "static", "strings", "timeline", "xrpc",
         ),
-        // Every person's address starts with "~": anything else is SourceHut's own page.
         ForgeType.SOURCEHUT to emptySet(),
     )
 
-    /**
-     * The forge a URL's host belongs to, among those Forgeline opens links for: the four it knows by name, and each
-     * self-hosted server signed in to, since only signing in tells what a server runs.
-     */
     fun forgeOf(host: String?): ForgeInstance? {
         val lower = host?.lowercase()?.removePrefix("www.") ?: return null
         return forges.firstOrNull { it.host == lower } ?: KnownForges.all().firstOrNull { it.host == lower }
     }
 
-    /**
-     * The forge [uri] is a page of, with the page's raw path from where the forge starts: a server installed under a
-     * path (`example.org/git`) owns only what lies under it, and of two on one server the one installed deeper wins.
-     */
     private fun forgeAt(uri: URI): Pair<ForgeInstance, String>? = (forges + KnownForges.all())
         .mapNotNull { forge -> forge.pathOf(uri.host, uri.rawPath.orEmpty())?.let { forge to it } }
         .maxByOrNull { (forge, _) -> forge.host.length }
 
-    /** The first web address in [text]: what another app shares is often a title, then the page's address. */
     fun addressIn(text: String?): String? =
         text?.let { ADDRESS.find(it) }?.value?.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '>', '"', '\'')
 
     private val ADDRESS = Regex("""https?://[^\s<>"]+""", RegexOption.IGNORE_CASE)
 
-    /** A topic's page, as each forge writes it: GitHub's /topics/x, GitLab's /explore/projects/topics/x, Forgejo's explore search. */
     private fun topicRoute(forge: ForgeInstance, segments: List<String>, uri: URI): TopicRoute? {
         val topic = when (forge.type) {
             ForgeType.GITHUB -> segments.getOrNull(1).takeIf { segments.size == 2 && segments[0] == "topics" }
@@ -79,12 +66,9 @@ object ForgeLinks {
     fun routeFor(url: String): NavKey? {
         val asked = runCatching { URI(url) }.getOrNull() ?: return null
         if (asked.scheme !in setOf("http", "https")) return null
-        // "." and ".." name no page: taken for an owner or a name, they went into the API's address, where the HTTP
-        // client resolves them, and the request reached another endpoint with the token. The browser can have it.
         if (asked.path.orEmpty().split('/').any { it == "." || it == ".." }) return null
         ticketRoute(asked)?.let { return it }
         val (forge, path) = forgeAt(asked) ?: return null
-        // From here on the page is read as if the forge stood at its server's root.
         val uri = if (path == asked.rawPath.orEmpty()) asked else asked.underRoot(path)
         val segments = uri.path.orEmpty().split('/').filter { it.isNotEmpty() }
         topicRoute(forge, segments, uri)?.let { return it }
@@ -107,7 +91,6 @@ object ForgeLinks {
                 val subSegments = segments.subList(dashIndex + 1, segments.size)
                 val number = subSegments.getOrNull(1)?.toIntOrNull()
                 when (subSegments[0]) {
-                    // GitLab now addresses an issue as a work item too (seen on gitlab.com, 2026-10-04).
                     "issues", "work_items" -> if (number != null) return IssueRoute(forge.host, owner, name, number, isPullRequest = false)
                     "merge_requests" -> if (number != null) return IssueRoute(forge.host, owner, name, number, isPullRequest = true)
                     "pipelines" -> {
@@ -136,33 +119,23 @@ object ForgeLinks {
         if (number != null && segments[2] in setOf("issues", "pull", "pulls")) return IssueRoute(forge.host, owner, name, number)
         if (segments.getOrNull(2) == "wiki") return wikiRoute(forge, owner, name, uri, after = 3)
         if (segments.getOrNull(2) == "commit") segments.getOrNull(3)?.takeIf(::isSha)?.let { return ChangesRoute(forge.host, owner, name, sha = it) }
-        // A file's page: GitHub's /blob/<ref>/<path>, Forgejo's /src/{branch,tag,commit}/<ref>/<path>.
         when {
             forge.type == ForgeType.GITHUB && segments.getOrNull(2) == "blob" -> fileRoute(forge.host, owner, name, uri, segments.drop(3))
             forge.type.speaksForgejo && segments.getOrNull(2) == "src" && segments.getOrNull(3) in setOf("branch", "tag", "commit") ->
                 fileRoute(forge.host, owner, name, uri, segments.drop(4))
             else -> null
         }?.let { return it }
-        // Only GitHub has discussions.
         if (number != null && segments[2] == "discussions" && forge.type == ForgeType.GITHUB) return DiscussionRoute(forge.host, owner, name, number)
-        // A release's page, on both forges: /owner/name/releases/tag/<tag>, where the tag may hold slashes.
         if (segments.size > 4 && segments[2] == "releases" && segments[3] == "tag") {
             return ReleaseRoute(forge.host, owner, name, segments.drop(4).joinToString("/"))
         }
-        // A job's page opens its run, which lists the job.
         val runId = segments.getOrNull(4)?.toLongOrNull()
         if (runId != null && segments[2] == "actions" && segments[3] == "runs") {
-            // Forgejo's run pages count runs per repository, not by the API's id: those stay in the browser.
             return if (forge.type == ForgeType.GITHUB) RunRoute(forge.host, owner, name, runId) else null
         }
         return RepoRoute(forge.host, owner, name)
     }
 
-    /**
-     * Tangled's pages, which name a person by handle with or without `@`: theirs, a repository's, a file's
-     * (`/blob/<ref>/<path>`), and an issue's or a pull request's (`/issues/12`, `/pulls/12`). Its pipelines stay in the
-     * browser.
-     */
     private fun tangledRoute(forge: ForgeInstance, segments: List<String>, uri: URI): NavKey? {
         val owner = segments[0].removePrefix("@")
         if (segments.size == 1) return UserRoute(forge.host, owner)
@@ -178,15 +151,6 @@ object ForgeLinks {
         }
     }
 
-    /**
-     * git.sr.ht's pages: a person's (`/~name`), a repository's, a file's (`/tree/<ref>/item/<path>`) and a tag's
-     * (`/refs/<tag>`). Its log, commits and the other services' pages stay in the browser.
-     */
-
-    /**
-     * A todo.sr.ht ticket (`todo.sr.ht/~owner/tracker/12`): it opens as the ticket of the repository named as its tracker,
-     * as a SourceHut repository's tickets are. A tracker's own page opens that repository.
-     */
     private fun ticketRoute(uri: URI): NavKey? {
         if (uri.host?.lowercase() != "todo.sr.ht") return null
         val segments = uri.path.orEmpty().split('/').filter { it.isNotEmpty() }
@@ -216,20 +180,12 @@ object ForgeLinks {
         }
     }
 
-    /**
-     * A file at a ref, from what follows the forge's file marker: the ref, then the path. The ref is taken as one segment,
-     * as README links resolve against the branch's name; a page ending in `/` is a folder, which opens the repository.
-     */
     private fun fileRoute(host: String, owner: String, name: String, uri: URI, rest: List<String>): FileRoute? {
         if (rest.size < 2 || uri.path.orEmpty().endsWith("/")) return null
         val lines = linesOf(uri.rawFragment)
         return FileRoute(host, owner, name, path = rest.drop(1).joinToString("/"), ref = rest[0], firstLine = lines?.first, lastLine = lines?.last)
     }
 
-    /**
-     * The lines a file's address names after `#`: `L42`, or a run of them as GitHub, Forgejo and Gitea write it
-     * (`L42-L60`, columns too: `L42C3-L60C9`) and as GitLab does (`L42-60`). Backwards, the run is read forwards.
-     */
     internal fun linesOf(fragment: String?): IntRange? {
         val match = LINES.matchEntire(fragment ?: return null) ?: return null
         val first = match.groupValues[1].toIntOrNull()?.takeIf { it > 0 } ?: return null
@@ -239,17 +195,11 @@ object ForgeLinks {
 
     private val LINES = Regex("L(\\d{1,7})(?:C\\d+)?(?:-L?(\\d{1,7})(?:C\\d+)?)?")
 
-    /** This address with [path] (raw) in place of its own, its query and fragment kept. */
     private fun URI.underRoot(path: String): URI =
         URI("$scheme://$rawAuthority$path" + (rawQuery?.let { "?$it" } ?: "") + (rawFragment?.let { "#$it" } ?: ""))
 
-    /** A commit as its page names it: its full or shortened hash. */
     private fun isSha(text: String) = text.length in 7..64 && text.all { it in '0'..'9' || it in 'a'..'f' }
 
-    /**
-     * A wiki's page, named by the path [after] that many segments; its first page for the wiki itself, and for its own
-     * lists and files. The key is read as the page's own links write it, still escaped, so either way finds it.
-     */
     private fun wikiRoute(forge: ForgeInstance, owner: String, name: String, uri: URI, after: Int): WikiRoute {
         val repo = RepoId(owner, name, forge)
         val rest = uri.rawPath.split('/').filter { it.isNotEmpty() }.drop(after).joinToString("/")
@@ -257,10 +207,6 @@ object ForgeLinks {
     }
 }
 
-/**
- * Where a link opens. One tapped on a notification of an [unread] thread opens its conversation at what is new since
- * [lastReadAtMillis]; any other link opens what it names from the top.
- */
 fun linkRoute(url: String, unread: Boolean = false, lastReadAtMillis: Long? = null): NavKey? {
     val route = ForgeLinks.routeFor(url)
     return when {

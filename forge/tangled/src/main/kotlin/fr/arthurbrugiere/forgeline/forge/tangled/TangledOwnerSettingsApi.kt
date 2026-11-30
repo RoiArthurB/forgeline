@@ -19,14 +19,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
-/**
- * A Tangled profile: the `org.tangled.actor.profile` record (key `self`) on the person's own AT Protocol server. A
- * change reads the record as it is and writes it back whole with that one field changed, so its picture, pinned
- * repositories and whatever a later Tangled adds are kept. Tangled has no organisations.
- */
 class TangledOwnerSettingsApi internal constructor(
     private val account: TangledAccount,
-    /** What finds a pinned repository by its DID, and one's own repositories to pin; none, and pins aren't offered. */
     private val users: TangledUserApi? = null,
     private val repos: TangledRepoApi? = null,
 ) : OwnerSettingsApi {
@@ -40,10 +34,6 @@ class TangledOwnerSettingsApi internal constructor(
         }
     }
 
-    /**
-     * [record]'s settings with its pinned repositories, each found by its DID, and one's own to pick from. A pin that
-     * can't be found is left out here, and kept in the record.
-     */
     private suspend fun withPins(token: String, record: JsonObject): OwnerSettings {
         val settings = record.toSettings()
         val users = users ?: return settings
@@ -93,7 +83,6 @@ class TangledOwnerSettingsApi internal constructor(
                             change.repos.take(MAX_PINNED).map { repo -> async { (repos.lookUp(repo) as? ForgeResult.Success)?.value?.repoDid } }
                                 .awaitAll().filterNotNull()
                         }
-                        // Pins this couldn't find stay: nobody chose to drop them.
                         val unfound = current.pins().filter { pin -> users?.repoByDid(pin) == null }
                         val pins = (dids + unfound).distinct().take(MAX_PINNED)
                         if (pins.isEmpty()) remove("pinnedRepositories") else put("pinnedRepositories", JsonArray(pins.map(::JsonPrimitive)))
@@ -112,7 +101,6 @@ class TangledOwnerSettingsApi internal constructor(
 
     override fun avatarRemovable(owner: Owner) = owner == Owner.Me
 
-    /** Kept on the person's own server as a blob, then named by the profile record (a megabyte at most). */
     override suspend fun setAvatar(token: String, owner: Owner, image: ByteArray, mimeType: String): ForgeResult<Unit> = forgeCall {
         if (owner != Owner.Me) return@forgeCall unsupported
         val blob = when (val uploaded = account.uploadBlob(token, image, mimeType)) {
@@ -127,7 +115,6 @@ class TangledOwnerSettingsApi internal constructor(
         rewrite(token) { it - "avatar" }
     }
 
-    /** Writes the profile record back with [change] made to what it holds now. */
     private suspend fun rewrite(token: String, change: (Map<String, kotlinx.serialization.json.JsonElement>) -> Map<String, kotlinx.serialization.json.JsonElement>): ForgeResult<Unit> {
         val current = when (val read = record(token)) {
             is ForgeResult.Failure -> return read
@@ -137,7 +124,6 @@ class TangledOwnerSettingsApi internal constructor(
         return account.putRecord(token, PROFILE, SELF, record).map { }
     }
 
-    /** The profile record as it is, or an empty one for someone who never wrote one. */
     private suspend fun record(token: String): ForgeResult<JsonObject> {
         val did = when (val me = account.did(token)) {
             is ForgeResult.Failure -> return me
@@ -170,7 +156,6 @@ class TangledOwnerSettingsApi internal constructor(
 
         val TEXTS = linkedMapOf(OwnerText.BIO to "description", OwnerText.PRONOUNS to "pronouns", OwnerText.LOCATION to "location")
 
-        /** None first, then the lexicon's known values. */
         val STATS = listOf(
             "", "merged-pull-request-count", "closed-pull-request-count", "open-pull-request-count", "open-issue-count", "closed-issue-count",
             "repository-count", "star-count",

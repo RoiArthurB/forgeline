@@ -20,19 +20,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** A run of lines one commit last left as they are: [lines] from [startLine] on. */
 data class BlameBlock(val commit: Commit, val startLine: Int, val lines: List<String>)
 
 data class BlameUiState(val target: FileTarget, val blocks: Loadable<List<BlameBlock>> = Loadable.Loading)
 
-/** The file read once and the forge asked who last changed what, then the two put together. */
 @HiltViewModel(assistedFactory = BlameViewModel.Factory::class)
 class BlameViewModel @AssistedInject constructor(
     @Assisted private val target: FileTarget,
     private val repos: RepoRepository,
     private val pulls: PullRequestRepository,
 ) : ViewModel() {
-
     @AssistedFactory
     interface Factory {
         fun create(target: FileTarget): BlameViewModel
@@ -63,9 +60,7 @@ class BlameViewModel @AssistedInject constructor(
     }
 
     companion object {
-        /** Each range of [blame] with the lines of [text] it covers; a range past the end of the file holds what there is. */
         fun blocks(text: String, blame: List<BlameRange>): List<BlameBlock> {
-            // The line break that ends a file is not one more line.
             val lines = text.removeSuffix("\n").split('\n')
             return blame.mapNotNull { range ->
                 val from = (range.startLine - 1).coerceAtLeast(0)

@@ -237,7 +237,6 @@ class SearchViewModelTest {
 
         viewModel.onQueryChange("r")
         advanceUntilIdle()
-        // A single letter matches too much to be worth it.
         assertThat(viewModel.state.value.yours).isEmpty()
 
         viewModel.onQueryChange("rocket")
@@ -374,7 +373,6 @@ class SearchViewModelTest {
         viewModel.submit()
         advanceUntilIdle()
 
-        // All forges: Codeberg can't sort by stars, so it isn't asked and says so.
         assertThat(viewModel.state.value.results.unsorted).containsExactly(ForgeInstance.Codeberg)
         assertThat(codebergApi.calls).isEmpty()
 

@@ -104,7 +104,6 @@ class SearchScreenTest {
         )
 
         composeRule.onNodeWithText("1.2k results").assertIsDisplayed()
-        // The repository row; the issue row names the same repo above its title.
         composeRule.onAllNodesWithText("acme/rocket")[0].performClick()
         composeRule.onNodeWithText("Launch fails").performClick()
         composeRule.onNodeWithText("octocat").performClick()
@@ -165,11 +164,8 @@ class SearchScreenTest {
             ).let { it.copy(results = it.results.copy(forges = listOf(ForgeInstance.GitHub, ForgeInstance.Codeberg))) },
         )
 
-        // The repository's and the issue's tiles wear the forge's badge, said to screen readers; the person's line, which
-        // has no tile, writes it out (and its logo is then silent).
         composeRule.onAllNodesWithContentDescription("Codeberg").assertCountEquals(2)
         composeRule.onAllNodesWithText("Codeberg").assertCountEquals(1)
-        // The repository's row, and the issue's line naming where it is.
         composeRule.onAllNodesWithText("ziglang/zig", substring = true).assertCountEquals(2)
         composeRule.onNodeWithText("alice").performClick()
 
@@ -227,7 +223,6 @@ class SearchScreenTest {
         composeRule.onNodeWithText("Open this link").performClick()
 
         assertThat(events).containsExactly("link:" + fr.arthurbrugiere.forgeline.navigation.IssueRoute("codeberg.org", "forgejo", "forgejo", 14601))
-        // The address stands for itself: the hint about what to search for is gone.
         composeRule.onNode(hasText("Find anything", substring = true)).assertDoesNotExist()
     }
 
@@ -259,7 +254,6 @@ class SearchScreenTest {
         assertThat(events).containsExactly("link:" + fr.arthurbrugiere.forgeline.navigation.IssueRoute("gitlab.com", "gitlab-org", "gitlab-runner", 100, isPullRequest = true))
     }
 
-    /** On a screen tall enough to hold it all: a target cut by the edge of a shorter one measures as less than it is. */
     @Test
     @Config(qualifiers = "w411dp-h2400dp-xhdpi")
     fun every_target_is_48dp_at_least() {
@@ -274,7 +268,6 @@ class SearchScreenTest {
 
         composeRule.onNodeWithText("Yours").assertIsDisplayed()
         composeRule.onNodeWithText("me/rocket-old", substring = true).assertDoesNotExist()
-        // Before submit, the forges aren't asked: no "how to search" notice under one's own.
         composeRule.onNodeWithText("Everywhere").assertDoesNotExist()
         composeRule.onNodeWithText("1 more of yours").performClick()
         composeRule.onNodeWithText("me/rocket-old", substring = true).assertIsDisplayed()
@@ -289,8 +282,6 @@ class SearchScreenTest {
         composeRule.onNodeWithText("me/rocket-site", substring = true).performClick()
         assertThat(events).containsExactly("repo:me/rocket-site")
     }
-
-    // Regression: signed out, Codeberg's repositories went missing from Search without a word (2026-11-12).
 
     @Test
     fun a_forge_that_turned_the_search_away_says_an_account_finds_its_results() {

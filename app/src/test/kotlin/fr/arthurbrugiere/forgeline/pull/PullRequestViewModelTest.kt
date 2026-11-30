@@ -51,7 +51,6 @@ class PullRequestViewModelTest {
         assertThat(viewModel.state.value.checks!!.single().name).isEqualTo("build")
         assertThat(viewModel.state.value.signedIn).isFalse()
         assertThat(viewModel.state.value.mergeInfo).isNull()
-        // What was said on lines is read too: it is public.
         assertThat(api.calls).containsExactly("checks:octo/tools#88", "threads:octo/tools#88")
     }
 
@@ -60,7 +59,6 @@ class PullRequestViewModelTest {
         val viewModel = viewModel()
         advanceUntilIdle()
 
-        // An account somewhere else changes nothing here.
         accounts.signIn(ForgeInstance.Codeberg, ForgeUser("me", null, null), "tok")
         advanceUntilIdle()
         assertThat(viewModel.state.value.signedIn).isFalse()
@@ -82,7 +80,6 @@ class PullRequestViewModelTest {
 
     @Test
     fun running_checks_are_read_again_and_once_settled_the_merge_too() = test {
-        // As PR #24 stood when it was merged: everything still running (#26).
         api.checks = listOf(Check("build", CheckState.PENDING, null, null), Check("lint", CheckState.SUCCESS, null, null))
         signIn()
         val viewModel = viewModel()
@@ -92,7 +89,6 @@ class PullRequestViewModelTest {
         api.calls.clear()
         viewModel.pollChecks()
         advanceUntilIdle()
-        // Still running: only the checks are asked.
         assertThat(api.calls).containsExactly("checks:octo/tools#88")
 
         api.checks = listOf(Check("build", CheckState.SUCCESS, null, null), Check("lint", CheckState.SUCCESS, null, null))
@@ -102,7 +98,6 @@ class PullRequestViewModelTest {
 
         assertThat(viewModel.state.value.checksRunning).isFalse()
         assertThat(viewModel.state.value.checks!!.map { it.state }).containsExactly(CheckState.SUCCESS, CheckState.SUCCESS)
-        // A check can be what stood in a merge's way.
         assertThat(api.calls).containsExactly("checks:octo/tools#88", "mergeInfo:octo/tools#88")
     }
 
@@ -126,7 +121,6 @@ class PullRequestViewModelTest {
 
         assertThat(api.calls).contains("restoreBranch:octo/tools#88:fix/retry@abc123")
         assertThat(viewModel.state.value.done?.first).isEqualTo(PullDone.BRANCH_RESTORED)
-        // Read again: it is there now, nothing more to restore.
         assertThat(viewModel.state.value.mergeInfo?.deletedBranch).isNull()
     }
 
@@ -159,7 +153,6 @@ class PullRequestViewModelTest {
 
         viewModel.merge(MergeChoice(MergeMethod.SQUASH))
         assertThat(viewModel.state.value.isMerging).isTrue()
-        // A second tap while it is on its way sends nothing more.
         viewModel.merge(MergeChoice(MergeMethod.SQUASH))
         advanceUntilIdle()
 
@@ -189,7 +182,6 @@ class PullRequestViewModelTest {
         viewModel.merge(MergeChoice(MergeMethod.SQUASH, whenChecksPass = true))
         advanceUntilIdle()
         assertThat(viewModel.state.value.done?.first).isEqualTo(PullDone.SCHEDULED)
-        // Read again: the forge now says it will merge it by itself.
         assertThat(viewModel.state.value.mergeInfo?.mergesWhenChecksPass).isTrue()
 
         viewModel.cancelMergeWhenChecksPass()
@@ -259,14 +251,12 @@ class PullRequestViewModelTest {
 
         viewModel.reply(thread, "  Because of flaky links.  ")
         assertThat(viewModel.state.value.busyThread).isEqualTo("T1")
-        // One thing at a time.
         viewModel.setResolved(thread, resolved = true)
         advanceUntilIdle()
 
         assertThat(api.calls.filter { it.startsWith("reply:") || it.startsWith("resolved:") }).containsExactly("reply:octo/tools#88:T1:Because of flaky links.")
         assertThat(viewModel.state.value.replied?.first).isEqualTo("T1")
         assertThat(viewModel.state.value.busyThread).isNull()
-        // Read again: the reply is there.
         assertThat(viewModel.state.value.threads!!.single().comments.map { it.body }).containsExactly("Why three?", "Because of flaky links.").inOrder()
     }
 
@@ -290,7 +280,6 @@ class PullRequestViewModelTest {
         advanceUntilIdle()
         assertThat(viewModel.state.value.threads!!.single().comments.map { it.id }).containsExactly(1L)
 
-        // Someone else's is left alone, whatever asks.
         viewModel.editThreadComment(read, read.comments.first(), "Not mine.")
         viewModel.deleteThreadComment(read, read.comments.first())
         advanceUntilIdle()
@@ -352,7 +341,6 @@ class PullRequestViewModelTest {
         assertThat(api.calls).contains("suggestion:octo/tools#88:T1:val retries = 3|val delay = 2:Apply suggestion from code review")
         assertThat(viewModel.state.value.done?.first).isEqualTo(PullDone.SUGGESTION_COMMITTED)
         assertThat(viewModel.state.value.busyThread).isNull()
-        // Read again: the code it was on has moved on.
         assertThat(viewModel.state.value.threads!!.single().outdated).isTrue()
     }
 
@@ -426,7 +414,6 @@ class PullRequestViewModelTest {
         advanceUntilIdle()
 
         assertThat(api.reviews.first()).isEqualTo(FakePullRequestApi.SentReview(ReviewVerdict.APPROVE, "Thanks!", emptyList()))
-        // Done twice is told twice: the conversation is read again each time.
         assertThat(viewModel.state.value.done).isEqualTo(PullDone.REVIEWED to 2)
     }
 

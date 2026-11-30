@@ -28,13 +28,10 @@ class GitLabNotificationsApi(
     private val httpClient: HttpClient,
     private val forge: ForgeInstance = ForgeInstance.GitLab,
 ) : NotificationsApi {
-
     override val supportsDone: Boolean = true
 
-    /** A todo is pending or done: there is no read to tell GitLab of. */
     override val marksRead: Boolean = false
 
-    /** Where each todo last listed points: unsubscribing is from its conversation, which a todo's id doesn't say. */
     private val targets = ConcurrentHashMap<String, IssueRef>()
 
     override suspend fun threads(token: String, ifModifiedSince: String?, maxPages: Int): ForgeResult<NotificationsSync> = forgeCall {
@@ -62,10 +59,6 @@ class GitLabNotificationsApi(
         query = mapOf("state" to "pending", "per_page" to "$PAGE_SIZE", "page" to number.toString()),
     )
 
-    /**
-     * A todo is pending or done, nothing in between: there is no "read" to tell GitLab about. Reading one leaves it
-     * where it is, so opening a thread never takes it off the reader's list: only done does.
-     */
     override suspend fun markRead(token: String, threadId: String): ForgeResult<Unit> = ForgeResult.Success(Unit)
 
     override suspend fun markDone(token: String, threadId: String): ForgeResult<Unit> = forgeCall {
@@ -73,9 +66,7 @@ class GitLabNotificationsApi(
             .toResult { }
     }
 
-    /** Leaves the conversation the todo is about, then clears the todo. */
     override suspend fun unsubscribe(token: String, threadId: String): ForgeResult<Unit> = forgeCall {
-        // Not listed since the app started: looked up among the pending ones.
         val target = targets[threadId] ?: run {
             val listed = page(token, 1)
             if (!listed.status.isSuccess()) return@forgeCall listed.failure()
@@ -86,7 +77,6 @@ class GitLabNotificationsApi(
             val left = httpClient.gitlabApi(
                 forge, token, "projects", target.repo.fullName, kind, target.number.toString(), "unsubscribe", method = HttpMethod.Post,
             )
-            // 304: not subscribed to begin with, which is where this was going.
             if (!left.status.isSuccess() && left.status != HttpStatusCode.NotModified) return@forgeCall left.failure()
         }
         markDone(token, threadId)
@@ -104,7 +94,6 @@ class GitLabNotificationsApi(
                         if (response.status != HttpStatusCode.OK) return@withPermit null
                         val state = if (ref.isPullRequest == true) {
                             val mr = response.body<GitLabMergeRequestJson>()
-                            // Where it ended first: one merged with "Draft:" still in its title is merged.
                             when {
                                 mr.state == "merged" -> SubjectState.MERGED
                                 mr.state == "closed" -> SubjectState.CLOSED

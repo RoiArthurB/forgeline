@@ -49,7 +49,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** The shared Soft pieces every screen builds from, checked once here rather than on each screen. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE)
 class SoftPiecesTest {
@@ -69,7 +68,6 @@ class SoftPiecesTest {
             }
         }
 
-        // Every clickable that doesn't say otherwise takes it: rows, pills and buttons alike.
         assertThat(indication).isEqualTo(SoftIndication(track as androidx.compose.ui.graphics.Color))
     }
 
@@ -120,9 +118,7 @@ class SoftPiecesTest {
         composeRule.onNodeWithText("Undo").assertIsDisplayed()
     }
 
-    /** Regression: a branch's name wrapped after its first "/", and the rest of it was cut off out of sight. */
     @Test
-    // Text is measured for real only with native graphics; the default fakes a width of a pixel a letter.
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     fun a_tag_too_long_for_its_room_keeps_to_one_line_and_says_it_is_cut() {
         composeRule.setContent {
@@ -140,9 +136,6 @@ class SoftPiecesTest {
         assertThat(layouts.single().isLineEllipsized(0)).isTrue()
     }
 
-    /** The colour of the icon button [description] near its edge, off the glyph: what a press washes over. */
-
-    /** The largest difference between two colours, channel by channel. */
     private fun channelsApart(a: Int, b: Int): Int =
         listOf(16, 8, 0).maxOf { shift -> kotlin.math.abs((a shr shift and 0xFF) - (b shr shift and 0xFF)) }
 
@@ -174,7 +167,6 @@ class SoftPiecesTest {
         assertThat(edgeOf("Search")).isEqualTo(ground)
         composeRule.onNodeWithContentDescription("Search").performTouchInput { down(center) }
         composeRule.waitForIdle()
-        // The veil, as on a row or a pill: not a ripple's spreading circle. Blending rounds each channel its own way.
         assertThat(channelsApart(edgeOf("Search"), veiled)).isAtMost(2)
         composeRule.onNodeWithContentDescription("Search").performTouchInput { up() }
 

@@ -36,7 +36,6 @@ class TangledUserApiTest {
         assertThat(profile.followers).isEqualTo(1200)
         assertThat(profile.following).isEqualTo(3)
         assertThat(profile.publicRepos).isEqualTo(14)
-        // Regression: asked by the bare DID, which the index refuses ("regex failure"), so no profile ever read.
         assertThat(fake.asked).contains("org.tangled.actor.getProfile?actor=at://$OWNER_DID/org.tangled.actor.profile/self")
     }
 
@@ -69,7 +68,6 @@ class TangledUserApiTest {
 
         assertThat(repos.map { it.id }).containsExactly(RepoId("tangled.org", "core", ForgeInstance.Tangled), RepoId("tangled.org", "website", ForgeInstance.Tangled)).inOrder()
         assertThat(repos.map { it.isFork }).containsExactly(false, true).inOrder()
-        // The list doesn't say how many stars: unsaid, not 0.
         assertThat(repos.map { it.starsKnown }).containsExactly(false, false)
         assertThat(fake.asked.last()).isEqualTo("org.tangled.repo.listRepos?limit=100&order=desc&subject=$OWNER_DID")
     }

@@ -20,17 +20,11 @@ import io.ktor.http.parameters
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/**
- * Signing in to a Forgejo instance: an access token, or (with a registered OAuth application's [clientId]) the browser
- * with PKCE. Forgejo has no device flow: Codeberg's OpenID configuration lists only `authorization_code` and
- * `refresh_token` (checked 2026-09-29).
- */
 class ForgejoAuthApi(
     private val httpClient: HttpClient,
     override val forge: ForgeInstance,
     private val clientId: String = "",
 ) : ForgeAuthApi {
-
     override val personalAccessTokenUrl: String = "${forge.webUrl}/user/settings/applications"
 
     override val supportsDeviceFlow: Boolean = false

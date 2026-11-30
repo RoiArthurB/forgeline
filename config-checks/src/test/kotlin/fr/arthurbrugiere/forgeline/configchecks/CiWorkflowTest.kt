@@ -3,14 +3,12 @@ package fr.arthurbrugiere.forgeline.configchecks
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
-/** Regression tests for CI bugs hit on 2026-09-26. */
 class CiWorkflowTest {
     private val ci = Repo.text(".github/workflows/ci.yml")
     private val emulatorJob = ci.substringAfter("\n  emulator:")
 
     @Test
     fun emulator_tests_use_the_ATD_image_whose_launcher_cannot_steal_focus() {
-        // A Pixel launcher ANR on the google_apis image stole window focus and broke Espresso.
         assertThat(emulatorJob).containsMatch("""target:\s*aosp_atd""")
     }
 
@@ -21,7 +19,6 @@ class CiWorkflowTest {
 
     @Test
     fun emulator_tests_have_a_per_test_timeout() {
-        // Without it a stuck test ran silently for 54 minutes until the job was killed.
         assertThat(emulatorJob).containsMatch("""timeout_msec=\d+""")
     }
 
@@ -33,7 +30,6 @@ class CiWorkflowTest {
 
     @Test
     fun one_failing_module_does_not_skip_the_other_modules_emulator_tests() {
-        // Without --continue, the app's failure hid that core:data's Keystore test never ran.
         val gradleLine = emulatorJob.lines().first { "connectedDebugAndroidTest" in it && "./gradlew" in it }
         assertThat(gradleLine).contains("--continue")
     }

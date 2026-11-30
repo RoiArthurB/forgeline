@@ -25,7 +25,6 @@ import org.junit.Test
 import java.time.Instant
 import java.util.Base64
 
-/** Answers are cut down from codeberg.org's for forgejo/forgejo#14792, read on 2026-10-10. */
 class ForgejoPullRequestApiTest {
     private val codeberg = Codeberg()
     private val repo = RepoId("forgejo", "forgejo", ForgeInstance.Codeberg)
@@ -58,7 +57,6 @@ class ForgejoPullRequestApiTest {
 
     @Test
     fun the_files_of_a_pull_request_are_read_from_its_whole_diff_in_one_request() = runTest {
-        // Forgejo's own list of files names them without their changes.
         val files = with(codeberg) { api { text(diff) } }.files(null, pull).value()
 
         assertThat(files.files.map { it.path to it.change })
@@ -116,7 +114,6 @@ class ForgejoPullRequestApiTest {
         }.checks(null, pull).value()
 
         assertThat(checks).containsExactly(
-            // Forgejo's own Actions name their page without the host.
             Check("pr-checklist / warn-user (pull_request_target)", CheckState.SKIPPED, "Has been skipped", "https://codeberg.org/forgejo/forgejo/actions/runs/206160/jobs/0"),
             Check("testing / backend-checks (pull_request)", CheckState.SUCCESS, "Successful in 3m", "https://codeberg.org/forgejo/forgejo/actions/runs/206161/jobs/1"),
             Check("testing / test-e2e (pull_request)", CheckState.PENDING, null, null),
@@ -140,7 +137,6 @@ class ForgejoPullRequestApiTest {
             api { path ->
                 when {
                     path.endsWith("/pulls/14792/commits") -> json(commitsJson)
-                    // One status failed among others that passed: the commit failed.
                     path.endsWith("/commits/cb7511ae7cd7be/status") -> json(
                         """{"state":"failure","statuses":[
                             {"context":"testing / backend-checks (pull_request)","status":"success"},
@@ -204,11 +200,9 @@ class ForgejoPullRequestApiTest {
 
     @Test
     fun a_merged_pull_request_whose_branch_is_gone_offers_it_back() = runTest {
-        // As Codeberg tells forgejo/forgejo#15069 once merged, its branch deleted (2026-10-28).
         suspend fun deleted(branchStatus: HttpStatusCode, push: Boolean = true) = with(codeberg) {
             api { path ->
                 when {
-                    // Its branch deleted, the head names the pull request's own ref, and only the label the branch.
                     path.endsWith("/pulls/14792") -> json("""{"head":{"sha":"cb7511ae","ref":"refs/pull/14792/head","label":"bp-v17.0/forgejo-cff8e88","repo_id":1},"base":{"sha":"aa","ref":"v17.0/forgejo","repo_id":1},"state":"closed","merged":true}""")
                     "/branches/" in path -> status(branchStatus)
                     else -> json("""{"permissions":{"push":$push}}""")
@@ -246,7 +240,6 @@ class ForgejoPullRequestApiTest {
 
         assertThat(behind(2)).isTrue()
         assertThat(behind(0)).isFalse()
-        // The branch's name keeps its slash: the comparison is the rest of the path.
         assertThat(codeberg.requests.first { "/compare/" in it.url.encodedPath }.url.encodedPath).isEqualTo("$base/compare/fix/retry...main")
         codeberg.requests.clear()
 
@@ -281,8 +274,6 @@ class ForgejoPullRequestApiTest {
         assertThat((codeberg.requests.first().body as TextContent).text).isEqualTo("""{"Do":"squash","delete_branch_after_merge":true,"merge_when_checks_succeed":true}""")
     }
 
-    // Real reviews of forgejo/forgejo#14885 and their remarks, captured on Codeberg 2026-10-24: replies sit in the
-    // reviews of whoever replied, and only a thread's first remark says who resolved it.
     private val threaded = IssueRef(repo, 14885, isPullRequest = true)
 
     private fun threadedApi() = with(codeberg) {
@@ -305,11 +296,8 @@ class ForgejoPullRequestApiTest {
         assertThat(threads.map { it.resolved }).containsExactly(false, true, true, true).inOrder()
         assertThat(threads[3].comments.map { it.author?.login }).containsExactly("famfo-cb", "oliverpool", "famfo-cb").inOrder()
         assertThat(threads[1].hunk).startsWith("@@ -888,0 +883,4 @@")
-        // Each under the review its first remark came with, as the timeline names it.
         assertThat(threads.map { it.reviewId }).containsExactly(2117654L, 2117666L, 2124134L, 2207543L).inOrder()
-        // Forgejo's API resolves nothing.
         assertThat(threads.none { it.canResolve || it.onOldSide }).isTrue()
-        // Only the reviews that hold remarks are asked for them.
         assertThat(codeberg.requests.count { it.url.encodedPath.endsWith("/comments") }).isEqualTo(4)
     }
 
@@ -335,8 +323,6 @@ class ForgejoPullRequestApiTest {
 
     @Test
     fun a_remark_on_a_line_is_rewritten_as_the_comment_it_is_but_never_said_to_be_deleted() = runTest {
-        // Forgejo keeps a remark on a line as an issue comment: its endpoint rewrites it, and answers 204 to deleting
-        // it while keeping it (Codeberg, 2026-10-25).
         val thread = threadedApi().threads("tok", threaded).value().first()
         val comment = thread.comments.first()
         codeberg.requests.clear()
@@ -353,7 +339,6 @@ class ForgejoPullRequestApiTest {
 
     @Test
     fun a_remark_on_a_line_carries_its_reactions_and_takes_one_as_the_comment_it_is() = runTest {
-        // Forgejo keeps a remark's reactions as an issue comment's: asked of each, none answering null.
         val reacted = with(codeberg) {
             api { path ->
                 when {
@@ -372,7 +357,6 @@ class ForgejoPullRequestApiTest {
 
         val counts = reacted.toggleThreadReaction("tok", "a", threaded, thread, thread.comments.first(), Reaction.THUMBS_UP).value()
 
-        // The reader's own was there: it is taken back.
         assertThat(counts).containsExactly(Reaction.THUMBS_UP, 1, Reaction.HEART, 1)
         assertThat(codeberg.requests.last().method).isEqualTo(HttpMethod.Delete)
         assertThat(codeberg.requests.last().url.encodedPath).isEqualTo("$base/issues/comments/${thread.comments.first().id}/reactions")
@@ -413,7 +397,6 @@ class ForgejoPullRequestApiTest {
             """{"event":"APPROVED","body":"Looks right.","comments":[""" +
                 """{"path":"a.go","body":"Added","new_position":12,"old_position":0},""" +
                 """{"path":"a.go","body":"Removed","new_position":0,"old_position":7},""" +
-                // A line the change leaves alone is in the file after it.
                 """{"path":"a.go","body":"Left alone","new_position":4,"old_position":0}]}""",
         )
     }
@@ -483,7 +466,6 @@ class ForgejoPullRequestApiTest {
 
     @Test
     fun forgejo_has_no_blame_to_ask_for() = runTest {
-        // Its API serves no blame (checked against Codeberg's description, 2026-10-10): the app doesn't offer it there.
         val api = with(codeberg) { api { status(HttpStatusCode.NotFound) } }
 
         assertThat(api.supportsBlame).isFalse()
@@ -491,7 +473,6 @@ class ForgejoPullRequestApiTest {
         assertThat(codeberg.requests).isEmpty()
     }
 
-    // forgejo/forgejo on its default branch, 2026-10-24: its root (cut to four entries), its .forgejo folder and the template there.
     private fun captured(name: String) = requireNotNull(javaClass.getResource("/codeberg/$name")).readText()
 
     @Test
@@ -511,7 +492,6 @@ class ForgejoPullRequestApiTest {
         assertThat(template.key).isEqualTo(".forgejo/pull_request_template.md")
         assertThat(template.name).isEqualTo("Pull Request Template")
         assertThat(template.about).isEqualTo("Template for all Pull Requests")
-        // The front matter isn't part of the description.
         assertThat(template.body).startsWith("## Checklist\n")
         assertThat(codeberg.requests.map { it.url.encodedPath }).containsExactly(
             "$base/git/trees/forgejo", "$base/git/trees/forgejo:.forgejo", "$base/raw/.forgejo/pull_request_template.md",

@@ -101,36 +101,26 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Shapes, widths and motion shared by every Soft screen. */
 object SoftTokens {
-    /** A control's corner: buttons, fields, the choice menu, a snackbar. No pills in this world. */
     val Pill = RoundedCornerShape(6.dp)
 
-    /** A tag's corner: labels, states, reactions, counts. */
     val TagCorner = RoundedCornerShape(5.dp)
 
-    /** An icon tile's corner (the big glyph that opens a row). */
     val TileCorner = RoundedCornerShape(8.dp)
 
-    /** Rows run edge to edge between hairlines: a pressed row fills its whole width. */
     val RowCorner = RectangleShape
 
-    /** The size of a row's icon tile. */
     val Tile = 32.dp
 
-    /** The reading column on wide screens. */
     val MaxReadingWidth = 720.dp
 
-    /** Longest comfortable line for running text (about 65-75 characters). */
     val MaxMeasure = 580.dp
 
-    /** The one motion language: a soft spring, a little lively, never bouncy. */
     val SpringDamping = 0.85f
     val SpringStiffness = Spring.StiffnessMediumLow
     fun <T> spring() = spring<T>(dampingRatio = SpringDamping, stiffness = SpringStiffness)
 }
 
-/** False when the system "Remove animations" setting is on: every Soft motion then cuts instantly. */
 @Composable
 fun animationsEnabled(): Boolean {
     val context = LocalContext.current
@@ -139,10 +129,8 @@ fun animationsEnabled(): Boolean {
     }
 }
 
-/** A clickable row: the tile surface fills it edge to edge while pressed or focused, not a ripple. */
 fun Modifier.softPressable(
     role: Role? = null,
-    /** What a long press does and how a screen reader names it, where the row has one (selecting it, say). */
     onLongClick: (() -> Unit)? = null,
     onLongClickLabel: String? = null,
     onClick: () -> Unit,
@@ -157,10 +145,6 @@ fun Modifier.softPressable(
         )
 }
 
-/**
- * The rule under a row, one device pixel, starting [start] in from the row's leading edge (where its text begins, past
- * a tile) so the rules line up with what they separate.
- */
 fun Modifier.rowHairline(start: Dp = 0.dp): Modifier = composed {
     val color = Soft.colors.hairline
     drawBehind {
@@ -171,17 +155,11 @@ fun Modifier.rowHairline(start: Dp = 0.dp): Modifier = composed {
     }
 }
 
-/** The one-device-pixel rule between rows, and under a band that would otherwise melt into the page. */
 @Composable
 fun SoftHairline(modifier: Modifier = Modifier, color: Color = Soft.colors.hairline) {
     Spacer(modifier.fillMaxWidth().height(Dp.Hairline).background(color))
 }
 
-/**
- * The band that heads every screen, under the status bar. A top-level screen passes its [title] and puts its one axis
- * (the filter, the period) in [content]; a detail screen passes [onBack] and puts its own header in [content].
- * Everything inside is drawn with the band's own palette, so it reads on ink, black or white alike.
- */
 @Composable
 fun SoftHeader(
     modifier: Modifier = Modifier,
@@ -204,12 +182,9 @@ fun SoftHeader(
                         start = if (onBack != null) 4.dp else 18.dp,
                         end = 8.dp,
                         top = 4.dp,
-                        // Tabs end the band on their own underline; anything else gets room to breathe.
                         bottom = if (onBack == null && content != null) 0.dp else 14.dp,
                     ),
             ) {
-                // A top-level screen: its title and actions on one row. A detail screen: back and actions on a row, then
-                // its title (if any) and its own header under it.
                 Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (onBack != null) {
                         SoftIconButton(onClick = onBack) {
@@ -249,25 +224,17 @@ fun SoftHeader(
     }
 }
 
-/**
- * A screen's one axis in the open (Trending's period, the Inbox's filter, a search's scope): text tabs, the chosen one
- * bold over a marigold underline that slides to it. Tabs keep their natural width and scroll sideways when they don't
- * fit, so a large font scale never cuts a word.
- */
 @Composable
 fun SoftSwitch(
     options: List<String>,
     selected: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    /** Drawn before an option's label, in its color (a forge's logo). */
     leading: (@Composable (index: Int, color: Color) -> Unit)? = null,
 ) {
-    // Widened by a tab's inset on each side, so the first label sits on the same edge as the text above it.
     SoftTabRow(options, selected, onSelect, modifier.outset(TabInset), leading, background = Color.Transparent, contentPadding = PaddingValues(0.dp), edge = 0.dp)
 }
 
-/** Lays this out [by] wider on each side than its room, drawn that far out: for a row whose items carry their own inset. */
 private fun Modifier.outset(by: Dp): Modifier = layout { measurable, constraints ->
     val extra = by.roundToPx()
     val wide = if (constraints.hasBoundedWidth) constraints.copy(maxWidth = constraints.maxWidth + extra * 2, minWidth = (constraints.minWidth + extra * 2).coerceAtMost(constraints.maxWidth + extra * 2)) else constraints
@@ -276,22 +243,15 @@ private fun Modifier.outset(by: Dp): Modifier = layout { measurable, constraints
     layout(width, placeable.height) { placeable.placeRelative(-extra, 0) }
 }
 
-/**
- * A page's sections (a repository's README, Code, Issues...; a profile's lists): the same tabs on the band, so the band
- * runs on under the header and pins at the top while the page scrolls.
- */
 @Composable
 fun SoftChipTabs(
     options: List<String>,
     selected: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    /** Drawn before an option's label, in its color (a forge's logo). */
     leading: (@Composable (index: Int, color: Color) -> Unit)? = null,
-    /** The strip behind the tabs: the band by default, transparent inside a header. */
     background: Color = Soft.colors.band,
     contentPadding: PaddingValues = PaddingValues(start = 8.dp, end = 8.dp),
-    // The first label lands on the band's 18dp text edge: 8dp here plus the tab's own 10dp inset.
 ) {
     val page = Soft.colors
     val band = remember(page) { page.onBand() }
@@ -303,7 +263,6 @@ fun SoftChipTabs(
     }
 }
 
-/** How far a tab's label sits in from its own edges: half the gap between two labels, and part of its touch target. */
 private val TabInset = 10.dp
 
 @Composable
@@ -315,18 +274,15 @@ private fun SoftTabRow(
     leading: (@Composable (index: Int, color: Color) -> Unit)?,
     background: Color,
     contentPadding: PaddingValues,
-    /** How much room is kept beside the chosen tab when it is scrolled into view. */
     edge: Dp,
 ) {
     val colors = Soft.colors
     val animations = animationsEnabled()
     val density = LocalDensity.current
-    // Where each tab sits, so the underline can travel between tabs of different widths.
     val bounds = remember(options) { mutableStateListOf<Pair<Dp, Dp>>().apply { repeat(options.size) { add(0.dp to 0.dp) } } }
     val target = bounds.getOrNull(selected) ?: (0.dp to 0.dp)
     val scroll = rememberScrollState()
     var viewport by remember { mutableIntStateOf(0) }
-    // Bring the chosen tab into view: a row wider than the screen can open on a tab that is cut off.
     LaunchedEffect(selected, target, viewport) {
         if (target.second <= 0.dp || viewport <= 0) return@LaunchedEffect
         val start = with(density) { (contentPadding.calculateLeftPadding(LayoutDirection.Ltr) + target.first).roundToPx() }
@@ -348,7 +304,6 @@ private fun SoftTabRow(
             .fillMaxWidth()
             .background(background)
             .onSizeChanged { viewport = it.width }
-            // Scrolls only when the tabs overflow (a large font): otherwise it isn't a scrolling list to anyone.
             .horizontalScroll(scroll, enabled = scroll.maxValue > 0)
             .padding(contentPadding),
     ) {
@@ -366,14 +321,11 @@ private fun SoftTabRow(
                     val color = if (isSelected) colors.ink else colors.inkMuted
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         leading?.invoke(index, color)
-                        // A logo alone needs no label.
                         if (option.isNotEmpty()) {
                             Text(
                                 option,
                                 style = Soft.type.control.copy(fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal),
                                 color = color,
-                                // One line: the row never narrows a label, it scrolls. The row's width is unbounded, so
-                                // the label gets a finite one of its own, or it is laid out infinitely wide and "cut".
                                 maxLines = 1,
                                 modifier = Modifier.widthIn(max = SoftTokens.MaxReadingWidth),
                             )
@@ -386,7 +338,6 @@ private fun SoftTabRow(
             Box(
                 Modifier
                     .align(Alignment.BottomStart)
-                    // Read while placing, not composing: the underline slides without recomposing the tabs.
                     .offset { IntOffset(lineX.roundToPx(), 0) }
                     .width(lineWidth)
                     .height(3.dp)
@@ -396,12 +347,6 @@ private fun SoftTabRow(
     }
 }
 
-/**
- * The one text field: a raised fill in a hairline frame with small corners, an optional leading glyph and trailing
- * action, and an error line under it. With [singleLine] off it grows with what is written, from [minLines] to
- * [maxLines]. A [label] names it above, and stays once something is written,
- * which the [placeholder] doesn't: with a label, the placeholder is an example of what to write.
- */
 @Composable
 fun SoftTextField(
     value: String,
@@ -438,7 +383,6 @@ fun SoftTextField(
             visualTransformation = visualTransformation,
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
-            // The label is the field's name for a screen reader, said with what is written.
             modifier = Modifier.fillMaxWidth().then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier),
             decorationBox = { field -> SoftFieldBox(value.isEmpty(), placeholder, background, singleLine, leading, trailing, field) },
         )
@@ -448,10 +392,6 @@ fun SoftTextField(
     }
 }
 
-/**
- * The same field for whoever places the cursor too: text put there by something other than typing (a quote, a comment
- * to rewrite) can leave it after what was put.
- */
 @Composable
 fun SoftTextField(
     value: TextFieldValue,
@@ -527,7 +467,6 @@ private fun SoftFieldBox(
     }
 }
 
-/** An empty or error state: a title, one line of cause or reassurance, and optionally one filled action. */
 @Composable
 fun SoftNotice(
     title: String,
@@ -535,13 +474,8 @@ fun SoftNotice(
     modifier: Modifier = Modifier,
     action: String? = null,
     onAction: () -> Unit = {},
-    /** A quieter way out beside the main action (a signed-out wall's "Browse Trending"). */
     secondaryAction: String? = null,
     onSecondaryAction: () -> Unit = {},
-    /**
-     * What the place is for, as a glyph on a marigold tile above the title: for a first visit or an empty list, so
-     * the page says what will be here. Errors keep none.
-     */
     icon: ImageVector? = null,
 ) {
     val colors = Soft.colors
@@ -565,10 +499,6 @@ fun SoftNotice(
     }
 }
 
-/**
- * The filled marigold button: one primary action, 40dp tall in a 48dp target. Not [enabled], it goes quiet (the tile
- * surface, muted ink) and can't be pressed.
- */
 @Composable
 fun SoftButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val colors = Soft.colors
@@ -586,7 +516,6 @@ fun SoftButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
     }
 }
 
-/** A quiet button: a secondary action on the tile surface. Not [enabled], its ink mutes and it can't be pressed. */
 @Composable
 fun SoftTonalButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val colors = Soft.colors
@@ -604,11 +533,6 @@ fun SoftTonalButton(label: String, onClick: () -> Unit, modifier: Modifier = Mod
     }
 }
 
-/**
- * An icon to press: a 40dp tile in a 48dp target that takes the soft veil while pressed or focused, as everything
- * else pressable does. Material's icon buttons draw their own ripple whatever the theme says. Not [enabled], it fades
- * and can't be pressed.
- */
 @Composable
 fun SoftIconButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable () -> Unit) {
     Box(
@@ -619,7 +543,6 @@ fun SoftIconButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: 
     ) { content() }
 }
 
-/** A [SoftIconButton] that is on or off, like a star: announced as checked or not. */
 @Composable
 fun SoftIconToggleButton(
     checked: Boolean,
@@ -646,10 +569,6 @@ fun SoftIconToggleButton(
 private fun Modifier.softIconTarget(enabled: Boolean) =
     minimumInteractiveComponentSize().size(40.dp).clip(SoftTokens.TileCorner).alpha(if (enabled) 1f else 0.38f)
 
-/**
- * On or off, as a small square: marigold with a check when on, a muted frame when off. It shows the state of a row that
- * toggles as a whole, so it takes no touches itself. Not a pill switch: this world has none.
- */
 @Composable
 fun SoftCheck(checked: Boolean, modifier: Modifier = Modifier) {
     val colors = Soft.colors
@@ -665,7 +584,6 @@ fun SoftCheck(checked: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-/** Soft placeholder shapes while a list loads for the first time; announced once as [description]. */
 @Composable
 fun SoftLoadingRows(description: String, modifier: Modifier = Modifier, rows: Int = 5, leadingDot: Boolean = true) {
     val colors = Soft.colors
@@ -689,7 +607,6 @@ fun SoftLoadingRows(description: String, modifier: Modifier = Modifier, rows: In
     }
 }
 
-/** Keeps the band under the status bar once the header has scrolled away, so the status bar never sits on a row. */
 @Composable
 fun SoftStatusBarScrim(visible: Boolean, modifier: Modifier = Modifier) {
     Spacer(
@@ -700,7 +617,6 @@ fun SoftStatusBarScrim(visible: Boolean, modifier: Modifier = Modifier) {
     )
 }
 
-/** A small section heading inside a list. */
 @Composable
 fun SoftSectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
@@ -711,7 +627,6 @@ fun SoftSectionTitle(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** A state or kind as a tinted tag led by its glyph: Open, Merged, a release tag, a branch. */
 @Composable
 fun SoftPill(label: String, icon: ImageVector, tint: Color, modifier: Modifier = Modifier, monospace: Boolean = false) {
     val colors = Soft.colors
@@ -731,14 +646,12 @@ fun SoftPill(label: String, icon: ImageVector, tint: Color, modifier: Modifier =
     }
 }
 
-/** A small tag: a count, a state or a label, on a tint with small corners. */
 @Composable
 fun SoftTag(text: String, modifier: Modifier = Modifier, background: Color = Soft.colors.surface, content: Color = Soft.colors.ink) {
     Text(
         text,
         style = Soft.type.tag,
         color = content,
-        // One line, cut short at its end: a branch's name allowed to wrap broke after its first "/" and lost the rest.
         maxLines = 1,
         softWrap = false,
         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
@@ -746,19 +659,12 @@ fun SoftTag(text: String, modifier: Modifier = Modifier, background: Color = Sof
     )
 }
 
-/**
- * The big glyph that opens a row: a kind's icon or a name's initial on a tile, with a marigold dot when it is unread
- * and the forge's logo as a badge on its corner when the person follows more than one forge. A tile that needs you
- * takes marigold's soft tint.
- */
 @Composable
 fun SoftTile(
     modifier: Modifier = Modifier,
     background: Color = Soft.colors.surface,
     unread: Boolean = false,
-    /** The forge's logo, drawn in ink on a cut-out of the page; null when every row shares one forge. */
     badge: Painter? = null,
-    /** The badge's forge, said to screen readers since the logo is the only place it is written. */
     badgeDescription: String? = null,
     size: Dp = SoftTokens.Tile,
     shape: Shape = SoftTokens.TileCorner,
@@ -793,17 +699,12 @@ fun SoftTile(
     }
 }
 
-/**
- * What sends a comment: a send arrow on a marigold tile, 40dp in a 48dp target. Not [enabled] (nothing written yet),
- * it goes quiet on the tile surface.
- */
 @Composable
 fun SoftSendButton(
     onClick: () -> Unit,
     description: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    /** On its way: a small spinner takes the arrow's place. */
     busy: Boolean = false,
 ) {
     val colors = Soft.colors

@@ -41,7 +41,6 @@ class AvatarTest {
 
     @Test
     fun the_initial_fits_inside_a_small_avatar() {
-        // Regression: the fallback initial used a fixed text size and overflowed 20dp avatars.
         assertWithMessage("initial overflows a 20dp avatar").that(initialOverflows(20.dp, "cryppadotta")).isFalse()
     }
 
@@ -53,7 +52,6 @@ class AvatarTest {
     @OptIn(DelicateCoilApi::class)
     @Test
     fun the_initial_goes_away_once_the_picture_loads() {
-        // Regression: the initial stayed behind the image and showed through transparent profile pictures.
         val loadEverything = Interceptor { chain ->
             SuccessResult(Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).asImage(), chain.request, DataSource.MEMORY)
         }

@@ -82,7 +82,6 @@ class WikiScreenTest {
 
     @Test
     fun its_repository_and_its_pages_are_said_to_open() {
-        // Regression: the wiki's repository was a 19dp line TalkBack heard as plain text, and so were the other pages.
         setContent(loaded)
 
         composeRule.onNodeWithText("Wiki of octo/repo").assert(androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Button))
@@ -101,7 +100,6 @@ class WikiScreenTest {
         composeRule.onNodeWithText("All pages (3)").performClick()
         reach("FAQ")
         composeRule.onNodeWithText("FAQ").performClick()
-        // The page shown is not a link to itself.
         composeRule.onAllNodesWithText("Home")[1].performClick()
 
         assertThat(events).containsExactly("page:FAQ")

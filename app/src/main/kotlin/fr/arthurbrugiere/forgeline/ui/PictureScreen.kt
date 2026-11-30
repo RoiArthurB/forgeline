@@ -20,7 +20,6 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftHeader
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftIconButton
 import fr.arthurbrugiere.forgeline.navigation.PictureRoute
 
-/** A picture from a README, a comment or a release's notes, on its own: to be looked at closely. */
 @Composable
 fun PictureScreen(route: PictureRoute, onBack: () -> Unit, onOpenInBrowser: (String) -> Unit, modifier: Modifier = Modifier) {
     val colors = Soft.colors

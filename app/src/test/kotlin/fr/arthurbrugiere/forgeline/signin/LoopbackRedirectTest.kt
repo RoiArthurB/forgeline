@@ -50,8 +50,6 @@ class LoopbackRedirectTest {
 
     @Test
     fun a_connection_that_says_nothing_does_not_hold_up_the_redirect() = runBlocking<Unit> {
-        // Any app on the phone can connect to the port. Regression: one that sent nothing held it, and the browser's
-        // redirect waited behind it until the sign-in timed out.
         LoopbackRedirect("/oauth/codeberg", readTimeoutMillis = 200).use { redirect ->
             val params = async { redirect.await("ok") }
             val port = URI(redirect.redirectUri).port
@@ -68,14 +66,11 @@ class LoopbackRedirectTest {
     fun cancelling_the_wait_stops_listening() = runBlocking<Unit> {
         val redirect = LoopbackRedirect("/oauth/codeberg")
         val waiting = async { redirect.await("ok") }
-        // Let the wait begin before taking it back.
         yield()
         assertThat(redirect.isListening).isTrue()
         waiting.cancel()
         waiting.join()
 
-        // Asked of the socket itself. Regression: this used to connect to the port and expect a refusal, but a port
-        // just freed can be taken at once by another test's server, running alongside, and the connection then succeeds.
         assertThat(redirect.isListening).isFalse()
     }
 }

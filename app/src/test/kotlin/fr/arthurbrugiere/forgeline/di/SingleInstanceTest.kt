@@ -15,10 +15,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import javax.inject.Inject
 
-/**
- * Regression: repositories that hold a lock or remember what they asked were built anew for every class that used
- * them, so the lock was never shared. Two token refreshes could run at once and spend the same refresh token.
- */
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
 @Config(application = HiltTestApplication::class)
@@ -57,8 +53,6 @@ class SingleInstanceTest {
 
     @Test
     fun the_releases_a_repository_listed_are_there_for_the_release_page() {
-        // Regression: each screen had its own repository, so a release opened from its list was loaded again, and
-        // lost what only the list knows of it (whether it is the latest).
         assertThat(reposAgain).isSameInstanceAs(repos)
     }
 

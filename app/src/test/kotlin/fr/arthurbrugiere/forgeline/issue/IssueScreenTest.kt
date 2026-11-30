@@ -74,7 +74,6 @@ class IssueScreenTest {
         }
     }
 
-    /** What the reference being typed may mean, as the view-model would offer it; and each one typed. */
     private val offer = androidx.compose.runtime.mutableStateOf(ReferenceOffer())
     private val typedReferences = mutableListOf<TypedReference?>()
 
@@ -138,7 +137,6 @@ class IssueScreenTest {
     fun shows_the_issue_and_its_comments() {
         setContent(IssueUiState(ref, issueDetails(ref, "Crash on start"), listOf(comment(1, "Same here", login = "hubot"))))
 
-        // The header field names the conversation, its number after the title.
         composeRule.onNodeWithText("Crash on start - #7").assertIsDisplayed()
         composeRule.onNodeWithText("Open").assertIsDisplayed()
         waitFor("Same here")
@@ -152,7 +150,6 @@ class IssueScreenTest {
         setContent(IssueUiState(ref, pr))
 
         composeRule.onNodeWithText("Merged").assertIsDisplayed()
-        // One unboxed line: where it went, then how much it changed; with no panel to count them, files and commits too.
         composeRule.onNodeWithText("main ← fix/it  +12 −3 · 2 files · 1 commit").assertIsDisplayed()
     }
 
@@ -172,7 +169,6 @@ class IssueScreenTest {
 
     @Test
     fun a_conversation_closed_by_a_commit_shows_the_commit_s_first_line_and_opens_it() {
-        // Regression: only "closed this as completed" showed, never the commit that did it.
         val url = "https://github.com/gama-platform/gama/commit/c2a01032c89c63026099bacb814e8786fce8e9a8"
         val commit = ClosingCommit("c2a01032c89c63026099bacb814e8786fce8e9a8", "Detect duplicate default facet definitions\n\nFixes #1118", url)
         val items = listOf(TimelineItem.StateChanged(StateChange.CLOSED, ForgeUser("AlexisDrogoul", null, null), "completed", at, commit))
@@ -217,7 +213,6 @@ class IssueScreenTest {
 
     @Test
     fun label_events_show_the_label() {
-        // Regression: the label chip sat next to a full-width line and was squeezed to zero width.
         val items = listOf(
             TimelineItem.Labeled(true, Label("bug", "d73a4a"), ForgeUser("maint", null, null), at),
             TimelineItem.Labeled(false, Label("wontfix", "ffffff"), ForgeUser("maint", null, null), at),
@@ -235,7 +230,6 @@ class IssueScreenTest {
 
     @Test
     fun reactions_are_shown_with_their_counts() {
-        // Read signed out. Signed in, each can be tapped and says what it is: see CommentActionsScreenTest.
         setContent(IssueUiState(ref, issueDetails(ref).copy(reactions = mapOf(Reaction.THUMBS_UP to 3, Reaction.ROCKET to 1))), canComment = false)
 
         composeRule.onNodeWithText("👍 3").assertIsDisplayed()
@@ -248,7 +242,6 @@ class IssueScreenTest {
         val items = listOf(TimelineItem.CrossReferenced(source, "Related bug", false, ForgeUser("bob", null, null), at))
         setContent(IssueUiState(ref, issueDetails(ref), items))
 
-        // Another repository's, it says which, and when.
         val time = fr.arthurbrugiere.forgeline.ui.relative(at, at.toEpochMilli())
         composeRule.onNodeWithText("bob mentioned this in octo/other#42 Related bug $time").performClick()
         composeRule.onNodeWithText("octocat opened this", substring = true).performClick()
@@ -258,7 +251,6 @@ class IssueScreenTest {
 
     @Test
     fun who_opened_it_and_who_wrote_each_comment_are_said_to_open() {
-        // Regression: TalkBack heard an author's name as plain text, not as something that opens their profile.
         setContent(IssueUiState(ref, issueDetails(ref), listOf(TimelineItem.Comment(1, ForgeUser("hubot", null, null), "Same here.", at, emptyMap(), nodeId = "IC_1"))))
 
         composeRule.onNodeWithText("octocat opened this", substring = true).assert(androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Button))
@@ -303,7 +295,6 @@ class IssueScreenTest {
 
     private val opened = IssueUiState(ref, issueDetails(ref, "Crash on start"), listOf(comment(1, "Same here", login = "hubot")))
 
-    /** The comment box closes the conversation: scroll down to it. */
     private fun reach(matcher: SemanticsMatcher) {
         composeRule.onNode(hasScrollAction()).performScrollToNode(matcher)
     }
@@ -431,7 +422,6 @@ class IssueScreenTest {
 
     @Test
     fun signed_out_nothing_can_be_closed() {
-        // The permission was known, then the account was signed out.
         setContent(closable, canComment = false)
 
         reach(hasText("Sign in to GitHub to comment."))
@@ -702,7 +692,6 @@ class IssueScreenTest {
             event(ConversationEvent.APPROVAL_REVOKED) to "maintainer took back their approval",
             event(ConversationEvent.THREADS_RESOLVED) to "maintainer resolved every thread",
         )
-        // Every kind of event has its sentence here.
         assertThat(ConversationEvent.entries - sentences.map { it.first.event }.toSet() - OLDER_EVENTS).isEmpty()
         setContent(opened.copy(items = sentences.map { it.first }))
 
@@ -757,7 +746,6 @@ class IssueScreenTest {
 
         reach(hasText("Roadmap · Todo"))
         reach(hasText("Old board · No status"))
-        // A board the reader may not move it on is only read.
         composeRule.onNodeWithText("Old board · No status").assertHasNoClickAction()
         composeRule.onNodeWithText("Roadmap · Todo").performClick()
         composeRule.onNodeWithText("Done").performClick()
@@ -807,7 +795,6 @@ class IssueScreenTest {
         setContent(
             opened.copy(
                 issue = pull,
-                // GitHub names no branch: the pull request's own is meant. Forgejo names it.
                 items = listOf(event(ConversationEvent.BRANCH_DELETED), event(ConversationEvent.BRANCH_RESTORED), event(ConversationEvent.BRANCH_DELETED, "fix/old-name")),
             ),
         )
@@ -819,11 +806,6 @@ class IssueScreenTest {
         ).forEach { sentence -> reach(hasText(sentence, substring = true)) }
     }
 
-    /**
-     * Lets [millis] pass frame by frame and no faster than a real clock, the main thread taking what other threads
-     * have finished in between, as on a device. Comments are read off the main thread: a test clock that runs ahead
-     * is done holding the list in place before they have landed, which no device does.
-     */
     private fun letTimePass(millis: Long) {
         val autoAdvance = composeRule.mainClock.autoAdvance
         composeRule.mainClock.autoAdvance = false
@@ -849,7 +831,6 @@ class IssueScreenTest {
     @Test
     @Config(qualifiers = "w360dp-h800dp-xhdpi", fontScale = 2.0f)
     fun with_the_readers_turn_in_sight_nothing_floats_over_it() {
-        // Regression: a conversation just longer than the screen offered its end from on top of "Comment".
         setContent(IssueUiState(ref, issueDetails(ref, "Crash on start"), listOf(comment(1, "Same here", login = "hubot"))))
         waitFor("Same here")
 
@@ -864,7 +845,6 @@ class IssueScreenTest {
         composeRule.onNodeWithContentDescription("Go to the top").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Go to the latest").performClick()
 
-        // The rest may still be to load: the view model says when the list can go there.
         assertThat(events).containsExactly("end")
     }
 
@@ -876,7 +856,6 @@ class IssueScreenTest {
 
         letTimePass(1_500)
         composeRule.onNodeWithText("Add a comment").assertIsDisplayed()
-        // Regression: comments laid out after the jump pushed the end away, and the list stopped short of it.
         composeRule.onNodeWithContentDescription("Go to the latest").assertDoesNotExist()
 
         composeRule.onNodeWithContentDescription("Go to the top").performClick()
@@ -887,7 +866,6 @@ class IssueScreenTest {
 
     @Test
     fun asked_to_an_entry_the_list_opens_on_it_with_both_ends_offered() {
-        // The comment above the one asked for is a long one, as they are where it matters.
         val long = (1..30).joinToString("\n\n") { "Paragraph $it of a long remark." }
         setContent(longConversation().let { state -> state.copy(items = state.items.mapIndexed { i, item -> if (i == 18) comment(19, long) else item }) })
 
@@ -898,12 +876,9 @@ class IssueScreenTest {
         composeRule.mainClock.autoAdvance = true
         waitFor("Comment number 20")
         composeRule.onNodeWithText("Comment number 20").assertIsDisplayed()
-        // Regression: the comment above it grew once its Markdown was read, and the list ended up in the middle of
-        // that one instead (seen on a phone, on a conversation of 237 comments, 2026-10-04).
         val top = composeRule.onNodeWithText("Comment number 20").fetchSemanticsNode().boundsInRoot.top
         val height = composeRule.onRoot().fetchSemanticsNode().boundsInRoot.height
         assertThat(top).isLessThan(height / 8)
-        // The one before it is above the screen, not on it.
         composeRule.onNodeWithText("Paragraph 1 of a long remark.").assertIsNotDisplayed()
         composeRule.onNodeWithContentDescription("Go to the top").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Go to the latest").assertIsDisplayed()
@@ -939,7 +914,6 @@ class IssueScreenTest {
         shown.value = shown.value.copy(scrollTo = ScrollTarget.Item(19))
         composeRule.mainClock.advanceTimeBy(100)
         assertThat(events).doesNotContain("scrolled")
-        // A finger on the list, dragging: it is the reader's now, well before the list would have let go by itself.
         composeRule.onNode(androidx.compose.ui.test.hasScrollAction()).performTouchInput {
             down(center)
             moveBy(androidx.compose.ui.geometry.Offset(0f, 300f))
@@ -956,7 +930,6 @@ class IssueScreenTest {
         shown.value = shown.value.copy(scrollTo = ScrollTarget.Item(19))
         letTimePass(100)
 
-        // Asked for while the list still holds comment 20 in place: it must not be pulled back there.
         composeRule.onNodeWithContentDescription("Go to the top").performClick()
         letTimePass(1_500)
 
@@ -992,7 +965,6 @@ class IssueScreenTest {
     fun an_author_the_forge_no_longer_knows_is_said_to_be_a_deleted_account() {
         setContent(IssueUiState(ref, issueDetails(ref, "Orphaned").copy(author = null)))
 
-        // Regression: it read "ghost", GitHub's own login for such accounts, untranslated and unexplained.
         composeRule.onNode(androidx.compose.ui.test.hasText("A deleted account opened this", substring = true)).assertIsDisplayed()
     }
 
@@ -1016,7 +988,6 @@ class IssueScreenTest {
         composeRule.onAllNodes(hasContentDescription("Comment options")).onLast().performClick()
         composeRule.onNodeWithText("Select text").performClick()
 
-        // The sheet shows the words again, where a long press selects them.
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText("Copy this part").fetchSemanticsNodes().size == 2 }
     }
 
@@ -1036,7 +1007,6 @@ class IssueScreenTest {
         val comment = TimelineItem.Comment(1, ForgeUser("someone", null, null), "Off on a tangent", at, emptyMap(), nodeId = "IC_1", canHide = true)
         setContent(IssueUiState(ref, issueDetails(ref), listOf(comment)))
 
-        // The comment's, after the conversation's own text.
         composeRule.onAllNodes(hasContentDescription("Comment options")).onLast().performClick()
         composeRule.onNodeWithText("Hide").performClick()
         composeRule.onNodeWithText("Off-topic").performClick()
@@ -1071,7 +1041,6 @@ class IssueScreenTest {
         composeRule.onNodeWithText("Part of #1 Epic", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("Sub-issues · 1 of 2 done").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Take #13 out of the sub-issues").performClick()
-        // The field waits behind its button: it isn't one more box under every issue.
         composeRule.onNode(hasText("#number") and hasSetTextAction()).assertDoesNotExist()
         composeRule.onNodeWithText("Add a sub-issue").performClick()
         composeRule.onNode(hasText("#number") and hasSetTextAction()).performTextInput("14")
@@ -1093,7 +1062,6 @@ class IssueScreenTest {
 
     @Test
     fun a_sub_issue_is_found_by_its_title_as_it_is_typed() {
-        // Regression: the field took a number alone, to be known by heart.
         val subs = fr.arthurbrugiere.forgeline.core.model.SubIssues(null, emptyList())
         setContent(IssueUiState(ref, issueDetails(ref), subIssues = subs, access = RepoAccess.TRIAGE))
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Add a sub-issue"))
@@ -1101,7 +1069,6 @@ class IssueScreenTest {
 
         composeRule.onNode(hasText("#number") and hasSetTextAction()).performTextInput("crash")
         assertThat(typedReferences.last()).isEqualTo(TypedReference(0, '#', "crash", field = "sub-issue"))
-        // Listed under the field it is typed in, not under the comment's too.
         offer.value = ReferenceOffer(listOf(fr.arthurbrugiere.forgeline.core.testing.issueSummary(42, "Crash on start")), field = "sub-issue")
         composeRule.onNodeWithContentDescription("Issue #42, Crash on start").performClick()
         composeRule.onNode(hasText("#42") and hasSetTextAction()).assertExists()
@@ -1122,7 +1089,6 @@ class IssueScreenTest {
         val replies = Loadable.Loaded(listOf(fr.arthurbrugiere.forgeline.core.model.SavedReply("Needs repro", "Could you share the steps?")))
         setContent(IssueUiState(ref, issueDetails(ref), offersSavedReplies = true, savedReplies = replies))
 
-        // An icon beside the picture one, named by what it does.
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Saved replies"))
         composeRule.onNode(hasContentDescription("Saved replies")).performClick()
         composeRule.onNodeWithText("Needs repro").performClick()
@@ -1131,7 +1097,6 @@ class IssueScreenTest {
     }
 
     private companion object {
-        /** The events the tests above this one already read as sentences. */
         val OLDER_EVENTS = setOf(
             ConversationEvent.LOCKED, ConversationEvent.UNLOCKED, ConversationEvent.PINNED, ConversationEvent.UNPINNED,
             ConversationEvent.ASSIGNED, ConversationEvent.UNASSIGNED, ConversationEvent.MILESTONED, ConversationEvent.DEMILESTONED,

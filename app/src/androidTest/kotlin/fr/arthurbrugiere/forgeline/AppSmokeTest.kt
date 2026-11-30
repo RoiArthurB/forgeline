@@ -24,7 +24,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** End-to-end journeys on a real Android system image; the JVM suite covers the details. */
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
 class AppSmokeTest {
@@ -34,13 +33,8 @@ class AppSmokeTest {
     @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<MainActivity>()
 
-    // Every tab is named once for screen readers.
     private fun tab(label: String) = composeRule.onNode(hasContentDescription(label) and isSelectable())
 
-    /**
-     * Regression guard: a system dialog (a launcher ANR on the google_apis image) once stole window
-     * focus and Espresso failed with a cryptic RootViewWithoutFocusException. Fail clearly instead.
-     */
     @Before
     fun appWindowHasFocus() {
         val deadline = System.currentTimeMillis() + 10_000
@@ -54,15 +48,9 @@ class AppSmokeTest {
 
     @Test
     fun gets_past_the_splash_screen() {
-        // Regression: the splash screen once waited forever for settings that only loaded once
-        // the UI subscribed. Robolectric couldn't reproduce it; only a real system shows it.
         awaitTabs()
     }
 
-    /**
-     * The shell waits for the session before showing any tab (signed out it opens on Trending, signed in on Inbox). A
-     * first launch signed in nowhere opens on the tour, until it has been left once: it is skipped here.
-     */
     private fun awaitTabs() {
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodes(hasText("See what’s rising")).fetchSemanticsNodes().isNotEmpty() ||
@@ -110,17 +98,12 @@ class AppSmokeTest {
 
     @Test
     fun sign_in_then_triage_the_inbox_and_read_the_feed() {
-        // Runs on a real system image: token encryption needs the Android Keystore.
         awaitTabs()
         tab("Inbox").performClick()
         composeRule.onNodeWithText("Sign in").performClick()
-        // Signing in starts at the list of forges.
         composeRule.onNodeWithText("github.com").performClick()
-        // The field is named by its label, which stays above it once something is written.
         val tokenField = composeRule.onNode(hasContentDescription("Personal access token") and hasSetTextAction())
         tokenField.performTextInput("ghp_emulator")
-        // Submitted from the keyboard: the "Sign in with token" button can sit half under the bottom bar, where a tap
-        // at its centre lands on the Trending tab instead.
         tokenField.performImeAction()
 
         composeRule.waitUntil(10_000) {
@@ -134,11 +117,9 @@ class AppSmokeTest {
         pressBack()
         tab("Feed").performClick()
         composeRule.waitUntil(10_000) {
-            // Feed headlines keep "owner/repo" on one line and end with the time.
             composeRule.onAllNodes(hasText("octocat opened an issue in paperclipai/\u2060paperclip", substring = true)).fetchSemanticsNodes().isNotEmpty()
         }
 
-        // Leave the app signed out for the other tests.
         tab("You").performClick()
         composeRule.onNode(androidx.compose.ui.test.hasContentDescription("Settings")).performClick()
         composeRule.onNodeWithText("Accounts").performClick()
@@ -152,13 +133,11 @@ class AppSmokeTest {
         tab("You").performClick()
         composeRule.onNode(androidx.compose.ui.test.hasContentDescription("Settings")).performClick()
         composeRule.onNodeWithText("Appearance").performClick()
-        // The app's theme comes first; the code theme below says Dark too.
         composeRule.onAllNodesWithText("Dark").onFirst().performClick()
 
         composeRule.activityRule.scenario.recreate()
 
         composeRule.onAllNodesWithText("Dark").onFirst().assertIsSelected()
-        // Restore the default so test order doesn't matter.
         composeRule.onNodeWithText("System").performClick()
     }
 }

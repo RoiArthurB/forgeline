@@ -54,16 +54,6 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTag
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
 import fr.arthurbrugiere.forgeline.ui.lineNumberWidth
 
-/**
- * The files of a change, one after the other: each a heading that folds it, then its hunks line by line. A line is
- * a row of the list itself, so a change of thousands of lines scrolls like any other list. [onLineClick] is what a
- * tap on a line does (a remark on it, when a review can be written); [comments] are the remarks waiting to be sent,
- * shown under their lines.
- */
-/**
- * Where the file at [path] starts among the items [fileDiffItems] puts in a list, counted from its first; null when it
- * isn't among [files] (not read yet).
- */
 internal fun fileItemIndex(files: List<FileDiff>, isExpanded: (FileDiff) -> Boolean, path: String): Int? {
     var at = 0
     for (diff in files) {
@@ -83,13 +73,9 @@ internal fun LazyListScope.fileDiffItems(
     onLineClick: ((String, DiffLine) -> Unit)? = null,
     comments: List<LineComment> = emptyList(),
     onRemoveComment: (LineComment) -> Unit = {},
-    /** Opens a remark not sent yet to be rewritten; null where it can't be. */
     onEditComment: ((LineComment) -> Unit)? = null,
-    /** What was said on the change's lines already: each thread shows under its line, or its file's heading. */
     threads: List<ReviewThread> = emptyList(),
-    /** Starts a remark on a whole file, by its path; null where none can be written. */
     onFileRemark: ((String) -> Unit)? = null,
-    /** The files the reader viewed, and how one is marked viewed or no longer; null where it can't be. */
     viewed: Set<String> = emptySet(),
     onToggleViewed: ((String) -> Unit)? = null,
 ) {
@@ -104,7 +90,6 @@ internal fun LazyListScope.fileDiffItems(
                     onToggleViewed = onToggleViewed?.let { toggle -> { toggle(diff.file.path) } },
                 )
                 threads.filter { it.path == diff.file.path && it.line == null }.forEach { ExistingThread(it) }
-                // A remark on the whole file waits under its heading, folded or not.
                 comments.filter { it.onFile && it.path == diff.file.path }.forEach { remark ->
                     PendingRemark(remark, onRemove = { onRemoveComment(remark) }, onEdit = onEditComment?.let { edit -> { edit(remark) } })
                 }
@@ -122,9 +107,7 @@ internal fun LazyListScope.fileDiffItems(
             }
         }
         val remarks = comments.filter { it.path == diff.file.path }
-        // Where the code has moved on since, a thread is no longer on these lines: the conversation still has it.
         val said = threads.filter { it.path == diff.file.path && it.line != null && !it.outdated }
-        // The file's numbers share one column width, so its code lines up from the first hunk to the last.
         val largest = diff.hunks.maxOfOrNull { hunk -> hunk.lines.maxOfOrNull { it.largestNumber } ?: 0 } ?: 0
         diff.hunks.forEachIndexed { hunkIndex, hunk ->
             item(key = "file-$index-hunk-$hunkIndex", contentType = "hunk") {
@@ -188,7 +171,6 @@ private fun FileHeading(
             if (note != null) Text(note, style = Soft.type.meta, color = colors.inkMuted)
         }
         Spacer(Modifier.width(8.dp))
-        // Read out in words: "+3 −1" alone says little to a screen reader.
         val counts = spokenLineCounts(file.additions, file.deletions)
         Row(Modifier.clearAndSetSemantics { contentDescription = counts }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             if (file.additions > 0) SoftTag("+${file.additions}", background = colors.fields[2])
@@ -212,10 +194,6 @@ private fun FileHeading(
     }
 }
 
-/**
- * One line of a change: its number before and after, then the line on the tint of what happened to it. [largest] is
- * the largest number among the lines shown with it, which sets how wide the numbers' columns are.
- */
 @Composable
 internal fun LineRow(line: DiffLine, largest: Int, onClick: (() -> Unit)?) {
     val colors = Soft.colors
@@ -258,7 +236,6 @@ internal fun LineRow(line: DiffLine, largest: Int, onClick: (() -> Unit)?) {
             textAlign = TextAlign.Center,
             modifier = Modifier.width(18.dp),
         )
-        // Wrapped, not scrolled sideways: on a phone a long line is read by going down, not by losing the others.
         Text(
             line.text,
             style = Soft.type.codeDense,
@@ -268,10 +245,6 @@ internal fun LineRow(line: DiffLine, largest: Int, onClick: (() -> Unit)?) {
     }
 }
 
-/**
- * A thread already on a line, read where the line is: who opened it and what they said, and how many answered. Its
- * answers, and answering, are in the conversation.
- */
 @Composable
 private fun ExistingThread(thread: ReviewThread) {
     val colors = Soft.colors
@@ -294,7 +267,6 @@ private fun ExistingThread(thread: ReviewThread) {
     }
 }
 
-/** A remark written on a line and not sent yet: it goes with the review. Tapped, it opens to be rewritten. */
 @Composable
 private fun PendingRemark(remark: LineComment, onRemove: () -> Unit, onEdit: (() -> Unit)? = null) {
     val colors = Soft.colors
@@ -318,7 +290,6 @@ private fun PendingRemark(remark: LineComment, onRemove: () -> Unit, onEdit: (()
     }
 }
 
-/** Lines added and removed in words, as a screen reader says a change's size: "1 line added, 3 removed". */
 @Composable
 internal fun spokenLineCounts(added: Int, removed: Int): String = stringResource(
     R.string.lines_changed_spoken,
@@ -326,5 +297,4 @@ internal fun spokenLineCounts(added: Int, removed: Int): String = stringResource
     pluralStringResource(R.plurals.lines_removed_spoken, removed, removed),
 )
 
-/** The larger of a line's numbers, before or after the change. */
 internal val DiffLine.largestNumber: Int get() = maxOf(oldNumber ?: 0, newNumber ?: 0)

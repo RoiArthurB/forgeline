@@ -116,7 +116,6 @@ fun RunRoute(
     val openWiki = LocalOpenWiki.current
     val openCommit = LocalOpenCommit.current
     val openFile = fr.arthurbrugiere.forgeline.ui.LocalOpenFile.current
-    // A run that is still going is checked again while it is on screen.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(state.run != null && !state.isFinished) {
         if (state.run == null || state.isFinished) return@LaunchedEffect
@@ -136,7 +135,6 @@ fun RunRoute(
         onOpenJob = { onOpenJob(repo, it) },
         onOpenArtifact = { onOpenArtifact(repo, route.runId, it) },
         onOpenUser = onOpenUser,
-        // Forgejo's run pages go by the run's number, known once the run is.
         onOpenInBrowser = { openUrl(state.run?.webUrl ?: repo.runUrl(route.runId)) },
         onResultShown = viewModel::resultShown,
         onErrorShown = viewModel::errorShown,
@@ -253,7 +251,6 @@ fun RunScreen(
                         items(jobs, key = { "job-${it.id}" }) { JobRow(it, nowMillis, onClick = { onOpenJob(it) }) }
                     }
                 }
-                // The reports it wrote, as its page shows its summary, which GitHub's API can't give.
                 if (state.reports.isNotEmpty()) {
                     item(key = "reports-title") {
                         SoftSectionTitle(pluralStringResource(R.plurals.run_reports, state.reports.size, state.reports.size))
@@ -264,7 +261,6 @@ fun RunScreen(
                         }
                     }
                 }
-                // What the run kept, those reports' files among them.
                 val artifacts = state.artifacts.orEmpty()
                 if (artifacts.isNotEmpty()) {
                     item(key = "artifacts-title") {
@@ -321,7 +317,6 @@ private fun RunHeader(
     }
 }
 
-/** What can be done to the run now: cancel it while it goes, re-run it once it's done. */
 @Composable
 private fun RunActions(run: WorkflowRun, pending: RunAction?, onPerform: (RunAction) -> Unit, canRerun: Boolean, canCancel: Boolean, forgeName: String) {
     val colors = Soft.colors
@@ -353,7 +348,6 @@ private fun ArtifactRow(artifact: RunArtifact, onClick: () -> Unit) {
         Modifier
             .widthIn(max = SoftTokens.MaxReadingWidth)
             .fillMaxWidth()
-            // An expired one can't be had any more: it only says so.
             .then(if (artifact.expired) Modifier else Modifier.softPressable(onClick = onClick))
             .rowHairline(start = 64.dp)
             .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -378,8 +372,6 @@ internal const val JOB_STATUS_TAG = "job-status"
 private fun JobRow(job: RunJob, nowMillis: Long, onClick: () -> Unit) {
     val colors = Soft.colors
     val failedStep = job.steps.firstOrNull { it.conclusion.failed }
-    // A row like every list's: pressed edge to edge, its tile on the same 16dp line as the "4 jobs" heading above it.
-    // Regression: an inset press area put the tiles 4dp right of the heading.
     Row(
         Modifier
             .widthIn(max = SoftTokens.MaxReadingWidth)

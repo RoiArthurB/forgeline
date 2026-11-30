@@ -1,6 +1,5 @@
 package fr.arthurbrugiere.forgeline.core.forge
 
-/** Compares runs of digits as numbers, so v1.10 comes after v1.9. */
 object VersionOrder : Comparator<String> {
     private val chunks = Regex("""\d+|\D+""")
 

@@ -20,13 +20,11 @@ class SettingsViewModel @Inject constructor(
     private val repository: UserSettingsRepository,
     private val trending: TrendingRepository,
 ) : ViewModel() {
-    /** Whether a forge's Trending can be measured on the phone: only those are offered. */
     fun canMeasure(forge: fr.arthurbrugiere.forgeline.core.model.ForgeInstance): Boolean = trending.canMeasure(forge)
 
     val settings: StateFlow<UserSettings> = repository.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserSettings())
 
-    /** When each forge measured on the phone was last measured, by host. */
     val measuredAt: StateFlow<Map<String, Long>> = trending.observeMeasuredAt()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
@@ -34,7 +32,6 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { repository.setTrendingMeasured(host, measured) }
     }
 
-    /** Changes one of the simple choices: [change] answers the settings as wanted. */
     fun change(change: (UserSettings) -> UserSettings) {
         viewModelScope.launch { repository.update(change) }
     }

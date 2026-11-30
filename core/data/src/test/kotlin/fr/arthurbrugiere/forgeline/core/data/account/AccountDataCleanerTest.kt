@@ -39,10 +39,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.time.Clock
 
-/**
- * Regression: signing out only removed the account. Its notifications, its Feed and the conversations it had read
- * (private repositories' included) stayed on the phone.
- */
 @RunWith(RobolectricTestRunner::class)
 class AccountDataCleanerTest {
     private val database = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), ForgelineDatabase::class.java)
@@ -72,7 +68,6 @@ class AccountDataCleanerTest {
 
     private fun issue(forge: ForgeInstance) = IssueRef(RepoId("acme", "secret", forge), 7)
 
-    /** Everything the app keeps about [account] and its forge. */
     private suspend fun fill(account: Account) {
         val host = account.forge.host
         database.inboxDao().insert(listOf(NotificationEntity(account.id, "1", host, "acme", "secret", "Private plans", "ISSUE", 7, "MENTION", true, 1_000, null)))
@@ -179,7 +174,6 @@ class AccountDataCleanerTest {
 
     @Test
     fun a_sweep_deletes_what_is_left_of_accounts_no_longer_signed_in() = runTest {
-        // Left behind by a version that didn't clean up, or by a sync that finished after the sign-out.
         val (github, codeberg) = signInEverywhere()
         accounts.signOut(codeberg.id)
 

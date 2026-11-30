@@ -70,16 +70,10 @@ import fr.arthurbrugiere.forgeline.you.NavigationRow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** The least height a step's screen is given: a header and a few rows. */
 private val MinWindowHeight = 420.dp
 
-/** The tour's steps, each the app's own screen: what it holds, shown rather than told. */
 internal enum class TourStep { TRENDING, INBOX, FEED, SIGN_IN }
 
-/**
- * The tour, with live Trending: what the app first opens on, signed in nowhere. [trending] is the Trending tab's own,
- * so what is picked here is what the tab opens on.
- */
 @Composable
 fun TourRoute(trending: TrendingViewModel, onBrowse: () -> Unit, onOpenRepo: (RepoId) -> Unit, onSignIn: (SignInForge) -> Unit) {
     val state by trending.state.collectAsStateWithLifecycle()
@@ -93,11 +87,6 @@ fun TourRoute(trending: TrendingViewModel, onBrowse: () -> Unit, onOpenRepo: (Re
     )
 }
 
-/**
- * A few steps over the ink band, each with the real screen rising from the foot of the page: Trending as it is today,
- * the Inbox with example threads to swipe, the Feed with example activity, then the forges to sign in to. Skip and
- * the last step's "Browse Trending" lead into the app; a repository tapped opens there; Back steps back.
- */
 @Composable
 internal fun TourScreen(
     trending: TrendingUiState,
@@ -130,8 +119,6 @@ internal fun TourScreen(
                 }
                 HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = 1, key = { it }) { index ->
                     val step = TourStep.entries[index]
-                    // At a large font or on a landscape phone the words would leave the screen no room: the step then
-                    // scrolls as a whole, and the screen keeps a height worth showing.
                     BoxWithConstraints(Modifier.fillMaxSize()) {
                         val roomy = maxHeight
                         var wordsHeight by remember { mutableStateOf(0.dp) }
@@ -144,7 +131,6 @@ internal fun TourScreen(
                                         state = trending,
                                         onPeriodChange = onTrendingPeriod,
                                         onRefresh = {},
-                                        // A star needs an account: the last step is where one is made.
                                         onToggleStar = { goTo(TourStep.SIGN_IN.ordinal) },
                                         onOpenRepo = onOpenRepo,
                                         onErrorShown = {},
@@ -181,7 +167,6 @@ private val TourStep.tab: Int
         TourStep.SIGN_IN -> R.string.sign_in
     }
 
-/** The step's headline and what it says, on the band. */
 @Composable
 private fun StepWords(step: TourStep, modifier: Modifier = Modifier) {
     val (title, body) = when (step) {
@@ -197,21 +182,15 @@ private fun StepWords(step: TourStep, modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * Where the step's screen is shown: the page's own colours on a sheet rising from the foot of the band, its top corners
- * rounded, the screen inside at its real size. The screen's bars are taken care of here, so it doesn't leave room for them.
- */
 @Composable
 private fun Window(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val stage = Soft.colors
-    // The page under the band's palette: what the app's screens are drawn with.
     val screen = LocalPageColors.current
     Box(
         modifier
             .widthIn(max = SoftTokens.MaxReadingWidth)
             .fillMaxWidth()
             .padding(horizontal = 12.dp)
-            // A bezel in the band's own tile colour, so the screen reads as a phone's even where its header is ink too.
             .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
             .background(stage.surface)
             .padding(start = 6.dp, end = 6.dp, top = 6.dp)
@@ -222,11 +201,9 @@ private fun Window(modifier: Modifier = Modifier, content: @Composable () -> Uni
     }
 }
 
-/** The Inbox with the example threads, which swipes and the menu act on here as they would for real. */
 @Composable
 private fun ExampleInbox(nowMillis: Long) {
     val threads = remember { mutableStateListOf<NotificationThread>().apply { addAll(exampleThreads(nowMillis)) } }
-    // Once every thread is cleared, they come back, so the swipe can be tried again.
     LaunchedEffect(threads.isEmpty()) {
         if (threads.isEmpty()) {
             delay(1_200)
@@ -252,7 +229,6 @@ private fun ExampleInbox(nowMillis: Long) {
     )
 }
 
-/** The forges to sign in to, as the sign-in screen lists them: one tap opens that forge's own sign-in. */
 @Composable
 private fun Forges(onSignIn: (SignInForge) -> Unit) {
     val colors = Soft.colors
@@ -265,11 +241,9 @@ private fun Forges(onSignIn: (SignInForge) -> Unit) {
     }
 }
 
-/** Skip and Next, or on the last step the way into the app without an account. */
 @Composable
 private fun Footer(last: Boolean, onSkip: () -> Unit, onNext: () -> Unit) {
     val screen = LocalPageColors.current
-    // On the page's colours, so the screen above runs into it, as the app's own bar sits under its lists.
     SoftTheme(screen) {
         Box(
             Modifier.fillMaxWidth().background(screen.ground).windowInsetsPadding(WindowInsets.navigationBars).sideSafeArea(),
@@ -292,5 +266,4 @@ private fun Footer(last: Boolean, onSkip: () -> Unit, onNext: () -> Unit) {
     }
 }
 
-/** The page's own colours, kept for the screens shown on the band's. */
 private val LocalPageColors = androidx.compose.runtime.staticCompositionLocalOf<fr.arthurbrugiere.forgeline.core.ui.soft.SoftColors> { error("No page colours") }

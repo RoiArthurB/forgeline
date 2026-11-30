@@ -25,12 +25,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
-/**
- * A Forgejo repository's settings: one `PATCH` of the repository for each, its topics apart. Forgejo allows several
- * ways of merging and proposes one of them; it only tells the merge settings of a repository that takes pull requests.
- */
 class ForgejoRepoSettingsApi(private val httpClient: HttpClient, private val forge: ForgeInstance) : RepoSettingsApi {
-
     override suspend fun settings(token: String, repo: RepoId): ForgeResult<RepoSettings> = forgeCall {
         httpClient.forgejoApi(forge, token, "repos", repo.owner, repo.name).toResult { body<JsonObject>().toSettings() }
     }
@@ -87,7 +82,6 @@ class ForgejoRepoSettingsApi(private val httpClient: HttpClient, private val for
     private companion object {
         val unsupported = ForgeResult.Failure(ForgeError.Unsupported)
 
-        /** In the order they are shown. */
         val SWITCHES = linkedMapOf(
             RepoSwitch.ISSUES to "has_issues",
             RepoSwitch.PULL_REQUESTS to "has_pull_requests",

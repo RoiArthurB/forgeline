@@ -136,7 +136,6 @@ abstract class DataModule {
         @Singleton
         fun provideDatabase(@ApplicationContext context: Context): ForgelineDatabase =
             Room.databaseBuilder(context, ForgelineDatabase::class.java, CACHE_DATABASE)
-                // Everything in it is a cache of forge data: safe to rebuild.
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
 
@@ -164,7 +163,6 @@ abstract class DataModule {
         @Provides
         fun provideFirstIssuesDao(database: ForgelineDatabase): fr.arthurbrugiere.forgeline.core.data.firstissues.FirstIssuesDao = database.firstIssuesDao()
 
-        /** What the reader did: never rebuilt, unlike the cache. */
         @Provides
         @Singleton
         fun provideUserStateDatabase(@ApplicationContext context: Context): UserStateDatabase = userStateDatabase(context)
@@ -201,16 +199,13 @@ abstract class DataModule {
         @DiskIo
         fun provideDiskIoDispatcher(): CoroutineDispatcher = Dispatchers.IO
 
-        /** For work that outlives the screen that started it, like what an Inbox sync does after the list is in. */
         @Provides
         @Singleton
         @BackgroundScope
         fun provideBackgroundScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default + LogFailures)
 
-        // Background work is extra (states, conversations ahead): its failure is logged, never a crash.
         private val LogFailures = CoroutineExceptionHandler { _, error -> Log.w("Forgeline", "Background work failed", error) }
 
-        /** In the cache: Android may clear it when space runs low, and a log is only downloaded again. */
         @Provides
         @JobLogCache
         fun provideJobLogCache(@ApplicationContext context: Context): java.io.File = java.io.File(context.cacheDir, "job-logs")
@@ -221,7 +216,6 @@ abstract class DataModule {
         fun provideSettingsDataStore(@ApplicationContext context: Context): DataStore<Preferences> =
             context.settingsDataStore
 
-        /** Never backed up (see the app's data_extraction_rules): tokens are bound to this device's Keystore. */
         @Provides
         @Singleton
         @AccountsDataStore
@@ -230,10 +224,6 @@ abstract class DataModule {
     }
 }
 
-/**
- * Where what is being written is kept. On its own so that tests of the whole app can keep drafts in memory instead:
- * the file is one per process, and a draft left by one test would be offered to the next.
- */
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class DraftModule {
@@ -248,8 +238,6 @@ abstract class DraftModule {
     }
 }
 
-// One instance per file per process, as DataStore requires: the delegates are process-wide,
-// unlike @Singleton, which is per Hilt component (tests create one per test).
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore("user_settings")
 private val Context.accountsDataStore: DataStore<Preferences> by preferencesDataStore("accounts")
 private val Context.draftsDataStore: DataStore<Preferences> by preferencesDataStore("drafts")

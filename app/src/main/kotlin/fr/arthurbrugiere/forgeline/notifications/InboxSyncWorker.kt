@@ -13,7 +13,6 @@ import fr.arthurbrugiere.forgeline.core.data.settings.UserSettingsRepository
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import kotlinx.coroutines.flow.first
 
-/** Background Inbox check: syncs, then posts a notification for each thread with new activity. */
 class InboxSyncWorker(
     context: Context,
     params: WorkerParameters,
@@ -21,8 +20,6 @@ class InboxSyncWorker(
     private val notifier: InboxNotifier,
     private val settings: UserSettingsRepository,
 ) : CoroutineWorker(context, params) {
-
-    // WorkManager's default factory uses this constructor.
     @Suppress("unused")
     constructor(context: Context, params: WorkerParameters) : this(
         context,
@@ -32,7 +29,6 @@ class InboxSyncWorker(
         EntryPointAccessors.fromApplication<Dependencies>(context).settings(),
     )
 
-    // Waits for the follow-ups (states, conversations ahead): nothing keeps the process alive after the work ends.
     override suspend fun doWork(): Result = when (val result = inbox.sync(waitForFollowUps = true, onlyIfNew = true)) {
         is SyncResult.Failed -> if (result.error is ForgeError.Network) Result.retry() else Result.success()
         SyncResult.SignedOut -> Result.success()

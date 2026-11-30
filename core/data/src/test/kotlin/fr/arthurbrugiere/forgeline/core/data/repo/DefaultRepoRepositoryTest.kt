@@ -78,7 +78,6 @@ class DefaultRepoRepositoryTest {
 
     @Test
     fun only_the_repositories_opened_last_are_kept() = runTest {
-        // Regression: every repository ever opened stayed on the phone, README included, and the cache only grew.
         val opened = (1..DefaultRepoRepository.STORED_REPOS + 3).map { RepoId("octo", "repo$it") }
         opened.forEach { repo ->
             api.details[repo] = repoDetails(repo.fullName)
@@ -105,14 +104,12 @@ class DefaultRepoRepositoryTest {
 
     @Test
     fun a_renamed_repo_is_followed_by_its_canonical_name() = runTest {
-        // Regression: search rejects old names with 422, so later calls must use the canonical one.
         val moved = RepoId("newowner", "repo")
         api.details[id] = repoDetails("newowner/repo")
         api.readmes[moved] = readme
 
         repository.refresh(id)
 
-        // The README is asked alongside the details, under the old name; the move costs one more request.
         assertThat(api.calls).containsAtLeast("repo:octo/repo", "readme:newowner/repo")
         assertThat(api.calls.last()).isEqualTo("readme:newowner/repo")
         assertThat(repository.observe(id).first().readme).isEqualTo(readme)
@@ -184,7 +181,6 @@ class DefaultRepoRepositoryTest {
         api.releases = listOf(release("v2").copy(isLatest = true), release("v1"))
         repository.releases(id)
 
-        // Alone, the forge doesn't say whether it is the latest.
         val reloaded = (repository.release(id, "v2") as ForgeResult.Success).value
 
         assertThat(reloaded.isLatest).isTrue()
@@ -260,7 +256,6 @@ class DefaultRepoRepositoryTest {
         assertThat(codeberg.calls.first()).isEqualTo("repo:forgejo/forgejo")
         assertThat(codeberg.tokens.first()).isEqualTo("cb_token")
         assertThat(api.calls).isEmpty()
-        // Cached apart from a GitHub repository of the same name.
         assertThat(repository.observe(cb).first().details?.id).isEqualTo(cb)
         assertThat(repository.observe(RepoId("forgejo", "forgejo")).first().details).isNull()
     }
@@ -276,7 +271,6 @@ class DefaultRepoRepositoryTest {
 
     @Test
     fun a_repository_with_its_ci_switched_off_is_remembered_as_such() = runTest {
-        // Without it in the cache, a Codeberg repository without Actions showed an Actions tab once reopened.
         api.details[id] = repoDetails("octo/repo").copy(hasActions = false)
 
         repository.refresh(id)
@@ -286,7 +280,6 @@ class DefaultRepoRepositoryTest {
 
     @Test
     fun a_repository_its_forge_cannot_list_conversations_or_releases_of_is_remembered_as_such() = runTest {
-        // Without it in the cache, a Tangled repository showed Issues, Pull requests and Releases tabs once reopened.
         api.details[id] = repoDetails("octo/repo").copy(listsConversations = false, listsReleases = false)
 
         repository.refresh(id)
@@ -298,7 +291,6 @@ class DefaultRepoRepositoryTest {
 
     @Test
     fun a_repositorys_details_and_readme_are_asked_together() = runTest {
-        // One round trip to a far forge instead of two.
         api.details[id] = repoDetails("octo/repo")
         api.readmes[id] = readme
         val together = Rendezvous(2)
@@ -314,7 +306,6 @@ class DefaultRepoRepositoryTest {
 
     @Test
     fun lists_are_remembered_for_the_session_once_the_forge_has_answered() = runTest {
-        // Regression: a repository's tabs asked the forge behind a loading screen each time it was opened.
         api.issues = listOf(issueSummary(1, "Bug"))
         api.releases = listOf(release("v1"))
         assertThat(repository.rememberedIssues(id)).isNull()
@@ -328,7 +319,6 @@ class DefaultRepoRepositoryTest {
         assertThat(repository.rememberedPullRequests(id)).isEmpty()
         assertThat(repository.rememberedReleases(id)).hasSize(1)
         assertThat(repository.rememberedContents(id, "", "main")).isEmpty()
-        // Each list is its own: the closed ones, another folder or another branch were never asked.
         assertThat(repository.rememberedIssues(id, IssueQuery(open = false))).isNull()
         assertThat(repository.rememberedContents(id, "docs", "main")).isNull()
         assertThat(repository.rememberedContents(id, "", "dev")).isNull()
@@ -421,10 +411,8 @@ class DefaultRepoRepositoryTest {
         assertThat(repository.prefetchDiscussion(id, 7, now.minusSeconds(60))).isTrue()
         assertThat(repository.cachedDiscussion(id, 7)?.body).isEqualTo("Body")
         val reads = api.calls.count { it.startsWith("discussion:") }
-        // Read after the thread's last activity: nothing new to read.
         assertThat(repository.prefetchDiscussion(id, 7, now.minusSeconds(120))).isTrue()
         assertThat(api.calls.count { it.startsWith("discussion:") }).isEqualTo(reads)
-        // Activity since: read again.
         now = now.plusSeconds(600)
         assertThat(repository.prefetchDiscussion(id, 7, now.minusSeconds(60))).isTrue()
         assertThat(api.calls.count { it.startsWith("discussion:") }).isEqualTo(reads + 1)
@@ -438,7 +426,6 @@ class DefaultRepoRepositoryTest {
         assertThat(repository.cachedDiscussion(id, 7)).isNull()
     }
 
-    // Regression: opening a repository asked the forge for it twice, once for its details and again for the account's rights.
     @Test
     fun what_the_account_may_do_comes_with_the_details_and_is_not_asked_again() = runTest {
         val issueApi = FakeIssueApi()
@@ -470,7 +457,6 @@ class DefaultRepoRepositoryTest {
         accounts.signIn(ForgeInstance.GitHub, ForgeUser("me", null, null), "ghp_token")
         issueApi.access[id] = RepoAccess.WRITE
 
-        // The account signed in afterwards: its own rights are asked.
         assertThat(DefaultIssueRepository(clients, accounts, database.conversationDao(), clock, rights).access(id)).isEqualTo(RepoAccess.WRITE)
         assertThat(issueApi.calls).containsExactly("access:octo/repo")
     }

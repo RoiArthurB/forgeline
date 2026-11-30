@@ -8,7 +8,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class FakeYourReposRepository(initial: YourRepos? = null) : YourReposRepository {
     val stored = MutableStateFlow(initial)
 
-    /** Whether each refresh asked was forced. */
     val refreshes = mutableListOf<Boolean>()
 
     var answer: ForgeResult<Unit> = ForgeResult.Success(Unit)

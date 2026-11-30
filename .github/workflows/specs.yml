@@ -1,8 +1,5 @@
 name: API specs
 
-# Refreshes the API descriptions the forge clients are generated from (tools/specs/fetch.py) and commits
-# what changed to the branch it ran on. Run it by hand to pick up a forge's new API; a push that changes
-# the script runs it too, so a new source lands with the change that asks for it.
 on:
   workflow_dispatch:
     inputs:
@@ -10,7 +7,6 @@ on:
         description: "Which to refresh, space-separated (tangled atproto forgejo sourcehut github); empty for all"
         required: false
         default: ""
-  # Branches only: a tag's checkout is no branch, and the commit below couldn't be pushed back (v0.14.0's tag).
   push:
     branches: ["**"]
     paths:
@@ -31,7 +27,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Fetch
-        # Through the environment, never pasted into the script: whatever is typed in is then only words.
         env:
           SOURCES: ${{ inputs.sources }}
         run: |

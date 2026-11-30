@@ -8,7 +8,6 @@ class HtmlReportTest {
 
     @Test
     fun gradle_s_test_report_reads_as_its_counts_and_tables() {
-        // Forgeline's own nightly live report (run 46258688700, 2026-11-29), as Gradle 9.8.2 writes it.
         val report = requireNotNull(javaClass.getResource("/artifact/gradle_test_report.html")).readText()
 
         assertThat(read(report)).isEqualTo(

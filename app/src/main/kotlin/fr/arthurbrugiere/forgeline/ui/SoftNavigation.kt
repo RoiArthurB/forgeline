@@ -54,19 +54,10 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.Soft
 import fr.arthurbrugiere.forgeline.core.ui.soft.animationsEnabled
 import fr.arthurbrugiere.forgeline.navigation.TopLevelDestination
 
-/**
- * Space a screen leaves at its bottom so its last row can scroll clear of the bar (and the system navigation bar).
- * Lists add it to their bottom content padding; snackbars sit above it, or above the keyboard while it is up.
- */
 val LocalBottomBarSpace = compositionLocalOf { 0.dp }
 
 private val BarHeight = 56.dp
 
-/**
- * The app shell's navigation: a bar along the bottom on phones, a rail along the start on wider windows, both on the
- * page with a hairline between. Every tab shows its label under its icon; the chosen one is filled and bold, with a
- * marigold bar on its outer edge. Each is also named once for screen readers.
- */
 @Composable
 fun SoftNavigation(
     selected: TopLevelDestination,
@@ -98,8 +89,6 @@ private fun SoftBar(selected: TopLevelDestination, onSelect: (TopLevelDestinatio
         Box(Modifier.fillMaxWidth().height(Dp.Hairline).background(colors.hairline))
         Row(
             Modifier
-                // The system bars and cutouts, not the keyboard (safeDrawing has it): the bar stays behind a keyboard
-                // instead of rising onto it and covering the box being written in.
                 .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
                 .align(Alignment.CenterHorizontally)
                 .widthIn(max = 480.dp)
@@ -120,11 +109,8 @@ private fun RowScope.BarItem(destination: TopLevelDestination, selected: Boolean
     val colors = Soft.colors
     val label = stringResource(destination.label)
     val animations = animationsEnabled()
-    // Labels follow the font size up to 1.15x, then hold: four tabs share the bar, and a clipped "Inb…" names nothing. Every
-    // tab is still named in full for screen readers.
     val labelSize = Soft.type.meta.fontSize * minOf(1f, 1.15f / LocalDensity.current.fontScale)
     val bar by animateColorAsState(if (selected) colors.thumb else Color.Transparent, if (animations) tween(180) else snapTween(), label = "bar")
-    // Every tab carries its label: an icon alone asks the visitor to remember which glyph is Feed.
     Box(
         Modifier
             .weight(1f)
@@ -192,21 +178,11 @@ private fun SoftRail(selected: TopLevelDestination, onSelect: (TopLevelDestinati
 
 private fun <T> snapTween() = androidx.compose.animation.core.tween<T>(0)
 
-/** Bottom padding for a screen's list: breathing room plus the space the navigation takes. */
 @Composable
 fun listBottomPadding(extra: Dp = 24.dp): Dp = LocalBottomBarSpace.current + extra
 
-/**
- * Where a message at the foot of a screen stands: over the navigation, or over the keyboard while it is up, so what
- * is said about a comment being sent isn't hidden under the keyboard still up for it. Read from the insets at layout,
- * not as state: the keyboard sliding in recomposes nothing.
- */
 @Composable
 fun Modifier.overBottomBarOrKeyboard(): Modifier = windowInsetsPadding(WindowInsets.ime.union(WindowInsets(bottom = LocalBottomBarSpace.current)))
 
-/**
- * Keeps a screen clear of whatever sits on its sides: the navigation bar of a phone in landscape, or a camera cutout.
- * Every screen's content column takes it, header included, so nothing lands under the bar.
- */
 @Composable
 fun Modifier.sideSafeArea(): Modifier = windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))

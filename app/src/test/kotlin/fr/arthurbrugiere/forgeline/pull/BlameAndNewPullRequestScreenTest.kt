@@ -77,7 +77,6 @@ class BlameAndNewPullRequestScreenTest {
         composeRule.onNodeWithText("Start the project").assertIsDisplayed()
         composeRule.onNodeWithText("hubot · 2 hours ago · 9f8e7d6").assertIsDisplayed()
         composeRule.onNodeWithText("fun main() {}").assertIsDisplayed()
-        // Numbered as in the file, across the commits.
         composeRule.onNodeWithText("3").assertIsDisplayed()
         composeRule.onNodeWithText("Add main").performClick()
 
@@ -125,7 +124,6 @@ class BlameAndNewPullRequestScreenTest {
 
         composeRule.onNode(hasText("New pull request") and isHeading()).assertIsDisplayed()
         composeRule.onNodeWithText("Open pull request").performScrollTo().assertIsNotEnabled()
-        // The pill is read out by what it chooses, and where it stands.
         composeRule.onNode(androidx.compose.ui.test.hasContentDescription("Branch that holds the change")).performScrollTo().performClick()
         composeRule.onNodeWithText("fix/slow-uploads").performClick()
         composeRule.onNodeWithText("Open as a draft").performScrollTo().performClick()
@@ -191,7 +189,6 @@ class BlameAndNewPullRequestScreenTest {
         assertThat(events).containsExactly("retry")
     }
 
-    /** On a screen tall enough to hold it all: a target cut by the edge of a shorter one measures as less than it is. */
     @Test
     @Config(qualifiers = "w411dp-h2400dp-xhdpi")
     fun every_target_of_a_blame_is_48dp_at_least() {
@@ -206,7 +203,6 @@ class BlameAndNewPullRequestScreenTest {
         composeRule.assertEveryTargetIsAtLeast48dp()
     }
 
-    /** On a screen tall enough to hold it all: a target cut by the edge of a shorter one measures as less than it is. */
     @Test
     @Config(qualifiers = "w411dp-h2400dp-xhdpi")
     fun every_target_of_a_new_pull_request_is_48dp_at_least() {

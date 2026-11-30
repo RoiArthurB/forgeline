@@ -36,10 +36,6 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.Soft
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftHairline
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
 
-/**
- * What the repository offers to start an issue or a pull request from: each its name and what it is for. One picked
- * fills the form, to be written on from there; the one it was filled from, [selected], is ticked. [hint] goes under.
- */
 @Composable
 internal fun Templates(
     templates: List<IssueTemplate>,
@@ -81,10 +77,6 @@ internal fun Templates(
     }
 }
 
-/**
- * Where the repository sends people instead of its issues (a forum, a chat room, its documentation), each its name and
- * what it is for: picked, it opens out of the app.
- */
 @Composable
 internal fun ContactLinks(links: List<ContactLink>, onOpen: (String) -> Unit) {
     val colors = Soft.colors

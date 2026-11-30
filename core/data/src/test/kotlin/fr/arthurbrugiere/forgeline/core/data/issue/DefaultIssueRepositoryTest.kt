@@ -68,7 +68,6 @@ class DefaultIssueRepositoryTest {
         assertThat(relaunched.cached(ref)).isNull()
         val stored = relaunched.stored(ref)!!
         assertThat(stored.issue).isEqualTo(issueDetails(ref))
-        // The last page too: the rest of a long conversation is asked all at once from the copy kept.
         assertThat(stored.firstPage).isEqualTo(TimelinePage(listOf(comment(1, "Hi"), review, labeled), nextPage = 2, lastPage = 6))
         assertThat(relaunched.cached(ref)).isEqualTo(stored)
     }
@@ -143,9 +142,7 @@ class DefaultIssueRepositoryTest {
         assertThat(repository.prefetch(ref, Instant.parse("2026-09-29T09:00:00Z"))).isTrue()
         assertThat(DefaultIssueRepository(FakeForgeClients(issues = api), accounts, database.conversationDao(), clock).stored(ref)?.issue).isEqualTo(issueDetails(ref))
 
-        // Nothing happened since it was kept: no request.
         assertThat(repository.prefetch(ref, Instant.parse("2026-09-29T09:30:00Z"))).isFalse()
-        // New activity after it was kept: loaded again.
         assertThat(repository.prefetch(ref, Instant.parse("2026-09-29T10:30:00Z"))).isTrue()
         assertThat(api.calls).containsExactly(
             "issue:octo/repo#7", "timeline:octo/repo#7@1", "issue:octo/repo#7", "timeline:octo/repo#7@1",
@@ -154,13 +151,11 @@ class DefaultIssueRepositoryTest {
 
     @Test
     fun a_conversation_the_forge_cannot_serve_is_not_asked_again_until_it_moves() = runTest {
-        // Regression: a deleted or private conversation was never kept, so every sync asked for it again.
         now = Instant.parse("2026-09-29T10:00:00Z").toEpochMilli()
 
         assertThat(repository.prefetch(ref, Instant.parse("2026-09-29T09:00:00Z"))).isTrue()
         assertThat(repository.prefetch(ref, Instant.parse("2026-09-29T09:00:00Z"))).isFalse()
         assertThat(repository.stored(ref)).isNull()
-        // Asked once (its timeline alongside), then left alone.
         assertThat(api.calls.count { it == "issue:octo/repo#7" }).isEqualTo(1)
     }
 
@@ -171,13 +166,11 @@ class DefaultIssueRepositoryTest {
         repository.prefetch(ref, Instant.parse("2026-09-29T09:00:00Z"))
         repository.prefetch(ref, Instant.parse("2026-09-29T09:00:00Z"))
 
-        // The issue and its timeline are asked side by side, each time.
         assertThat(api.calls.count { it == "issue:octo/repo#7" }).isEqualTo(2)
     }
 
     @Test
     fun a_conversation_loaded_ahead_asks_its_issue_and_timeline_together() = runTest {
-        // One round trip to a far forge instead of two.
         api.issues[ref] = issueDetails(ref)
         val together = Rendezvous(2)
         val meeting = object : IssueApi by api {
@@ -221,7 +214,6 @@ class DefaultIssueRepositoryTest {
 
         val posted = (repository.comment(ref, "Hello") as ForgeResult.Success).value
 
-        // Reopening shows it at once, in this session and the next.
         assertThat(repository.cached(ref)?.firstPage?.items).containsExactly(comment(1, "Hi"), posted).inOrder()
         assertThat(repository.cached(ref)?.issue?.comments).isEqualTo(issueDetails(ref).comments + 1)
         val relaunched = DefaultIssueRepository(FakeForgeClients(issues = api), accounts, database.conversationDao(), clock)
@@ -230,7 +222,6 @@ class DefaultIssueRepositoryTest {
 
     @Test
     fun a_posted_comment_is_not_added_to_a_conversation_kept_only_in_part() = runTest {
-        // It belongs after pages that aren't loaded: adding it to the first page would put it in the wrong place.
         signIn()
         api.pages[ref to 1] = TimelinePage(listOf(comment(1, "Hi")), nextPage = 2)
         repository.timeline(ref, 1)
@@ -365,7 +356,6 @@ class DefaultIssueRepositoryTest {
         assertThat(api.tokens.last()).isEqualTo("tok")
         assertThat(repository.cached(ref)?.issue?.state).isEqualTo(fr.arthurbrugiere.forgeline.core.model.IssueState.CLOSED)
         assertThat(repository.cached(ref)?.issue?.closedAt).isEqualTo(Instant.ofEpochMilli(5_000L))
-        // The next launch reads it closed too.
         val relaunched = DefaultIssueRepository(FakeForgeClients(issues = api), accounts, database.conversationDao(), clock)
         assertThat(relaunched.stored(ref)?.issue?.state).isEqualTo(fr.arthurbrugiere.forgeline.core.model.IssueState.CLOSED)
 
@@ -377,7 +367,6 @@ class DefaultIssueRepositoryTest {
 
     @Test
     fun closing_a_conversation_never_loaded_keeps_nothing() = runTest {
-        // An entry without its issue would read as a conversation the forge couldn't serve.
         signIn()
 
         repository.setOpen(ref, open = false)
@@ -473,14 +462,12 @@ class DefaultIssueRepositoryTest {
         val labels = fr.arthurbrugiere.forgeline.core.model.ConversationAction.LABELS
         val time = fr.arthurbrugiere.forgeline.core.model.ConversationAction.TIME_TRACKING
         api.actions = setOf(labels, time)
-        // Signed out, nothing says what the repository switches off: only the forge's abilities are known.
         assertThat(repository.actions(ref.repo)).containsExactly(labels, time)
 
         signIn()
         api.switchedOff[ref.repo] = setOf(time)
 
         assertThat(repository.actions(ref.repo)).containsExactly(labels)
-        // The role and the settings come in one answer.
         repository.access(ref.repo)
         assertThat(api.calls.count { it.startsWith("access:") }).isEqualTo(1)
     }
@@ -503,7 +490,6 @@ class DefaultIssueRepositoryTest {
         assertThat(api.managed).containsExactly(
             "due octo/repo#7: 2026-10-10", "start timer octo/repo#7", "time octo/repo#7: 1800", "depend octo/repo#7 on octo/repo#3", "undepend octo/repo#7 on octo/repo#3",
         ).inOrder()
-        // Reading announces nothing.
         assertThat(announced).hasSize(5)
         listening.cancel()
     }
@@ -636,7 +622,6 @@ class DefaultIssueRepositoryTest {
 
         assertThat(relaunched.stored(issue)?.issue?.title).isEqualTo("Launch fails")
         assertThat(relaunched.stored(mergeRequest)?.issue?.title).isEqualTo("Keep install flags")
-        // One that doesn't say its kind is the issue, as for the forge.
         assertThat(relaunched.stored(IssueRef(repo, 1))?.issue?.title).isEqualTo("Launch fails")
     }
 
@@ -665,7 +650,6 @@ class DefaultIssueRepositoryTest {
         signIn()
 
         assertThat(repository.me(ForgeInstance.GitHub)).isEqualTo("me")
-        // An account elsewhere says nothing of who writes here.
         assertThat(repository.me(ForgeInstance.Codeberg)).isNull()
     }
 
@@ -718,7 +702,6 @@ class DefaultIssueRepositoryTest {
 
     @Test
     fun rewriting_a_comment_of_a_conversation_not_kept_keeps_nothing() = runTest {
-        // An empty entry would read as a conversation the forge couldn't serve.
         signIn()
 
         repository.editComment(ref, 1, "Hello")
@@ -739,7 +722,6 @@ class DefaultIssueRepositoryTest {
         assertThat(api.edited).containsExactly("${ref.repo.fullName}#${ref.number}: A better title / ")
         val kept = repository.cached(ref)?.issue
         assertThat(kept?.title).isEqualTo("A better title")
-        // A description emptied is no description, as the forge would answer it.
         assertThat(kept?.body).isNull()
         assertThat(announced).containsExactly(ref)
         listening.cancel()
@@ -838,7 +820,6 @@ class DefaultIssueRepositoryTest {
         val first = (repository.createLabel(RepoId("octo", "repo"), "needs repro") as ForgeResult.Success).value
         val again = labelColor("needs repro")
 
-        // The same name always takes the same colour, one of a few that read on any background.
         assertThat(first.color).isEqualTo(again.removePrefix("#"))
         assertThat(LABEL_COLORS).contains(again)
     }

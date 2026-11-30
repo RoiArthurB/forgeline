@@ -7,7 +7,6 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Runs on a real Android system: the JVM has no Android Keystore. */
 @RunWith(AndroidJUnit4::class)
 class KeystoreTokenCipherTest {
     private val cipher = KeystoreTokenCipher(keyAlias = "forgeline_test_key")

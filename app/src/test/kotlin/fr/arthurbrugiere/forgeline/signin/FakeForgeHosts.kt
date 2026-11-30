@@ -3,7 +3,6 @@ package fr.arthurbrugiere.forgeline.signin
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.KnownForges
 
-/** Remembers servers for as long as the test runs. */
 class FakeForgeHosts : ForgeHosts {
     val remembered = mutableMapOf<ForgeInstance, String>()
 

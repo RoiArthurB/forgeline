@@ -15,14 +15,6 @@ import fr.arthurbrugiere.forgeline.forge.common.UnsupportedNotificationsApi
 import fr.arthurbrugiere.forgeline.forge.common.UnsupportedRepoSettingsApi
 import io.ktor.client.HttpClient
 
-/**
- * Tangled's APIs, on [http]. Repositories, their issues and pull requests, people, search, the Feed and Trending are
- * read from Tangled's index (and a repository's git and pipelines from its knot and spindle) without an account, but
- * for the Feed, which the index answers only to the one it is for (signed for by their own server);
- * starring and following write records to the signed-in person's own AT Protocol server ([TangledAccount]), and
- * issues, pull requests and comments to the repository's knot ([TangledKnot]). The rest answers Unsupported
- * (docs/TANGLED.md says why).
- */
 class TangledApis(http: HttpClient) : ForgeApis {
     private val xrpc = TangledXrpc(http)
     private val identity = TangledIdentity(http, xrpc)
@@ -46,15 +38,9 @@ class TangledApis(http: HttpClient) : ForgeApis {
     override val trendingMeter: TrendingMeter? = null
 }
 
-/**
- * Signing in to Tangled with the account's handle and an app password: an AT Protocol session with the account's own
- * server, renewed with its refresh token. Tangled's web app signs in with AT Protocol OAuth instead, which asks a
- * native app for a client metadata document served from a web address of its own, and DPoP-bound tokens.
- */
 class TangledAuthApi internal constructor(private val account: TangledAccount) : ForgeAuthApi {
     override val forge: ForgeInstance = ForgeInstance.Tangled
 
-    /** Where Bluesky accounts, which most people sign in to Tangled with, make app passwords. */
     override val personalAccessTokenUrl: String = "https://bsky.app/settings/app-passwords"
     override val supportsDeviceFlow: Boolean = false
     override val supportsPasswordSignIn: Boolean = true

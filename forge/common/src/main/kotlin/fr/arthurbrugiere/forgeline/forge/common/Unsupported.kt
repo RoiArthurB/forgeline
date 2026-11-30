@@ -41,10 +41,6 @@ import fr.arthurbrugiere.forgeline.core.model.UserProfile
 import fr.arthurbrugiere.forgeline.core.model.UserSummary
 import fr.arthurbrugiere.forgeline.core.model.WorkKind
 
-// What a forge whose API reaches only part of Forgeline's (Tangled, SourceHut) answers for the rest: Unsupported, which
-// the app shows as "this forge doesn't offer this" rather than as a failure. A client extends these and overrides what
-// its forge does have.
-
 private fun <T> unsupported(): ForgeResult<T> = ForgeResult.Failure(ForgeError.Unsupported)
 
 open class UnsupportedIssueApi : IssueApi {

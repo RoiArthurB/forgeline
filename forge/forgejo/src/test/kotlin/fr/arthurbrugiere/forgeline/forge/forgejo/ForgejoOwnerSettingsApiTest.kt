@@ -18,7 +18,6 @@ import io.ktor.http.content.TextContent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
-/** Codeberg's answers to `GET /user/settings` (read on 2026-11-23) and `GET /orgs/{org}`, cut down; Gitea's has no pronouns. */
 class ForgejoOwnerSettingsApiTest {
     private val codeberg = Codeberg()
 
@@ -64,7 +63,6 @@ class ForgejoOwnerSettingsApiTest {
         ).inOrder()
         assertThat(profile.switches).containsExactly(OwnerSwitch.HIDE_EMAIL, true, OwnerSwitch.HIDE_PRONOUNS, false, OwnerSwitch.HIDE_ACTIVITY, true).inOrder()
         assertThat(profile.choices).containsExactly(OwnerChoice.DIFF_STYLE, OwnerChoiceValue("unified", listOf("unified", "split")))
-        // Forgejo keeps no list of links.
         assertThat(profile.links).isNull()
     }
 

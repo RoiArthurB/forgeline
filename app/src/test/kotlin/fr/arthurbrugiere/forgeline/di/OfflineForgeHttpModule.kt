@@ -12,10 +12,6 @@ import io.ktor.client.engine.mock.respondError
 import io.ktor.http.HttpStatusCode
 import javax.inject.Singleton
 
-/**
- * App-level tests never reach Codeberg, gitlab.com or any other server outside GitHub's fakes: a search signed out
- * asks those too, and what they answered that day would decide what a test sees. Every one of them is down here.
- */
 @Module
 @TestInstallIn(components = [SingletonComponent::class], replaces = [ForgeHttpModule::class])
 object OfflineForgeHttpModule {

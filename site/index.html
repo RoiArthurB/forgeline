@@ -8,21 +8,16 @@
   <meta name="theme-color" content="#16181A">
   <link rel="preload" href="./fonts/geist_regular.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="./fonts/geist_semibold.ttf" as="font" type="font/ttf" crossorigin>
-  <!-- Exact Forgeline launcher icon from app/src/main/res/drawable/ic_launcher_foreground.xml -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='20 18 68 72'%3E%3Crect x='20' y='18' width='68' height='72' rx='16' fill='%2316181A'/%3E%3Cpath d='M44 34L44 74M44 64C44 52 66 56 66 44' stroke='%23EDEDF0' stroke-width='5' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='44' cy='34' r='7' fill='%23EDEDF0'/%3E%3Ccircle cx='44' cy='74' r='7' fill='%23EDEDF0'/%3E%3Ccircle cx='66' cy='40' r='7' fill='%23F5A524'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
 
-  <!-- ========================================================================
-       STICKY TOP NAVIGATION BAR
-       ======================================================================== -->
   <header class="site-header" role="banner">
     <div class="nav-container">
       <a href="#" class="brand-lockup" aria-label="Forgeline home">
         <span class="brand-tile" aria-hidden="true">
-          <!-- Exact app icon geometry from ic_launcher_foreground.xml -->
           <svg width="24" height="24" viewBox="26 20 56 68" fill="none">
             <path d="M44 34L44 74M44 64C44 52 66 56 66 44" stroke="#EDEDF0" stroke-width="5" stroke-linecap="round"/>
             <circle cx="44" cy="34" r="7" fill="#EDEDF0"/>
@@ -43,7 +38,6 @@
       </nav>
 
       <div class="nav-actions">
-        <!-- Theme Toggle Button cycling System / Light / Dark -->
         <button type="button" id="theme-toggle-btn" class="theme-toggle-btn" aria-label="Toggle page color theme (System, Light, Dark)">
           <svg id="theme-icon-system" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <rect x="2" y="3" width="12" height="8.5" rx="1.5" stroke="currentColor" stroke-width="1.5"/>
@@ -73,9 +67,6 @@
   </header>
 
   <main id="main-content">
-    <!-- ======================================================================
-         HERO SECTION (2-Column: Value Proposition Left + Dual Phones Right)
-         ====================================================================== -->
     <section class="hero-band" aria-labelledby="hero-title">
       <div class="container hero-grid">
         <div class="hero-copy">
@@ -103,7 +94,6 @@
             </a>
           </div>
           <div class="hero-badges">
-            <!-- <span class="badge-amber tnum">Android 12+ · GPL-3.0</span> -->
             <span class="badge-outline">Coming soon to F-Droid</span>
           </div>
 
@@ -129,10 +119,8 @@
           </ul>
         </div>
 
-        <!-- Right: Dual Framed Android Phone Showcase -->
         <div class="hero-stage" aria-label="Forgeline Android app screenshots">
           <div class="phone-duo">
-            <!-- Back Phone (Multi-Forge Accounts & Repositories) -->
             <div class="device-frame device-back">
               <div class="device-statusbar" aria-hidden="true">
                 <span class="tnum">09:41</span>
@@ -149,7 +137,6 @@
               </div>
             </div>
 
-            <!-- Front Phone (Mixed-Forge Trending Light) -->
             <div class="device-frame device-front">
               <div class="device-statusbar" aria-hidden="true">
                 <span class="tnum">09:41</span>
@@ -170,9 +157,6 @@
       </div>
     </section>
 
-    <!-- ======================================================================
-         SECTION 1: SUPPORTED FORGES (Cloud & Self-Hosted)
-         ====================================================================== -->
     <section id="forges" class="section-block section-surface" aria-labelledby="forges-heading">
       <div class="container">
         <div class="section-header-centered">
@@ -185,7 +169,6 @@
         </div>
 
         <div class="forge-cards-grid">
-          <!-- GitHub (exact path from ic_forge_github.xml) -->
           <article class="forge-item">
             <div class="forge-item-top">
               <span class="forge-icon-tile" aria-hidden="true">
@@ -203,7 +186,6 @@
             </p>
           </article>
 
-          <!-- GitLab & Self-Hosted GitLab (exact path from ic_forge_gitlab.xml) -->
           <article class="forge-item">
             <div class="forge-item-top">
               <span class="forge-icon-tile" aria-hidden="true">
@@ -221,7 +203,6 @@
             </p>
           </article>
 
-          <!-- Codeberg (exact path from ic_forge_codeberg.xml) -->
           <article class="forge-item">
             <div class="forge-item-top">
               <span class="forge-icon-tile" aria-hidden="true">
@@ -239,7 +220,6 @@
             </p>
           </article>
 
-          <!-- Self-Hosted Forgejo (exact path from ic_forge_forgejo.xml) -->
           <article class="forge-item">
             <div class="forge-item-top">
               <span class="forge-icon-tile" aria-hidden="true">
@@ -257,7 +237,6 @@
             </p>
           </article>
 
-          <!-- Gitea, cloud & self-hosted (exact path from ic_forge_gitea.xml) -->
           <article class="forge-item">
             <div class="forge-item-top">
               <span class="forge-icon-tile" aria-hidden="true">
@@ -275,7 +254,6 @@
             </p>
           </article>
 
-          <!-- Tangled (exact path from ic_forge_tangled.xml) -->
           <article class="forge-item">
             <div class="forge-item-top">
               <span class="forge-icon-tile" aria-hidden="true">
@@ -293,7 +271,6 @@
             </p>
           </article>
 
-          <!-- SourceHut (exact path from ic_forge_sourcehut.xml) -->
           <article class="forge-item">
             <div class="forge-item-top">
               <span class="forge-icon-tile" aria-hidden="true">
@@ -311,7 +288,6 @@
             </p>
           </article>
 
-          <!-- Every forge, as far as it goes: per-forge notes -->
           <article class="forge-item forge-item-note">
             <div class="forge-item-top">
               <span class="forge-icon-tile" aria-hidden="true">
@@ -333,9 +309,6 @@
       </div>
     </section>
 
-    <!-- ======================================================================
-         SPOTLIGHT 1 (Text Left · Phone Right): UNIFIED MULTI-FORGE INBOX
-         ====================================================================== -->
     <section id="spotlight-inbox" class="section-block" aria-labelledby="inbox-heading">
       <div class="container spotlight-grid">
         <div class="spotlight-copy">
@@ -411,14 +384,10 @@
       </div>
     </section>
 
-    <!-- ======================================================================
-         SPOTLIGHT 2 (Phone Left · Text Right): TRENDING, FEED & WHERE YOU LEFT OFF
-         ====================================================================== -->
     <section id="spotlight-discovery" class="section-block section-surface" aria-labelledby="discovery-heading">
       <div class="container spotlight-grid spotlight-reverse">
         <div class="spotlight-visual">
           <div class="visual-stage">
-            <!-- Same order: Trending, Chronological Feed, Where you left off -->
             <div class="stage-pills" role="group" aria-label="Discovery and Feed screenshot view">
               <button type="button" class="stage-pill" data-stage-target="discovery-stage" data-src="./screenshots/trending_mixed_forges_light.webp" data-caption="Trending · GitHub, Codeberg, GitLab &amp; Tangled combined (Light)" aria-pressed="true">Cross-forge trending</button>
               <button type="button" class="stage-pill" data-stage-target="discovery-stage" data-src="./screenshots/feed_mixed_forges_light.webp" data-caption="Chronological Feed · Releases, PRs &amp; activity across forges" aria-pressed="false">Chronological feed</button>
@@ -456,7 +425,6 @@
             Explore what is gaining traction across the open-source ecosystem and follow activity from developers and repositories you care about:
           </p>
 
-          <!-- Ordered: 1. Trending, 2. Chronological Feed, 3. Where you left off -->
           <ul class="feature-points">
             <li>
               <div class="point-marker" aria-hidden="true">
@@ -503,9 +471,6 @@
       </div>
     </section>
 
-    <!-- ======================================================================
-         SPOTLIGHT 3 (Text Left · Phone Right): NATIVE PR DIFFS & CI FAILURE LOGS
-         ====================================================================== -->
     <section id="spotlight-review" class="section-block" aria-labelledby="review-heading">
       <div class="container spotlight-grid">
         <div class="spotlight-copy">
@@ -591,9 +556,6 @@
       </div>
     </section>
 
-    <!-- ======================================================================
-         SECTION 3: INTERACTIVE 3-PHONE THEME GALLERY (Light / Dark / AMOLED)
-         ====================================================================== -->
     <section id="themes" class="section-block section-surface" aria-labelledby="themes-heading">
       <div class="container">
         <div class="section-header-centered">
@@ -675,9 +637,6 @@
       </div>
     </section>
 
-    <!-- ======================================================================
-         SECTION 4: SPEED, PRIVACY & ARCHITECTURE (3-Column Grid)
-         ====================================================================== -->
     <section id="privacy" class="section-block" aria-labelledby="privacy-heading">
       <div class="container">
         <div class="section-header-centered" style="max-width: 700px;">
@@ -729,9 +688,6 @@
       </div>
     </section>
 
-    <!-- ======================================================================
-         BOTTOM CTA BANNER
-         ====================================================================== -->
     <section class="cta-banner" aria-labelledby="cta-heading">
       <div class="container cta-banner-inner">
         <div class="cta-banner-copy">
@@ -757,7 +713,6 @@
     </section>
   </main>
 
-  <!-- Footer -->
   <footer class="footer-band" role="contentinfo">
     <div class="container footer-inner">
       <div class="footer-meta">

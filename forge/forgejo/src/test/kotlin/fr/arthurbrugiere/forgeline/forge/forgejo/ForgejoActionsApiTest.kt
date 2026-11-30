@@ -20,7 +20,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.time.Instant
 
-/** Against real codeberg.org answers for forgejo/website, captured on 2026-09-30 (payloads and repositories trimmed). */
 class ForgejoActionsApiTest {
     private val codeberg = Codeberg()
     private val website = RepoId("forgejo", "website", ForgeInstance.Codeberg)
@@ -45,14 +44,12 @@ class ForgejoActionsApiTest {
         assertThat(run.actor?.login).isEqualTo("forgejo-website")
         assertThat(run.createdAt).isEqualTo(Instant.parse("2026-09-29T22:12:14Z"))
         assertThat(run.startedAt).isEqualTo(Instant.parse("2026-09-29T22:12:29Z"))
-        // The web page counts runs per repository: the number, not the API id.
         assertThat(run.webUrl).isEqualTo("https://codeberg.org/forgejo/website/actions/runs/4235")
         assertThat(codeberg.requests.single().url.encodedPath).isEqualTo("/api/v1/repos/forgejo/website/actions/runs/7368141")
     }
 
     @Test
     fun the_run_list_always_sends_a_page_so_codeberg_honours_the_limit() = runTest {
-        // Regression: without `page`, Codeberg ignored `limit` and answered all 4,235 runs (56 MB).
         val runs = with(codeberg) { api { json(fixture("actions_runs.json")) } }.runs(null, website).value()
 
         val request = codeberg.requests.single().url
@@ -61,7 +58,6 @@ class ForgejoActionsApiTest {
         assertThat(runs.map { it.conclusion }).containsExactly(
             RunConclusion.SUCCESS, RunConclusion.CANCELLED, RunConclusion.SUCCESS, RunConclusion.SUCCESS, RunConclusion.SUCCESS,
         ).inOrder()
-        // A pull request's run is on "#1121", not on a branch.
         assertThat(runs[2].branch).isNull()
         assertThat(runs[2].event).isEqualTo("pull_request")
     }
@@ -118,7 +114,6 @@ class ForgejoActionsApiTest {
             }
         }.openJobLog(null, website, 13330092).value()
 
-        // Bytes, not characters: the star alone is three.
         assertThat(String(reader.read(29L..35L).value().bytes)).isEqualTo("⭐ Run")
         assertThat(codeberg.requests.map { it.url.encodedPath }.toSet()).containsExactly("/api/v1/repos/forgejo/website/actions/jobs/13330092/logs")
         assertThat(codeberg.requests.map { it.headers["Range"] }).containsExactly("bytes=0-0", "bytes=29-35").inOrder()
@@ -151,7 +146,6 @@ class ForgejoActionsApiTest {
     @Test
     fun without_forgejo_workflows_the_github_folder_is_read() = runTest {
         val listing = """{"sha":"a","total_count":3,"tree":[{"path":"ci.yml","type":"blob"},{"path":"README.md","type":"blob"},{"path":"old.yml","type":"tree"}]}"""
-        // A folder missing at the ref: Forgejo says its "sha" isn't found.
         val missing = """{"message":"sha not found"}"""
         val workflows = with(codeberg) {
             api { request -> if (".github" in request.url.encodedPath) json(listing) else json(missing, HttpStatusCode.BadRequest) }
@@ -208,13 +202,11 @@ class ForgejoActionsApiTest {
         assertThat(codeberg.requests.single().url.encodedPath).isEqualTo("/api/v1/repos/forgejo/website/actions/runs/7368141/cancel")
         assertThat(api.supportsRerun).isFalse()
         assertThat(api.rerun("t", website, 7368141, failedJobsOnly = false)).isEqualTo(ForgeResult.Failure(ForgeError.Unsupported))
-        // Unsupported answers without asking the forge.
         assertThat(codeberg.requests).hasSize(1)
     }
 
     @Test
     fun gitea_reruns_and_has_no_cancel() = runTest {
-        // Gitea's API description (v1.26, v1.27): POST runs/{run}/rerun and rerun-failed-jobs, answering 201; no cancel.
         val tea = RepoId("gitea", "tea", ForgeInstance.Gitea)
         val api = ForgejoActionsApi(with(codeberg) { client { status(HttpStatusCode.Created) } }, ForgeInstance.Gitea)
 
@@ -232,7 +224,6 @@ class ForgejoActionsApiTest {
 
     @Test
     fun an_older_server_without_a_job_list_says_so_instead_of_failing() = runTest {
-        // Regression: a self-hosted Forgejo listed runs but answered 404 for a run's jobs, and the run wouldn't open.
         val api = with(codeberg) {
             api { request -> if (request.url.encodedPath.endsWith("/jobs")) status(HttpStatusCode.NotFound) else json(fixture("actions_run.json")) }
         }

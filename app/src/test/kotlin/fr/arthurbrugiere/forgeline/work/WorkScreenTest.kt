@@ -53,7 +53,6 @@ class WorkScreenTest {
 
     private fun setContent(state: WorkUiState) = composeRule.setContent {
         ForgelineTheme {
-            // The work is what the Inbox lists under "Yours".
             InboxScreen(
                 state = InboxUiState(filter = InboxFilter.YOURS, syncedAtMillis = 1),
                 onSelectFilter = { events += "filter:$it" },

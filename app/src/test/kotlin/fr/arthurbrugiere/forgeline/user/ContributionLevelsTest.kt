@@ -19,7 +19,6 @@ class ContributionLevelsTest {
         val levels = Levels.of(List(30) { 3 } + 500)
 
         assertThat(levels.of(500)).isEqualTo(4)
-        // A day like most is a step above nothing, not the palest of five.
         assertThat(levels.of(3)).isAtLeast(1)
     }
 

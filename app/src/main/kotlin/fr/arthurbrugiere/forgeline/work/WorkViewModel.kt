@@ -32,10 +32,6 @@ class WorkViewModel @Inject constructor(private val repository: WorkRepository) 
 
     private var reading: Job? = null
 
-    /**
-     * Asks every forge again. What was read stays on screen until a forge answers, each forge's work shows as it comes
-     * in, and what was read is kept when no forge can be asked.
-     */
     fun refresh() {
         reading?.cancel()
         _state.update { it.copy(isLoading = true, error = null) }

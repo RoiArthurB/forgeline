@@ -58,7 +58,6 @@ class DiscussionScreenTest {
     )
     private val loaded = DiscussionUiState(repo, 7, summary, read, isLoading = false)
 
-    /** What the screen is told a reference typed may mean. */
     private var suggestionsShown = fr.arthurbrugiere.forgeline.issue.ReferenceOffer()
 
     private fun setContent(state: DiscussionUiState, signedIn: Boolean = true, roomy: Boolean = false) = setContent(mutableStateOf(state), signedIn, roomy)
@@ -103,7 +102,6 @@ class DiscussionScreenTest {
     @Config(qualifiers = "w360dp-h800dp-xhdpi", fontScale = 2.0f)
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     fun at_large_text_an_answer_still_names_who_wrote_it() {
-        // Regression: at 2x, the answer and upvote tags beside it left the author's name no room at all.
         val answer = discussionComment("c1", "Use the cursor.", login = "hubot", isAnswer = true, upvotes = 5)
         setContent(loaded.copy(discussion = read.copy(comments = listOf(answer))))
 
@@ -137,7 +135,6 @@ class DiscussionScreenTest {
         val next = composeRule.onNodeWithText("Same question here.").fetchSemanticsNode().boundsInRoot
         assertThat(answer.top).isLessThan(reply.top)
         assertThat(reply.top).isLessThan(next.top)
-        // A reply stands in from the comment it answers.
         assertThat(reply.left).isGreaterThan(next.left - 1f)
     }
 
@@ -241,7 +238,6 @@ class DiscussionScreenTest {
 
     @Test
     fun its_repository_and_its_people_are_said_to_open_and_with_roomy_links_its_repository_line_is_a_finger_tall() {
-        // Regression: TalkBack heard "bob" and "octo/repo" as plain words, and the repository was a 19dp line of text.
         setContent(loaded, roomy = true)
 
         composeRule.onNodeWithText("octo/repo").assert(androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Button)).assertHeightIsAtLeast(48.dp)
@@ -316,13 +312,11 @@ class DiscussionScreenTest {
         reach("This discussion is locked")
         assertThat(shown("Comment on this discussion")).isFalse()
         assertThat(shown("Reply")).isFalse()
-        // Picking the answer is still the author's.
         assertThat(shown("Mark as answer")).isTrue()
     }
 
     @Test
     fun a_discussion_that_can_t_be_commented_on_from_here_offers_no_field() {
-        // Read without what the forge names it by.
         setContent(loaded)
 
         reach("Open on GitHub")
@@ -371,7 +365,6 @@ class DiscussionScreenTest {
         setContent(loaded.copy(discussion = reactable))
 
         reach("Thanks, that was it.")
-        // The text's, the two comments' and the reply's menus, in their order.
         composeRule.onAllNodes(hasContentDescription("Comment options"))[2].performClick()
         composeRule.onNodeWithContentDescription("Eyes").performClick()
 
@@ -380,7 +373,6 @@ class DiscussionScreenTest {
 
     @Test
     fun where_the_forge_takes_no_reaction_from_the_reader_those_given_only_show() {
-        // Signed out, or kept out by a lock: GitHub says so of each.
         setContent(loaded.copy(discussion = reactable.copy(reactions = reactable.reactions.copy(canReact = false))))
 
         assertThat(shown("❤️ 2")).isTrue()
@@ -416,11 +408,9 @@ class DiscussionScreenTest {
 
         composeRule.onNode(hasContentDescription("Upvote, 3 upvotes")).assertIsOn().performClick()
         reach("Same question here.")
-        // None given to carol's yet: the toggle offers the first.
         composeRule.onNode(hasContentDescription("Upvote, 0 upvotes")).assertIsOff().performClick()
 
         assertThat(events).containsExactly("upvote:D1", "upvote:c2").inOrder()
-        // Bob's answer takes none from the reader: its count only shows.
         assertThat(composeRule.onAllNodes(hasContentDescription("5 upvotes")).fetchSemanticsNodes()).hasSize(1)
     }
 
@@ -442,7 +432,6 @@ class DiscussionScreenTest {
         setContent(loaded.copy(discussion = own))
 
         reach("Same question here.")
-        // The text's, bob's, the reply's, then carol's.
         composeRule.onAllNodes(hasContentDescription("Comment options"))[3].performClick()
         composeRule.onNodeWithText("Edit").performClick()
         composeRule.onNodeWithText("Same question here.").performTextReplacement("Same question, still.")
@@ -509,9 +498,7 @@ class DiscussionScreenTest {
 
     @Test
     fun each_comment_and_reply_is_found_where_the_list_draws_it() {
-        // Header, text; bob's, alice's reply, bob's actions; carol's, her actions; the end.
         assertThat(listOf("c1", "r1", "c2", DiscussionViewModel.END).map { listIndexOf(it, read, canComment = true) }).containsExactly(2, 3, 5, 7).inOrder()
-        // Signed out, nothing is offered beside them.
         assertThat(listOf("c2", DiscussionViewModel.END).map { listIndexOf(it, read, canComment = false) }).containsExactly(4, 5).inOrder()
         assertThat(listIndexOf("gone", read, canComment = true)).isNull()
         assertThat(listIndexOf(DiscussionViewModel.END, read.copy(comments = emptyList()), canComment = true)).isEqualTo(3)
@@ -558,7 +545,6 @@ class DiscussionScreenTest {
         composeRule.onNodeWithContentDescription("Issue #12, Paging breaks").performClick()
         composeRule.onNodeWithContentDescription("Send comment").performClick()
 
-        // Typed in the comment's own field, as a reference with nothing after its mark yet.
         assertThat(events).containsAtLeast("typed::", "send:discussion:See #12 ").inOrder()
     }
 
@@ -590,7 +576,6 @@ class DiscussionScreenTest {
         composeRule.onNodeWithText("Comment on this discussion").performTextInput("**Found it**")
         composeRule.onNodeWithContentDescription("Preview").performClick()
 
-        // Read as it will be, in place of its field.
         assertThat(composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag(fr.arthurbrugiere.forgeline.issue.WRITING_PREVIEW_TAG)).fetchSemanticsNodes()).hasSize(1)
         assertThat(composeRule.onAllNodes(hasText("Comment on this discussion")).fetchSemanticsNodes()).isEmpty()
     }

@@ -30,7 +30,6 @@ import org.junit.Rule
 import org.junit.Test
 import java.time.Clock
 
-/** Quoting, rewriting and deleting comments, and hearing of a conversation edited from its form. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class CommentActionsViewModelTest {
     @get:Rule
@@ -44,7 +43,6 @@ class CommentActionsViewModelTest {
 
     private fun test(block: suspend TestScope.() -> Unit) = runTest(mainDispatcherRule.testDispatcher) { block() }
 
-    /** A conversation opened by octocat, with a comment of theirs and one of the reader's ("me"). */
     private suspend fun TestScope.opened(signedIn: Boolean = true, nextPage: Int? = null): IssueViewModel {
         if (signedIn) accounts.signIn(ForgeInstance.GitHub, ForgeUser("me", null, null), "tok")
         api.issues[ref] = issueDetails(ref)
@@ -64,13 +62,11 @@ class CommentActionsViewModelTest {
         assertThat(state.canDelete(mine)).isTrue()
         assertThat(state.canEdit(theirs)).isFalse()
         assertThat(state.canDelete(theirs)).isFalse()
-        // The conversation is octocat's: its title and text are not the reader's to change.
         assertThat(state.canEditIssue).isFalse()
     }
 
     @Test
     fun logins_are_the_same_whatever_their_case() = test {
-        // Forges keep the case a login was typed in; the account may hold another.
         api.issues[ref] = issueDetails(ref).copy(author = ForgeUser("Me", null, null))
         accounts.signIn(ForgeInstance.GitHub, ForgeUser("me", null, null), "tok")
         api.pages[ref to 1] = TimelinePage(listOf(comment(2, "Mine", login = "ME")), null)
@@ -107,7 +103,6 @@ class CommentActionsViewModelTest {
         viewModel.quote("First line\n\nSecond line\n")
 
         val state = viewModel.state.value
-        // Every line is quoted, the empty one between included, and the reply starts a paragraph below.
         assertThat(state.draft).isEqualTo("> First line\n>\n> Second line\n\n")
         assertThat(state.scrollTo).isEqualTo(ScrollTarget.End)
         assertThat(state.draftPlaced).isEqualTo(1)
@@ -150,7 +145,6 @@ class CommentActionsViewModelTest {
         val state = viewModel.state.value
         assertThat(state.editing).isEqualTo(2)
         assertThat(state.draft).isEqualTo("Mine")
-        // Regression: the list went to its end, where the comment was rewritten far from where it stands.
         assertThat(state.scrollTo).isEqualTo(ScrollTarget.Item(state.items.indexOfFirst { it is TimelineItem.Comment && it.id == 2L }))
         assertThat(state.isEditingInPlace).isTrue()
         assertThat(state.draftPlaced).isEqualTo(1)
@@ -169,7 +163,6 @@ class CommentActionsViewModelTest {
 
         val state = viewModel.state.value
         assertThat(api.commentChanges).containsExactly("edit octo/repo#7 comment 2: Mine, corrected")
-        // Nothing was added: the comment changed where it stands.
         assertThat(api.posted).isEmpty()
         assertThat(viewModel.comments.map { it.body }).containsExactly("Theirs", "Mine, corrected").inOrder()
         assertThat(state.issue?.comments).isEqualTo(issueDetails(ref).comments)
@@ -211,8 +204,6 @@ class CommentActionsViewModelTest {
 
     @Test
     fun what_is_typed_while_rewriting_never_becomes_the_draft_kept() = test {
-        // Regression guard: stopped mid-rewrite, the app would otherwise come back offering the old comment's text
-        // as a new comment.
         val viewModel = opened()
         viewModel.draftChanged("Half a thought")
         viewModel.startEditing(2)
@@ -251,7 +242,6 @@ class CommentActionsViewModelTest {
         val viewModel = opened()
 
         viewModel.deleteComment(2)
-        // Still there until the forge has let it go.
         assertThat(viewModel.comments).hasSize(2)
         advanceUntilIdle()
 
@@ -298,7 +288,6 @@ class CommentActionsViewModelTest {
 
         assertThat(viewModel.state.value.issue?.title).isEqualTo("A better title")
         assertThat(viewModel.state.value.issue?.body).isEqualTo("A better text")
-        // One call: the edit itself.
         assertThat(api.calls.drop(asked)).containsExactly("edit:octo/repo#7")
     }
 
@@ -321,7 +310,6 @@ class CommentActionsViewModelTest {
         api.reacted[ref to 1L] = mutableListOf("alice" to Reaction.THUMBS_UP)
 
         viewModel.react(1, Reaction.THUMBS_UP)
-        // Nothing is shown before the forge has answered: the count is its own.
         assertThat(viewModel.comments.first().reactions).isEmpty()
         advanceUntilIdle()
 
@@ -344,7 +332,6 @@ class CommentActionsViewModelTest {
 
     @Test
     fun a_reaction_tapped_twice_before_the_forge_answers_is_sent_once() = test {
-        // Sent twice, the second would take back what the first gave.
         val viewModel = opened()
 
         viewModel.react(1, Reaction.HEART)
@@ -353,7 +340,6 @@ class CommentActionsViewModelTest {
 
         assertThat(api.calls.count { it.startsWith("react:") }).isEqualTo(1)
         assertThat(viewModel.comments.first().reactions).containsExactly(Reaction.HEART, 1)
-        // Once it has answered, the next tap goes through.
         viewModel.react(1, Reaction.HEART)
         advanceUntilIdle()
         assertThat(viewModel.comments.first().reactions).isEmpty()
@@ -409,7 +395,6 @@ class CommentActionsViewModelTest {
     @Test
     fun where_files_are_kept_with_the_conversation_its_author_and_the_repository_s_writers_attach() = test {
         api.attachments = AttachmentRule.AUTHOR_OR_WRITER
-        // Someone else's conversation, in someone else's repository.
         val viewModel = opened()
         assertThat(viewModel.state.value.canAttach).isFalse()
 
@@ -448,7 +433,6 @@ class CommentActionsViewModelTest {
         advanceUntilIdle()
 
         assertThat(viewModel.state.value.draft).isEqualTo("![shot](https://files.example/1/shot.png)\n")
-        // Kept like anything written: leaving now loses neither the upload nor the comment.
         assertThat(IssueViewModel(ref, repository, saved, IssueDrafts()).state.value.draft).isEqualTo("![shot](https://files.example/1/shot.png)\n")
     }
 

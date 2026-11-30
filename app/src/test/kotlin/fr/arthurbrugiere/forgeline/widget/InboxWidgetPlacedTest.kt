@@ -24,7 +24,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** The widget as Android meets it: declared in the manifest, drawn by its provider, and leading into the app. */
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
 @Config(application = HiltTestApplication::class)
@@ -45,7 +44,6 @@ class InboxWidgetPlacedTest {
     fun a_widget_placed_while_signed_out_is_drawn_as_an_invitation() {
         val manager = AppWidgetManager.getInstance(context)
 
-        // Android asks the provider to draw it, as when it is dropped on the home screen.
         val id = shadowOf(manager).createWidget(InboxWidgetProvider::class.java, R.layout.widget_inbox)
         org.robolectric.shadows.ShadowLooper.idleMainLooper()
 
@@ -63,14 +61,12 @@ class InboxWidgetPlacedTest {
     @Test
     fun a_row_s_tap_reaches_the_app_as_a_link_to_its_conversation() {
         val thread = notificationThread("42", repo = "octo/tools", title = "Crash on start")
-        // What Android does with the list's template and the row tapped.
         val template = Intent(Intent.ACTION_VIEW, null, context, MainActivity::class.java)
         template.fillIn(openThread(context, thread), 0)
 
         assertThat(template.component?.className).isEqualTo(MainActivity::class.java.name)
         assertThat(linkRoute(template.dataString!!, template.getBooleanExtra(EXTRA_UNREAD, false)))
             .isEqualTo(IssueRoute("github.com", "octo", "tools", 42, unread = true))
-        // Made by Forgeline: opening it reads the thread.
         assertThat(template.isForgelines(context)).isTrue()
     }
 }

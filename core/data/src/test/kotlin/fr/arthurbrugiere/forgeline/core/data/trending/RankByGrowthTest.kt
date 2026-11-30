@@ -8,13 +8,11 @@ import fr.arthurbrugiere.forgeline.core.testing.trendingRepo
 import org.junit.Test
 
 class RankByGrowthTest {
-    /** Repositories as name to (total stars, stars gained), in the forge's own order. */
     private fun list(forge: ForgeInstance, vararg repos: Pair<String, Pair<Int, Int>>) =
         repos.map { (name, counts) -> trendingRepo(name, stars = counts.first, periodStars = counts.second, forge = forge) }
 
     private fun List<TrendingRepo>.names() = map { "${it.id.forge.host.substringBefore('.')}:${it.id.fullName}" }
 
-    // GitHub's daily Trending on 2026-11-14 as the page showed it, in GitHub's order.
     private val gitHub = list(
         ForgeInstance.GitHub,
         "alibaba/open-code-review" to (50785 to 215),
@@ -31,7 +29,6 @@ class RankByGrowthTest {
         "ChromeDevTools/chrome-devtools-mcp" to (55612 to 67),
     )
 
-    // Codeberg's published daily list of 2026-11-09, the one on screen when zig stood second.
     private val codeberg = list(
         ForgeInstance.Codeberg,
         "ethical-foss/ai-free-foss-alternatives" to (1379 to 12),
@@ -61,7 +58,6 @@ class RankByGrowthTest {
         "RevK/ESP32-Faikout" to (64 to 2),
     )
 
-    // gitlab.com's published daily list of 2026-11-13.
     private val gitLab = list(
         ForgeInstance.GitLab,
         "Evokerr/AlwaysStrong" to (75 to 6),
@@ -77,7 +73,6 @@ class RankByGrowthTest {
 
     @Test
     fun a_big_project_s_usual_daily_stars_are_off_the_page() {
-        // Regression: zig (+9 on 7,000) and forgejo (+8 on 5,800) stood second and third.
         assertThat(page).containsNoneOf(
             "codeberg:ziglang/zig",
             "codeberg:forgejo/forgejo",
@@ -106,7 +101,6 @@ class RankByGrowthTest {
 
     @Test
     fun a_forge_s_median_counts_the_repositories_under_the_floors() {
-        // Without zig, forgejo and the 2- to 4-star rows, Codeberg's median would be its few movers' and push them down.
         val onlyMovers = rankByGrowth(listOf(gitHub, codeberg.filter { it.isTrending(TrendingPeriod.DAILY) }, gitLab), TrendingPeriod.DAILY).names()
 
         assertThat(onlyMovers.indexOf("codeberg:shitter/shitter")).isGreaterThan(page.indexOf("codeberg:shitter/shitter"))
@@ -118,9 +112,7 @@ class RankByGrowthTest {
 
         val mixed = rankByGrowth(listOf(gitHub, tangled), TrendingPeriod.DAILY).names()
 
-        // Tangled's own pick is shown whole, whatever it gained.
         assertThat(mixed).containsAtLeast("tangled:a/picked", "tangled:b/picked", "tangled:c/picked")
-        // c/picked: +2 on 28 is 2.6%, against the 0.1% floor of Tangled's median: second only to GitHub's +1,925.
         assertThat(mixed.indexOf("tangled:c/picked")).isEqualTo(1)
     }
 

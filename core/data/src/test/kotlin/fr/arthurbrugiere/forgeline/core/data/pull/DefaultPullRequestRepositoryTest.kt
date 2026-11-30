@@ -58,7 +58,6 @@ class DefaultPullRequestRepositoryTest {
 
     @Test
     fun what_changes_a_pull_request_needs_an_account_on_its_forge() = runTest {
-        // Signed in on GitHub only: GitLab is asked nothing.
         accounts.signIn(ForgeInstance.GitHub, ForgeUser("me", null, null), "tok")
 
         assertThat(repository.merge(merge, MergeMethod.MERGE)).isEqualTo(ForgeResult.Failure(ForgeError.Unauthorized))

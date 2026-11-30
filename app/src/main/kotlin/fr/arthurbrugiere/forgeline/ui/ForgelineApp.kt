@@ -89,20 +89,14 @@ fun ForgelineApp(
     session: SessionState,
     onSignOut: (Account) -> Unit,
     link: NavKey? = null,
-    /** Makes an account the one acting on its forge, then goes on: see [fr.arthurbrugiere.forgeline.session.SessionViewModel.actAs]. */
     onActAs: (accountId: String, then: () -> Unit) -> Unit = { _, then -> then() },
     onLinkOpened: () -> Unit = {},
     navigator: AppNavigator = rememberAppNavigator(),
-    /** The tab chosen to open on; null while the settings are still being read. */
     startTab: StartTab? = StartTab.AUTOMATIC,
-    /** Whether the welcome hasn't been seen yet: it is offered when the app opens signed in nowhere. */
     welcome: Boolean = false,
     onWelcomeSeen: () -> Unit = {},
 ) {
-    // Decided once, as the app opens: signed in nowhere, and not over a link it opened on. Never later in the visit.
     var welcoming by rememberSaveable { mutableStateOf(false) }
-    // The tour's Trending is the tab's own, kept from the tour on: one page, its period, forge and stars carried over,
-    // rather than a second one left looking things up behind the app.
     var toured by rememberSaveable { mutableStateOf(false) }
     val touredTrending = if (toured) hiltViewModel<TrendingViewModel>(key = TOUR_TRENDING) else null
     LaunchedEffect(link) {
@@ -112,7 +106,6 @@ fun ForgelineApp(
         }
     }
     if (!navigator.settled) {
-        // Which tab to open on depends on whether anyone is signed in, so wait for the session rather than flash the wrong one.
         LaunchedEffect(session, startTab) {
             if (session !is SessionState.Loading && startTab != null) {
                 navigator.settle(signedIn = session is SessionState.SignedIn, startTab = startTab)
@@ -124,7 +117,6 @@ fun ForgelineApp(
         return
     }
     if (welcoming && touredTrending != null) {
-        // Every way out of the tour lands in the app on Trending, where signing in nowhere starts; what was tapped opens on it.
         val leave = { then: () -> Unit ->
             welcoming = false
             onWelcomeSeen()
@@ -165,15 +157,12 @@ private fun ForgelineNavDisplay(
     session: SessionState,
     onSignOut: (Account) -> Unit,
     onActAs: (String, () -> Unit) -> Unit,
-    /** The tour's Trending, which the tab goes on with; null when the app didn't open on the tour. */
     touredTrending: TrendingViewModel?,
 ) {
     val signIn = { navigator.signIn() }
-    // A tap on a forge's content that needs an account there: sign-in opens at that forge, then does what was tapped.
     val signInThen = { forge: ForgeInstance, then: () -> Unit -> navigator.signIn(forge, then) }
     val openRepo = { id: RepoId -> navigator.navigate(id.route()) }
     val openIssue = { ref: IssueRef -> navigator.navigate(ref.route()) }
-    // A login only means someone on a given forge: each screen passes the forge of what it shows.
     val openUser = { forge: ForgeInstance, login: String -> navigator.navigate(forge.userRoute(login)) }
     val browseTrending = { navigator.selectTab(TopLevelDestination.TRENDING) }
     val provider = entryProvider<NavKey> {
@@ -184,9 +173,7 @@ private fun ForgelineNavDisplay(
                 onBrowseTrending = browseTrending,
                 onOpenIssue = openIssue,
                 onOpenThread = { thread ->
-                    // An unread thread opens where the reader left it, not at the title.
                     val open = { thread.route()?.let(navigator::navigate) ?: openRepo(thread.repo) }
-                    // It came to one account: with several on its forge, that one answers it.
                     val acting = session.actingOn(thread.repo.forge)
                     if (acting != null && thread.accountId.isNotEmpty() && acting.id != thread.accountId) onActAs(thread.accountId, open) else open()
                 },
@@ -289,12 +276,10 @@ private fun ForgelineNavDisplay(
         entry<fr.arthurbrugiere.forgeline.navigation.OwnerSettingsRoute> { key ->
             fr.arthurbrugiere.forgeline.owner.OwnerSettingsRoute(
                 key, onBack = navigator::goBack, onSignIn = signIn,
-                // Back from the settings is the organisation's page: it is the one to stand under the new login.
                 onRenamed = { renamed ->
                     navigator.goBack()
                     navigator.replaceCurrent(UserKey(key.host, renamed))
                 },
-                // Neither the settings nor the page of what is gone stay behind.
                 onDeleted = {
                     navigator.goBack()
                     navigator.goBack()
@@ -323,19 +308,16 @@ private fun ForgelineNavDisplay(
         entry<fr.arthurbrugiere.forgeline.navigation.NewDiscussionRoute> { key ->
             fr.arthurbrugiere.forgeline.discussion.NewDiscussionRoute(
                 key, session, onBack = navigator::goBack, onSignIn = signIn,
-                // The discussion started takes the form's place: back from it is the repository.
                 onCreated = { repo, number -> navigator.replaceCurrent(DiscussionRoute(repo.forge.host, repo.owner, repo.name, number)) },
             )
         }
         entry<fr.arthurbrugiere.forgeline.navigation.RepoSettingsRoute> { key ->
             fr.arthurbrugiere.forgeline.repo.settings.RepoSettingsRoute(
                 key, onBack = navigator::goBack, onSignIn = signIn,
-                // Back from the settings is the repository's page: it is the one to stand under the new name.
                 onRenamed = { renamed ->
                     navigator.goBack()
                     navigator.replaceCurrent(renamed.route())
                 },
-                // Neither the settings nor the page of what is gone stay behind.
                 onDeleted = {
                     navigator.goBack()
                     navigator.goBack()
@@ -411,7 +393,6 @@ private fun ForgelineNavDisplay(
                 rememberSaveableStateHolderNavEntryDecorator(),
                 rememberViewModelStoreNavEntryDecorator(),
             ),
-            // Scope content keys by tab so the same screen can live in two tabs at once.
             entryProvider = { key ->
                 val entry = provider(key)
                 NavEntry(key, contentKey = "${tab.name}/${entry.contentKey}", metadata = entry.metadata) {
@@ -426,5 +407,4 @@ private fun ForgelineNavDisplay(
     )
 }
 
-/** The key the tour's Trending view-model is kept under, in the activity, for the tab to go on with. */
 private const val TOUR_TRENDING = "tour"
