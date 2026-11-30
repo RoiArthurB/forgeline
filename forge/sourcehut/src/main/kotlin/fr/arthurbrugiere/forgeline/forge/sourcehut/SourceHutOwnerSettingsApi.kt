@@ -11,6 +11,7 @@ import fr.arthurbrugiere.forgeline.core.model.OwnerSettingsChange
 import fr.arthurbrugiere.forgeline.core.model.OwnerText
 import fr.arthurbrugiere.forgeline.forge.common.ForgeJson
 import fr.arthurbrugiere.forgeline.forge.common.forgeCall
+import fr.arthurbrugiere.forgeline.forge.common.orNull
 import fr.arthurbrugiere.forgeline.forge.sourcehut.meta.ProfileQuery
 import fr.arthurbrugiere.forgeline.forge.sourcehut.meta.UpdateProfileMutation
 import fr.arthurbrugiere.forgeline.forge.sourcehut.meta.type.UserInput
@@ -87,7 +88,7 @@ class SourceHutOwnerSettingsApi(private val httpClient: HttpClient) : OwnerSetti
                 ),
             )
         }
-        val answer = runCatching { ForgeJson.parseToJsonElement(response.bodyAsText()) as? JsonObject }.getOrNull()
+        val answer = orNull { ForgeJson.parseToJsonElement(response.bodyAsText()) as? JsonObject }
         val error = ((answer?.get("errors") as? JsonArray)?.firstOrNull() as? JsonObject)?.let { (it["message"] as? JsonPrimitive)?.contentOrNull }
         when {
             response.status == HttpStatusCode.Unauthorized -> ForgeResult.Failure(ForgeError.Unauthorized)

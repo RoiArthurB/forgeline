@@ -30,6 +30,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.security.GeneralSecurityException
+import java.security.ProviderException
 import java.time.Clock
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -132,9 +133,10 @@ class DataStoreAccountRepository @Inject constructor(
             }
             is ForgeResult.Success -> {
                 val tokens = result.value
+                val kept = encryptOrNull(tokens.accessToken) ?: return tokens.accessToken
                 val renewed = current.copy(
-                    encryptedToken = cipher.encrypt(tokens.accessToken),
-                    encryptedRefreshToken = tokens.refreshToken?.let(cipher::encrypt) ?: current.encryptedRefreshToken,
+                    encryptedToken = kept,
+                    encryptedRefreshToken = tokens.refreshToken?.let(::encryptOrNull) ?: current.encryptedRefreshToken,
                     expiresAtMillis = tokens.expiresInSeconds?.let { clock.millis() + it * 1_000 },
                 )
                 dataStore.edit { prefs ->
@@ -156,11 +158,23 @@ class DataStoreAccountRepository @Inject constructor(
 
     private fun decrypt(value: String): String? = decrypted[value] ?: readEncrypted(value)?.also { decrypted[value] = it }
 
+    private fun encryptOrNull(value: String): String? = try {
+        cipher.encrypt(value)
+    } catch (e: GeneralSecurityException) {
+        null
+    } catch (e: ProviderException) {
+        null
+    }
+
     private fun readEncrypted(value: String): String? = try {
         cipher.decrypt(value)
     } catch (e: GeneralSecurityException) {
         null
+    } catch (e: ProviderException) {
+        null
     } catch (e: IllegalArgumentException) {
+        null
+    } catch (e: IndexOutOfBoundsException) {
         null
     }
 

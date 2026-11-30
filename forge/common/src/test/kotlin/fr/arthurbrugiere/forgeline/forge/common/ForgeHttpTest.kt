@@ -8,10 +8,13 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.get
+import io.ktor.client.request.prepareGet
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.writeFully
+import io.ktor.utils.io.writer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.Serializable
@@ -77,5 +80,43 @@ class ForgeHttpTest {
         ByteReadChannel(bytes).writeTo(into)
 
         assertThat(into.toByteArray()).isEqualTo(bytes)
+    }
+
+    @Test
+    fun what_can_be_done_without_is_null_when_it_fails_but_a_cancellation_goes_on() = runTest {
+        assertThat(orNull { "read" }).isEqualTo("read")
+        assertThat(orNull<String> { throw IOException("cut off") }).isNull()
+        assertThat(orNull<String> { throw SerializationException("a web page") }).isNull()
+        assertThrows(CancellationException::class.java) { kotlinx.coroutines.runBlocking { orNull<String> { throw CancellationException("left") } } }
+    }
+
+    @Test
+    fun a_text_longer_than_its_limit_is_refused_before_it_is_all_read() = runTest {
+        var given = 0
+        val client = forgeHttpClient(
+            MockEngine {
+                respond(
+                    writer(kotlinx.coroutines.Dispatchers.Unconfined) {
+                        repeat(20_000) {
+                            channel.writeFully(ByteArray(1_024) { 'x'.code.toByte() }, 0, 1_024)
+                            channel.flush()
+                            given += 1_024
+                        }
+                    }.channel,
+                )
+            },
+        )
+
+        val result = forgeCall { client.prepareGet("https://forge.example/big").execute { ForgeResult.Success(it.textUpTo(10 * 1_024)) } }
+
+        assertThat(result).isEqualTo(ForgeResult.Failure(ForgeError.Http(413, "Too large to read")))
+        assertThat(given).isLessThan(5_000 * 1_024)
+    }
+
+    @Test
+    fun a_text_within_its_limit_is_read_whole_in_any_script() = runTest {
+        val client = forgeHttpClient(MockEngine { respond("é".repeat(5_000)) })
+
+        assertThat(client.prepareGet("https://forge.example/text").execute { it.textUpTo(10_000) }).isEqualTo("é".repeat(5_000))
     }
 }

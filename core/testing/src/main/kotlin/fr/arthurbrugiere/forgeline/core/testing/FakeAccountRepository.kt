@@ -38,7 +38,10 @@ class FakeAccountRepository : AccountRepository {
 
     val refreshTokens = mutableMapOf<String, Pair<String?, Long?>>()
 
+    var signInFailure: Exception? = null
+
     override suspend fun signIn(forge: ForgeInstance, user: ForgeUser, token: String, refreshToken: String?, expiresAtMillis: Long?): Account {
+        signInFailure?.let { throw it }
         val account = Account(Account.idFor(forge, user.login), forge, user)
         entries.update { list -> list.filterNot { it.account.id == account.id } + Entry(account, token) }
         refreshTokens[account.id] = refreshToken to expiresAtMillis

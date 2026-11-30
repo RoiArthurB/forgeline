@@ -813,4 +813,17 @@ class SignInViewModelTest {
         assertThat(viewModel.state.value.host).isEmpty()
         assertThat(viewModel.state.value.otherType).isNull()
     }
+
+    @Test
+    fun a_keystore_that_can_t_keep_the_token_fails_the_sign_in_rather_than_the_app() = test {
+        for (broken in listOf(java.security.ProviderException("Keystore"), java.security.GeneralSecurityException("Keystore"))) {
+            accounts.signInFailure = broken
+            val viewModel = viewModel()
+            viewModel.startOn(ForgeInstance.GitHub)
+            viewModel.signInWithToken("ghp_valid")
+            advanceUntilIdle()
+
+            assertThat(viewModel.state.value.step).isEqualTo(SignInStep.Failed(SignInError.UNKNOWN))
+        }
+    }
 }

@@ -6,6 +6,8 @@ import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.forge.common.ForgeJson
 import fr.arthurbrugiere.forgeline.forge.common.forgeHttpClient
 import fr.arthurbrugiere.forgeline.forge.common.nextLinkedPage
+import fr.arthurbrugiere.forgeline.forge.common.orNull
+import fr.arthurbrugiere.forgeline.forge.common.textUpTo
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.timeout
@@ -54,6 +56,15 @@ internal suspend fun HttpClient.gitlabGraphQl(forge: ForgeInstance, token: Strin
     setBody(kotlinx.serialization.json.buildJsonObject { put("query", kotlinx.serialization.json.JsonPrimitive(query)) })
 }
 
+internal suspend fun HttpClient.gitlabText(
+    forge: ForgeInstance,
+    token: String?,
+    vararg segments: String,
+    maxBytes: Int,
+    query: Map<String, String> = emptyMap(),
+): ForgeResult<String> = prepareRequest { gitlab(forge, token, segments, HttpMethod.Get, query, null, null) }
+    .execute { response -> response.toResult { textUpTo(maxBytes) } }
+
 internal suspend fun HttpClient.gitlabStatement(
     forge: ForgeInstance,
     token: String?,
@@ -100,7 +111,7 @@ internal suspend fun HttpResponse.failure(): ForgeResult.Failure {
             headers["Retry-After"]?.toLongOrNull()?.let { Instant.now().epochSecond + it }
                 ?: headers["RateLimit-Reset"]?.toLongOrNull()
         )
-        else -> ForgeError.Http(status.value, runCatching { errorMessage(ForgeJson.parseToJsonElement(bodyAsText())) }.getOrNull())
+        else -> ForgeError.Http(status.value, orNull { errorMessage(ForgeJson.parseToJsonElement(bodyAsText())) })
     }
     return ForgeResult.Failure(error)
 }

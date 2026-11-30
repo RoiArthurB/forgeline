@@ -232,4 +232,17 @@ class GitLabUserApiTest {
         assertThat(contributions.total).isEqualTo(17)
         assertThat(requests.single().url.toString()).isEqualTo("https://gitlab.com/users/dzaporozhets/calendar.json")
     }
+
+    @Test
+    fun a_page_of_reachable_repositories_that_fails_fails_them_all_rather_than_pass_for_the_whole() = runTest {
+        val api = userApi { request ->
+            if (request.url.parameters["page"] == "1") {
+                respond("[]", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType to listOf("application/json"), "X-Total-Pages" to listOf("2"), HttpHeaders.Link to listOf("""<https://gitlab.com/api/v4/projects?page=2>; rel="last"""")))
+            } else {
+                respond("{}", HttpStatusCode.BadGateway)
+            }
+        }
+
+        assertThat(api.reachableRepos("tok")).isInstanceOf(ForgeResult.Failure::class.java)
+    }
 }

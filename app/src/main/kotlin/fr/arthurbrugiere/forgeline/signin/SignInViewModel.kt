@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.security.GeneralSecurityException
+import java.security.ProviderException
 import java.security.SecureRandom
 import java.time.Clock
 import java.util.Base64
@@ -331,7 +333,13 @@ class SignInViewModel @Inject constructor(
             is ForgeResult.Failure -> fail(result.error)
             is ForgeResult.Success -> {
                 rememberOtherServer()
-                accounts.signIn(auth.forge, result.value, token, refreshToken, expiresAtMillis)
+                try {
+                    accounts.signIn(auth.forge, result.value, token, refreshToken, expiresAtMillis)
+                } catch (e: GeneralSecurityException) {
+                    return show(SignInStep.Failed(SignInError.UNKNOWN))
+                } catch (e: ProviderException) {
+                    return show(SignInStep.Failed(SignInError.UNKNOWN))
+                }
                 _state.update { it.copy(step = SignInStep.SignedIn, signedInOn = auth.forge) }
             }
         }

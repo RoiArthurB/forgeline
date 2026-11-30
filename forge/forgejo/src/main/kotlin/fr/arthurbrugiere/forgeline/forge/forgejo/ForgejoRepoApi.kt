@@ -26,6 +26,7 @@ import fr.arthurbrugiere.forgeline.core.model.rawBaseUrl
 import fr.arthurbrugiere.forgeline.core.model.wikiBaseUrl
 import fr.arthurbrugiere.forgeline.core.model.withLatest
 import fr.arthurbrugiere.forgeline.forge.common.ForgeJson
+import fr.arthurbrugiere.forgeline.forge.common.MAX_FILE_TEXT_BYTES
 import fr.arthurbrugiere.forgeline.forge.common.forgeCall
 import fr.arthurbrugiere.forgeline.forge.forgejo.api.GitEntry
 import fr.arthurbrugiere.forgeline.forge.forgejo.api.Issue
@@ -62,9 +63,7 @@ class ForgejoRepoApi(private val httpClient: HttpClient, private val forge: Forg
             is ForgeResult.Success -> tree.value ?: return@forgeCall ForgeResult.Success(null)
         }
         val path = readmeOf(root.filter { it.entryType == "blob" }.map { it.entryPath }) ?: return@forgeCall ForgeResult.Success(null)
-        val text = raw(token, id, path, ref)
-        if (text.status != HttpStatusCode.OK) return@forgeCall text.failure()
-        ForgeResult.Success(Readme(path, text.bodyAsText()))
+        raw(token, id, path, ref).map { Readme(path, it) }
     }
 
     override suspend fun refs(token: String?, id: RepoId): ForgeResult<GitRefs> = forgeCall {
@@ -93,7 +92,7 @@ class ForgejoRepoApi(private val httpClient: HttpClient, private val forge: Forg
     }
 
     override suspend fun fileText(token: String?, id: RepoId, path: String, ref: String): ForgeResult<String> = forgeCall {
-        raw(token, id, path, ref).toResult { bodyAsText() }
+        raw(token, id, path, ref)
     }
 
     override suspend fun issues(token: String?, id: RepoId, query: IssueQuery): ForgeResult<List<IssueSummary>> = forgeCall { list(token, id, "issues", query) }
@@ -152,8 +151,8 @@ class ForgejoRepoApi(private val httpClient: HttpClient, private val forge: Forg
     private suspend fun get(token: String?, id: RepoId, vararg segments: String, query: Map<String, String> = emptyMap(), patienceMillis: Long? = null): HttpResponse =
         httpClient.forgejoApi(forge, token, "repos", id.owner, id.name, *segments, method = HttpMethod.Get, query = query, patienceMillis = patienceMillis)
 
-    private suspend fun raw(token: String?, id: RepoId, path: String, ref: String?): HttpResponse =
-        get(token, id, "raw", *path.segments(), query = ref?.let { mapOf("ref" to it) } ?: emptyMap())
+    private suspend fun raw(token: String?, id: RepoId, path: String, ref: String?): ForgeResult<String> =
+        httpClient.forgejoText(forge, token, "repos", id.owner, id.name, "raw", *path.segments(), maxBytes = MAX_FILE_TEXT_BYTES, query = ref?.let { mapOf("ref" to it) } ?: emptyMap())
 
     private fun String.segments(): Array<String> = split('/').filter { it.isNotEmpty() }.toTypedArray()
 

@@ -381,4 +381,22 @@ class ForgejoUserApiTest {
         assertThat(api.sorts(SearchScope.ISSUES)).containsExactly(SearchSort.BEST_MATCH)
         assertThat(api.sorts(SearchScope.REPOSITORIES)).containsExactly(SearchSort.BEST_MATCH, SearchSort.STARS, SearchSort.UPDATED)
     }
+
+    @Test
+    fun a_page_of_reachable_repositories_that_fails_fails_them_all_rather_than_pass_for_the_whole() = runTest {
+        val api = with(codeberg) {
+            ForgejoUserApi(
+                client {
+                    if (it.url.parameters["page"] == "1") {
+                        json("""[{"name":"r1","owner":{"login":"ana"},"updated_at":"2026-10-01T10:00:00Z"}]""", headers = mapOf("X-Total-Count" to "51"))
+                    } else {
+                        json("{}", HttpStatusCode.BadGateway)
+                    }
+                },
+                ForgeInstance.Codeberg,
+            )
+        }
+
+        assertThat(api.reachableRepos("tok")).isInstanceOf(ForgeResult.Failure::class.java)
+    }
 }

@@ -31,6 +31,7 @@ import fr.arthurbrugiere.forgeline.core.model.TimelineItem
 import fr.arthurbrugiere.forgeline.core.model.TimelinePage
 import fr.arthurbrugiere.forgeline.forge.common.ForgeJson
 import fr.arthurbrugiere.forgeline.forge.common.forgeCall
+import fr.arthurbrugiere.forgeline.forge.common.orNull
 import fr.arthurbrugiere.forgeline.forge.forgejo.api.Attachment
 import fr.arthurbrugiere.forgeline.forge.forgejo.api.Comment
 import fr.arthurbrugiere.forgeline.forge.forgejo.api.Issue
@@ -102,7 +103,7 @@ class ForgejoIssueApi(private val httpClient: HttpClient, private val forge: For
                 null
             }
             val counts = reactions.await().takeIf { it.status == HttpStatusCode.OK }
-                ?.let { runCatching { it.body<List<ApiReaction>?>() }.getOrNull() }.orEmpty()
+                ?.let { orNull { it.body<List<ApiReaction>?>() } }.orEmpty()
                 .mapNotNull { reaction(it.content) }.groupingBy { it }.eachCount()
             ForgeResult.Success(issue.toDetails(ref, pull, counts))
         }
@@ -684,9 +685,9 @@ internal fun forgejoRights(repo: Repository): RepoRights {
 }
 
 internal suspend fun HttpClient.forgejoCommentReactions(forge: ForgeInstance, token: String?, repo: RepoId, commentId: Long): Map<Reaction, Int> {
-    val response = runCatching { forgejoApi(forge, token, "repos", repo.owner, repo.name, "issues", "comments", commentId.toString(), "reactions") }.getOrNull()
+    val response = orNull { forgejoApi(forge, token, "repos", repo.owner, repo.name, "issues", "comments", commentId.toString(), "reactions") }
     if (response?.status != HttpStatusCode.OK) return emptyMap()
-    val given = runCatching { response.body<List<ApiReaction>?>() }.getOrNull().orEmpty()
+    val given = orNull { response.body<List<ApiReaction>?>() }.orEmpty()
     return given.mapNotNull { forgejoReaction(it.content) }.groupingBy { it }.eachCount()
 }
 

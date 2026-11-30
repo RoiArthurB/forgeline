@@ -4,6 +4,7 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.forge.SearchApi
 import fr.arthurbrugiere.forgeline.core.forge.StarApi
 import fr.arthurbrugiere.forgeline.core.forge.UserApi
+import fr.arthurbrugiere.forgeline.core.forge.map
 import fr.arthurbrugiere.forgeline.core.model.Contributions
 import fr.arthurbrugiere.forgeline.core.model.FirstIssueLabels
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
@@ -18,6 +19,7 @@ import fr.arthurbrugiere.forgeline.core.model.SearchSort
 import fr.arthurbrugiere.forgeline.core.model.UserProfile
 import fr.arthurbrugiere.forgeline.core.model.UserSummary
 import fr.arthurbrugiere.forgeline.core.model.WorkKind
+import fr.arthurbrugiere.forgeline.forge.common.everyPage
 import fr.arthurbrugiere.forgeline.forge.common.forgeCall
 import fr.arthurbrugiere.forgeline.forge.forgejo.api.Issue
 import fr.arthurbrugiere.forgeline.forge.forgejo.api.Organization
@@ -90,17 +92,10 @@ class ForgejoUserApi(
         val first = httpClient.forgejoApi(forge, token, "user", "repos", query = mapOf("limit" to "$PAGE", "page" to "1"))
         if (first.status != HttpStatusCode.OK) return@forgeCall first.failure()
         val pages = ((first.totalCount() ?: 0) + PAGE - 1) / PAGE
-        val rest = coroutineScope {
-            (2..pages.coerceAtMost(MAX_PAGES)).map { page ->
-                async {
-                    runCatching {
-                        httpClient.forgejoApi(forge, token, "user", "repos", query = mapOf("limit" to "$PAGE", "page" to "$page"))
-                            .takeIf { it.status == HttpStatusCode.OK }?.body<List<Repository>>()
-                    }.getOrNull().orEmpty()
-                }
-            }.awaitAll().flatten()
-        }
-        ForgeResult.Success((first.body<List<Repository>>() + rest).map { it.toSummary(forge) }.distinctBy { it.id }.sortedByDescending { it.updatedAt })
+        val firstRepos = first.body<List<Repository>>()
+        everyPage(2..pages.coerceAtMost(MAX_PAGES)) { page ->
+            httpClient.forgejoApi(forge, token, "user", "repos", query = mapOf("limit" to "$PAGE", "page" to "$page")).toResult { body<List<Repository>>() }
+        }.map { rest -> (firstRepos + rest).map { it.toSummary(forge) }.distinctBy { it.id }.sortedByDescending { it.updatedAt } }
     }
 
     override suspend fun organizations(token: String): ForgeResult<List<UserSummary>> = forgeCall {

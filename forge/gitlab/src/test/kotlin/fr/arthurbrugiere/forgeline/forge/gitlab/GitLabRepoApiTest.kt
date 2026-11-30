@@ -1,6 +1,7 @@
 package fr.arthurbrugiere.forgeline.forge.gitlab
 
 import com.google.common.truth.Truth.assertThat
+import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.IssueQuery
@@ -266,5 +267,13 @@ class GitLabRepoApiTest {
         assertThat(page.body).doesNotContain("\r")
         assertThat(page.webUrl).isEqualTo("https://gitlab.com/fdroid/wiki/-/wikis/home")
         assertThat(requests.single().url.encodedPath).isEqualTo("/api/v4/projects/fdroid%2Fwiki/wikis/Build-System%2FCI")
+    }
+
+    @Test
+    fun a_file_too_large_to_read_on_a_phone_says_so() = runTest {
+        val client = gitlabHttpClient(io.ktor.client.engine.mock.MockEngine { respond("x".repeat(fr.arthurbrugiere.forgeline.forge.common.MAX_FILE_TEXT_BYTES + 1)) })
+
+        assertThat(GitLabRepoApi(client).fileText("tok", RepoId("acme", "big", ForgeInstance.GitLab), "dump.sql", "main"))
+            .isEqualTo(ForgeResult.Failure(ForgeError.Http(413, "Too large to read")))
     }
 }

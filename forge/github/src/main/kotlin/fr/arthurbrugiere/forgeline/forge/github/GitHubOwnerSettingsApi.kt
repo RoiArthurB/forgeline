@@ -18,6 +18,7 @@ import fr.arthurbrugiere.forgeline.core.model.OwnerText
 import fr.arthurbrugiere.forgeline.core.model.RepoDeletion
 import fr.arthurbrugiere.forgeline.core.model.UserSummary
 import fr.arthurbrugiere.forgeline.forge.common.forgeCall
+import fr.arthurbrugiere.forgeline.forge.common.orNull
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.statement.HttpResponse
@@ -73,7 +74,7 @@ class GitHubOwnerSettingsApi(
     private suspend fun limit(token: String, owner: Owner): Map<OwnerChoice, OwnerChoiceValue> {
         val response = httpClient.gitHubApi(apiBaseUrl, token, *owner.limits())
         if (!response.status.isSuccess()) return emptyMap()
-        val body = if (response.status == HttpStatusCode.NoContent) null else runCatching { response.body<JsonObject>() }.getOrNull()
+        val body = if (response.status == HttpStatusCode.NoContent) null else orNull { response.body<JsonObject>() }
         val limit = body?.text("limit").orEmpty()
         val left = body?.text("expires_at")?.takeIf { it.isNotEmpty() }?.let { runCatching { Duration.between(clock.instant(), Instant.parse(it)) }.getOrNull() }
         val duration = left?.let { remaining -> LIMIT_DURATIONS.minBy { (_, length) -> (length - remaining).abs() }.first } ?: "one_day"

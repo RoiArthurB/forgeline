@@ -14,7 +14,9 @@ import fr.arthurbrugiere.forgeline.core.model.UserProfile
 import fr.arthurbrugiere.forgeline.core.model.UserSummary
 import fr.arthurbrugiere.forgeline.core.model.distinctPlaces
 import fr.arthurbrugiere.forgeline.forge.common.ForgeJson
+import fr.arthurbrugiere.forgeline.forge.common.everyPage
 import fr.arthurbrugiere.forgeline.forge.common.forgeCall
+import fr.arthurbrugiere.forgeline.forge.common.orNull
 import fr.arthurbrugiere.forgeline.forge.github.graphql.ContributionsQuery
 import fr.arthurbrugiere.forgeline.forge.github.graphql.StarListItemsQuery
 import fr.arthurbrugiere.forgeline.forge.github.graphql.StarListsQuery
@@ -50,9 +52,9 @@ class GitHubUserApi(
         }
     }
 
-    private suspend fun emojis(token: String): Map<String, String> = runCatching {
+    private suspend fun emojis(token: String): Map<String, String> = orNull {
         httpClient.gitHubApi(apiBaseUrl, token, "emojis").takeIf { it.status == HttpStatusCode.OK }?.body<Map<String, String>>()
-    }.getOrNull().orEmpty().mapNotNull { (code, image) -> emojiOfImage(image)?.let { code to it } }.toMap()
+    }.orEmpty().mapNotNull { (code, image) -> emojiOfImage(image)?.let { code to it } }.toMap()
 
     private suspend fun readStarLists(token: String): ForgeResult<List<StarList>> = forgeCall {
         httpClient.gitHubOperation(apiBaseUrl, token, StarListsQuery()).map { data ->
@@ -85,10 +87,10 @@ class GitHubUserApi(
     override suspend fun user(token: String?, login: String): ForgeResult<UserProfile> = forgeCall {
         coroutineScope {
             val social = async {
-                runCatching {
+                orNull {
                     httpClient.gitHubApi(apiBaseUrl, token, "users", login, "social_accounts")
                         .takeIf { it.status == HttpStatusCode.OK }?.body<List<SocialAccountJson>>()
-                }.getOrNull().orEmpty()
+                }.orEmpty()
             }
             httpClient.gitHubApi(apiBaseUrl, token, "users", login).toResult {
                 val profile = body<ProfileJson>()
@@ -112,17 +114,10 @@ class GitHubUserApi(
         val first = httpClient.gitHubApi(apiBaseUrl, token, "user", "repos", query = query + ("page" to "1"))
         if (first.status != HttpStatusCode.OK) return@forgeCall first.failure()
         val last = (first.lastPage() ?: 1).coerceAtMost(MAX_REACHABLE_PAGES)
-        val rest = coroutineScope {
-            (2..last).map { page ->
-                async {
-                    runCatching {
-                        httpClient.gitHubApi(apiBaseUrl, token, "user", "repos", query = query + ("page" to "$page"))
-                            .takeIf { it.status == HttpStatusCode.OK }?.body<List<RepoJson>>()
-                    }.getOrNull().orEmpty()
-                }
-            }.awaitAll().flatten()
-        }
-        ForgeResult.Success((first.body<List<RepoJson>>() + rest).map { it.toModel() }.distinctBy { it.id })
+        val firstRepos = first.body<List<RepoJson>>()
+        everyPage(2..last) { page ->
+            httpClient.gitHubApi(apiBaseUrl, token, "user", "repos", query = query + ("page" to "$page")).toResult { body<List<RepoJson>>() }
+        }.map { rest -> (firstRepos + rest).map { it.toModel() }.distinctBy { it.id } }
     }
 
     override suspend fun organizations(token: String): ForgeResult<List<UserSummary>> = forgeCall {

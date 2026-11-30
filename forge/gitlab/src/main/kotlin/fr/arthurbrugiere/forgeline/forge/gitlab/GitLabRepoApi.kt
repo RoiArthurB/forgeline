@@ -1,5 +1,6 @@
 package fr.arthurbrugiere.forgeline.forge.gitlab
 
+import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.forge.RepoApi
 import fr.arthurbrugiere.forgeline.core.forge.VersionOrder
@@ -22,6 +23,7 @@ import fr.arthurbrugiere.forgeline.core.model.WikiPageSummary
 import fr.arthurbrugiere.forgeline.core.model.WorkflowRun
 import fr.arthurbrugiere.forgeline.core.model.languageShares
 import fr.arthurbrugiere.forgeline.core.model.wikiBaseUrl
+import fr.arthurbrugiere.forgeline.forge.common.MAX_FILE_TEXT_BYTES
 import fr.arthurbrugiere.forgeline.forge.common.forgeCall
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -67,12 +69,9 @@ class GitLabRepoApi(
             projectResponse.body<GitLabProjectJson>().defaultBranch ?: "main"
         }
 
-        val directResponse = httpClient.gitlabApi(
-            id.forge, token, "projects", id.fullName, "repository", "files", "README.md", "raw",
-            query = mapOf("ref" to branch),
-        )
-        if (directResponse.status == HttpStatusCode.OK) {
-            return@forgeCall ForgeResult.Success(Readme("README.md", directResponse.bodyAsText()))
+        when (val direct = fileText(token, id, "README.md", branch)) {
+            is ForgeResult.Success -> return@forgeCall ForgeResult.Success(Readme("README.md", direct.value))
+            is ForgeResult.Failure -> if (direct.error == ForgeError.Network) return@forgeCall direct
         }
 
         val treeResponse = httpClient.gitlabApi(
@@ -84,11 +83,7 @@ class GitLabRepoApi(
         val readmeItem = items.firstOrNull { it.type == "blob" && it.name.startsWith("readme", ignoreCase = true) }
             ?: return@forgeCall ForgeResult.Success(null)
 
-        val rawResponse = httpClient.gitlabApi(
-            id.forge, token, "projects", id.fullName, "repository", "files", readmeItem.path, "raw",
-            query = mapOf("ref" to branch),
-        )
-        rawResponse.toResult { Readme(readmeItem.path, bodyAsText()) }
+        fileText(token, id, readmeItem.path, branch).map { Readme(readmeItem.path, it) }
     }
 
     override suspend fun refs(token: String?, id: RepoId): ForgeResult<GitRefs> = forgeCall {
@@ -124,10 +119,7 @@ class GitLabRepoApi(
     }
 
     override suspend fun fileText(token: String?, id: RepoId, path: String, ref: String): ForgeResult<String> = forgeCall {
-        httpClient.gitlabApi(
-            id.forge, token, "projects", id.fullName, "repository", "files", path, "raw",
-            query = mapOf("ref" to ref),
-        ).toResult { bodyAsText() }
+        httpClient.gitlabText(id.forge, token, "projects", id.fullName, "repository", "files", path, "raw", maxBytes = MAX_FILE_TEXT_BYTES, query = mapOf("ref" to ref))
     }
 
     override suspend fun issues(token: String?, id: RepoId, query: IssueQuery): ForgeResult<List<IssueSummary>> = forgeCall {

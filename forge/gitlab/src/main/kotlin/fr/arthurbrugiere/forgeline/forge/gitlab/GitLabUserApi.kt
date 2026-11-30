@@ -4,13 +4,16 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.forge.StarApi
 import fr.arthurbrugiere.forgeline.core.forge.UserApi
+import fr.arthurbrugiere.forgeline.core.forge.map
 import fr.arthurbrugiere.forgeline.core.model.Contributions
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.RepoSummary
 import fr.arthurbrugiere.forgeline.core.model.UserProfile
 import fr.arthurbrugiere.forgeline.core.model.UserSummary
+import fr.arthurbrugiere.forgeline.forge.common.everyPage
 import fr.arthurbrugiere.forgeline.forge.common.forgeCall
+import fr.arthurbrugiere.forgeline.forge.common.orNull
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -42,9 +45,9 @@ class GitLabUserApi(
             if (user != null) {
                 return@forgeCall coroutineScope {
                     val full = async {
-                        runCatching {
+                        orNull {
                             httpClient.gitlabApi(forge, token, "users", user.id.toString()).takeIf { it.status.isSuccess() }?.body<GitLabUserJson>()
-                        }.getOrNull()
+                        }
                     }
                     val reposRes = httpClient.gitlabApi(forge, token, "users", user.id.toString(), "projects", query = mapOf("per_page" to "1"))
                     val reposCount = reposRes.totalCount() ?: 0
@@ -85,17 +88,10 @@ class GitLabUserApi(
         val first = httpClient.gitlabApi(forge, token, "projects", query = query + ("page" to "1"))
         if (!first.status.isSuccess()) return@forgeCall first.failure()
         val last = (first.lastPage() ?: 1).coerceAtMost(MAX_REACHABLE_PAGES)
-        val rest = coroutineScope {
-            (2..last).map { page ->
-                async {
-                    runCatching {
-                        httpClient.gitlabApi(forge, token, "projects", query = query + ("page" to "$page"))
-                            .takeIf { it.status.isSuccess() }?.body<List<GitLabProjectJson>>()
-                    }.getOrNull().orEmpty()
-                }
-            }.awaitAll().flatten()
-        }
-        ForgeResult.Success((first.body<List<GitLabProjectJson>>() + rest).map { it.toSummary(forge) }.distinctBy { it.id })
+        val firstRepos = first.body<List<GitLabProjectJson>>()
+        everyPage(2..last) { page ->
+            httpClient.gitlabApi(forge, token, "projects", query = query + ("page" to "$page")).toResult { body<List<GitLabProjectJson>>() }
+        }.map { rest -> (firstRepos + rest).map { it.toSummary(forge) }.distinctBy { it.id } }
     }
 
     override suspend fun organizations(token: String): ForgeResult<List<UserSummary>> = forgeCall {

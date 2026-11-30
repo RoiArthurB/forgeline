@@ -12,6 +12,7 @@ import fr.arthurbrugiere.forgeline.core.model.RepoFile
 import fr.arthurbrugiere.forgeline.core.model.RepoFileType
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.RepoRights
+import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
@@ -434,5 +435,12 @@ class ForgejoRepoApiTest {
         val none = with(codeberg) { api { json("""{"message":"The target couldn't be found.","url":"https://codeberg.org/api/swagger","errors":[]}""", io.ktor.http.HttpStatusCode.NotFound) } }
 
         assertThat((none.wikiPage(null, forgejo, "Home") as ForgeResult.Failure).error).isInstanceOf(fr.arthurbrugiere.forgeline.core.forge.ForgeError.Http::class.java)
+    }
+
+    @Test
+    fun a_file_too_large_to_read_on_a_phone_says_so() = runTest {
+        val api = with(codeberg) { ForgejoRepoApi(client { respond("x".repeat(fr.arthurbrugiere.forgeline.forge.common.MAX_FILE_TEXT_BYTES + 1)) }, ForgeInstance.Codeberg) }
+
+        assertThat(api.fileText("tok", RepoId("ana", "big", ForgeInstance.Codeberg), "dump.sql", "main")).isEqualTo(ForgeResult.Failure(ForgeError.Http(413, "Too large to read")))
     }
 }

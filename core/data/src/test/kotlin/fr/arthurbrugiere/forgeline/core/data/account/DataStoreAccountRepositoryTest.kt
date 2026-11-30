@@ -379,4 +379,41 @@ class DataStoreAccountRepositoryTest {
 
         assertThat(repository.signInEnded.first()).isEmpty()
     }
+
+    @Test
+    fun a_keystore_that_breaks_while_reading_a_token_ends_the_sign_in_rather_than_the_app() = runTest {
+        val store = dataStore()
+        val account = DataStoreAccountRepository(store, ReversingCipher, refresher, clock, backgroundScope).signIn(ForgeInstance.GitHub, octocat, "tok")
+        for (broken in listOf(java.security.ProviderException("Keystore operation failed"), IndexOutOfBoundsException("short"))) {
+            val repository = DataStoreAccountRepository(
+                store,
+                object : TokenCipher {
+                    override fun encrypt(plaintext: String) = plaintext
+
+                    override fun decrypt(ciphertext: String) = throw broken
+                },
+                refresher, clock, backgroundScope,
+            )
+
+            assertThat(repository.token(account.id)).isNull()
+        }
+    }
+
+    @Test
+    fun a_renewed_token_the_keystore_can_t_keep_is_used_all_the_same() = runTest {
+        val store = dataStore()
+        val account = DataStoreAccountRepository(store, ReversingCipher, refresher, clock, backgroundScope)
+            .signIn(ForgeInstance.Codeberg, octocat, "at-1", refreshToken = "rt-1", expiresAtMillis = now + 1_000)
+        val repository = DataStoreAccountRepository(
+            store,
+            object : TokenCipher {
+                override fun encrypt(plaintext: String) = throw java.security.ProviderException("Keystore")
+
+                override fun decrypt(ciphertext: String) = ciphertext.reversed()
+            },
+            refresher, clock, backgroundScope,
+        )
+
+        assertThat(repository.token(account.id)).isEqualTo("at-2")
+    }
 }

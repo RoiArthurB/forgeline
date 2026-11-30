@@ -250,4 +250,18 @@ class GitHubUserApiTest {
         assertThat(emojiOfImage("https://github.githubassets.com/images/icons/emoji/octocat.png?v8")).isNull()
         assertThat(withEmojis("⛓️ Matrix tools, no code", emptyMap())).isEqualTo("⛓️ Matrix tools, no code")
     }
+
+    @Test
+    fun a_page_of_reachable_repositories_that_fails_fails_them_all_rather_than_pass_for_the_whole() = runTest {
+        val api = api { request ->
+            if (request.url.parameters["page"] == "1") {
+                val link = """<https://api.github.com/user/repos?page=2>; rel="last""""
+                respond("""[{"full_name":"me/forgeline"}]""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType to listOf("application/json"), HttpHeaders.Link to listOf(link)))
+            } else {
+                respond("{}", HttpStatusCode.BadGateway)
+            }
+        }
+
+        assertThat(api.reachableRepos("tok")).isInstanceOf(ForgeResult.Failure::class.java)
+    }
 }

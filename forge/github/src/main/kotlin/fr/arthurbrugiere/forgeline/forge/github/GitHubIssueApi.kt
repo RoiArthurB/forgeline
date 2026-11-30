@@ -38,6 +38,7 @@ import fr.arthurbrugiere.forgeline.core.model.TimelineItem
 import fr.arthurbrugiere.forgeline.core.model.TimelinePage
 import fr.arthurbrugiere.forgeline.forge.common.ForgeJson
 import fr.arthurbrugiere.forgeline.forge.common.forgeCall
+import fr.arthurbrugiere.forgeline.forge.common.orNull
 import fr.arthurbrugiere.forgeline.forge.github.graphql.ClearProjectStatusMutation
 import fr.arthurbrugiere.forgeline.forge.github.graphql.ClosingQuery
 import fr.arthurbrugiere.forgeline.forge.github.graphql.ConvertToDraftMutation
@@ -162,7 +163,7 @@ class GitHubIssueApi(
     private suspend fun timelineNodes(token: String, events: List<EventJson>): Map<String, TimelineNodesQuery.Node> = coroutineScope {
         events.filter { it.event in DETAILED_IN_GRAPHQL }.mapNotNull { it.nodeId }.distinct().chunked(100).map { ids ->
             async {
-                val answer = runCatching { httpClient.gitHubOperation(apiBaseUrl, token, TimelineNodesQuery(ids), partial = true) }.getOrNull()
+                val answer = orNull { httpClient.gitHubOperation(apiBaseUrl, token, TimelineNodesQuery(ids), partial = true) }
                 (answer as? ForgeResult.Success)?.value?.nodes.orEmpty().filterNotNull().map { node -> node.id to node }
             }
         }.awaitAll().flatten().toMap()
@@ -171,7 +172,7 @@ class GitHubIssueApi(
     private suspend fun projectPlaces(token: String, events: List<EventJson>): Map<String, String> {
         val ids = events.filter { it.event in PROJECT_EVENTS }.mapNotNull { it.nodeId }.distinct().take(100)
         if (ids.isEmpty()) return emptyMap()
-        val answer = runCatching { httpClient.gitHubOperation(apiBaseUrl, token, ProjectEventPlacesQuery(ids), partial = true) }.getOrNull()
+        val answer = orNull { httpClient.gitHubOperation(apiBaseUrl, token, ProjectEventPlacesQuery(ids), partial = true) }
         return (answer as? ForgeResult.Success)?.value?.nodes.orEmpty().filterNotNull().mapNotNull { node ->
             val title = node.onAddedToProjectV2Event?.project?.title ?: node.onRemovedFromProjectV2Event?.project?.title ?: node.onProjectV2ItemStatusChangedEvent?.project?.title
             title?.let { node.id to it }
@@ -207,7 +208,7 @@ class GitHubIssueApi(
                 parent.cancel()
                 return@coroutineScope children.failure()
             }
-            val above = parent.await().takeIf { it.status.isSuccess() }?.let { runCatching { it.body<SubIssueJson>().toModel(ref.repo.forge) }.getOrNull() }
+            val above = parent.await().takeIf { it.status.isSuccess() }?.let { orNull { it.body<SubIssueJson>().toModel(ref.repo.forge) } }
             ForgeResult.Success(SubIssues(above, children.body<List<SubIssueJson>>().map { it.toModel(ref.repo.forge) }))
         }
     }
@@ -290,9 +291,9 @@ class GitHubIssueApi(
 
     private suspend fun commitMessage(token: String?, commit: ClosingCommit): String? {
         val (owner, name) = commit.webUrl.removePrefix("https://github.com/").split('/').takeIf { it.size >= 2 } ?: return null
-        val response = runCatching { httpClient.gitHubApi(apiBaseUrl, token, "repos", owner, name, "commits", commit.sha) }.getOrNull() ?: return null
+        val response = orNull { httpClient.gitHubApi(apiBaseUrl, token, "repos", owner, name, "commits", commit.sha) } ?: return null
         if (!response.status.isSuccess()) return null
-        return runCatching { response.body<CommitDetailJson>().commit?.message }.getOrNull()
+        return orNull { response.body<CommitDetailJson>().commit?.message }
     }
 
     override suspend fun comment(token: String, ref: IssueRef, body: String): ForgeResult<TimelineItem.Comment> = forgeCall {

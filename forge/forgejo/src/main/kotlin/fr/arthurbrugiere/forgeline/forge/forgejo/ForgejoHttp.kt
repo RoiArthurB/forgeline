@@ -6,6 +6,8 @@ import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.forge.common.ForgeJson
 import fr.arthurbrugiere.forgeline.forge.common.forgeHttpClient
 import fr.arthurbrugiere.forgeline.forge.common.nextLinkedPage
+import fr.arthurbrugiere.forgeline.forge.common.orNull
+import fr.arthurbrugiere.forgeline.forge.common.textUpTo
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.timeout
@@ -41,6 +43,16 @@ internal suspend fun HttpClient.forgejoApi(
     body: JsonObject? = null,
     patienceMillis: Long? = null,
 ): HttpResponse = request { forgejo(forge, token, segments, method, query, body, patienceMillis) }
+
+internal suspend fun HttpClient.forgejoText(
+    forge: ForgeInstance,
+    token: String?,
+    vararg segments: String,
+    maxBytes: Int,
+    query: Map<String, String> = emptyMap(),
+    patienceMillis: Long? = null,
+): ForgeResult<String> = prepareRequest { forgejo(forge, token, segments, HttpMethod.Get, query, null, patienceMillis) }
+    .execute { response -> response.toResult { textUpTo(maxBytes) } }
 
 internal suspend fun HttpClient.forgejoStatement(
     forge: ForgeInstance,
@@ -88,7 +100,7 @@ internal suspend fun HttpResponse.failure(): ForgeResult.Failure {
         status == HttpStatusCode.Unauthorized -> ForgeError.Unauthorized
         tooMany && signedOut && quota.remaining != null && quota.remaining > 0 -> ForgeError.Unauthorized
         tooMany || quota.remaining == 0L -> ForgeError.RateLimited(quota.resetInSeconds?.let { Instant.now().epochSecond + it })
-        else -> ForgeError.Http(status.value, runCatching { ForgeJson.decodeFromString<ErrorResponse>(bodyAsText()).message }.getOrNull())
+        else -> ForgeError.Http(status.value, orNull { ForgeJson.decodeFromString<ErrorResponse>(bodyAsText()).message })
     }
     return ForgeResult.Failure(error)
 }

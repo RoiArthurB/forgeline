@@ -17,6 +17,7 @@ import fr.arthurbrugiere.forgeline.core.model.Reaction
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.ReviewThread
 import fr.arthurbrugiere.forgeline.core.model.ReviewVerdict
+import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
@@ -575,5 +576,13 @@ class ForgejoPullRequestApiTest {
 
         assertThat(result).isEqualTo(ForgeResult.Failure(ForgeError.Conflict))
         assertThat(codeberg.requests.map { it.method }).doesNotContain(HttpMethod.Put)
+    }
+
+    @Test
+    fun a_diff_too_large_to_read_on_a_phone_says_so() = runTest {
+        val api = with(codeberg) { ForgejoPullRequestApi(client { respond("x".repeat(fr.arthurbrugiere.forgeline.forge.common.MAX_DIFF_BYTES + 1)) }, ForgeInstance.Codeberg) }
+
+        assertThat(api.files("tok", IssueRef(RepoId("ana", "big", ForgeInstance.Codeberg), 1, isPullRequest = true), 1))
+            .isEqualTo(ForgeResult.Failure(ForgeError.Http(413, "Too large to read")))
     }
 }

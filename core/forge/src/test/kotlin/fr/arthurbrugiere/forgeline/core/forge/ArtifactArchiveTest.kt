@@ -138,4 +138,22 @@ class ArtifactArchiveTest {
 
         assertThat(ArtifactArchive.documentsIn(archive.inputStream()).sumOf { it.markdown.length }).isAtMost(ArtifactArchive.MAX_TOTAL_CHARS)
     }
+
+    @Test
+    fun an_archive_that_unpacks_past_the_most_read_is_left_there() {
+        val archive = ByteArrayOutputStream().also { out ->
+            ZipOutputStream(out).use { zip ->
+                fun file(name: String, megabytes: Int) {
+                    zip.putNextEntry(ZipEntry(name))
+                    repeat(megabytes) { zip.write(ByteArray(1024 * 1024)) }
+                    zip.closeEntry()
+                }
+                file("before.md", 0)
+                file("bomb.bin", ArtifactArchive.MAX_UNPACKED_BYTES / (1024 * 1024) + 1)
+                file("after.md", 0)
+            }
+        }.toByteArray()
+
+        assertThat(ArtifactArchive.documentsIn(archive.inputStream()).map { it.path }).containsExactly("before.md")
+    }
 }

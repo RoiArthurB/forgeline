@@ -26,6 +26,7 @@ import fr.arthurbrugiere.forgeline.core.model.TimelineItem
 import fr.arthurbrugiere.forgeline.core.model.TimelinePage
 import fr.arthurbrugiere.forgeline.forge.common.ForgeJson
 import fr.arthurbrugiere.forgeline.forge.common.forgeCall
+import fr.arthurbrugiere.forgeline.forge.common.orNull
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.forms.MultiPartFormDataContent
@@ -131,10 +132,10 @@ class GitLabIssueApi(
         changes.map { change ->
             val commit = change.commit ?: return@map async { change }
             async {
-                val message = runCatching {
+                val message = orNull {
                     val response = httpClient.gitlabApi(repo.forge, token, "projects", repo.fullName, "repository", "commits", commit.sha)
                     if (response.status == HttpStatusCode.OK) response.body<GitLabCommitMessageJson>().message else null
-                }.getOrNull()
+                }
                 if (message == null) change else change.copy(commit = commit.copy(message = message))
             }
         }.awaitAll()
@@ -175,11 +176,11 @@ class GitLabIssueApi(
     private suspend inline fun <reified T> resourceEvents(token: String?, ref: IssueRef, kind: String, segment: String): List<T> {
         val events = mutableListOf<T>()
         for (page in 1..RESOURCE_PAGES) {
-            val response = runCatching {
+            val response = orNull {
                 httpClient.gitlabApi(ref.repo.forge, token, "projects", ref.repo.fullName, kind, ref.number.toString(), segment, query = mapOf("per_page" to "100", "page" to "$page"))
-            }.getOrNull() ?: break
+            } ?: break
             if (response.status != HttpStatusCode.OK) break
-            val read = runCatching { response.body<List<T>>() }.getOrNull() ?: break
+            val read = orNull { response.body<List<T>>() } ?: break
             events += read
             if (response.nextPage() == null) break
         }

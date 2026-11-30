@@ -3,6 +3,7 @@ package fr.arthurbrugiere.forgeline.forge.forgejo
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.forge.PullRequestApi
+import fr.arthurbrugiere.forgeline.core.forge.map
 import fr.arthurbrugiere.forgeline.core.forge.suggestionApplied
 import fr.arthurbrugiere.forgeline.core.model.ChangedFiles
 import fr.arthurbrugiere.forgeline.core.model.Check
@@ -25,6 +26,7 @@ import fr.arthurbrugiere.forgeline.core.model.ReviewVerdict
 import fr.arthurbrugiere.forgeline.core.model.ThreadComment
 import fr.arthurbrugiere.forgeline.core.model.overall
 import fr.arthurbrugiere.forgeline.core.model.parseUnifiedDiff
+import fr.arthurbrugiere.forgeline.forge.common.MAX_DIFF_BYTES
 import fr.arthurbrugiere.forgeline.forge.common.forgeCall
 import fr.arthurbrugiere.forgeline.forge.forgejo.api.CombinedStatus
 import fr.arthurbrugiere.forgeline.forge.forgejo.api.CommitStatus
@@ -56,8 +58,7 @@ import fr.arthurbrugiere.forgeline.forge.forgejo.api.Commit as ApiCommit
 class ForgejoPullRequestApi(private val httpClient: HttpClient, private val forge: ForgeInstance) : PullRequestApi {
     override suspend fun files(token: String?, ref: IssueRef, page: Int): ForgeResult<ChangedFiles> = forgeCall {
         if (page > 1) return@forgeCall ForgeResult.Success(ChangedFiles(emptyList(), null))
-        repo(token, ref.repo, "pulls", "${ref.number}.diff", patienceMillis = DIFF_PATIENCE_MILLIS)
-            .toResult { ChangedFiles(parseUnifiedDiff(bodyAsText()), null) }
+        diff(token, ref.repo, "pulls", "${ref.number}.diff").map { ChangedFiles(parseUnifiedDiff(it), null) }
     }
 
     override suspend fun commits(token: String?, ref: IssueRef): ForgeResult<List<Commit>> = forgeCall {
@@ -332,14 +333,16 @@ class ForgejoPullRequestApi(private val httpClient: HttpClient, private val forg
 
     override suspend fun commit(token: String?, repo: RepoId, sha: String): ForgeResult<CommitDetails> = forgeCall {
         coroutineScope {
-            val diff = async { repo(token, repo, "git", "commits", "$sha.diff", patienceMillis = DIFF_PATIENCE_MILLIS) }
+            val diff = async { diff(token, repo, "git", "commits", "$sha.diff") }
             val commit = repo(token, repo, "git", "commits", sha, query = LIGHT)
             if (commit.status != HttpStatusCode.OK) return@coroutineScope commit.failure()
-            val diffResponse = diff.await()
-            if (diffResponse.status != HttpStatusCode.OK) return@coroutineScope diffResponse.failure()
-            ForgeResult.Success(CommitDetails(commit.body<ApiCommit>().toModel(), parseUnifiedDiff(diffResponse.bodyAsText())))
+            val details = commit.body<ApiCommit>().toModel()
+            diff.await().map { CommitDetails(details, parseUnifiedDiff(it)) }
         }
     }
+
+    private suspend fun diff(token: String?, id: RepoId, vararg segments: String): ForgeResult<String> =
+        httpClient.forgejoText(forge, token, "repos", id.owner, id.name, *segments, maxBytes = MAX_DIFF_BYTES, patienceMillis = DIFF_PATIENCE_MILLIS)
 
     private suspend fun repo(
         token: String?, id: RepoId, vararg segments: String, method: HttpMethod = HttpMethod.Get, query: Map<String, String> = emptyMap(),

@@ -3,6 +3,7 @@ package fr.arthurbrugiere.forgeline.forge.github
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.forge.common.ForgeJson
+import fr.arthurbrugiere.forgeline.forge.common.orNull
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
@@ -25,7 +26,7 @@ internal suspend fun HttpResponse.failure(): ForgeResult.Failure {
 }
 
 private suspend fun HttpResponse.errorMessage(): String? =
-    runCatching { ForgeJson.decodeFromString<ErrorResponse>(bodyAsText()).message }.getOrNull()
+    orNull { ForgeJson.decodeFromString<ErrorResponse>(bodyAsText()).message }
 
 @Serializable
 private data class ErrorResponse(val message: String? = null)
