@@ -35,6 +35,59 @@ class JobLogLocatorTest {
         assertThat(found).containsExactlyElementsIn(expected).inOrder()
     }
 
+    private suspend fun located(log: String, vararg starts: String): List<String> {
+        val bytes = log.toByteArray()
+        val found = JobLogLocator(Storage(bytes).reader, LogFormat.GITHUB).locate(starts.map { Instant.parse("2026-12-01T05:22:${it}Z") }).value()
+        return found.map { String(bytes, it.toInt(), bytes.size - it.toInt()).substringBefore('\n').substringAfter(' ') }
+    }
+
+    @Test
+    fun a_step_that_writes_a_moment_past_its_second_is_still_found() = runTest {
+        val log = """
+            |2026-12-01T05:22:06.1580768Z Download action repository 'actions/checkout'
+            |2026-12-01T05:22:08.7395358Z Download action repository 'actions/upload-artifact'
+            |2026-12-01T05:22:08.9463208Z Complete job name: JVM tests, lint, build
+            |2026-12-01T05:22:09.0150226Z ##[group]Run actions/checkout
+            |2026-12-01T05:22:09.0150976Z with:
+            |2026-12-01T05:22:10.9041687Z ##[group]Run actions/setup-java
+            |2026-12-01T05:22:10.9042000Z with:
+            |2026-12-01T05:22:11.0207698Z ##[group]Run gradle/actions/setup-gradle
+            |2026-12-01T05:22:11.0208000Z with:
+            |2026-12-01T05:22:27.6906675Z ##[group]Run ./gradlew spotlessCheck
+            |
+        """.trimMargin()
+
+        assertThat(located(log, "08", "10", "10", "27"))
+            .containsExactly("##[group]Run actions/checkout", "##[group]Run actions/setup-java", "##[group]Run gradle/actions/setup-gradle", "##[group]Run ./gradlew spotlessCheck").inOrder()
+    }
+
+    @Test
+    fun late_steps_one_after_the_other_each_keep_their_own_opening() = runTest {
+        val log = """
+            |2026-12-01T05:22:10.2000000Z Complete job name: check
+            |2026-12-01T05:22:11.0100000Z ##[group]Run first
+            |2026-12-01T05:22:11.0200000Z ##[group]Run second
+            |2026-12-01T05:22:11.5000000Z ##[group]Run third
+            |
+        """.trimMargin()
+
+        assertThat(located(log, "10", "10", "11")).containsExactly("##[group]Run first", "##[group]Run second", "##[group]Run third").inOrder()
+    }
+
+    @Test
+    fun a_step_without_an_opening_leaves_the_next_step_its_own() = runTest {
+        val log = """
+            |2026-12-01T05:22:09.5000000Z Complete job name: check
+            |2026-12-01T05:22:10.4000000Z ##[command]/usr/bin/docker create
+            |2026-12-01T05:22:11.0200000Z ##[group]Run actions/checkout
+            |2026-12-01T05:22:11.0300000Z with:
+            |2026-12-01T05:22:15.2000000Z ##[group]Run ./gradlew check
+            |
+        """.trimMargin()
+
+        assertThat(located(log, "10", "11", "15")).containsExactly("##[command]/usr/bin/docker create", "##[group]Run actions/checkout", "##[group]Run ./gradlew check").inOrder()
+    }
+
     @Test
     fun a_long_log_is_searched_reading_a_little_of_it() = runTest {
         val log = longLog()

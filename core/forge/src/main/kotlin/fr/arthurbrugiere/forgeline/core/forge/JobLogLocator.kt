@@ -56,7 +56,7 @@ class JobLogLocator(
     private suspend fun finish(starts: List<Instant>): ForgeResult<List<Long>> {
         val found = mutableListOf<Long>()
         var previous = -1L
-        for (time in starts) {
+        for ((index, time) in starts.withIndex()) {
             val (lo, hi) = bounds(time)
             val read = reader.read(lo until minOf(hi + LOOK_AHEAD_BYTES, reader.size))
             val bytes = when (read) {
@@ -65,13 +65,22 @@ class JobLogLocator(
             }
             val lines = stampedLines(bytes.bytes, bytes.start, keepFirst = lo == 0L).filter { it.start > previous }
             val first = lines.firstOrNull { it.time >= time }
-            val opening = lines.firstOrNull { it.time >= time && it.time < time.plusSeconds(1) && JobLogSteps.opening(it.content, format) != null }
+            val openings = lines.filter { JobLogSteps.opening(it.content, format) != null }
+            val opening = openings.firstOrNull { it.within(time, SECOND_MILLIS) } ?: openings.lateFor(time, starts.getOrNull(index + 1))
             val start = opening?.start ?: first?.start ?: hi
             found += start
             previous = start
         }
         return ForgeResult.Success(found)
     }
+
+    private fun List<StampedLine>.lateFor(time: Instant, next: Instant?): StampedLine? {
+        val late = firstOrNull { it.within(time, SECOND_MILLIS + LATE_MILLIS) } ?: return null
+        val nextHasItsOwn = next == null || late.time < next || any { it.start > late.start && it.within(next, SECOND_MILLIS + LATE_MILLIS) }
+        return late.takeIf { nextHasItsOwn }
+    }
+
+    private fun StampedLine.within(from: Instant, millis: Long) = time >= from && time < from.plusMillis(millis)
 
     private data class StampedLine(val start: Long, val time: Instant, val content: String)
 
@@ -94,6 +103,8 @@ class JobLogLocator(
     private companion object {
         const val MAX_ROUNDS = 12
         const val PARALLEL_READS = 8
+        const val SECOND_MILLIS = 1_000L
+        const val LATE_MILLIS = 100L
         const val LOOK_AHEAD_BYTES = 64 * 1024L
     }
 }
