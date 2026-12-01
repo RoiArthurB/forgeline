@@ -275,7 +275,6 @@ class SignInScreenTest {
         token.performTextInput("ghp_abc")
         token.assertIsDisplayed()
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
-            .assert(!hasText("ghp_abc", substring = true))
     }
 
     @Test

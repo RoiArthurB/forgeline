@@ -1,8 +1,9 @@
 package fr.arthurbrugiere.forgeline.credits
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -44,7 +45,7 @@ class CreditsScreenTest {
         composeRule.setContent { CreditsScreen(libraries = libraries, onOpenLicense = {}, onBack = {}) }
 
         composeRule.onNodeWithText("GNU General Public License v3.0", substring = true).assertIsDisplayed()
-        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasText("Sample Library"))
+        composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(hasText("Sample Library"))
         composeRule.onNodeWithText("Sample Library").assertIsDisplayed()
         composeRule.onNodeWithText("Simple Icons", substring = true).assertExists()
     }

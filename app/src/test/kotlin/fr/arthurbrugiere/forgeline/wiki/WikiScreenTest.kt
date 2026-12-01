@@ -1,11 +1,12 @@
 package fr.arthurbrugiere.forgeline.wiki
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -55,7 +56,7 @@ class WikiScreenTest {
         composeRule.waitForIdle()
     }
 
-    private fun reach(text: String) = composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasText(text, substring = true))
+    private fun reach(text: String) = composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(hasText(text, substring = true))
 
     private fun shown(text: String) = composeRule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
 

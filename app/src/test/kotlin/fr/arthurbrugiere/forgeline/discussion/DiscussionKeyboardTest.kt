@@ -3,9 +3,10 @@ package fr.arthurbrugiere.forgeline.discussion
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -89,7 +90,7 @@ class DiscussionKeyboardTest {
         composeRule.waitForIdle()
     }
 
-    private fun reach(text: String) = composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasText(text, substring = true))
+    private fun reach(text: String) = composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(hasText(text, substring = true))
 
     private fun SemanticsNodeInteraction.bottom(): Float = fetchSemanticsNode().let { node ->
         val density = composeRule.activity.resources.displayMetrics.density
@@ -124,7 +125,7 @@ class DiscussionKeyboardTest {
         composeRule.onAllNodesWithText("Reply")[1].performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Reply to carol").performClick()
-        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToIndex(0)
+        composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToIndex(0)
         composeRule.waitForIdle()
         assertWithMessage("The reply starts out where the keyboard will be").that(composeRule.onNodeWithContentDescription("Send reply").bottom()).isGreaterThan(keyboardTop())
 

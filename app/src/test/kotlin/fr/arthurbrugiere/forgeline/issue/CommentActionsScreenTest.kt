@@ -102,7 +102,7 @@ class CommentActionsScreenTest {
         composeRule.waitForIdle()
     }
 
-    private fun reach(matcher: SemanticsMatcher) = composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(matcher)
+    private fun reach(matcher: SemanticsMatcher) = composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(matcher)
 
     private fun openMenu(index: Int) {
         composeRule.onAllNodesWithContentDescription("Comment options")[index].performClick()

@@ -16,6 +16,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasScrollAction
@@ -62,7 +64,7 @@ class KeyboardTest {
     private fun aboveKeyboard() = composeRule.onRoot().fetchSemanticsNode().boundsInRoot.bottom - keyboard
 
     private fun writeAtTheEnd() {
-        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToIndexCompat(2)
+        composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToIndexCompat(2)
         composeRule.onNode(hasSetTextAction()).performClick()
         composeRule.waitForIdle()
     }

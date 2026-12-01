@@ -1,6 +1,8 @@
 package fr.arthurbrugiere.forgeline.discussion
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -94,7 +96,7 @@ class DiscussionScreenTest {
         composeRule.waitForIdle()
     }
 
-    private fun reach(text: String) = composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasText(text, substring = true))
+    private fun reach(text: String) = composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(hasText(text, substring = true))
 
     private fun shown(text: String) = composeRule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
 
@@ -105,7 +107,7 @@ class DiscussionScreenTest {
         val answer = discussionComment("c1", "Use the cursor.", login = "hubot", isAnswer = true, upvotes = 5)
         setContent(loaded.copy(discussion = read.copy(comments = listOf(answer))))
 
-        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(androidx.compose.ui.test.hasText("hubot"))
+        composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(androidx.compose.ui.test.hasText("hubot"))
         composeRule.assertTextFits("hubot", oneLine = true)
     }
 
@@ -151,7 +153,7 @@ class DiscussionScreenTest {
         setContent(loaded.copy(discussion = read.copy(summary = summary.copy(comments = 80))))
 
         reach("Not every comment and reply could be read here.")
-        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasText("Open on GitHub"))
+        composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(hasText("Open on GitHub"))
         composeRule.onNodeWithText("Open on GitHub").performClick()
 
         assertThat(events).containsExactly("browser:https://github.com/octo/repo/discussions/7")

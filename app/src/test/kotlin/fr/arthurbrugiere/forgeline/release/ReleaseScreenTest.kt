@@ -7,7 +7,6 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -81,7 +80,7 @@ class ReleaseScreenTest {
     private fun waitFor(text: String) =
         composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty() }
 
-    private fun reach(text: String) = composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasText(text, substring = true))
+    private fun reach(text: String) = composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(hasText(text, substring = true))
 
     @Test
     fun shares_the_address_of_the_release() {
@@ -204,7 +203,7 @@ class ReleaseScreenTest {
     fun a_reaction_given_is_one_tap_on_its_count_or_picked_from_the_ones_the_forge_takes() {
         val offered = listOf(Reaction.THUMBS_UP, Reaction.LAUGH, Reaction.HOORAY, Reaction.HEART, Reaction.ROCKET, Reaction.EYES)
         setContent(shown { it.copy(reactions = mapOf(Reaction.HOORAY to 12)) }.copy(reactions = offered))
-        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(androidx.compose.ui.test.hasContentDescription("Hooray, 12"))
+        composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(androidx.compose.ui.test.hasContentDescription("Hooray, 12"))
 
         composeRule.onNodeWithContentDescription("Hooray, 12").performClick()
         composeRule.onNodeWithContentDescription("Add a reaction").performClick()
@@ -219,7 +218,7 @@ class ReleaseScreenTest {
     @Test
     fun a_release_nobody_reacted_to_yet_can_be_given_the_first() {
         setContent(shown().copy(reactions = listOf(Reaction.HEART, Reaction.ROCKET)))
-        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(androidx.compose.ui.test.hasContentDescription("Add a reaction"))
+        composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(androidx.compose.ui.test.hasContentDescription("Add a reaction"))
 
         composeRule.onNodeWithContentDescription("Add a reaction").performClick()
         composeRule.onNodeWithContentDescription("Rocket").performClick()
@@ -238,7 +237,7 @@ class ReleaseScreenTest {
     @Test
     fun the_reactions_to_give_are_large_enough_to_press() {
         setContent(shown { it.copy(reactions = mapOf(Reaction.HOORAY to 12, Reaction.ROCKET to 3)) }.copy(reactions = listOf(Reaction.HOORAY, Reaction.ROCKET)))
-        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(androidx.compose.ui.test.hasContentDescription("Add a reaction"))
+        composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(androidx.compose.ui.test.hasContentDescription("Add a reaction"))
 
         composeRule.assertEveryTargetIsAtLeast48dp()
     }

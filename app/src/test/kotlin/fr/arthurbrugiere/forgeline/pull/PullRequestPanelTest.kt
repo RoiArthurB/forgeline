@@ -1,6 +1,8 @@
 package fr.arthurbrugiere.forgeline.pull
 
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -468,7 +470,7 @@ class PullRequestPanelTest {
             }
         }
         composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasText("Looks good")).fetchSemanticsNodes().isNotEmpty() }
-        val list = composeRule.onNode(hasScrollAction() and !hasSetTextAction())
+        val list = composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText))
         list.performScrollToNode(hasText("Close pull request"))
 
         val comment = composeRule.onNodeWithText("Looks good").getBoundsInRoot()
@@ -520,7 +522,7 @@ class PullRequestPanelTest {
     fun threads_come_after_what_was_said_and_before_what_ran() {
         setScreen(fr.arthurbrugiere.forgeline.core.model.RepoAccess.NONE)
         composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasText("Looks good")).fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasText("1 of 3 checks failed"))
+        composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(hasText("1 of 3 checks failed"))
 
         val approved = composeRule.onNodeWithText("hubot approved", substring = true).getBoundsInRoot()
         val threads = composeRule.onNodeWithText("1 open thread").getBoundsInRoot()
@@ -585,7 +587,7 @@ class PullRequestPanelTest {
         setScreen(fr.arthurbrugiere.forgeline.core.model.RepoAccess.WRITE, failing.copy(threads = listOf(suggesting), appliesSuggestions = true))
         waitForSuggestion()
 
-        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasText("Commit suggestion"))
+        composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(hasText("Commit suggestion"))
         composeRule.onNodeWithText("Commit suggestion").performClick()
         composeRule.onNodeWithText("The change goes onto the branch retry as a new commit.").assertIsDisplayed()
     }
@@ -595,7 +597,7 @@ class PullRequestPanelTest {
         setScreen(fr.arthurbrugiere.forgeline.core.model.RepoAccess.NONE, failing.copy(threads = listOf(suggesting), appliesSuggestions = true), me = "octocat")
         waitForSuggestion()
 
-        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasText("Commit suggestion"))
+        composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(hasText("Commit suggestion"))
         composeRule.onNodeWithText("Commit suggestion").assertIsDisplayed()
     }
 

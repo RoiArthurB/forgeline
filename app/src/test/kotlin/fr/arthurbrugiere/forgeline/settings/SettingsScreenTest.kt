@@ -1,5 +1,7 @@
 package fr.arthurbrugiere.forgeline.settings
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
@@ -7,7 +9,6 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -153,7 +154,7 @@ class SettingsScreenTest {
     fun about_section_shows_version_and_opens_source_code() {
         setContent(section = SettingsSection.ABOUT)
 
-        val list = composeRule.onNode(hasScrollAction() and !hasSetTextAction())
+        val list = composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText))
         list.performScrollToNode(hasText("1.2.3"))
         composeRule.onNodeWithText("1.2.3").assertIsDisplayed()
         list.performScrollToNode(hasText("Source code"))
@@ -166,7 +167,7 @@ class SettingsScreenTest {
     fun credits_row_opens_credits() {
         setContent(section = SettingsSection.ABOUT)
 
-        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasText("Credits and licenses"))
+        composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(hasText("Credits and licenses"))
         composeRule.onNodeWithText("Credits and licenses").performClick()
 
         assertThat(creditsOpened).isTrue()
@@ -208,7 +209,7 @@ class SettingsScreenTest {
     fun the_inbox_check_interval_is_chosen_from_a_dialog() {
         setContent(section = SettingsSection.INBOX)
 
-        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasText("Check for new notifications"))
+        composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(hasText("Check for new notifications"))
         composeRule.onNodeWithText("Every hour").performClick()
         composeRule.onNodeWithText("Every 15 minutes").performClick()
 
@@ -219,7 +220,7 @@ class SettingsScreenTest {
     fun feed_activity_kinds_are_toggled_from_a_checklist() {
         setContent(section = SettingsSection.FEED)
 
-        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasText("Feed activity"))
+        composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(hasText("Feed activity"))
         composeRule.onNodeWithText("Showing 10 of 15").performClick()
         composeRule.onNodeWithText("Stars").assertIsOn()
         composeRule.onNodeWithText("Pushes").assertIsOff()
@@ -347,7 +348,7 @@ class SettingsScreenTest {
         composeRule.onNodeWithText("Nothing to measure yet").assertIsDisplayed()
     }
 
-    private fun reach(text: String) = composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasText(text))
+    private fun reach(text: String) = composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(hasText(text))
 
     private fun choose(row: String, current: String, wanted: String) {
         reach(row)
@@ -430,7 +431,7 @@ class SettingsScreenTest {
     fun a_run_s_reports_can_be_left_among_its_artifacts() {
         setContent(section = SettingsSection.READING)
 
-        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasText("Show a run’s reports"))
+        composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(hasText("Show a run’s reports"))
         composeRule.onNodeWithText("Show a run’s reports").performClick()
 
         assertThat(changed).isEqualTo(UserSettings(showRunReports = false))

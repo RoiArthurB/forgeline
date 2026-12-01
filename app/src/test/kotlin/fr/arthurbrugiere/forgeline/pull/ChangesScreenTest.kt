@@ -1,5 +1,7 @@
 package fr.arthurbrugiere.forgeline.pull
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -279,7 +281,7 @@ class ChangesScreenTest {
         setContent(loaded(upload).copy(nextPage = 2))
 
         composeRule.onNodeWithText("1 file · +1 −1 · more below").assertIsDisplayed()
-        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasContentDescription("Loading the change"))
+        composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(hasContentDescription("Loading the change"))
         composeRule.waitForIdle()
 
         assertThat(events).contains("more")

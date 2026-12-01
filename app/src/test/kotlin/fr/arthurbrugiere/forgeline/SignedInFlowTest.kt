@@ -1,5 +1,6 @@
 package fr.arthurbrugiere.forgeline
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
@@ -71,7 +72,7 @@ class SignedInFlowTest {
     }
 
     private fun reach(matcher: SemanticsMatcher) {
-        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(matcher)
+        composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(matcher)
     }
 
     @Test
@@ -145,7 +146,7 @@ class SignedInFlowTest {
         composeRule.onNodeWithText("Close issue").performClick()
 
         composeRule.waitUntil(FLOW_WAIT_MILLIS) { composeRule.onAllNodes(hasText("Reopen issue")).fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasText("Closed"))
+        composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(hasText("Closed"))
         composeRule.onNodeWithText("Closed").assertIsDisplayed()
 
         reach(hasText("Reopen issue"))
@@ -298,14 +299,14 @@ class SignedInFlowTest {
         runBlocking { accounts.signIn(ForgeInstance.GitHub, ForgeUser("octocat", "The Octocat", null), "tok") }
         composeRule.onNode(hasContentDescription("Inbox") and isSelectable()).performClick()
         waitFor("Flaky upload on slow links")
-        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasText("Bump the SDK"))
+        composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(hasText("Bump the SDK"))
 
         composeRule.onNodeWithText("octo/\u2060tools").performTouchInput { swipeLeft() }
 
         composeRule.waitUntil(FLOW_WAIT_MILLIS) { composeRule.onAllNodes(hasText("Flaky upload on slow links")).fetchSemanticsNodes().isEmpty() }
         composeRule.onNodeWithText("Bump the SDK").assertDoesNotExist()
         composeRule.onNodeWithText("Marked 2 as done").assertIsDisplayed()
-        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasText("Keep install flags on retry"))
+        composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(hasText("Keep install flags on retry"))
 
         composeRule.onNodeWithText("Undo").performClick()
 
