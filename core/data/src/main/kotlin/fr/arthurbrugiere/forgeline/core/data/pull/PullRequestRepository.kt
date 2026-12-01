@@ -7,6 +7,7 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeClients
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.forge.PullRequestApi
+import fr.arthurbrugiere.forgeline.core.model.AttachmentRule
 import fr.arthurbrugiere.forgeline.core.model.BlameRange
 import fr.arthurbrugiere.forgeline.core.model.ChangedFiles
 import fr.arthurbrugiere.forgeline.core.model.Check
@@ -24,6 +25,7 @@ import fr.arthurbrugiere.forgeline.core.model.MergeInfo
 import fr.arthurbrugiere.forgeline.core.model.MergeMethod
 import fr.arthurbrugiere.forgeline.core.model.NewPullRequest
 import fr.arthurbrugiere.forgeline.core.model.Reaction
+import fr.arthurbrugiere.forgeline.core.model.RepoAccess
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.ReviewThread
 import fr.arthurbrugiere.forgeline.core.model.ReviewVerdict
@@ -99,7 +101,7 @@ interface PullRequestRepository {
     suspend fun create(repo: RepoId, request: NewPullRequest): ForgeResult<IssueRef>
 
     /** Whether a picture can be put in a new pull request's description, kept by the repository before the pull request exists. */
-    fun attachesPictures(repo: RepoId): Boolean
+    suspend fun attachesPictures(repo: RepoId): Boolean
 
     suspend fun attachPicture(repo: RepoId, name: String, mimeType: String, bytes: ByteArray): ForgeResult<String>
 
@@ -203,7 +205,13 @@ class DefaultPullRequestRepository @Inject constructor(
 
     override suspend fun create(repo: RepoId, request: NewPullRequest) = signedIn(repo.forge) { create(it, repo, request) }
 
-    override fun attachesPictures(repo: RepoId): Boolean = clients.issues(repo.forge).attachesToRepository
+    override suspend fun attachesPictures(repo: RepoId): Boolean {
+        val issues = clients.issues(repo.forge)
+        if (!issues.attachesToRepository) return false
+        if (issues.attachments != AttachmentRule.WRITER) return true
+        val token = accounts.tokenOn(repo.forge) ?: return false
+        return (issues.access(token, repo) as? ForgeResult.Success)?.value?.access?.let { it >= RepoAccess.WRITE } == true
+    }
 
     override suspend fun attachPicture(repo: RepoId, name: String, mimeType: String, bytes: ByteArray): ForgeResult<String> {
         val token = accounts.tokenOn(repo.forge) ?: return ForgeResult.Failure(ForgeError.Unauthorized)

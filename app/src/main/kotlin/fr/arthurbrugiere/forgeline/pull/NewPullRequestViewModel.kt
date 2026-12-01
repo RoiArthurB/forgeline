@@ -66,11 +66,15 @@ class NewPullRequestViewModel @AssistedInject constructor(
         fun create(repo: RepoId): NewPullRequestViewModel
     }
 
-    private val _state = MutableStateFlow(NewPullRequestUiState(repo, attachesPictures = pulls.attachesPictures(repo)))
+    private val _state = MutableStateFlow(NewPullRequestUiState(repo))
     val state: StateFlow<NewPullRequestUiState> = _state.asStateFlow()
 
     init {
         loadBranches()
+        viewModelScope.launch {
+            val attaches = pulls.attachesPictures(repo)
+            _state.update { it.copy(attachesPictures = attaches) }
+        }
     }
 
     fun loadBranches() {

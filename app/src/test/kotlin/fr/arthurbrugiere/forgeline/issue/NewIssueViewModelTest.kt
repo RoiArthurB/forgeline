@@ -611,4 +611,19 @@ class NewIssueViewModelTest {
         assertThat(viewModel.state.value.fillsForm).isTrue()
         assertThat(viewModel.state.value.canAttach).isFalse()
     }
+
+    @Test
+    fun where_only_writers_may_attach_a_new_issue_offers_it_once_the_reader_is_known_to_write() = test {
+        api.attachesToRepository = true
+        api.attachments = fr.arthurbrugiere.forgeline.core.model.AttachmentRule.WRITER
+        api.access[repo] = fr.arthurbrugiere.forgeline.core.model.RepoAccess.TRIAGE
+        val outsider = viewModel()
+        advanceUntilIdle()
+        assertThat(outsider.state.value.canAttach).isFalse()
+
+        api.access[repo] = fr.arthurbrugiere.forgeline.core.model.RepoAccess.WRITE
+        val writer = viewModel()
+        advanceUntilIdle()
+        assertThat(writer.state.value.canAttach).isTrue()
+    }
 }

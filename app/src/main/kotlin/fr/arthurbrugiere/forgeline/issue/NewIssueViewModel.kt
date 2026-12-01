@@ -24,6 +24,7 @@ import fr.arthurbrugiere.forgeline.core.model.IssueChooser
 import fr.arthurbrugiere.forgeline.core.model.IssueRef
 import fr.arthurbrugiere.forgeline.core.model.IssueState
 import fr.arthurbrugiere.forgeline.core.model.IssueTemplate
+import fr.arthurbrugiere.forgeline.core.model.RepoAccess
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.ui.PickedPicture
 import fr.arthurbrugiere.forgeline.ui.unsendable
@@ -124,8 +125,16 @@ class NewIssueViewModel @AssistedInject constructor(
     val state: StateFlow<NewIssueUiState> = _state.asStateFlow()
 
     init {
-        val attaches = if (editing == null) repository.attachesToRepository(repo) else repository.attachments(repo) != AttachmentRule.NOBODY
-        _state.update { it.copy(attachesPictures = attaches) }
+        val rule = repository.attachments(repo)
+        val attaches = if (editing == null) repository.attachesToRepository(repo) else rule != AttachmentRule.NOBODY
+        if (attaches && rule == AttachmentRule.WRITER) {
+            viewModelScope.launch {
+                val writes = repository.access(repo) >= RepoAccess.WRITE
+                _state.update { it.copy(attachesPictures = writes) }
+            }
+        } else {
+            _state.update { it.copy(attachesPictures = attaches) }
+        }
         if (editing == null) {
             viewModelScope.launch {
                 val templates = (repository.issueTemplates(repo) as? ForgeResult.Success)?.value.orEmpty()

@@ -54,6 +54,9 @@ enum class AttachmentRule {
 
     AUTHOR_OR_WRITER,
 
+    /** Only whoever can push to the repository, as on GitHub. */
+    WRITER,
+
     ANYONE,
 }
 

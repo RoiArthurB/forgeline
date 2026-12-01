@@ -329,4 +329,20 @@ class BlameAndNewPullRequestViewModelTest {
         assertThat(viewModel.state.value.attachError).isEqualTo(ForgeError.Network)
         assertThat(viewModel.state.value.body).isEmpty()
     }
+
+    @Test
+    fun where_only_writers_may_attach_a_new_pull_request_offers_it_to_them_alone() = test {
+        signIn()
+        issues.attachesToRepository = true
+        issues.attachments = fr.arthurbrugiere.forgeline.core.model.AttachmentRule.WRITER
+        issues.access[tools] = fr.arthurbrugiere.forgeline.core.model.RepoAccess.TRIAGE
+        val outsider = form()
+        advanceUntilIdle()
+        assertThat(outsider.state.value.canAttach).isFalse()
+
+        issues.access[tools] = fr.arthurbrugiere.forgeline.core.model.RepoAccess.WRITE
+        val writer = form()
+        advanceUntilIdle()
+        assertThat(writer.state.value.canAttach).isTrue()
+    }
 }

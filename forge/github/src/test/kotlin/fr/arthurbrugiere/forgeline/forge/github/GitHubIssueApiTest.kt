@@ -3,6 +3,7 @@ package fr.arthurbrugiere.forgeline.forge.github
 import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
+import fr.arthurbrugiere.forgeline.core.model.AttachmentRule
 import fr.arthurbrugiere.forgeline.core.model.CloseReason
 import fr.arthurbrugiere.forgeline.core.model.ClosingCommit
 import fr.arthurbrugiere.forgeline.core.model.ConversationAction
@@ -25,6 +26,7 @@ import fr.arthurbrugiere.forgeline.core.model.TimelineItem
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
@@ -1259,5 +1261,62 @@ class GitHubIssueApiTest {
         assertThat(api.attachments).isEqualTo(fr.arthurbrugiere.forgeline.core.model.AttachmentRule.NOBODY)
         assertThat(api.attach("tok", issue, "a.png", "image/png", ByteArray(1))).isEqualTo(ForgeResult.Failure(ForgeError.Unsupported))
         assertThat(requests).isEmpty()
+    }
+
+    @Test
+    fun a_picture_is_uploaded_as_github_s_web_page_does_and_comes_back_as_markdown() = runTest {
+        val api = api { request ->
+            if (request.url.host == "api.github.com") {
+                json("""{"id":1388655644,"full_name":"paperclipai/paperclip"}""")
+            } else {
+                json("""{"id":91,"name":"screen shot.png","url":"https://github.com/user-attachments/assets/2f1e0c0d-aaaa-bbbb-cccc-0123456789ab"}""", status = HttpStatusCode.Created)
+            }
+        }
+
+        assertThat(api.attachments).isEqualTo(AttachmentRule.WRITER)
+        assertThat(api.attachesToRepository).isTrue()
+        val markdown = api.attach("gho_tok", issue, "screen [shot].png", "image/png", byteArrayOf(1, 2, 3)).value()
+
+        assertThat(markdown).isEqualTo("![screen shot](https://github.com/user-attachments/assets/2f1e0c0d-aaaa-bbbb-cccc-0123456789ab)")
+        assertThat(requests.first().url.toString()).isEqualTo("https://api.github.com/repos/paperclipai/paperclip")
+        val upload = requests.last()
+        assertThat("${upload.url.host}${upload.url.encodedPath}").isEqualTo("uploads.github.com/user-attachments/assets")
+        assertThat(upload.url.parameters["name"]).isEqualTo("screen [shot].png")
+        assertThat(upload.url.parameters["content_type"]).isEqualTo("image/png")
+        assertThat(upload.url.parameters["repository_id"]).isEqualTo("1388655644")
+        assertThat(upload.method).isEqualTo(HttpMethod.Post)
+        assertThat(upload.headers[HttpHeaders.Authorization]).isEqualTo("Bearer gho_tok")
+        assertThat(upload.body.contentType.toString()).isEqualTo("image/png")
+        assertThat(upload.body.toByteArray()).isEqualTo(byteArrayOf(1, 2, 3))
+    }
+
+    @Test
+    fun a_picture_for_a_new_issue_names_the_repository_by_its_id() = runTest {
+        val api = api { request ->
+            if (request.url.host == "api.github.com") json("""{"id":7}""") else json("""{"url":"https://github.com/user-attachments/assets/1"}""", status = HttpStatusCode.Created)
+        }
+
+        val markdown = api.attachToRepository("tok", repo, "photo.jpg", "image/jpeg", byteArrayOf(9)).value()
+
+        assertThat(markdown).isEqualTo("![photo](https://github.com/user-attachments/assets/1)")
+        assertThat(requests.last().url.parameters["repository_id"]).isEqualTo("7")
+    }
+
+    @Test
+    fun a_picture_github_refuses_is_a_failure_and_an_unexpected_answer_is_unreadable() = runTest {
+        val refused = api { request ->
+            if (request.url.host == "api.github.com") json("""{"id":7}""") else json("""{"message":"Not Found"}""", status = HttpStatusCode.NotFound)
+        }.attach("tok", issue, "a.png", "image/png", byteArrayOf(1))
+        assertThat(refused).isEqualTo(ForgeResult.Failure(ForgeError.Http(404, "Not Found")))
+
+        requests.clear()
+        val missing = api { json("""{"message":"Not Found"}""", status = HttpStatusCode.NotFound) }.attach("tok", issue, "a.png", "image/png", byteArrayOf(1))
+        assertThat(missing).isEqualTo(ForgeResult.Failure(ForgeError.Http(404, "Not Found")))
+        assertThat(requests).hasSize(1)
+
+        val odd = api { request ->
+            if (request.url.host == "api.github.com") json("""{"id":7}""") else json("""{"id":1}""", status = HttpStatusCode.Created)
+        }.attach("tok", issue, "a.png", "image/png", byteArrayOf(1))
+        assertThat(odd).isEqualTo(ForgeResult.Failure(ForgeError.Unreadable))
     }
 }

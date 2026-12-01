@@ -112,6 +112,7 @@ data class IssueUiState(
             AttachmentRule.NOBODY -> false
             AttachmentRule.ANYONE -> me != null
             AttachmentRule.AUTHOR_OR_WRITER -> issue != null && (wrote(issue.author) || (me != null && access >= RepoAccess.WRITE))
+            AttachmentRule.WRITER -> me != null && access >= RepoAccess.WRITE
         }
 
     private fun wrote(author: ForgeUser?): Boolean = me != null && author != null && author.login.equals(me, ignoreCase = true)
