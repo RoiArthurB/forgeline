@@ -53,6 +53,7 @@ class SoftTextFieldsTest {
     fun the_owner_s_own_change_replaces_the_text() {
         setField()
         field().performTextInput("draft")
+        composeRule.waitForIdle()
 
         owned = ""
         composeRule.waitForIdle()
