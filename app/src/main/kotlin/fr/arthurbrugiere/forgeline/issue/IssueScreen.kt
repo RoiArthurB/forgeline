@@ -1,8 +1,5 @@
 package fr.arthurbrugiere.forgeline.issue
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -59,7 +56,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -129,15 +125,14 @@ import fr.arthurbrugiere.forgeline.ui.label
 import fr.arthurbrugiere.forgeline.ui.listBottomPadding
 import fr.arthurbrugiere.forgeline.ui.message
 import fr.arthurbrugiere.forgeline.ui.overBottomBarOrKeyboard
-import fr.arthurbrugiere.forgeline.ui.readPicture
+import fr.arthurbrugiere.forgeline.ui.pictureErrorText
 import fr.arthurbrugiere.forgeline.ui.relative
 import fr.arthurbrugiere.forgeline.ui.rememberCustomTabOpener
 import fr.arthurbrugiere.forgeline.ui.rememberNow
+import fr.arthurbrugiere.forgeline.ui.rememberPicturePicker
 import fr.arthurbrugiere.forgeline.ui.sideSafeArea
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -210,11 +205,7 @@ fun IssueRoute(
             onOpenOnForge = { openUrl(ref.webUrl(viewModel.state.value.issue?.pullRequest != null)) },
         )
     }
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) scope.launch { viewModel.attach(withContext(Dispatchers.IO) { readPicture(context.contentResolver, uri) }) }
-    }
+    val pickPicture = rememberPicturePicker(viewModel::attach)
     val comments = remember(viewModel, onEditIssue) {
         CommentActions(
             onQuote = viewModel::quote,
@@ -232,7 +223,7 @@ fun IssueRoute(
             onDeleteErrorShown = viewModel::deleteErrorShown,
             onReact = viewModel::react,
             onReactionErrorShown = viewModel::reactionErrorShown,
-            onPickPicture = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            onPickPicture = pickPicture,
             onAttachErrorShown = viewModel::attachErrorShown,
             onReferenceTyped = viewModel.references::typed,
             onEditIssue = { onEditIssue(IssueRef(ref.repo, ref.number, viewModel.state.value.issue?.pullRequest != null)) },
@@ -390,16 +381,7 @@ fun IssueScreen(
     SayOnce(stringResource(R.string.issue_comment_delete_failed).takeIf { state.deleteError != null }, snackbar, comments.onDeleteErrorShown)
     SayOnce(stringResource(R.string.issue_sub_issues_failed).takeIf { state.subIssueError != null }, snackbar, comments.onSubIssueErrorShown)
     SayOnce(stringResource(R.string.issue_project_status_failed).takeIf { state.projectError != null }, snackbar, comments.onProjectErrorShown)
-    val attachFailed = state.attachError?.let { error ->
-        stringResource(
-            when {
-                error is ForgeError.Http && error.status == 413 -> R.string.issue_attach_too_large
-                error is ForgeError.Http && (error.status == 403 || error.status == 404) -> R.string.issue_attach_refused
-                error == ForgeError.Unreadable -> R.string.issue_attach_unreadable
-                else -> R.string.issue_attach_failed
-            },
-        )
-    }
+    val attachFailed = state.attachError?.let { pictureErrorText(it) }
     SayOnce(attachFailed, snackbar, comments.onAttachErrorShown)
     SayOnce(stringResource(R.string.issue_reaction_failed).takeIf { state.reactionError != null }, snackbar, comments.onReactionErrorShown)
     val scheduled = stringResource(R.string.merge_scheduled)

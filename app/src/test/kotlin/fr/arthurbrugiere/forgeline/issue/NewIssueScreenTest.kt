@@ -20,6 +20,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
@@ -69,6 +70,7 @@ class NewIssueScreenTest {
                 onOpenLink = { events += "link:$it" },
                 onAnswer = { index, answer -> events += "answer:$index:${answer.text}${answer.picked.sorted()}" },
                 onWriteAsText = { events += "asText" },
+                onPickPicture = { events += "pick" },
             )
         }
     }
@@ -150,7 +152,7 @@ class NewIssueScreenTest {
     @Test
     fun a_form_can_be_left_for_the_text_it_wrote() {
         setContent(filling())
-        composeRule.onNode(hasScrollAction()).performScrollToNode(androidx.compose.ui.test.hasContentDescription("Edit as text"))
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Edit as text"))
 
         composeRule.onNodeWithContentDescription("Edit as text").performClick()
 
@@ -413,14 +415,14 @@ class NewIssueScreenTest {
     fun the_description_can_be_read_as_it_will_look_and_the_title_stays_a_field() {
         setContent(empty.copy(title = "Crash", body = "Steps:\n\n1. Open **it**"))
 
-        composeRule.onNode(androidx.compose.ui.test.hasContentDescription("Preview")).performClick()
+        composeRule.onNode(hasContentDescription("Preview")).performClick()
 
         composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasText("Open it", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         assertThat(previews()).isEqualTo(1)
         assertThat(composeRule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes()).hasSize(1)
         composeRule.onNodeWithText("Open issue").assertIsEnabled()
 
-        composeRule.onNode(androidx.compose.ui.test.hasContentDescription("Back to writing")).performClick()
+        composeRule.onNode(hasContentDescription("Back to writing")).performClick()
 
         assertThat(previews()).isEqualTo(0)
         assertThat(composeRule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes()).hasSize(2)
@@ -430,13 +432,13 @@ class NewIssueScreenTest {
     fun an_issue_without_a_description_has_nothing_to_preview() {
         setContent(empty.copy(title = "Crash"))
 
-        assertThat(composeRule.onAllNodes(androidx.compose.ui.test.hasContentDescription("Preview")).fetchSemanticsNodes()).isEmpty()
+        assertThat(composeRule.onAllNodes(hasContentDescription("Preview")).fetchSemanticsNodes()).isEmpty()
     }
 
     @Test
     fun an_issue_refused_while_previewed_still_says_why() {
         setContent(empty.copy(title = "Crash", body = "Steps"))
-        composeRule.onNode(androidx.compose.ui.test.hasContentDescription("Preview")).performClick()
+        composeRule.onNode(hasContentDescription("Preview")).performClick()
 
         shown.value = empty.copy(title = "Crash", body = "Steps", error = fr.arthurbrugiere.forgeline.core.forge.ForgeError.Network)
 
@@ -492,5 +494,32 @@ class NewIssueScreenTest {
         val selection = composeRule.onAllNodes(hasSetTextAction())[1].fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.TextSelectionRange]
         assertThat(events).containsExactly("body:Hello, world")
         assertThat(selection).isEqualTo(androidx.compose.ui.text.TextRange(6))
+    }
+
+    @Test
+    fun a_picture_is_asked_for_beside_the_description_where_the_forge_can_keep_it() {
+        setContent(empty.copy(attachesPictures = true))
+
+        composeRule.onNode(hasContentDescription("Attach a picture")).performScrollTo().performClick()
+
+        assertThat(events).containsExactly("pick")
+    }
+
+    @Test
+    fun no_picture_is_offered_where_the_forge_can_t_keep_one() {
+        setContent(empty)
+
+        assertThat(composeRule.onAllNodes(hasContentDescription("Attach a picture")).fetchSemanticsNodes()).isEmpty()
+    }
+
+    @Test
+    fun while_a_picture_uploads_the_issue_waits_and_a_refused_one_says_why() {
+        setContent(empty.copy(title = "Crash", attachesPictures = true, isAttaching = true))
+
+        composeRule.onNode(hasContentDescription("Attaching the picture")).performScrollTo()
+        composeRule.onNodeWithText("Open issue").performScrollTo().assertIsNotEnabled()
+
+        shown.value = empty.copy(title = "Crash", attachesPictures = true, attachError = ForgeError.Http(413, null))
+        composeRule.onNodeWithText("That picture is too large: 10 MB at most.").performScrollTo().assertIsDisplayed()
     }
 }

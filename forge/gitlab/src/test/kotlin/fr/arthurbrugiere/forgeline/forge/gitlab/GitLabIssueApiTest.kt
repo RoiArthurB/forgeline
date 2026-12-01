@@ -455,6 +455,27 @@ class GitLabIssueApiTest {
     }
 
     @Test
+    fun a_picture_for_a_new_issue_or_merge_request_is_uploaded_to_the_project_before_it_exists() = runTest {
+        val api = api {
+            json(
+                """{"id":1397270799,"alt":"screen","url":"/uploads/0c1d2e3f/screen.png","full_path":"/-/project/87334283/uploads/0c1d2e3f/screen.png",
+                    "markdown":"![screen](/uploads/0c1d2e3f/screen.png)"}""",
+                HttpStatusCode.Created,
+            )
+        }
+
+        assertThat(api.attachesToRepository).isTrue()
+        val markdown = api.attachToRepository("tok", repo, "screen.png", "image/png", byteArrayOf(4, 5)).value()
+
+        assertThat(markdown).isEqualTo("![screen](https://gitlab.com/-/project/87334283/uploads/0c1d2e3f/screen.png)")
+        val request = requests.single()
+        assertThat(request.method).isEqualTo(HttpMethod.Post)
+        assertThat(request.url.toString()).isEqualTo("https://gitlab.com/api/v4/projects/gitlab-org%2Fgitlab/uploads")
+        assertThat(request.headers[HttpHeaders.Authorization]).isEqualTo("Bearer tok")
+        assertThat(multipart(request)).contains("filename=\"screen.png\"")
+    }
+
+    @Test
     fun anyone_who_comments_may_attach_on_gitlab() {
         assertThat(api { json("{}") }.attachments).isEqualTo(fr.arthurbrugiere.forgeline.core.model.AttachmentRule.ANYONE)
     }

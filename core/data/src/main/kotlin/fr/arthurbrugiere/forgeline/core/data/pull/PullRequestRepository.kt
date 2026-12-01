@@ -98,6 +98,11 @@ interface PullRequestRepository {
 
     suspend fun create(repo: RepoId, request: NewPullRequest): ForgeResult<IssueRef>
 
+    /** Whether a picture can be put in a new pull request's description, kept by the repository before the pull request exists. */
+    fun attachesPictures(repo: RepoId): Boolean
+
+    suspend fun attachPicture(repo: RepoId, name: String, mimeType: String, bytes: ByteArray): ForgeResult<String>
+
     suspend fun templates(repo: RepoId, branch: String): ForgeResult<List<IssueTemplate>>
 
     suspend fun template(repo: RepoId, template: IssueTemplate): ForgeResult<IssueTemplate>
@@ -197,6 +202,13 @@ class DefaultPullRequestRepository @Inject constructor(
         signedIn(ref.repo.forge) { review(it, ref, verdict, body, comments) }
 
     override suspend fun create(repo: RepoId, request: NewPullRequest) = signedIn(repo.forge) { create(it, repo, request) }
+
+    override fun attachesPictures(repo: RepoId): Boolean = clients.issues(repo.forge).attachesToRepository
+
+    override suspend fun attachPicture(repo: RepoId, name: String, mimeType: String, bytes: ByteArray): ForgeResult<String> {
+        val token = accounts.tokenOn(repo.forge) ?: return ForgeResult.Failure(ForgeError.Unauthorized)
+        return clients.issues(repo.forge).attachToRepository(token, repo, name, mimeType, bytes)
+    }
 
     override suspend fun templates(repo: RepoId, branch: String) = signedIn(repo.forge) { pullRequestTemplates(it, repo, branch) }
 

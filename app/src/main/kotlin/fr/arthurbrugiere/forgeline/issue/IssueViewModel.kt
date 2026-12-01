@@ -33,6 +33,8 @@ import fr.arthurbrugiere.forgeline.core.model.TimeTracking
 import fr.arthurbrugiere.forgeline.core.model.TimelineItem
 import fr.arthurbrugiere.forgeline.repo.Loadable
 import fr.arthurbrugiere.forgeline.ui.PickedPicture
+import fr.arthurbrugiere.forgeline.ui.unsendable
+import fr.arthurbrugiere.forgeline.ui.withPicture
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -512,7 +514,7 @@ class IssueViewModel @AssistedInject constructor(
         if (_state.value.isAttaching) return
         val bytes = picture?.bytes
         if (picture == null || bytes == null) {
-            _state.update { it.copy(attachError = if (picture == null) ForgeError.Unreadable else ForgeError.Http(413, null)) }
+            _state.update { it.copy(attachError = picture.unsendable()) }
             return
         }
         _state.update { it.copy(isAttaching = true, attachError = null) }
@@ -520,8 +522,7 @@ class IssueViewModel @AssistedInject constructor(
             when (val result = repository.attach(ref, picture.name, picture.mimeType, bytes)) {
                 is ForgeResult.Failure -> _state.update { it.copy(isAttaching = false, attachError = result.error) }
                 is ForgeResult.Success -> {
-                    val written = _state.value.draft.trimEnd()
-                    draftChanged(if (written.isEmpty()) "${result.value}\n" else "$written\n\n${result.value}\n")
+                    draftChanged(withPicture(_state.value.draft, result.value))
                     _state.update { it.copy(isAttaching = false, draftPlaced = it.draftPlaced + 1) }
                 }
             }

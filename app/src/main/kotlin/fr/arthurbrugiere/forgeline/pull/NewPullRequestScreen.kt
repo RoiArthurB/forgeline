@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,10 +39,13 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftNotice
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTextField
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
 import fr.arthurbrugiere.forgeline.issue.Templates
+import fr.arthurbrugiere.forgeline.issue.WritingAction
 import fr.arthurbrugiere.forgeline.navigation.NewPullRequestRoute
 import fr.arthurbrugiere.forgeline.repo.Loadable
 import fr.arthurbrugiere.forgeline.ui.LocalBottomBarSpace
 import fr.arthurbrugiere.forgeline.ui.message
+import fr.arthurbrugiere.forgeline.ui.pictureErrorText
+import fr.arthurbrugiere.forgeline.ui.rememberPicturePicker
 import fr.arthurbrugiere.forgeline.ui.sideSafeArea
 
 @Composable
@@ -48,6 +53,7 @@ fun NewPullRequestRoute(route: NewPullRequestRoute, onBack: () -> Unit, onCreate
     val viewModel = hiltViewModel<NewPullRequestViewModel, NewPullRequestViewModel.Factory>(key = "new-pull-${route.repo.key}") { it.create(route.repo) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.created) { state.created?.let(onCreated) }
+    val pickPicture = rememberPicturePicker(viewModel::attach)
     NewPullRequestScreen(
         state,
         onBack = onBack,
@@ -59,6 +65,7 @@ fun NewPullRequestRoute(route: NewPullRequestRoute, onBack: () -> Unit, onCreate
         onUseTemplate = viewModel::useTemplate,
         onDraftChange = viewModel::draftChanged,
         onSend = viewModel::send,
+        onPickPicture = pickPicture,
     )
 }
 
@@ -76,6 +83,7 @@ fun NewPullRequestScreen(
     onSend: () -> Unit,
     modifier: Modifier = Modifier,
     onUseTemplate: (IssueTemplate) -> Unit = {},
+    onPickPicture: () -> Unit = {},
 ) {
     val colors = Soft.colors
     Column(
@@ -130,6 +138,17 @@ fun NewPullRequestScreen(
                         value = state.body, onValueChange = onBodyChange, placeholder = stringResource(R.string.new_pull_body_hint), label = stringResource(R.string.new_issue_body_label),
                         singleLine = false, minLines = 5, maxLines = 14,
                     )
+                    if (state.canAttach) {
+                        Column(Modifier.align(Alignment.End), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            WritingAction(
+                                Icons.Outlined.Image,
+                                stringResource(if (state.isAttaching) R.string.issue_attaching else R.string.issue_attach),
+                                busy = state.isAttaching,
+                                onClick = onPickPicture,
+                            )
+                            state.attachError?.let { Text(pictureErrorText(it), style = Soft.type.secondary, color = colors.accent) }
+                        }
+                    }
                     SoftCheckRow(stringResource(R.string.new_pull_draft), state.draft, onDraftChange, summary = stringResource(R.string.new_pull_draft_summary))
                     state.error?.let { error ->
                         Text(

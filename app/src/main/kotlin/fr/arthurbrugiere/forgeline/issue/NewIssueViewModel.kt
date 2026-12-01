@@ -17,6 +17,7 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.forge.formIsAnswered
 import fr.arthurbrugiere.forgeline.core.forge.issueFormBody
 import fr.arthurbrugiere.forgeline.core.forge.startingAnswers
+import fr.arthurbrugiere.forgeline.core.model.AttachmentRule
 import fr.arthurbrugiere.forgeline.core.model.FormAnswer
 import fr.arthurbrugiere.forgeline.core.model.FormField
 import fr.arthurbrugiere.forgeline.core.model.IssueChooser
@@ -24,6 +25,9 @@ import fr.arthurbrugiere.forgeline.core.model.IssueRef
 import fr.arthurbrugiere.forgeline.core.model.IssueState
 import fr.arthurbrugiere.forgeline.core.model.IssueTemplate
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.ui.PickedPicture
+import fr.arthurbrugiere.forgeline.ui.unsendable
+import fr.arthurbrugiere.forgeline.ui.withPicture
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -73,7 +77,12 @@ data class NewIssueUiState(
     val branches: List<String> = emptyList(),
     val form: List<FormField> = emptyList(),
     val answers: List<FormAnswer> = emptyList(),
+    val attachesPictures: Boolean = false,
+    val isAttaching: Boolean = false,
+    val attachError: ForgeError? = null,
 ) {
+    val canAttach: Boolean get() = attachesPictures && !fillsForm && !isSending
+
     val fillsForm: Boolean get() = form.isNotEmpty()
 
     val formAnswered: Boolean get() = !fillsForm || formIsAnswered(form, answers)
@@ -84,7 +93,7 @@ data class NewIssueUiState(
 
     val offersLinks: Boolean get() = editing == null && chooser.links.isNotEmpty() && title.isEmpty() && body.isEmpty() && !isSending
 
-    val canSend: Boolean get() = title.isNotBlank() && formAnswered && !isSending
+    val canSend: Boolean get() = title.isNotBlank() && formAnswered && !isSending && !isAttaching
 }
 
 @HiltViewModel(assistedFactory = NewIssueViewModel.Factory::class)
@@ -115,6 +124,8 @@ class NewIssueViewModel @AssistedInject constructor(
     val state: StateFlow<NewIssueUiState> = _state.asStateFlow()
 
     init {
+        val attaches = if (editing == null) repository.attachesToRepository(repo) else repository.attachments(repo) != AttachmentRule.NOBODY
+        _state.update { it.copy(attachesPictures = attaches) }
         if (editing == null) {
             viewModelScope.launch {
                 val templates = (repository.issueTemplates(repo) as? ForgeResult.Success)?.value.orEmpty()
@@ -180,6 +191,32 @@ class NewIssueViewModel @AssistedInject constructor(
         write { before ->
             val answers = before.answers.toMutableList().also { it[index] = answer }
             before.copy(answers = answers, body = issueFormBody(before.form, answers))
+        }
+    }
+
+    /** Puts a picture in the description: kept by the conversation when it is edited, or by the repository before a new one exists. */
+    fun attach(picture: PickedPicture?) {
+        val state = _state.value
+        if (state.isAttaching || !state.canAttach) return
+        val bytes = picture?.bytes
+        if (picture == null || bytes == null) {
+            _state.update { it.copy(attachError = picture.unsendable()) }
+            return
+        }
+        _state.update { it.copy(isAttaching = true, attachError = null) }
+        viewModelScope.launch {
+            val result = if (editing != null) {
+                repository.attach(editing, picture.name, picture.mimeType, bytes)
+            } else {
+                repository.attachToRepository(repo, picture.name, picture.mimeType, bytes)
+            }
+            when (result) {
+                is ForgeResult.Failure -> _state.update { it.copy(isAttaching = false, attachError = result.error) }
+                is ForgeResult.Success -> {
+                    _state.update { it.copy(isAttaching = false) }
+                    write { it.copy(body = withPicture(it.body, result.value)) }
+                }
+            }
         }
     }
 

@@ -15,6 +15,9 @@ import fr.arthurbrugiere.forgeline.core.model.IssueTemplate
 import fr.arthurbrugiere.forgeline.core.model.NewPullRequest
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.repo.Loadable
+import fr.arthurbrugiere.forgeline.ui.PickedPicture
+import fr.arthurbrugiere.forgeline.ui.unsendable
+import fr.arthurbrugiere.forgeline.ui.withPicture
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,8 +42,13 @@ data class NewPullRequestUiState(
     val template: String? = null,
     val templateSource: String? = null,
     val templateText: String? = null,
+    val attachesPictures: Boolean = false,
+    val isAttaching: Boolean = false,
+    val attachError: ForgeError? = null,
 ) {
-    val canSend: Boolean get() = !isSending && title.isNotBlank() && base != null && head != null && head != base
+    val canSend: Boolean get() = !isSending && !isAttaching && title.isNotBlank() && base != null && head != null && head != base
+
+    val canAttach: Boolean get() = attachesPictures && !isSending
 
     val bodyIsTemplate: Boolean get() = body.isEmpty() || body == templateText
 
@@ -58,7 +66,7 @@ class NewPullRequestViewModel @AssistedInject constructor(
         fun create(repo: RepoId): NewPullRequestViewModel
     }
 
-    private val _state = MutableStateFlow(NewPullRequestUiState(repo))
+    private val _state = MutableStateFlow(NewPullRequestUiState(repo, attachesPictures = pulls.attachesPictures(repo)))
     val state: StateFlow<NewPullRequestUiState> = _state.asStateFlow()
 
     init {
@@ -131,6 +139,24 @@ class NewPullRequestViewModel @AssistedInject constructor(
     fun titleChanged(title: String) = _state.update { it.copy(title = title) }
 
     fun bodyChanged(body: String) = _state.update { it.copy(body = body) }
+
+    /** Puts a picture in the description, kept by the repository: the pull request doesn't exist yet. */
+    fun attach(picture: PickedPicture?) {
+        val state = _state.value
+        if (state.isAttaching || !state.canAttach) return
+        val bytes = picture?.bytes
+        if (picture == null || bytes == null) {
+            _state.update { it.copy(attachError = picture.unsendable()) }
+            return
+        }
+        _state.update { it.copy(isAttaching = true, attachError = null) }
+        viewModelScope.launch {
+            when (val result = pulls.attachPicture(repo, picture.name, picture.mimeType, bytes)) {
+                is ForgeResult.Failure -> _state.update { it.copy(isAttaching = false, attachError = result.error) }
+                is ForgeResult.Success -> _state.update { it.copy(isAttaching = false, body = withPicture(it.body, result.value)) }
+            }
+        }
+    }
 
     fun draftChanged(draft: Boolean) = _state.update { it.copy(draft = draft) }
 

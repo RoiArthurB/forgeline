@@ -54,6 +54,7 @@ As Tangled serves everything it holds publicly:
 | Milestones, locking, pinning, drafts, what is asked of someone (Work) | Tangled keeps none of them | Not offered |
 | Watching | Not in the index | Not offered |
 | Display names | Tangled's profile record has none | The handle is shown |
+| Pictures in comments, issues and pull requests | A comment (`org.tangled.feed.comment`) and a ticket hold markdown and no blob: a picture uploaded to the person's server would be named by no record and dropped by it | Not offered |
 
 ## Where it comes from
 

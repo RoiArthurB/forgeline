@@ -127,6 +127,17 @@ class FakeIssueApi : IssueApi {
         return ForgeResult.Success("![${name.substringBeforeLast('.')}](https://files.example/${attached.size}/$name)")
     }
 
+    override var attachesToRepository: Boolean = false
+
+    override suspend fun attachToRepository(token: String, repo: RepoId, name: String, mimeType: String, bytes: ByteArray): ForgeResult<String> {
+        calls += "attach:${repo.fullName}"
+        gate?.await()
+        tokens += token
+        attachFailure?.let { return ForgeResult.Failure(it) }
+        attached += "${repo.fullName}: $name ($mimeType, ${bytes.size} bytes)"
+        return ForgeResult.Success("![${name.substringBeforeLast('.')}](https://files.example/${attached.size}/$name)")
+    }
+
     val edited = mutableListOf<String>()
 
     override suspend fun edit(token: String, ref: IssueRef, title: String, body: String) = change(token, "edit:${ref.label}", "issue ${ref.label}") {

@@ -24,6 +24,7 @@ Browser sign-in isn't offered: SourceHut's OAuth 2.0 clients are registered with
 | Pull requests | Patches are sent by email to lists.sr.ht | The tab is hidden (`RepoDetails.listsPullRequests`) |
 | A tracker not named as a repository | Trackers aren't tied to repositories; the convention is all there is to go by | Its tickets open in the browser |
 | Editing a comment, milestones, types, locks | todo.sr.ht's API has none of them | Not offered |
+| Pictures in tickets and comments | todo.sr.ht keeps no attachments (`SubmitCommentInput` is text only) | Not offered |
 | CI | builds.sr.ht is a service of its own | No Actions tab |
 | Stars, watching, forks, followers | SourceHut has none of them | Not shown (`ForgeType.isSocial`) |
 | Feed, Inbox, search | No activity feed or notifications API; search covers one's own repositories only | Not offered for a SourceHut account |
