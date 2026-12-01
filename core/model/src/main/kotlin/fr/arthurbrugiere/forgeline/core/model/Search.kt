@@ -27,4 +27,8 @@ data class UserSummary(
     val forge: ForgeInstance = ForgeInstance.GitHub,
 )
 
+enum class Relation { FOLLOWERS, FOLLOWING }
+
+data class PeoplePage(val people: List<UserSummary>, val nextPage: Int?)
+
 data class SearchPage<T>(val items: List<T>, val totalCount: Int, val nextPage: Int?)

@@ -1,5 +1,6 @@
 package fr.arthurbrugiere.forgeline.user
 
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -8,6 +9,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.PHONE
 import fr.arthurbrugiere.forgeline.core.model.RepoId
@@ -31,7 +33,7 @@ class UserScreenTest {
     private val repo = RepoSummary(RepoId("octocat", "Hello-World"), "My first repo", "Kotlin", 2_500, 10, false, null)
     private val base = UserUiState("octocat", profile = userProfile("octocat", name = "The Octocat"), repos = Loadable.Loaded(listOf(repo)))
 
-    private fun setContent(state: UserUiState, signedIn: Boolean = true, roomy: Boolean = false) {
+    private fun setContent(state: UserUiState, signedIn: Boolean = true, roomy: Boolean = false, listsPeople: Boolean = false) {
         composeRule.setContent {
             androidx.compose.runtime.CompositionLocalProvider(fr.arthurbrugiere.forgeline.ui.LocalUserSettings provides fr.arthurbrugiere.forgeline.core.model.UserSettings(roomyTargets = roomy)) {
                 UserScreen(
@@ -41,6 +43,7 @@ class UserScreenTest {
                     onOpenUrl = { events += "url:$it" }, onFollowFailureShown = {},
                     onLinkClick = { events += "link:$it" },
                     onOpenSettings = { events += "settings" },
+                    onOpenPeople = if (listsPeople) ({ events += "people:$it" }) else null,
                 )
             }
         }
@@ -207,6 +210,31 @@ class UserScreenTest {
         composeRule.onNodeWithText("octocat/Hello-World").performClick()
 
         assertThat(events).containsExactly("repo:octocat/Hello-World")
+    }
+
+    @Test
+    fun followers_and_following_each_open_their_list() {
+        setContent(base, listsPeople = true)
+
+        composeRule.onNodeWithText("10 followers").performClick()
+        composeRule.onNodeWithText("2 following").performClick()
+
+        assertThat(events).containsExactly("people:FOLLOWERS", "people:FOLLOWING").inOrder()
+    }
+
+    @Test
+    fun a_forge_that_cannot_list_followers_shows_only_the_counts() {
+        setContent(base.copy(forge = fr.arthurbrugiere.forgeline.core.model.ForgeInstance.Tangled), listsPeople = true)
+
+        composeRule.onNodeWithText("10 followers · 2 following").assertIsDisplayed()
+        composeRule.onNodeWithText("10 followers").assertDoesNotExist()
+    }
+
+    @Test
+    fun the_follower_counts_are_a_finger_tall_with_roomy_links() {
+        setContent(base, roomy = true, listsPeople = true)
+
+        composeRule.onNodeWithText("10 followers").assertHeightIsAtLeast(48.dp)
     }
 
     @Test

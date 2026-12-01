@@ -8,8 +8,10 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.ForgeType
+import fr.arthurbrugiere.forgeline.core.model.PeoplePage
 import fr.arthurbrugiere.forgeline.core.model.ProfileReadme
 import fr.arthurbrugiere.forgeline.core.model.Readme
+import fr.arthurbrugiere.forgeline.core.model.Relation
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.RepoSummary
 import fr.arthurbrugiere.forgeline.core.model.UserProfile
@@ -33,6 +35,9 @@ interface UserRepository {
     suspend fun isFollowing(forge: ForgeInstance, login: String): Boolean?
 
     suspend fun setFollowing(forge: ForgeInstance, login: String, follow: Boolean): ForgeResult<Unit>
+
+    suspend fun people(forge: ForgeInstance, login: String, relation: Relation, page: Int): ForgeResult<PeoplePage> =
+        ForgeResult.Failure(ForgeError.Unsupported)
 
     fun forget(forge: ForgeInstance)
 }
@@ -103,6 +108,9 @@ class DefaultUserRepository @Inject constructor(
         val token = accounts.tokenOn(forge) ?: return ForgeResult.Failure(ForgeError.Unauthorized)
         return clients.users(forge).setFollowing(token, login, follow)
     }
+
+    override suspend fun people(forge: ForgeInstance, login: String, relation: Relation, page: Int) =
+        clients.users(forge).people(accounts.tokenOn(forge), login, relation, page)
 
     private companion object {
         const val PROFILE_README = "profile/README.md"

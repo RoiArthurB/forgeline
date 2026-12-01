@@ -7,6 +7,8 @@ import fr.arthurbrugiere.forgeline.core.forge.UserApi
 import fr.arthurbrugiere.forgeline.core.forge.map
 import fr.arthurbrugiere.forgeline.core.model.Contributions
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
+import fr.arthurbrugiere.forgeline.core.model.PeoplePage
+import fr.arthurbrugiere.forgeline.core.model.Relation
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.RepoSummary
 import fr.arthurbrugiere.forgeline.core.model.UserProfile
@@ -134,7 +136,20 @@ class GitLabUserApi(
         val res = httpClient.gitlabApi(forge, token, "users", user.id.toString(), action, method = HttpMethod.Post)
         if (res.status.isSuccess()) ForgeResult.Success(Unit) else res.failure()
     }
+
+    override suspend fun people(token: String?, login: String, relation: Relation, page: Int): ForgeResult<PeoplePage> = forgeCall {
+        val userRes = httpClient.gitlabApi(forge, token, "users", query = mapOf("username" to login))
+        if (!userRes.status.isSuccess()) return@forgeCall userRes.failure()
+        val user = userRes.body<List<GitLabUserJson>>().firstOrNull { it.username.equals(login, ignoreCase = true) }
+            ?: return@forgeCall ForgeResult.Failure(ForgeError.Unsupported)
+        val path = if (relation == Relation.FOLLOWERS) "followers" else "following"
+        httpClient.gitlabApi(forge, token, "users", user.id.toString(), path, query = mapOf("per_page" to "$PEOPLE_PER_PAGE", "page" to "$page")).toResult {
+            PeoplePage(body<List<GitLabUserJson>>().map { UserSummary(it.username, it.avatarUrl, isOrganization = false, forge = forge) }, nextPage())
+        }
+    }
 }
+
+private const val PEOPLE_PER_PAGE = 50
 
 class GitLabStarApi(
     private val httpClient: HttpClient,

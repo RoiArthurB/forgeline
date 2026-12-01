@@ -3,6 +3,7 @@ package fr.arthurbrugiere.forgeline.forge.gitlab
 import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
+import fr.arthurbrugiere.forgeline.core.model.Relation
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -30,6 +31,37 @@ class GitLabUserApiTest {
         GitLabStarApi(gitlabHttpClient(MockEngine { requests += it; handler(it) }))
 
     private fun <T> ForgeResult<T>.value(): T = (this as ForgeResult.Success).value
+
+    @Test
+    fun followers_and_following_are_read_a_page_at_a_time_by_the_person_s_id() = runTest {
+        val api = userApi { request ->
+            when {
+                request.url.encodedPath.endsWith("/followers") -> respond(
+                    """[{"id":7,"username":"ada","avatar_url":"https://gitlab.com/ada.png"}]""",
+                    HttpStatusCode.OK,
+                    headersOf(HttpHeaders.ContentType to listOf("application/json"), "X-Next-Page" to listOf("3")),
+                )
+                request.url.encodedPath.endsWith("/following") -> json("[]")
+                else -> json("""[{"id":123,"username":"tanuki"}]""")
+            }
+        }
+
+        val followers = api.people(null, "tanuki", Relation.FOLLOWERS, 2).value()
+        val following = api.people(null, "tanuki", Relation.FOLLOWING, 1).value()
+
+        assertThat(followers.people.map { it.login to it.forge }).containsExactly("ada" to ForgeInstance.GitLab)
+        assertThat(followers.nextPage).isEqualTo(3)
+        assertThat(following.people).isEmpty()
+        assertThat(following.nextPage).isNull()
+        assertThat(requests.map { it.url.encodedPath }.filter { it.contains("/123/") }).containsExactly("/api/v4/users/123/followers", "/api/v4/users/123/following").inOrder()
+    }
+
+    @Test
+    fun a_group_has_no_followers_to_list() = runTest {
+        val result = userApi { json("[]") }.people(null, "gitlab-org", Relation.FOLLOWERS, 1)
+
+        assertThat(result).isEqualTo(ForgeResult.Failure(fr.arthurbrugiere.forgeline.core.forge.ForgeError.Unsupported))
+    }
 
     @Test
     fun fetches_user_profile() = runTest {

@@ -833,6 +833,16 @@
     <string name="user_follow">Suivre</string>
     <string name="user_following">Suivi</string>
     <string name="user_followers">%1$s abonnés · %2$s abonnements</string>
+    <string name="user_followers_count">%1$s abonnés</string>
+    <string name="user_following_count">%1$s abonnements</string>
+    <string name="people_followers">Abonnés</string>
+    <string name="people_following">Abonnements</string>
+    <string name="people_followers_loading">Chargement des abonnés</string>
+    <string name="people_following_loading">Chargement des abonnements</string>
+    <string name="people_error_title">Impossible de charger cette liste</string>
+    <string name="people_empty_title">Personne pour l\'instant</string>
+    <string name="people_empty_followers">Personne ne suit encore %1$s.</string>
+    <string name="people_empty_following">%1$s ne suit encore personne.</string>
     <string name="user_tab_readme">README</string>
     <string name="user_tab_repos">Dépôts</string>
     <string name="user_tab_starred">Étoilés</string>

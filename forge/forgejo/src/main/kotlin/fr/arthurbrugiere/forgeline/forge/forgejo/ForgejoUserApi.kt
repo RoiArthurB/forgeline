@@ -10,7 +10,9 @@ import fr.arthurbrugiere.forgeline.core.model.FirstIssueLabels
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.ForgeType
 import fr.arthurbrugiere.forgeline.core.model.IssueSearchResult
+import fr.arthurbrugiere.forgeline.core.model.PeoplePage
 import fr.arthurbrugiere.forgeline.core.model.ProfileLink
+import fr.arthurbrugiere.forgeline.core.model.Relation
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.RepoSummary
 import fr.arthurbrugiere.forgeline.core.model.SearchPage
@@ -119,6 +121,14 @@ class ForgejoUserApi(
 
     override suspend fun setFollowing(token: String, login: String, follow: Boolean): ForgeResult<Unit> = forgeCall {
         httpClient.forgejoApi(forge, token, "user", "following", login, method = if (follow) HttpMethod.Put else HttpMethod.Delete).toResult { }
+    }
+
+    override suspend fun people(token: String?, login: String, relation: Relation, page: Int): ForgeResult<PeoplePage> = forgeCall {
+        val path = if (relation == Relation.FOLLOWERS) "followers" else "following"
+        httpClient.forgejoApi(forge, token, "users", login, path, query = mapOf("limit" to "$PEOPLE_PER_PAGE", "page" to "$page")).toResult {
+            val people = body<List<User>>()
+            PeoplePage(people.map { it.toSummary(forge) }, nextPage() ?: (page + 1).takeIf { people.size == PEOPLE_PER_PAGE })
+        }
     }
 }
 
@@ -271,6 +281,7 @@ class ForgejoSearchApi(private val httpClient: HttpClient, private val forge: Fo
 }
 
 private const val PAGE = 50
+private const val PEOPLE_PER_PAGE = 50
 private const val MAX_PAGES = 20
 
 private fun RepositoryMeta.repoId(forge: ForgeInstance): RepoId? {

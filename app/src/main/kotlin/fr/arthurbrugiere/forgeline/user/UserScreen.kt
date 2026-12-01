@@ -54,6 +54,7 @@ import fr.arthurbrugiere.forgeline.R
 import fr.arthurbrugiere.forgeline.core.markdown.ReadmeContext
 import fr.arthurbrugiere.forgeline.core.model.IssueRef
 import fr.arthurbrugiere.forgeline.core.model.LinkKind
+import fr.arthurbrugiere.forgeline.core.model.Relation
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.UserProfile
 import fr.arthurbrugiere.forgeline.core.model.blobBaseUrl
@@ -100,6 +101,7 @@ fun UserRoute(
     onOpenIssue: (IssueRef) -> Unit = {},
     onOpenUser: (String) -> Unit = {},
     onOpenSettings: (organization: Boolean) -> Unit = {},
+    onOpenPeople: ((Relation) -> Unit)? = null,
 ) {
     val viewModel = hiltViewModel<UserViewModel, UserViewModel.Factory>(key = "${route.host}/${route.login.lowercase()}") {
         it.create(route.forge, route.login)
@@ -124,6 +126,7 @@ fun UserRoute(
         onOpenUrl = openUrl,
         onFollowFailureShown = viewModel::followFailureShown,
         onOpenSettings = { onOpenSettings(state.profile?.isOrganization == true) },
+        onOpenPeople = onOpenPeople,
         onLinkClick = { url ->
             openForgeLink(
                 url, route.forge, onOpenRepo, onOpenIssue, onOpenUser, openUrl, onOpenRelease = openRelease, onOpenDiscussion = openDiscussion,
@@ -149,6 +152,7 @@ fun UserScreen(
     modifier: Modifier = Modifier,
     onLinkClick: (String) -> Unit = onOpenUrl,
     onOpenSettings: () -> Unit = {},
+    onOpenPeople: ((Relation) -> Unit)? = null,
 ) {
     val profile = state.profile
     val snackbar = remember { SnackbarHostState() }
@@ -185,7 +189,10 @@ fun UserScreen(
                     },
                 ) {
                     if (profile != null) {
-                        Header(profile, state.following, signedIn, onToggleFollow, onSignIn, onOpenUrl, social = state.forge.type.isSocial)
+                        Header(
+                            profile, state.following, signedIn, onToggleFollow, onSignIn, onOpenUrl, social = state.forge.type.isSocial,
+                            onOpenPeople = onOpenPeople?.takeIf { state.forge.type.listsFollowers },
+                        )
                     } else {
                         Text(fr.arthurbrugiere.forgeline.ui.handleOf(state.login), style = Soft.type.hero, color = Soft.colors.ink, modifier = Modifier.semantics { heading() })
                     }
@@ -260,6 +267,7 @@ private fun Header(
     onSignIn: (() -> Unit)?,
     onOpenUrl: (String) -> Unit,
     social: Boolean = true,
+    onOpenPeople: ((Relation) -> Unit)? = null,
 ) {
     val colors = Soft.colors
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -300,11 +308,19 @@ private fun Header(
             }
         }
         if (!profile.isOrganization && social) {
-            Text(
-                stringResource(R.string.user_followers, compactCount(profile.followers), compactCount(profile.following)),
-                style = Soft.type.meta,
-                color = colors.inkMuted,
-            )
+            if (onOpenPeople == null) {
+                Text(
+                    stringResource(R.string.user_followers, compactCount(profile.followers), compactCount(profile.following)),
+                    style = Soft.type.meta,
+                    color = colors.inkMuted,
+                )
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    PeopleCount(stringResource(R.string.user_followers_count, compactCount(profile.followers))) { onOpenPeople(Relation.FOLLOWERS) }
+                    Text("·", style = Soft.type.meta, color = colors.inkMuted)
+                    PeopleCount(stringResource(R.string.user_following_count, compactCount(profile.following))) { onOpenPeople(Relation.FOLLOWING) }
+                }
+            }
         }
         val action = Modifier.padding(top = 4.dp)
         when {
@@ -317,6 +333,17 @@ private fun Header(
             following == false -> SoftButton(stringResource(R.string.user_follow), onToggleFollow, action)
             else -> Unit
         }
+    }
+}
+
+@Composable
+private fun PeopleCount(text: String, onClick: () -> Unit) {
+    val roomy = LocalUserSettings.current.roomyTargets
+    Box(
+        Modifier.clip(SoftTokens.Pill).clickable(role = Role.Button, onClick = onClick).heightIn(min = if (roomy) 48.dp else 32.dp).padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = Soft.type.meta, color = Soft.colors.ink)
     }
 }
 
