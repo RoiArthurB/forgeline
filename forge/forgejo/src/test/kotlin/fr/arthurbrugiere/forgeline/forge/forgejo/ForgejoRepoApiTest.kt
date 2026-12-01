@@ -196,16 +196,16 @@ class ForgejoRepoApiTest {
 
     @Test
     fun open_issues_and_pull_requests_are_listed_apart() = runTest {
-        val api = with(codeberg) { api { path -> json(fixture(if (path.endsWith("/pulls")) "pulls.json" else "issues.json")) } }
-
-        val issues = api.issues(null, forgejo).value()
-        val pulls = api.pullRequests(null, forgejo).value()
+        val issues = with(codeberg) { api { json(fixture("issues.json")) } }.issues(null, forgejo).value()
+        val pulls = with(codeberg) { api { json(fixture("issues-pulls.json")) } }.pullRequests(null, forgejo).value()
 
         assertThat(issues.map { it.number }).containsExactly(14601, 14600, 14595).inOrder()
         assertThat(issues.none { it.isPullRequest }).isTrue()
         assertThat(issues.first().labels.first().name).isEqualTo("bug/new-report")
-        assertThat(pulls.map { it.number }).containsExactly(14602, 14599, 14598).inOrder()
-        assertThat(pulls.all { it.isPullRequest && it.state == IssueState.OPEN }).isTrue()
+        assertThat(pulls.map { it.number }).containsExactly(15462, 15458, 15456, 15428).inOrder()
+        assertThat(pulls.all { it.isPullRequest }).isTrue()
+        assertThat(pulls.map { it.state }).containsExactly(IssueState.OPEN, IssueState.OPEN, IssueState.MERGED, IssueState.CLOSED).inOrder()
+        assertThat(pulls.map { it.isDraft }).containsExactly(false, true, false, false).inOrder()
     }
 
     @Test
@@ -276,22 +276,13 @@ class ForgejoRepoApiTest {
     }
 
     @Test
-    fun closed_pull_requests_come_from_the_pulls_list() = runTest {
-        with(codeberg) { api { json(fixture("pulls.json")) } }.pullRequests(null, forgejo, IssueQuery(open = false))
+    fun pull_requests_are_asked_of_the_issue_list_which_codeberg_answers_sooner_than_its_pulls_one() = runTest {
+        with(codeberg) { api { json(fixture("issues-pulls.json")) } }.pullRequests(null, forgejo, IssueQuery(open = false))
 
-        assertThat(asked.encodedPath).isEqualTo("/api/v1/repos/forgejo/forgejo/pulls")
+        assertThat(asked.encodedPath).isEqualTo("/api/v1/repos/forgejo/forgejo/issues")
+        assertThat(asked.parameters["type"]).isEqualTo("pulls")
         assertThat(asked.parameters["state"]).isEqualTo("closed")
-    }
-
-    @Test
-    fun only_the_slow_pull_request_list_waits_longer() = runTest {
-        val api = with(codeberg) { api { path -> json(fixture(if (path.endsWith("/pulls")) "pulls.json" else "issues.json")) } }
-
-        api.pullRequests(null, forgejo)
-        api.issues(null, forgejo)
-
-        val patience = codeberg.requests.map { it.getCapabilityOrNull(io.ktor.client.plugins.HttpTimeoutCapability)?.socketTimeoutMillis }
-        assertThat(patience).containsExactly(30_000L, null).inOrder()
+        assertThat(asked.parameters["q"]).isNull()
     }
 
     @Test
@@ -376,8 +367,8 @@ class ForgejoRepoApiTest {
         assertThat(asked.parameters["page"]).isEqualTo("3")
         assertThat(asked.parameters["limit"]).isEqualTo("30")
 
-        with(codeberg) { api { json(fixture("pulls.json")) } }.pullRequests(null, forgejo, IssueQuery(open = false, page = 2))
-        assertThat(asked.encodedPath).isEqualTo("/api/v1/repos/forgejo/forgejo/pulls")
+        with(codeberg) { api { json(fixture("issues-pulls.json")) } }.pullRequests(null, forgejo, IssueQuery(open = false, page = 2))
+        assertThat(asked.parameters["type"]).isEqualTo("pulls")
         assertThat(asked.parameters["page"]).isEqualTo("2")
     }
 

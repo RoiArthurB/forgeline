@@ -44,10 +44,10 @@ class ForgejoModelsTest {
     }
 
     @Test
-    fun the_pull_request_list_reads_merged_and_draft_from_the_pull_requests_themselves() = runTest {
+    fun the_pull_request_list_reads_merged_and_draft_from_what_the_issue_list_says_of_each() = runTest {
         val pulls = """[
-            {"number":2,"title":"Merged","state":"closed","merged":true,"created_at":"2026-09-29T15:09:06+02:00"},
-            {"number":1,"title":"WIP: Draft","state":"open","draft":true,"created_at":"2026-09-28T15:09:06+02:00"}
+            {"number":2,"title":"Merged","state":"closed","pull_request":{"merged":true},"created_at":"2026-09-29T15:09:06+02:00"},
+            {"number":1,"title":"WIP: Draft","state":"open","pull_request":{"draft":true},"created_at":"2026-09-28T15:09:06+02:00"}
         ]"""
 
         val listed = (repoApi(pulls).pullRequests(null, forgejo, IssueQuery()) as ForgeResult.Success).value

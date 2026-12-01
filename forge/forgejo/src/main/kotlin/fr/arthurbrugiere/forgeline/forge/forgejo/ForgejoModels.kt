@@ -15,7 +15,6 @@ import fr.arthurbrugiere.forgeline.core.model.UserSummary
 import fr.arthurbrugiere.forgeline.forge.forgejo.api.Attachment
 import fr.arthurbrugiere.forgeline.forge.forgejo.api.GitEntry
 import fr.arthurbrugiere.forgeline.forge.forgejo.api.Issue
-import fr.arthurbrugiere.forgeline.forge.forgejo.api.PullRequest
 import fr.arthurbrugiere.forgeline.forge.forgejo.api.Repository
 import fr.arthurbrugiere.forgeline.forge.forgejo.api.User
 import kotlinx.serialization.Serializable
@@ -96,22 +95,6 @@ internal fun Issue.toSummary() = IssueSummary(
     isPullRequest = isPullRequest,
     isDraft = pullRequest?.draft == true,
     updatedAt = instant(updatedAt),
-)
-
-internal fun PullRequest.toSummary() = IssueSummary(
-    number = required(number, "a pull request's number").toInt(),
-    title = required(title, "a pull request's title"),
-    state = when {
-        merged == true -> IssueState.MERGED
-        state == "closed" -> IssueState.CLOSED
-        else -> IssueState.OPEN
-    },
-    author = user?.toModel(),
-    comments = comments.count(),
-    createdAt = instant(required(createdAt, "a pull request's creation time")) ?: Instant.EPOCH,
-    labels = labels.orEmpty().map { it.toModel() },
-    isPullRequest = true,
-    isDraft = draft == true,
 )
 
 internal val ReleaseJson.isDraft: Boolean get() = draft == true
