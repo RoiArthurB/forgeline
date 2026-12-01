@@ -120,6 +120,24 @@ class GitLabRepoApiTest {
     }
 
     @Test
+    fun forks_are_listed_most_starred_first_a_page_at_a_time() = runTest {
+        val api = api {
+            respond(
+                """[{"id":9,"name":"gitlab","path":"gitlab","path_with_namespace":"ana/gitlab","web_url":"https://gitlab.com/ana/gitlab","star_count":4}]""",
+                HttpStatusCode.OK,
+                headersOf(HttpHeaders.ContentType to listOf("application/json"), "X-Next-Page" to listOf("2")),
+            )
+        }
+
+        val page = api.forks(null, repo, 1).value()
+
+        assertThat(page.repos.map { it.id to it.stars }).containsExactly(RepoId("ana", "gitlab", ForgeInstance.GitLab) to 4)
+        assertThat(page.nextPage).isEqualTo(2)
+        assertThat(requests.single().url.encodedPath).isEqualTo("/api/v4/projects/gitlab-org%2Fgitlab/forks")
+        assertThat(requests.single().url.parameters["order_by"]).isEqualTo("star_count")
+    }
+
+    @Test
     fun directory_tree_is_listed() = runTest {
         val json = """
             [

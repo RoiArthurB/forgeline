@@ -66,6 +66,8 @@ interface RepoRepository {
 
     suspend fun languages(id: RepoId): ForgeResult<List<RepoLanguage>>
 
+    suspend fun forks(id: RepoId, page: Int): ForgeResult<fr.arthurbrugiere.forgeline.core.model.RepoPage> = ForgeResult.Failure(fr.arthurbrugiere.forgeline.core.forge.ForgeError.Unsupported)
+
     fun cachedRelease(id: RepoId, tag: String): Release?
 
     suspend fun release(id: RepoId, tag: String): ForgeResult<Release>
@@ -222,6 +224,8 @@ class DefaultRepoRepository @Inject constructor(
     private val seenReleases = ConcurrentHashMap<Pair<RepoId, String>, Release>()
 
     override suspend fun languages(id: RepoId) = clients.repos(id.forge).languages(token(id), id)
+
+    override suspend fun forks(id: RepoId, page: Int) = clients.repos(id.forge).forks(token(id), id, page)
 
     override suspend fun releases(id: RepoId) = clients.repos(id.forge).releases(token(id), id).also { result ->
         if (result is ForgeResult.Success) result.value.forEach { seenReleases[id to it.tag] = it }

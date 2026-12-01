@@ -78,6 +78,8 @@ data class RepoDetails(
     val listsReleases: Boolean = true,
 )
 
+data class RepoPage(val repos: List<RepoSummary>, val nextPage: Int?)
+
 data class Readme(val path: String, val markdown: String)
 
 data class RepoLanguage(val name: String, val share: Double)

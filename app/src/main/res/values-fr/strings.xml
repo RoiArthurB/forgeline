@@ -249,6 +249,12 @@
     <string name="trending_unstar">Retirer l’étoile de %1$s</string>
     <string name="trending_stars">%1$s étoiles</string>
     <string name="trending_forks">%1$s forks</string>
+    <string name="forks_title">Forks</string>
+    <string name="forks_open">voir ses forks</string>
+    <string name="forks_loading">Chargement des forks</string>
+    <string name="forks_error_title">Impossible de charger les forks</string>
+    <string name="forks_empty_title">Aucun fork pour l\'instant</string>
+    <string name="forks_empty_body">Personne n\'a encore forké %1$s.</string>
     <string name="trending_error_title">Impossible de charger les tendances</string>
     <string name="trending_error_offline">Vérifiez votre connexion et réessayez.</string>
     <string name="trending_error_rate_limited">La forge limite les requêtes en ce moment. Réessayez dans quelques minutes.</string>

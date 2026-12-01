@@ -226,6 +226,19 @@ class DefaultRepoRepositoryTest {
     }
 
     @Test
+    fun forks_are_asked_of_the_forge_with_the_account_s_token() = runTest {
+        accounts.signIn(ForgeInstance.GitHub, ForgeUser("me", null, null), "ghp_token")
+        val fork = fr.arthurbrugiere.forgeline.core.model.RepoSummary(RepoId("ana", "repo"), null, null, 3, 0, true, null)
+        api.forks = listOf(fork)
+
+        val page = repository.forks(id, 2)
+
+        assertThat(page).isEqualTo(ForgeResult.Success(fr.arthurbrugiere.forgeline.core.model.RepoPage(listOf(fork), null)))
+        assertThat(api.calls).contains("forks:octo/repo:2")
+        assertThat(api.tokens.last()).isEqualTo("ghp_token")
+    }
+
+    @Test
     fun lists_pass_through_to_the_forge() = runTest {
         api.issues = emptyList()
 

@@ -65,6 +65,7 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.Soft
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTag
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
 import fr.arthurbrugiere.forgeline.ui.Avatar
+import fr.arthurbrugiere.forgeline.ui.LocalOpenForks
 import fr.arthurbrugiere.forgeline.ui.LocalOpenTopic
 import fr.arthurbrugiere.forgeline.ui.LocalUserSettings
 
@@ -138,7 +139,19 @@ internal fun RepoHeader(
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Stat(stringResource(R.string.trending_stars, compactCount(details.stars)))
-            Stat(stringResource(R.string.trending_forks, compactCount(details.forks)))
+            val openForks = LocalOpenForks.current?.takeIf { details.forks > 0 && details.id.forge.type.listsForks }
+            if (openForks == null) {
+                Stat(stringResource(R.string.trending_forks, compactCount(details.forks)))
+            } else {
+                Box(
+                    Modifier.bleed(top = giveBack, bottom = giveBack).clip(SoftTokens.Pill)
+                        .clickable(role = Role.Button, onClickLabel = stringResource(R.string.forks_open)) { openForks(details.id) }
+                        .heightIn(min = tall),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(stringResource(R.string.trending_forks, compactCount(details.forks)), style = Soft.type.meta, color = colors.ink)
+                }
+            }
             Stat(stringResource(R.string.repo_watchers, compactCount(details.watchers)))
             if (languages.isEmpty()) {
                 details.language?.let { language ->

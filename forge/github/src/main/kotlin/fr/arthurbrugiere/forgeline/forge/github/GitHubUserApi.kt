@@ -193,10 +193,10 @@ private data class ProfileJson(
 }
 
 @Serializable
-private data class RepoJsonOwner(@SerialName("avatar_url") val avatarUrl: String? = null, val type: String? = null)
+internal data class RepoJsonOwner(@SerialName("avatar_url") val avatarUrl: String? = null, val type: String? = null)
 
 @Serializable
-private data class RepoJson(
+internal data class RepoJson(
     @SerialName("full_name") val fullName: String,
     val owner: RepoJsonOwner? = null,
     val description: String? = null,

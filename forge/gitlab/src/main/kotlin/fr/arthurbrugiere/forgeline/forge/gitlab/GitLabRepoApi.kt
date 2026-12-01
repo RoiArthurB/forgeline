@@ -17,6 +17,7 @@ import fr.arthurbrugiere.forgeline.core.model.RepoFile
 import fr.arthurbrugiere.forgeline.core.model.RepoFileType
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.RepoLanguage
+import fr.arthurbrugiere.forgeline.core.model.RepoPage
 import fr.arthurbrugiere.forgeline.core.model.RepoRights
 import fr.arthurbrugiere.forgeline.core.model.WikiPage
 import fr.arthurbrugiere.forgeline.core.model.WikiPageSummary
@@ -60,6 +61,12 @@ class GitLabRepoApi(
 
     override suspend fun languages(token: String?, id: RepoId): ForgeResult<List<RepoLanguage>> = forgeCall {
         httpClient.gitlabApi(id.forge, token, "projects", id.fullName, "languages").toResult { languageShares(body<Map<String, Double>>()) }
+    }
+
+    override suspend fun forks(token: String?, id: RepoId, page: Int): ForgeResult<RepoPage> = forgeCall {
+        val query = mapOf("order_by" to "star_count", "sort" to "desc", "per_page" to "$FORKS_PER_PAGE", "page" to "$page")
+        httpClient.gitlabApi(id.forge, token, "projects", id.fullName, "forks", query = query)
+            .toResult { RepoPage(body<List<GitLabProjectJson>>().map { it.toSummary(id.forge) }, nextPage()) }
     }
 
     override suspend fun readme(token: String?, id: RepoId, ref: String?): ForgeResult<Readme?> = forgeCall {
@@ -190,3 +197,5 @@ class GitLabRepoApi(
 
 @kotlinx.serialization.Serializable
 private data class GitLabWikiPageJson(val slug: String, val title: String, val content: String? = null)
+
+private const val FORKS_PER_PAGE = 30

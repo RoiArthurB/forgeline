@@ -47,6 +47,20 @@ class ForgejoRepoApiTest {
     }
 
     @Test
+    fun forks_are_listed_a_page_at_a_time() = runTest {
+        val fork = with(codeberg) { fixture("repo.json") }.replace("\"name\":\"forgejo\"", "\"name\":\"forgejo-fork\"")
+        val api = with(codeberg) {
+            api { json("[$fork]", headers = mapOf("Link" to "<https://codeberg.org/api/v1/repos/forgejo/forgejo/forks?limit=30&page=2>; rel=\"next\"")) }
+        }
+
+        val page = api.forks(null, forgejo, 1).value()
+
+        assertThat(page.repos.single().id.name).isEqualTo("forgejo-fork")
+        assertThat(page.nextPage).isEqualTo(2)
+        assertThat(codeberg.requests.single().url.encodedPath).isEqualTo("/api/v1/repos/forgejo/forgejo/forks")
+    }
+
+    @Test
     fun signed_out_no_rights_are_read() = runTest {
         assertThat(with(codeberg) { api { json(fixture("repo.json")) } }.repoAndRights(null, forgejo).value().second).isNull()
     }

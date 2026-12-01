@@ -31,6 +31,7 @@ import fr.arthurbrugiere.forgeline.core.model.RepoFile
 import fr.arthurbrugiere.forgeline.core.model.RepoFileType
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.RepoLanguage
+import fr.arthurbrugiere.forgeline.core.model.RepoPage
 import fr.arthurbrugiere.forgeline.core.model.RepoRights
 import fr.arthurbrugiere.forgeline.core.model.RunConclusion
 import fr.arthurbrugiere.forgeline.core.model.RunStatus
@@ -123,6 +124,11 @@ class GitHubRepoApi(
 
     override suspend fun languages(token: String?, id: RepoId): ForgeResult<List<RepoLanguage>> = forgeCall {
         get(token, "repos", id.owner, id.name, "languages").toResult { languageShares(body<Map<String, Double>>()) }
+    }
+
+    override suspend fun forks(token: String?, id: RepoId, page: Int): ForgeResult<RepoPage> = forgeCall {
+        get(token, "repos", id.owner, id.name, "forks", query = mapOf("sort" to "stargazers", "per_page" to "$FORKS_PER_PAGE", "page" to "$page"))
+            .toResult { RepoPage(body<List<RepoJson>>().map { it.toModel() }, nextPage()) }
     }
 
     override suspend fun readme(token: String?, id: RepoId, ref: String?): ForgeResult<Readme?> = forgeCall {
@@ -624,3 +630,5 @@ internal fun runConclusion(conclusion: String?) = when (conclusion) {
     "action_required" -> RunConclusion.ACTION_REQUIRED
     else -> RunConclusion.OTHER
 }
+
+private const val FORKS_PER_PAGE = 30
