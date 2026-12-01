@@ -990,6 +990,9 @@
     <string name="settings_amoled_summary">Use a pure black background in dark theme</string>
     <string name="settings_section_notifications">Inbox &amp; notifications</string>
     <string name="settings_inbox_check">Check for new notifications</string>
+    <string name="settings_background_limited">Checks may be delayed</string>
+    <string name="settings_background_optimized_summary">Android\'s battery optimization can hold checks back for hours, then deliver everything at once. Tap to let Forgeline check in the background.</string>
+    <string name="settings_background_restricted_summary">Forgeline\'s battery use is set to Restricted, so Android rarely lets it check. Tap and set it to Unrestricted.</string>
     <string name="interval_off">Never</string>
     <string name="interval_15m">Every 15 minutes</string>
     <string name="interval_30m">Every 30 minutes</string>

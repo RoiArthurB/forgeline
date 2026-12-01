@@ -969,6 +969,9 @@
     <string name="settings_amoled_summary">Utiliser un fond noir pur avec le thème sombre</string>
     <string name="settings_section_notifications">Réception &amp; notifications</string>
     <string name="settings_inbox_check">Vérifier les nouvelles notifications</string>
+    <string name="settings_background_limited">Les vérifications peuvent être retardées</string>
+    <string name="settings_background_optimized_summary">L\'optimisation de la batterie d\'Android peut retenir les vérifications pendant des heures, puis tout livrer d\'un coup. Touchez pour laisser Forgeline vérifier en arrière-plan.</string>
+    <string name="settings_background_restricted_summary">L\'utilisation de la batterie de Forgeline est réglée sur Restreinte, Android la laisse donc rarement vérifier. Touchez et choisissez Non restreinte.</string>
     <string name="interval_off">Jamais</string>
     <string name="interval_15m">Toutes les 15 minutes</string>
     <string name="interval_30m">Toutes les 30 minutes</string>
