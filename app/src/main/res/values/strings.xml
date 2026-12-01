@@ -225,6 +225,8 @@
     <string name="sign_in_handle_label">Handle</string>
     <string name="sign_in_handle_example" translatable="false">you.bsky.social</string>
     <string name="sign_in_app_password_label">App password</string>
+    <string name="sign_in_secret_show">Show what you typed</string>
+    <string name="sign_in_secret_hide">Hide what you typed</string>
     <string name="sign_in_enter_code">Enter this code on GitHub</string>
     <string name="sign_in_copy_and_open">Copy code and open GitHub</string>
     <string name="sign_in_waiting">Waiting for you to authorize Forgeline on GitHub…</string>

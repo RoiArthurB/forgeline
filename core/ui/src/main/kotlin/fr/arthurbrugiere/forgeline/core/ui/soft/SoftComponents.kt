@@ -42,9 +42,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -72,7 +69,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -90,8 +86,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -344,126 +338,6 @@ private fun SoftTabRow(
                     .background(colors.thumb),
             )
         }
-    }
-}
-
-@Composable
-fun SoftTextField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String,
-    modifier: Modifier = Modifier,
-    background: Color = Soft.colors.raised,
-    error: String? = null,
-    leading: (@Composable () -> Unit)? = null,
-    trailing: (@Composable () -> Unit)? = null,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-    keyboardActions: KeyboardActions = KeyboardActions.Default,
-    singleLine: Boolean = true,
-    minLines: Int = 1,
-    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
-    readOnly: Boolean = false,
-    label: String? = null,
-) {
-    val colors = Soft.colors
-    Column(modifier) {
-        if (label != null) {
-            Text(label, style = Soft.type.label, color = colors.ink, modifier = Modifier.padding(bottom = 6.dp).clearAndSetSemantics {})
-        }
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = singleLine,
-            minLines = minLines,
-            maxLines = maxLines,
-            readOnly = readOnly,
-            textStyle = Soft.type.lead.copy(color = colors.ink),
-            cursorBrush = SolidColor(colors.accent),
-            visualTransformation = visualTransformation,
-            keyboardOptions = keyboardOptions,
-            keyboardActions = keyboardActions,
-            modifier = Modifier.fillMaxWidth().then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier),
-            decorationBox = { field -> SoftFieldBox(value.isEmpty(), placeholder, background, singleLine, leading, trailing, field) },
-        )
-        if (error != null) {
-            Text(error, style = Soft.type.secondary, color = colors.accent, modifier = Modifier.padding(start = 14.dp, top = 6.dp))
-        }
-    }
-}
-
-@Composable
-fun SoftTextField(
-    value: TextFieldValue,
-    onValueChange: (TextFieldValue) -> Unit,
-    placeholder: String,
-    modifier: Modifier = Modifier,
-    background: Color = Soft.colors.raised,
-    error: String? = null,
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-    singleLine: Boolean = true,
-    minLines: Int = 1,
-    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
-    readOnly: Boolean = false,
-    label: String? = null,
-) {
-    val colors = Soft.colors
-    Column(modifier) {
-        if (label != null) {
-            Text(label, style = Soft.type.label, color = colors.ink, modifier = Modifier.padding(bottom = 6.dp).clearAndSetSemantics {})
-        }
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = singleLine,
-            minLines = minLines,
-            maxLines = maxLines,
-            readOnly = readOnly,
-            textStyle = Soft.type.lead.copy(color = colors.ink),
-            cursorBrush = SolidColor(colors.accent),
-            keyboardOptions = keyboardOptions,
-            modifier = Modifier.fillMaxWidth().then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier),
-            decorationBox = { field -> SoftFieldBox(value.text.isEmpty(), placeholder, background, singleLine, null, null, field) },
-        )
-        if (error != null) {
-            Text(error, style = Soft.type.secondary, color = colors.accent, modifier = Modifier.padding(start = 14.dp, top = 6.dp))
-        }
-    }
-}
-
-@Composable
-private fun SoftFieldBox(
-    isEmpty: Boolean,
-    placeholder: String,
-    background: Color,
-    singleLine: Boolean,
-    leading: (@Composable () -> Unit)?,
-    trailing: (@Composable () -> Unit)?,
-    field: @Composable () -> Unit,
-) {
-    val colors = Soft.colors
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(SoftTokens.Pill)
-            .background(background)
-            .border(1.dp, colors.hairline, SoftTokens.Pill)
-            .heightIn(min = 48.dp)
-            .padding(start = if (leading != null) 12.dp else 14.dp, end = if (trailing != null) 4.dp else 14.dp)
-            .padding(vertical = if (singleLine) 0.dp else 12.dp),
-        verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
-    ) {
-        if (leading != null) {
-            leading()
-            Spacer(Modifier.width(10.dp))
-        }
-        Box(Modifier.weight(1f)) {
-            if (isEmpty) {
-                Text(placeholder, style = Soft.type.lead, color = colors.inkMuted, maxLines = 1)
-            }
-            field()
-        }
-        trailing?.invoke()
     }
 }
 

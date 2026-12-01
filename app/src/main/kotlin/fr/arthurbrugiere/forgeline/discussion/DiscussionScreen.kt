@@ -58,9 +58,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -89,6 +87,7 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTag
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTextField
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTonalButton
+import fr.arthurbrugiere.forgeline.core.ui.soft.rememberHoistedText
 import fr.arthurbrugiere.forgeline.issue.Comment
 import fr.arthurbrugiere.forgeline.issue.CommentMenu
 import fr.arthurbrugiere.forgeline.issue.PreviewToggle
@@ -100,8 +99,8 @@ import fr.arthurbrugiere.forgeline.issue.TypedReference
 import fr.arthurbrugiere.forgeline.issue.WritingAction
 import fr.arthurbrugiere.forgeline.issue.WritingPreview
 import fr.arthurbrugiere.forgeline.issue.referenceMarks
+import fr.arthurbrugiere.forgeline.issue.rememberReferenceWriter
 import fr.arthurbrugiere.forgeline.issue.typedReference
-import fr.arthurbrugiere.forgeline.issue.withReference
 import fr.arthurbrugiere.forgeline.navigation.DiscussionRoute
 import fr.arthurbrugiere.forgeline.navigation.openForgeLink
 import fr.arthurbrugiere.forgeline.pull.ThreadCommentEditor
@@ -711,9 +710,9 @@ private fun Writing(
     onSavedReplies: (() -> Unit)?,
 ) {
     val marks = repo.referenceMarks
-    var field by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
-    if (field.text != text) field = TextFieldValue(text, TextRange(text.length))
-    fun typed(written: TextFieldValue) = written.typedReference(marks)?.copy(field = key)
+    val hoisted = rememberHoistedText(text, onTextChange)
+    val field = hoisted.state
+    val references = rememberReferenceWriter(field, { it.typedReference(marks)?.copy(field = key) }, onReferenceTyped)
     DisposableEffect(Unit) { onDispose { onReferenceTyped(null) } }
     var previewing by rememberSaveable { mutableStateOf(false) }
     val showPreview = previewing && text.isNotBlank()
@@ -722,12 +721,8 @@ private fun Writing(
             WritingPreview(text, repo)
         } else {
             SoftTextField(
-                value = field,
-                onValueChange = { written ->
-                    field = written
-                    if (written.text != text) onTextChange(written.text)
-                    onReferenceTyped(typed(written))
-                },
+                state = field,
+                inputTransformation = hoisted.reporting,
                 placeholder = placeholder,
                 singleLine = false,
                 maxLines = 8,
@@ -735,10 +730,7 @@ private fun Writing(
                 modifier = Modifier.fillMaxWidth(),
             )
             ReferenceSuggestionList(suggestions.takeIf { it.field == key } ?: ReferenceOffer()) { picked ->
-                val typed = typed(field) ?: return@ReferenceSuggestionList
-                field = field.withReference(typed, picked.number)
-                onTextChange(field.text)
-                onReferenceTyped(null)
+                if (references.pick(picked.number)) onReferenceTyped(null)
             }
         }
         Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {

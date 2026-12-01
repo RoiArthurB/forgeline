@@ -42,10 +42,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -67,6 +65,7 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftStatusBarScrim
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTextField
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTonalButton
+import fr.arthurbrugiere.forgeline.core.ui.soft.rememberHoistedText
 import fr.arthurbrugiere.forgeline.navigation.NewIssueRoute
 import fr.arthurbrugiere.forgeline.session.SessionState
 import fr.arthurbrugiere.forgeline.session.signedInOn
@@ -204,10 +203,9 @@ fun NewIssueScreen(
                 }
                 Column(Modifier.fillMaxWidth().staysAboveKeyboard(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     val marks = state.repo.referenceMarks
-                    var field by remember { mutableStateOf(TextFieldValue(state.body, TextRange(state.body.length))) }
-                    LaunchedEffect(state.body) {
-                        if (field.text != state.body) field = TextFieldValue(state.body, TextRange(state.body.length))
-                    }
+                    val hoisted = rememberHoistedText(state.body, onBodyChange)
+                    val field = hoisted.state
+                    val references = rememberReferenceWriter(field, { it.typedReference(marks) }, onReferenceTyped)
                     if (!showPreview && state.fillsForm) {
                         IssueFormFields(state.form, state.answers, state.repo, enabled = !state.isSending, onAnswer = onAnswer, onLinkClick = onOpenLink)
                         state.error?.let { error ->
@@ -215,13 +213,8 @@ fun NewIssueScreen(
                         }
                     }
                     if (!showPreview && !state.fillsForm) SoftTextField(
-                        value = if (field.text == state.body) field else field.copy(text = state.body),
-                        onValueChange = { written ->
-                            val changed = written.text != state.body
-                            field = written
-                            if (changed) onBodyChange(written.text)
-                            onReferenceTyped(written.typedReference(marks))
-                        },
+                        state = field,
+                        inputTransformation = hoisted.reporting,
                         label = stringResource(R.string.new_issue_body_label),
                         placeholder = stringResource(R.string.new_issue_body_placeholder),
                         error = state.error?.let { issueErrorText(it, forge, edits = state.editing != null) },
@@ -233,10 +226,7 @@ fun NewIssueScreen(
                     )
                     if (!showPreview && !state.fillsForm) {
                         ReferenceSuggestionList(suggestions) { picked ->
-                            val typed = field.typedReference(marks) ?: return@ReferenceSuggestionList
-                            field = field.withReference(typed, picked.number)
-                            onBodyChange(field.text)
-                            onReferenceTyped(null)
+                            if (references.pick(picked.number)) onReferenceTyped(null)
                         }
                     }
                     if (!state.formAnswered) {

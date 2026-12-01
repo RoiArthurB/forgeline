@@ -210,6 +210,8 @@
     <string name="sign_in_create_app_password">Créer un mot de passe d’application sur Bluesky</string>
     <string name="sign_in_handle_label">Identifiant</string>
     <string name="sign_in_app_password_label">Mot de passe d’application</string>
+    <string name="sign_in_secret_show">Afficher la saisie</string>
+    <string name="sign_in_secret_hide">Masquer la saisie</string>
     <string name="sign_in_enter_code">Saisissez ce code sur GitHub</string>
     <string name="sign_in_copy_and_open">Copier le code et ouvrir GitHub</string>
     <string name="sign_in_waiting">En attente de votre autorisation de Forgeline sur GitHub…</string>

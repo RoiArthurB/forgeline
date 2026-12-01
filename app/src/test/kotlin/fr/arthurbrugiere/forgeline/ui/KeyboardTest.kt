@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,7 +47,7 @@ class KeyboardTest {
             item { Box(Modifier.fillMaxWidth().height(1200.dp)) }
             item {
                 Column((if (kept) Modifier.staysAboveKeyboard(keyboard) else Modifier).fillMaxWidth()) {
-                    BasicTextField("", {}, Modifier.fillMaxWidth().height(60.dp))
+                    BasicTextField(rememberTextFieldState(), Modifier.fillMaxWidth().height(60.dp))
                     if (suggestions) Box(Modifier.fillMaxWidth().height(150.dp).testTag("suggestions"))
                     Box(Modifier.fillMaxWidth().height(56.dp).testTag("send"))
                 }
