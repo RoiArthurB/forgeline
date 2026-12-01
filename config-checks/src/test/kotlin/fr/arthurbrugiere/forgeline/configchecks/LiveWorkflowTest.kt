@@ -1,6 +1,7 @@
 package fr.arthurbrugiere.forgeline.configchecks
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
 
 class LiveWorkflowTest {
@@ -23,5 +24,16 @@ class LiveWorkflowTest {
     @Test
     fun the_token_public_reads_use_never_stands_in_for_an_account() {
         assertThat(Regex("""assume\w*\([^\n]*publicToken""").containsMatchIn(checks)).isFalse()
+    }
+
+    @Test
+    fun what_github_only_gives_a_token_that_can_write_everywhere_is_read_with_the_run_s_own() {
+        assertThat(workflow).contains("permissions:\n  contents: read\n  actions: read\n\n")
+        assertThat(Regex(""": write""").containsMatchIn(workflow)).isFalse()
+        assertThat(checks).contains("System.getenv(\"GITHUB_READ_TOKEN\").orEmpty().ifBlank { pat }")
+        for (call in listOf("issueTemplates", "artifacts", "artifactDocuments", "openJobLog")) {
+            val tokens = Regex("""\.$call\((\w+)""").findAll(checks).map { it.groupValues[1] }.toSet()
+            assertWithMessage("%s", call).that(tokens).containsExactly("runToken")
+        }
     }
 }

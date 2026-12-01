@@ -21,6 +21,7 @@ class GitHubLiveContractTest {
     private val client = gitHubHttpClient(OkHttp.create())
     private val pat = System.getenv("LIVE_TEST_PAT").orEmpty()
     private val publicToken = pat.ifBlank { System.getenv("GITHUB_READ_TOKEN").orEmpty() }.ifBlank { null }
+    private val runToken = System.getenv("GITHUB_READ_TOKEN").orEmpty().ifBlank { pat }
 
     @Test
     fun the_trending_page_still_parses_for_every_period() = runBlocking {
@@ -86,9 +87,9 @@ class GitHubLiveContractTest {
 
     @Test
     fun issue_forms_still_come_beside_markdown_templates() = runBlocking {
-        assumeTrue("LIVE_TEST_PAT not set", pat.isNotBlank())
+        assumeTrue("neither GITHUB_READ_TOKEN nor LIVE_TEST_PAT set", runToken.isNotBlank())
 
-        val result = GitHubIssueApi(client).issueTemplates(pat, RepoId("facebook", "react"))
+        val result = GitHubIssueApi(client).issueTemplates(runToken, RepoId("facebook", "react"))
 
         val templates = (result as? ForgeResult.Success)?.value
         assertWithMessage("%s", "templates: $result").that(templates).isNotNull()
@@ -96,25 +97,25 @@ class GitHubLiveContractTest {
         assertWithMessage("%s", "forms: ${templates.map { it.key }}").that(forms).isNotEmpty()
         assertWithMessage("form bodies").that(forms.all { it.body.orEmpty().startsWith("### ") }).isTrue()
         assertWithMessage("markdown templates").that(templates.any { it.key.endsWith(".md") }).isTrue()
-        val chooser = (GitHubIssueApi(client).issueChooser(pat, RepoId("facebook", "react")) as? ForgeResult.Success)?.value
+        val chooser = (GitHubIssueApi(client).issueChooser(runToken, RepoId("facebook", "react")) as? ForgeResult.Success)?.value
         assertWithMessage("%s", "chooser links: $chooser").that(chooser?.links).isNotEmpty()
     }
 
     @Test
     fun a_run_s_report_reads_from_its_artifact() = runBlocking {
-        assumeTrue("LIVE_TEST_PAT not set", pat.isNotBlank())
-        val benchmark = RepoId("RoiArthurB", "GAMA-GC-Benchmark")
+        assumeTrue("neither GITHUB_READ_TOKEN nor LIVE_TEST_PAT set", runToken.isNotBlank())
+        val forgeline = RepoId("RoiArthurB", "forgeline")
         val actions = GitHubActionsApi(client)
-        val runs = (GitHubRepoApi(client).workflowRuns(pat, benchmark) as ForgeResult.Success).value.filter { it.conclusion == RunConclusion.SUCCESS }
-        val report = runs.firstNotNullOfOrNull { run -> (actions.artifacts(pat, benchmark, run.id) as? ForgeResult.Success)?.value?.firstOrNull { it.name == "report" && !it.expired } }
-        assumeTrue("no report artifact kept", report != null)
+        val runs = GitHubRepoApi(client).workflowRuns(runToken, forgeline).read("runs").filter { it.status == RunStatus.COMPLETED }
+        val report = runs.firstNotNullOfOrNull { run ->
+            actions.artifacts(runToken, forgeline, run.id).read("artifacts of ${run.id}").firstOrNull { it.name in setOf("live-report", "test-report") && !it.expired }
+        }
+        assertWithMessage("a report kept").that(report).isNotNull()
 
-        val documents = actions.artifactDocuments(pat, benchmark, report!!)
+        val read = actions.artifactDocuments(runToken, forgeline, report!!).read("documents")
 
-        assertWithMessage("%s", "documents: $documents").that(documents).isInstanceOf(ForgeResult.Success::class.java)
-        val read = (documents as ForgeResult.Success).value
-        assertWithMessage("paths").that(read.map { it.path }).contains("report/report.md")
-        assertWithMessage("report").that(read.first { it.path == "report/report.md" }.markdown).startsWith("# GAMA garbage-collector benchmark")
+        assertWithMessage("paths").that(read.map { it.path }).containsExactly("report.md")
+        assertWithMessage("report").that(read.single().markdown).containsMatch("^# (Live API contract|JVM tests, lint, build)\n")
     }
 
     @Test
@@ -474,14 +475,14 @@ class GitHubLiveContractTest {
 
     @Test
     fun a_job_log_is_read_in_parts_and_its_steps_found_from_their_times() = runBlocking {
-        assumeTrue("LIVE_TEST_PAT not set", pat.isNotBlank())
+        assumeTrue("neither GITHUB_READ_TOKEN nor LIVE_TEST_PAT set", runToken.isNotBlank())
         val forgeline = RepoId("RoiArthurB", "forgeline")
-        val run = (GitHubRepoApi(client).workflowRuns(pat, forgeline) as ForgeResult.Success).value
+        val run = (GitHubRepoApi(client).workflowRuns(runToken, forgeline) as ForgeResult.Success).value
             .first { it.status == RunStatus.COMPLETED && it.workflowName == "CI" }
         val actions = GitHubActionsApi(client)
-        val job = (actions.jobs(pat, forgeline, run.id) as ForgeResult.Success).value.first { it.steps.size > 3 }
+        val job = (actions.jobs(runToken, forgeline, run.id) as ForgeResult.Success).value.first { it.steps.size > 3 }
 
-        val opened = actions.openJobLog(pat, forgeline, job.id)
+        val opened = actions.openJobLog(runToken, forgeline, job.id)
         assertWithMessage("%s", "open: $opened").that(opened).isInstanceOf(ForgeResult.Success::class.java)
         val reader = (opened as ForgeResult.Success).value
         assertThat(reader.size).isGreaterThan(1_000L)
