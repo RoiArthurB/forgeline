@@ -305,6 +305,93 @@ class IssueViewModelTest {
     }
 
     @Test
+    fun a_written_comment_is_posted_before_the_conversation_closes() = test {
+        api.access[ref.repo] = RepoAccess.TRIAGE
+        val viewModel = openedSignedIn()
+        viewModel.draftChanged("  Fixed in 2026.12  ")
+
+        viewModel.toggleOpen()
+        assertThat(viewModel.state.value.isCommenting).isTrue()
+        advanceUntilIdle()
+
+        assertThat(api.calls.filter { it.startsWith("comment:") || it.startsWith("setOpen:") })
+            .containsExactly("comment:octo/repo#7", "setOpen:octo/repo#7").inOrder()
+        assertThat(api.posted).containsExactly("octo/repo#7: Fixed in 2026.12")
+        assertThat(api.stateChanges).containsExactly("octo/repo#7: closed")
+        assertThat(viewModel.state.value.draft).isEmpty()
+        assertThat(drafts.comment(ref)).isEmpty()
+        assertThat(viewModel.state.value.issue?.state).isEqualTo(IssueState.CLOSED)
+        assertThat(viewModel.state.value.isCommenting).isFalse()
+        assertThat(viewModel.state.value.isChangingState).isFalse()
+    }
+
+    @Test
+    fun a_written_comment_is_posted_before_the_conversation_reopens() = test {
+        api.access[ref.repo] = RepoAccess.TRIAGE
+        val viewModel = openedSignedIn()
+        viewModel.toggleOpen()
+        advanceUntilIdle()
+        viewModel.draftChanged("Came back on 2026.12")
+
+        viewModel.toggleOpen()
+        advanceUntilIdle()
+
+        assertThat(api.posted).containsExactly("octo/repo#7: Came back on 2026.12")
+        assertThat(api.stateChanges).containsExactly("octo/repo#7: closed", "octo/repo#7: open").inOrder()
+    }
+
+    @Test
+    fun a_comment_that_wasn_t_posted_keeps_the_conversation_open_and_the_draft_written() = test {
+        api.access[ref.repo] = RepoAccess.TRIAGE
+        val viewModel = openedSignedIn()
+        viewModel.draftChanged("Fixed")
+        api.commentFailure = ForgeError.Http(403, "locked")
+
+        viewModel.toggleOpen()
+        advanceUntilIdle()
+
+        assertThat(api.stateChanges).isEmpty()
+        assertThat(viewModel.state.value.issue?.state).isEqualTo(IssueState.OPEN)
+        assertThat(viewModel.state.value.draft).isEqualTo("Fixed")
+        assertThat(viewModel.state.value.commentError).isEqualTo(ForgeError.Http(403, "locked"))
+        assertThat(viewModel.state.value.isChangingState).isFalse()
+        assertThat(viewModel.state.value.isCommenting).isFalse()
+    }
+
+    @Test
+    fun a_refused_close_after_its_comment_keeps_the_comment_posted_and_says_why() = test {
+        api.access[ref.repo] = RepoAccess.TRIAGE
+        val viewModel = openedSignedIn()
+        viewModel.draftChanged("Fixed")
+        api.stateFailure = ForgeError.Http(403, "no")
+
+        viewModel.toggleOpen()
+        advanceUntilIdle()
+
+        assertThat(api.posted).containsExactly("octo/repo#7: Fixed")
+        assertThat(viewModel.state.value.draft).isEmpty()
+        assertThat(viewModel.state.value.stateError).isEqualTo(ForgeError.Http(403, "no"))
+        assertThat(viewModel.state.value.issue?.state).isEqualTo(IssueState.OPEN)
+    }
+
+    @Test
+    fun a_comment_being_edited_isn_t_posted_when_the_conversation_closes() = test {
+        api.access[ref.repo] = RepoAccess.TRIAGE
+        accounts.signIn(ForgeInstance.GitHub, ForgeUser("me", null, null), "tok")
+        api.issues[ref] = issueDetails(ref)
+        api.pages[ref to 1] = TimelinePage(listOf(comment(1, "First", login = "me")), nextPage = null)
+        val viewModel = IssueViewModel(ref, repository, SavedStateHandle(), drafts).also { advanceUntilIdle() }
+        viewModel.startEditing(1)
+        viewModel.draftChanged("First, edited")
+
+        viewModel.toggleOpen()
+        advanceUntilIdle()
+
+        assertThat(api.posted).isEmpty()
+        assertThat(api.stateChanges).containsExactly("octo/repo#7: closed")
+    }
+
+    @Test
     fun a_closed_conversation_reopens() = test {
         api.access[ref.repo] = RepoAccess.TRIAGE
         val viewModel = openedSignedIn()
@@ -808,6 +895,34 @@ class IssueViewModelTest {
         ).inOrder()
         assertThat(api.stateChanges).containsExactly("octo/repo#7: closed as not_planned")
         assertThat(viewModel.state.value.issue?.state).isEqualTo(IssueState.CLOSED)
+    }
+
+    @Test
+    fun closing_for_a_reason_posts_the_written_comment_first() = test {
+        val viewModel = managing(RepoAccess.TRIAGE)
+        viewModel.draftChanged("Out of scope for now")
+
+        viewModel.close(CloseReason.NOT_PLANNED)
+        advanceUntilIdle()
+
+        assertThat(api.posted).containsExactly("octo/repo#7: Out of scope for now")
+        assertThat(api.stateChanges).containsExactly("octo/repo#7: closed as not_planned")
+        assertThat(viewModel.state.value.draft).isEmpty()
+        assertThat(viewModel.state.value.manage.done).isTrue()
+    }
+
+    @Test
+    fun closing_for_a_reason_stops_when_its_comment_wasn_t_posted() = test {
+        val viewModel = managing(RepoAccess.TRIAGE)
+        viewModel.draftChanged("Out of scope for now")
+        api.commentFailure = ForgeError.Network
+
+        viewModel.close(CloseReason.NOT_PLANNED)
+        advanceUntilIdle()
+
+        assertThat(api.stateChanges).isEmpty()
+        assertThat(viewModel.state.value.draft).isEqualTo("Out of scope for now")
+        assertThat(viewModel.state.value.manage.error).isEqualTo(ForgeError.Network)
     }
 
     @Test

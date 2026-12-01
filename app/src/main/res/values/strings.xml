@@ -652,6 +652,8 @@
     <string name="issue_reopen">Reopen issue</string>
     <string name="issue_close_pull">Close pull request</string>
     <string name="issue_reopen_pull">Reopen pull request</string>
+    <string name="issue_close_with_comment">Close with comment</string>
+    <string name="issue_reopen_with_comment">Reopen with comment</string>
     <string name="issue_closing">Closing</string>
     <string name="issue_reopening">Reopening</string>
     <string name="issue_state_error_refused">You can\'t do that here. Only whoever opened it and the repository\'s maintainers can.</string>

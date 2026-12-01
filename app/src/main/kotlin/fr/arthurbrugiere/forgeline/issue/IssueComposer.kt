@@ -206,12 +206,13 @@ internal fun Composer(
                     stringResource(
                         when {
                             state.isChangingState -> if (isOpen) R.string.issue_closing else R.string.issue_reopening
+                            state.draft.isNotBlank() -> if (isOpen) R.string.issue_close_with_comment else R.string.issue_reopen_with_comment
                             isOpen -> if (isPullRequest) R.string.issue_close_pull else R.string.issue_close
                             else -> if (isPullRequest) R.string.issue_reopen_pull else R.string.issue_reopen
                         },
                     ),
                     onToggleOpen,
-                    enabled = !state.isChangingState,
+                    enabled = !state.isChangingState && !state.isCommenting,
                 )
             }
             if (isEditing) {

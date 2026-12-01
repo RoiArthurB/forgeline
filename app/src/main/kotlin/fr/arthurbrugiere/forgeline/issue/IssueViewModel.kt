@@ -245,9 +245,15 @@ class IssueViewModel @AssistedInject constructor(
     fun toggleOpen() {
         val issue = _state.value.issue ?: return
         if (_state.value.isChangingState || issue.state == IssueState.MERGED) return
+        if (_state.value.isCommenting) return
         val open = issue.state != IssueState.OPEN
-        _state.update { it.copy(isChangingState = true, stateError = null) }
+        val comment = commentGoingAlong()
+        _state.update { it.copy(isChangingState = true, stateError = null, isCommenting = comment != null || it.isCommenting) }
         viewModelScope.launch {
+            if (comment != null && postComment(comment) is ForgeResult.Failure) {
+                _state.update { it.copy(isChangingState = false) }
+                return@launch
+            }
             when (val result = repository.setOpen(ref, open)) {
                 is ForgeResult.Failure -> _state.update { it.copy(isChangingState = false, stateError = result.error) }
                 is ForgeResult.Success -> {
@@ -550,29 +556,46 @@ class IssueViewModel @AssistedInject constructor(
         if (body.isEmpty() || _state.value.isCommenting) return
         _state.value.editing?.let { return sendEdit(it, body) }
         _state.update { it.copy(isCommenting = true, commentError = null) }
-        viewModelScope.launch {
-            when (val result = repository.comment(ref, body)) {
-                is ForgeResult.Failure -> _state.update { it.copy(isCommenting = false, commentError = result.error) }
-                is ForgeResult.Success -> {
-                    savedState[DRAFT_KEY] = ""
-                    drafts.keepComment(ref, "")
-                    _state.update { state ->
-                        val atEnd = state.nextPage == null
-                        state.copy(
-                            draft = "",
-                            draftPlaced = state.draftPlaced + 1,
-                            isCommenting = false,
-                            items = if (atEnd) state.items + result.value else state.items,
-                            issue = state.issue?.let { it.copy(comments = it.comments + 1) },
-                            commentPostedOutOfSight = !atEnd,
-                        )
-                    }
+        viewModelScope.launch { postComment(body) }
+    }
+
+    /** What is written in the composer, posted before the conversation is closed or reopened, as "Close with comment" does on GitHub. */
+    private fun commentGoingAlong(): String? = _state.value.takeIf { it.editing == null }?.draft?.trim()?.takeIf { it.isNotEmpty() }
+
+    private suspend fun postComment(body: String): ForgeResult<Unit> {
+        _state.update { it.copy(isCommenting = true, commentError = null) }
+        return when (val result = repository.comment(ref, body)) {
+            is ForgeResult.Failure -> {
+                _state.update { it.copy(isCommenting = false, commentError = result.error) }
+                result
+            }
+            is ForgeResult.Success -> {
+                savedState[DRAFT_KEY] = ""
+                drafts.keepComment(ref, "")
+                _state.update { state ->
+                    val atEnd = state.nextPage == null
+                    state.copy(
+                        draft = "",
+                        draftPlaced = state.draftPlaced + 1,
+                        isCommenting = false,
+                        items = if (atEnd) state.items + result.value else state.items,
+                        issue = state.issue?.let { it.copy(comments = it.comments + 1) },
+                        commentPostedOutOfSight = !atEnd,
+                    )
                 }
+                ForgeResult.Success(Unit)
             }
         }
     }
 
-    fun close(reason: CloseReason) = manage({ repository.setOpen(ref, open = false, reason) })
+    fun close(reason: CloseReason) {
+        if (_state.value.isCommenting) return
+        val comment = commentGoingAlong()
+        manage({
+            val posted = comment?.let { postComment(it) }
+            if (posted is ForgeResult.Failure) posted else repository.setOpen(ref, open = false, reason)
+        })
+    }
 
     fun manageOpened() {
         _state.update { it.copy(manage = it.manage.copy(error = null, done = false)) }
