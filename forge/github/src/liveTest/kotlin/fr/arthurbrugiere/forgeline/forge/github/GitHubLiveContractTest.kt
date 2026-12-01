@@ -153,9 +153,9 @@ class GitHubLiveContractTest {
             assertWithMessage("%s", "timeline of $owner/$name#$number: $page").that(page).isInstanceOf(ForgeResult.Success::class.java)
             return (page as ForgeResult.Success).value.items.filterIsInstance<fr.arthurbrugiere.forgeline.core.model.TimelineItem.Event>()
         }
-        val board = events("gama-platform", "gama", 1295).associateBy { it.event }
-        assertWithMessage("added to a project").that(board).containsKey(fr.arthurbrugiere.forgeline.core.model.ConversationEvent.ADDED_TO_PROJECT)
-        assertWithMessage("its column").that(board[fr.arthurbrugiere.forgeline.core.model.ConversationEvent.PROJECT_STATUS_CHANGED]?.subject).isEqualTo("Todo")
+        val board = events("gama-platform", "gama", 1295)
+        assertWithMessage("added to a project").that(board.map { it.event }).contains(fr.arthurbrugiere.forgeline.core.model.ConversationEvent.ADDED_TO_PROJECT)
+        assertWithMessage("its column").that(board.map { it.event to it.subject }).contains(fr.arthurbrugiere.forgeline.core.model.ConversationEvent.PROJECT_STATUS_CHANGED to "Todo")
 
         val split = events("gama-platform", "gama", 1248)
         assertWithMessage("typed").that(split.map { it.event to it.subject }).contains(fr.arthurbrugiere.forgeline.core.model.ConversationEvent.TYPE_SET to "Bug")
