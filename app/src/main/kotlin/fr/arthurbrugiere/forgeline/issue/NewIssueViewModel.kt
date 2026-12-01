@@ -203,7 +203,6 @@ class NewIssueViewModel @AssistedInject constructor(
         }
     }
 
-    /** Puts a picture in the description: kept by the conversation when it is edited, or by the repository before a new one exists. */
     fun attach(picture: PickedPicture?) {
         val state = _state.value
         if (state.isAttaching || !state.canAttach) return

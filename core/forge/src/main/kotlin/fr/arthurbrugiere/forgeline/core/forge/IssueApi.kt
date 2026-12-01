@@ -52,7 +52,6 @@ interface IssueApi {
 
     suspend fun attach(token: String, ref: IssueRef, name: String, mimeType: String, bytes: ByteArray): ForgeResult<String> = unsupported
 
-    /** Whether a picture can be kept by the repository before there is a conversation to attach it to, as for a new issue or pull request. */
     val attachesToRepository: Boolean get() = false
 
     suspend fun attachToRepository(token: String, repo: RepoId, name: String, mimeType: String, bytes: ByteArray): ForgeResult<String> = unsupported

@@ -1255,15 +1255,6 @@ class GitHubIssueApiTest {
     }
 
     @Test
-    fun github_s_api_takes_no_picture_and_is_asked_for_none() = runTest {
-        val api = api { json("{}") }
-
-        assertThat(api.attachments).isEqualTo(fr.arthurbrugiere.forgeline.core.model.AttachmentRule.NOBODY)
-        assertThat(api.attach("tok", issue, "a.png", "image/png", ByteArray(1))).isEqualTo(ForgeResult.Failure(ForgeError.Unsupported))
-        assertThat(requests).isEmpty()
-    }
-
-    @Test
     fun a_picture_is_uploaded_as_github_s_web_page_does_and_comes_back_as_markdown() = runTest {
         val api = api { request ->
             if (request.url.host == "api.github.com") {

@@ -45,17 +45,14 @@ fun readPicture(resolver: ContentResolver, uri: Uri, maxBytes: Int = MAX_ATTACHM
     PickedPicture(name, mimeType, read.takeIf { it.size <= maxBytes })
 }.getOrNull()
 
-/** Why a picked picture can't be sent at all, before the forge is asked: unreadable, or over [MAX_ATTACHMENT_BYTES]. */
 fun PickedPicture?.unsendable(): ForgeError? = when {
     this == null -> ForgeError.Unreadable
     bytes == null -> ForgeError.Http(413, null)
     else -> null
 }
 
-/** [written] with the markdown of an attached picture after it, on a paragraph of its own. */
 fun withPicture(written: String, markdown: String): String = written.trimEnd().let { if (it.isEmpty()) "$markdown\n" else "$it\n\n$markdown\n" }
 
-/** Opens the system's photo picker, and hands what was picked, read off the main thread, to [onPicked]. */
 @Composable
 fun rememberPicturePicker(onPicked: (PickedPicture?) -> Unit): () -> Unit {
     val context = LocalContext.current

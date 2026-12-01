@@ -561,7 +561,6 @@ class IssueViewModel @AssistedInject constructor(
         viewModelScope.launch { postComment(body) }
     }
 
-    /** What is written in the composer, posted before the conversation is closed or reopened, as "Close with comment" does on GitHub. */
     private fun commentGoingAlong(): String? = _state.value.takeIf { it.editing == null }?.draft?.trim()?.takeIf { it.isNotEmpty() }
 
     private suspend fun postComment(body: String): ForgeResult<Unit> {

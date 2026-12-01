@@ -320,11 +320,6 @@ class GitHubIssueApi(
 
     override val attachesToRepository: Boolean = true
 
-    /**
-     * Uploads a picture as GitHub's web page and `gh --attach` do (GitHub CLI v2.99.0, generally available since 2026-09-01): the file alone
-     * to `uploads.github.com/user-attachments/assets`, named by the repository's numeric id, with an OAuth token or classic PAT of someone who
-     * can push there (anyone else gets 404). It is not in GitHub's REST reference, so its answer is read defensively.
-     */
     override suspend fun attachToRepository(token: String, repo: RepoId, name: String, mimeType: String, bytes: ByteArray): ForgeResult<String> = forgeCall {
         val found = httpClient.gitHubApi(apiBaseUrl, token, "repos", repo.owner, repo.name)
         if (found.status.value != 200) return@forgeCall found.failure()

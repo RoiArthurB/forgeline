@@ -100,7 +100,6 @@ interface PullRequestRepository {
 
     suspend fun create(repo: RepoId, request: NewPullRequest): ForgeResult<IssueRef>
 
-    /** Whether a picture can be put in a new pull request's description, kept by the repository before the pull request exists. */
     suspend fun attachesPictures(repo: RepoId): Boolean
 
     suspend fun attachPicture(repo: RepoId, name: String, mimeType: String, bytes: ByteArray): ForgeResult<String>

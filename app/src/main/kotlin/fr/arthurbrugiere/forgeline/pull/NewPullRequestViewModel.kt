@@ -144,7 +144,6 @@ class NewPullRequestViewModel @AssistedInject constructor(
 
     fun bodyChanged(body: String) = _state.update { it.copy(body = body) }
 
-    /** Puts a picture in the description, kept by the repository: the pull request doesn't exist yet. */
     fun attach(picture: PickedPicture?) {
         val state = _state.value
         if (state.isAttaching || !state.canAttach) return
