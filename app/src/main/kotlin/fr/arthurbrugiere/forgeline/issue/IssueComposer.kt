@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.arthurbrugiere.forgeline.R
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
+import fr.arthurbrugiere.forgeline.core.model.ForgeUser
 import fr.arthurbrugiere.forgeline.core.model.IssueState
 import fr.arthurbrugiere.forgeline.core.model.IssueSummary
 import fr.arthurbrugiere.forgeline.core.model.RepoAccess
@@ -174,6 +175,13 @@ internal fun Composer(
                 field = field.withReference(typed, picked.number)
                 onDraftChange(field.text)
                 onReferenceTyped(null)
+            }
+            val people = remember(state.issue, state.items, state.me) { conversationPeople(state.issue, state.items, state.me) }
+            val mention = field.typedMention()
+            MentionSuggestionList(remember(mention, people) { mention?.let { people.mentionable(it.words) }.orEmpty() }) { picked ->
+                val typed = field.typedMention() ?: return@MentionSuggestionList
+                field = field.withMention(typed, picked.login)
+                onDraftChange(field.text)
             }
         }
         FlowRow(
@@ -380,6 +388,35 @@ internal fun ReferenceSuggestionList(offer: ReferenceOffer, onPick: (IssueSummar
         }
     }
 }
+
+@Composable
+internal fun MentionSuggestionList(people: List<ForgeUser>, onPick: (ForgeUser) -> Unit) {
+    if (people.isEmpty()) return
+    val colors = Soft.colors
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(colors.surface).testTag(MENTION_SUGGESTIONS_TAG)) {
+        people.forEach { person ->
+            val handle = fr.arthurbrugiere.forgeline.ui.handleOf(person.login)
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button) { onPick(person) }
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
+                    .semantics(mergeDescendants = true) { contentDescription = listOfNotNull(handle, person.name).joinToString(", ") },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                fr.arthurbrugiere.forgeline.ui.Avatar(person.avatarUrl, person.login, size = 24.dp, placeholderColor = colors.ground, placeholderContentColor = colors.inkMuted)
+                Text(handle, style = Soft.type.control, color = colors.ink, modifier = Modifier.clearAndSetSemantics { })
+                person.name?.takeIf { it.isNotBlank() && !it.equals(person.login, ignoreCase = true) }?.let { name ->
+                    Text(name, style = Soft.type.secondary, color = colors.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).clearAndSetSemantics { })
+                }
+            }
+        }
+    }
+}
+
+const val MENTION_SUGGESTIONS_TAG = "mention-suggestions"
 
 @Composable
 internal fun PreviewToggle(previewing: Boolean, onToggle: () -> Unit) {
