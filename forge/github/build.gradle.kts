@@ -43,6 +43,7 @@ testing {
             targets.all {
                 testTask.configure {
                     environment("LIVE_TEST_PAT", providers.environmentVariable("LIVE_TEST_PAT").getOrElse(""))
+                    environment("GITHUB_READ_TOKEN", providers.environmentVariable("GITHUB_READ_TOKEN").getOrElse(""))
                     environment("GITHUB_LIVE_WRITES", providers.environmentVariable("GITHUB_LIVE_WRITES").getOrElse(""))
                     outputs.upToDateWhen { false }
                 }

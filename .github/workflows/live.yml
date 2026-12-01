@@ -23,6 +23,7 @@ jobs:
         id: live
         env:
           LIVE_TEST_PAT: ${{ secrets.LIVE_TEST_PAT }}
+          GITHUB_READ_TOKEN: ${{ github.token }}
           CODEBERG_LIVE_TOKEN: ${{ secrets.CODEBERG_LIVE_TOKEN }}
           GITLAB_LIVE_TOKEN: ${{ secrets.GITLAB_LIVE_TOKEN }}
           SOURCEHUT_LIVE_TOKEN: ${{ secrets.SOURCEHUT_LIVE_TOKEN }}

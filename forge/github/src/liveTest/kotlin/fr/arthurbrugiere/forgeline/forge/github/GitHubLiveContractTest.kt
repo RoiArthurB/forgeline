@@ -20,6 +20,7 @@ import org.junit.Test
 class GitHubLiveContractTest {
     private val client = gitHubHttpClient(OkHttp.create())
     private val pat = System.getenv("LIVE_TEST_PAT").orEmpty()
+    private val publicToken = pat.ifBlank { System.getenv("GITHUB_READ_TOKEN").orEmpty() }.ifBlank { null }
 
     @Test
     fun the_trending_page_still_parses_for_every_period() = runBlocking {
@@ -42,7 +43,7 @@ class GitHubLiveContractTest {
     fun the_repository_endpoints_still_match() = runBlocking {
         val api = GitHubRepoApi(client)
         val okhttp = RepoId("square", "okhttp")
-        val token = pat.ifBlank { null }
+        val token = publicToken
 
         val repo = api.repo(token, okhttp)
         assertWithMessage("%s", "repo: $repo").that(repo).isInstanceOf(ForgeResult.Success::class.java)
@@ -67,7 +68,7 @@ class GitHubLiveContractTest {
 
     @Test
     fun the_issue_timeline_and_user_endpoints_still_match() = runBlocking {
-        val token = pat.ifBlank { null }
+        val token = publicToken
         val ref = fr.arthurbrugiere.forgeline.core.model.IssueRef(RepoId("cli", "cli"), 1)
         val issues = GitHubIssueApi(client)
 
@@ -322,7 +323,7 @@ class GitHubLiveContractTest {
 
     @Test
     fun the_received_events_feed_still_parses() = runBlocking {
-        val result = GitHubFeedApi(client).receivedEvents(pat.ifBlank { null }, "torvalds")
+        val result = GitHubFeedApi(client).receivedEvents(publicToken, "torvalds")
 
         assertWithMessage("%s", "received events: $result").that(result).isInstanceOf(ForgeResult.Success::class.java)
         val page = (result as ForgeResult.Success).value
@@ -333,7 +334,7 @@ class GitHubLiveContractTest {
     @Test
     fun search_still_matches() = runBlocking {
         val api = GitHubSearchApi(client)
-        val token = pat.ifBlank { null }
+        val token = publicToken
 
         val repos = api.repositories(token, "repo:torvalds/linux")
         assertWithMessage("%s", "repositories: $repos").that(repos).isInstanceOf(ForgeResult.Success::class.java)
@@ -369,7 +370,7 @@ class GitHubLiveContractTest {
     @Test
     fun first_issues_of_several_repositories_come_from_one_search() = runBlocking {
         val repos = listOf(RepoId("home-assistant", "core"), RepoId("godotengine", "godot"), RepoId("rust-lang", "rust"))
-        val found = GitHubSearchApi(client).firstIssues(pat.ifBlank { null }, repos)
+        val found = GitHubSearchApi(client).firstIssues(publicToken, repos)
         assertWithMessage("%s", "first issues: $found").that(found).isInstanceOf(ForgeResult.Success::class.java)
         val issues = (found as ForgeResult.Success).value
         assertThat(issues).isNotEmpty()
@@ -380,7 +381,7 @@ class GitHubLiveContractTest {
 
     @Test
     fun a_topic_still_lists_its_repositories_most_starred_first() = runBlocking {
-        val topic = GitHubSearchApi(client).topic(pat.ifBlank { null }, "kotlin")
+        val topic = GitHubSearchApi(client).topic(publicToken, "kotlin")
         assertWithMessage("%s", "topic: $topic").that(topic).isInstanceOf(ForgeResult.Success::class.java)
         val stars = (topic as ForgeResult.Success).value.items.map { it.stars }
         assertThat(stars.size).isAtLeast(10)
@@ -421,7 +422,7 @@ class GitHubLiveContractTest {
     @Test
     fun a_pull_request_s_files_commits_and_checks_and_a_history_still_match() = runBlocking {
         val repo = RepoId("octocat", "Hello-World")
-        val token = pat.ifBlank { null }
+        val token = publicToken
         val pulls = GitHubPullRequestApi(client)
         val open = GitHubRepoApi(client).pullRequests(token, repo, fr.arthurbrugiere.forgeline.core.model.IssueQuery()).read("pull requests")
         assumeTrue("no open pull request to read", open.isNotEmpty())

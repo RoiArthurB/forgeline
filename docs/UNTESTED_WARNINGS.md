@@ -27,7 +27,6 @@ When the comments were dropped (2026-11-30), these warnings were all that kept a
 | `baselineprofile/.../Journeys.kt` | Back is pressed until the tabs show, looking before each press | A single press didn't always get there |
 | `app/.../widget/InboxWidget.kt` | The repositories are injected lazily | They open the database, at launch otherwise |
 | `.github/workflows/trending.yml`, `fetch` | Six tries, 10 s apart and doubling | GitHub Pages answered 503 for a few seconds and failed a whole run (2026-11-17) |
-| `.github/workflows/live.yml` | `LIVE_TEST_PAT` is a person's token, never `GITHUB_TOKEN` | GitHub answers the workflow's own 403 for `/user`, notifications and stars |
 | `gradle.properties` | `versionCode` and `versionName` keep their two lines | F-Droid's recipe rewrites them |
 
 ## How far this goes
