@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -61,7 +62,7 @@ class KeyboardTest {
     private fun aboveKeyboard() = composeRule.onRoot().fetchSemanticsNode().boundsInRoot.bottom - keyboard
 
     private fun writeAtTheEnd() {
-        composeRule.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToIndexCompat(2)
+        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToIndexCompat(2)
         composeRule.onNode(hasSetTextAction()).performClick()
         composeRule.waitForIdle()
     }

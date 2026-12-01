@@ -1,6 +1,7 @@
 package fr.arthurbrugiere.forgeline.inbox
 
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
@@ -46,7 +47,7 @@ class InboxScrollTest {
                 onErrorShown = {}, onActionFailureShown = {},
             )
         }
-        val list = composeRule.onNode(hasScrollAction())
+        val list = composeRule.onNode(hasScrollAction() and !hasSetTextAction())
         repeat(30) { list.performTouchInput { swipeUp() } }
         list.performScrollToIndex(0)
         list.performScrollToIndex(150)

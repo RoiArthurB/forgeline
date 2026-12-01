@@ -49,7 +49,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.drop
 
 @Composable
 fun SoftTextField(
@@ -138,6 +137,7 @@ fun SoftSecureTextField(
     modifier: Modifier = Modifier,
     background: Color = Soft.colors.raised,
     error: String? = null,
+    inputTransformation: InputTransformation? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
     onKeyboardAction: KeyboardActionHandler? = null,
     readOnly: Boolean = false,
@@ -159,6 +159,7 @@ fun SoftSecureTextField(
         BasicSecureTextField(
             state = state,
             readOnly = readOnly,
+            inputTransformation = inputTransformation,
             textStyle = Soft.type.lead.copy(color = colors.ink),
             keyboardOptions = keyboardOptions,
             onKeyboardAction = onKeyboardAction,
@@ -191,20 +192,12 @@ fun rememberHoistedText(value: String, onValueChange: (String) -> Unit): Hoisted
     val latestOnValueChange = rememberUpdatedState(onValueChange)
     val hoisted = remember(state) { HoistedText(state, TypedEchoes(value), latestOnValueChange) }
     LaunchedEffect(hoisted) {
-        snapshotFlow { state.text.toString() }.collect { hoisted.report(it) }
+        snapshotFlow { state.text.toString() }.collect { text -> if (text == state.text.toString()) hoisted.report(text) }
     }
     LaunchedEffect(hoisted, value) {
         if (hoisted.owned(value) && state.text.toString() != value) state.setTextAndPlaceCursorAtEnd(value)
     }
     return hoisted
-}
-
-@Composable
-fun OnTextEdited(state: TextFieldState, onEdit: () -> Unit) {
-    val latestOnEdit by rememberUpdatedState(onEdit)
-    LaunchedEffect(state) {
-        snapshotFlow { state.text.toString() }.drop(1).collect { latestOnEdit() }
-    }
 }
 
 internal class TypedEchoes(private var owner: String) {

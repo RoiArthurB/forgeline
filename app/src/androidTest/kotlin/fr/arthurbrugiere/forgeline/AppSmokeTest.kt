@@ -87,7 +87,7 @@ class AppSmokeTest {
         awaitTabs()
         tab("You").performClick()
         composeRule.onNode(androidx.compose.ui.test.hasContentDescription("Settings")).performClick()
-        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("About"))
+        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasText("About"))
         composeRule.onNodeWithText("About").performClick()
         composeRule.onNodeWithText("Credits and licenses").performClick()
         composeRule.onNodeWithText("Read the license").assertIsDisplayed()

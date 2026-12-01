@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.then
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronRight
@@ -205,7 +206,7 @@ fun NewIssueScreen(
                     val marks = state.repo.referenceMarks
                     val hoisted = rememberHoistedText(state.body, onBodyChange)
                     val field = hoisted.state
-                    val references = rememberReferenceWriter(field, { it.typedReference(marks) }, onReferenceTyped)
+                    val references = rememberReferenceWriter(field, { text, selection -> typedReferenceAt(text, selection, marks) }, onReferenceTyped)
                     if (!showPreview && state.fillsForm) {
                         IssueFormFields(state.form, state.answers, state.repo, enabled = !state.isSending, onAnswer = onAnswer, onLinkClick = onOpenLink)
                         state.error?.let { error ->
@@ -214,7 +215,7 @@ fun NewIssueScreen(
                     }
                     if (!showPreview && !state.fillsForm) SoftTextField(
                         state = field,
-                        inputTransformation = hoisted.reporting,
+                        inputTransformation = hoisted.reporting.then(references.reporting),
                         label = stringResource(R.string.new_issue_body_label),
                         placeholder = stringResource(R.string.new_issue_body_placeholder),
                         error = state.error?.let { issueErrorText(it, forge, edits = state.editing != null) },

@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.then
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.CallMerge
 import androidx.compose.material.icons.outlined.Adjust
@@ -133,7 +133,7 @@ internal fun Composer(
         val hoisted = rememberHoistedText(state.draft, onDraftChange)
         val field = hoisted.state
         val marks = state.ref.repo.referenceMarks
-        val references = rememberReferenceWriter(field, { it.typedReference(marks) }, onReferenceTyped)
+        val references = rememberReferenceWriter(field, { text, selection -> typedReferenceAt(text, selection, marks) }, onReferenceTyped)
         var previewing by rememberSaveable { mutableStateOf(false) }
         val showPreview = previewing && state.draft.isNotBlank()
         if (showPreview) {
@@ -148,7 +148,7 @@ internal fun Composer(
             }
         } else SoftTextField(
             state = field,
-            inputTransformation = hoisted.reporting,
+            inputTransformation = hoisted.reporting.then(references.reporting),
             placeholder = LocalCommentingAs.current?.let { stringResource(R.string.issue_comment_placeholder_as, fr.arthurbrugiere.forgeline.ui.handleOf(it)) }
                 ?: stringResource(R.string.issue_comment_placeholder),
             error = state.commentError?.let { error ->
@@ -287,9 +287,6 @@ internal fun WritingPreview(text: String, repo: RepoId, modifier: Modifier = Mod
 
 const val WRITING_PREVIEW_TAG = "writing-preview"
 
-internal fun TextFieldState.typedReference(marks: String): TypedReference? =
-    if (selection.collapsed) typedReference(text.toString(), selection.end, marks) else null
-
 const val REFERENCE_SUGGESTIONS_TAG = "reference-suggestions"
 
 @Composable
@@ -309,14 +306,14 @@ internal fun ReferenceField(
     val field = hoisted.state
     val references = rememberReferenceWriter(
         field,
-        { if (it.selection.collapsed) typedReferenceAlone(it.text.toString(), it.selection.end, marks)?.copy(field = key) else null },
+        { text, selection -> if (selection.collapsed) typedReferenceAlone(text, selection.end, marks)?.copy(field = key) else null },
         onReferenceTyped,
     )
     DisposableEffect(Unit) { onDispose { onReferenceTyped(null) } }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SoftTextField(
             state = field,
-            inputTransformation = hoisted.reporting,
+            inputTransformation = hoisted.reporting.then(references.reporting),
             placeholder = placeholder,
             label = label,
             readOnly = readOnly,

@@ -112,11 +112,11 @@ class NewIssueScreenTest {
         setContent(filling())
 
         composeRule.onNodeWithContentDescription("Version (required)").performTextInput("2.1")
-        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Web"))
+        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasText("Web"))
         composeRule.onNodeWithText("Web").performClick()
-        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Chrome"))
+        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasText("Chrome"))
         composeRule.onNodeWithText("Chrome").performClick()
-        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("I searched (required)"))
+        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasText("I searched (required)"))
         composeRule.onNodeWithText("I searched (required)").performClick()
 
         assertThat(events).containsExactly("answer:1:2.1[]", "answer:3:[1]", "answer:4:[1]", "answer:5:[0]").inOrder()
@@ -125,7 +125,7 @@ class NewIssueScreenTest {
     @Test
     fun one_choice_is_a_radio_and_several_are_boxes_to_tick() {
         setContent(filling(bugForm.map { FormAnswer() }.toMutableList().also { it[3] = FormAnswer(picked = setOf(0)); it[4] = FormAnswer(picked = setOf(0, 1)) }))
-        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Chrome"))
+        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasText("Chrome"))
 
         composeRule.onNodeWithText("Android").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)).assertIsSelected()
         composeRule.onNodeWithText("Web").assertIsNotSelected()
@@ -136,7 +136,7 @@ class NewIssueScreenTest {
     @Test
     fun a_form_missing_what_it_requires_can_t_be_sent_and_says_why() {
         setContent(filling())
-        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Open issue"))
+        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasText("Open issue"))
 
         composeRule.onNodeWithText("Fill in what is required to open the issue.").assertExists()
         composeRule.onNodeWithText("Open issue").assertIsNotEnabled()
@@ -150,7 +150,7 @@ class NewIssueScreenTest {
     @Test
     fun a_form_can_be_left_for_the_text_it_wrote() {
         setContent(filling())
-        composeRule.onNode(hasScrollAction()).performScrollToNode(androidx.compose.ui.test.hasContentDescription("Edit as text"))
+        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(androidx.compose.ui.test.hasContentDescription("Edit as text"))
 
         composeRule.onNodeWithContentDescription("Edit as text").performClick()
 

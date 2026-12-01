@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.input.then
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.ArrowCircleUp
@@ -100,7 +101,7 @@ import fr.arthurbrugiere.forgeline.issue.WritingAction
 import fr.arthurbrugiere.forgeline.issue.WritingPreview
 import fr.arthurbrugiere.forgeline.issue.referenceMarks
 import fr.arthurbrugiere.forgeline.issue.rememberReferenceWriter
-import fr.arthurbrugiere.forgeline.issue.typedReference
+import fr.arthurbrugiere.forgeline.issue.typedReferenceAt
 import fr.arthurbrugiere.forgeline.navigation.DiscussionRoute
 import fr.arthurbrugiere.forgeline.navigation.openForgeLink
 import fr.arthurbrugiere.forgeline.pull.ThreadCommentEditor
@@ -712,7 +713,7 @@ private fun Writing(
     val marks = repo.referenceMarks
     val hoisted = rememberHoistedText(text, onTextChange)
     val field = hoisted.state
-    val references = rememberReferenceWriter(field, { it.typedReference(marks)?.copy(field = key) }, onReferenceTyped)
+    val references = rememberReferenceWriter(field, { text, selection -> typedReferenceAt(text, selection, marks)?.copy(field = key) }, onReferenceTyped)
     DisposableEffect(Unit) { onDispose { onReferenceTyped(null) } }
     var previewing by rememberSaveable { mutableStateOf(false) }
     val showPreview = previewing && text.isNotBlank()
@@ -722,7 +723,7 @@ private fun Writing(
         } else {
             SoftTextField(
                 state = field,
-                inputTransformation = hoisted.reporting,
+                inputTransformation = hoisted.reporting.then(references.reporting),
                 placeholder = placeholder,
                 singleLine = false,
                 maxLines = 8,

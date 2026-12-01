@@ -296,7 +296,7 @@ class IssueScreenTest {
     private val opened = IssueUiState(ref, issueDetails(ref, "Crash on start"), listOf(comment(1, "Same here", login = "hubot")))
 
     private fun reach(matcher: SemanticsMatcher) {
-        composeRule.onNode(hasScrollAction()).performScrollToNode(matcher)
+        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(matcher)
     }
 
     @Test
@@ -914,7 +914,7 @@ class IssueScreenTest {
         shown.value = shown.value.copy(scrollTo = ScrollTarget.Item(19))
         composeRule.mainClock.advanceTimeBy(100)
         assertThat(events).doesNotContain("scrolled")
-        composeRule.onNode(androidx.compose.ui.test.hasScrollAction()).performTouchInput {
+        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performTouchInput {
             down(center)
             moveBy(androidx.compose.ui.geometry.Offset(0f, 300f))
         }
@@ -1019,7 +1019,7 @@ class IssueScreenTest {
         val fix = fr.arthurbrugiere.forgeline.core.model.LinkedIssue(IssueRef(ref.repo, 12, isPullRequest = true), "Fix the crash", IssueState.OPEN)
         setContent(IssueUiState(ref, issueDetails(ref), closingPulls = listOf(fix)))
 
-        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Fix the crash", substring = true))
+        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasText("Fix the crash", substring = true))
         composeRule.onNodeWithText("Closed by merging", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("#12 Fix the crash", substring = true).performClick()
 
@@ -1037,7 +1037,7 @@ class IssueScreenTest {
         )
         setContent(IssueUiState(ref, issueDetails(ref), subIssues = subs, access = RepoAccess.TRIAGE))
 
-        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Second piece", substring = true))
+        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasText("Second piece", substring = true))
         composeRule.onNodeWithText("Part of #1 Epic", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("Sub-issues · 1 of 2 done").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Take #13 out of the sub-issues").performClick()
@@ -1064,7 +1064,7 @@ class IssueScreenTest {
     fun a_sub_issue_is_found_by_its_title_as_it_is_typed() {
         val subs = fr.arthurbrugiere.forgeline.core.model.SubIssues(null, emptyList())
         setContent(IssueUiState(ref, issueDetails(ref), subIssues = subs, access = RepoAccess.TRIAGE))
-        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Add a sub-issue"))
+        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasText("Add a sub-issue"))
         composeRule.onNodeWithText("Add a sub-issue").performClick()
 
         composeRule.onNode(hasText("#number") and hasSetTextAction()).performTextInput("crash")
@@ -1089,7 +1089,7 @@ class IssueScreenTest {
         val replies = Loadable.Loaded(listOf(fr.arthurbrugiere.forgeline.core.model.SavedReply("Needs repro", "Could you share the steps?")))
         setContent(IssueUiState(ref, issueDetails(ref), offersSavedReplies = true, savedReplies = replies))
 
-        composeRule.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Saved replies"))
+        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasContentDescription("Saved replies"))
         composeRule.onNode(hasContentDescription("Saved replies")).performClick()
         composeRule.onNodeWithText("Needs repro").performClick()
 

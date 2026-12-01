@@ -210,10 +210,10 @@ class ChangesScreenTest {
         val remark = LineComment("src/Upload.kt", oldLine = null, newLine = 2, body = "Why twice?")
         setContent(loaded(upload).copy(canReview = true, comments = listOf(remark), drafting = LineTarget("src/Upload.kt", line, editing = remark)))
 
-        composeRule.onNode(hasSetTextAction()).performTextInput("Really, ")
+        composeRule.onNode(hasSetTextAction()).performTextInput(" Both calls retry.")
         composeRule.onNodeWithText("Add to the review").performClick()
 
-        assertThat(events).containsExactly("remark-add:Really, Why twice?")
+        assertThat(events).containsExactly("remark-add:Why twice? Both calls retry.")
     }
 
     @Test
@@ -279,7 +279,7 @@ class ChangesScreenTest {
         setContent(loaded(upload).copy(nextPage = 2))
 
         composeRule.onNodeWithText("1 file · +1 −1 · more below").assertIsDisplayed()
-        composeRule.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Loading the change"))
+        composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasContentDescription("Loading the change"))
         composeRule.waitForIdle()
 
         assertThat(events).contains("more")

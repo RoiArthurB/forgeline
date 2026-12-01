@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -89,9 +90,9 @@ class SettingsFlowTest {
             composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasContentDescription("You") and isSelectable()).fetchSemanticsNodes().isNotEmpty() }
             tab("You").performClick()
             composeRule.onNode(androidx.compose.ui.test.hasContentDescription("Settings")).performClick()
-            composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Gestures"))
+            composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasText("Gestures"))
             composeRule.onNodeWithText("Gestures").performClick()
-            composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Share button"))
+            composeRule.onNode(hasScrollAction() and !hasSetTextAction()).performScrollToNode(hasText("Share button"))
             composeRule.onNodeWithText("A tap shares, a long press copies the link").performClick()
             composeRule.onNodeWithText("A tap copies the link, a long press shares").performClick()
             composeRule.waitUntil(5_000) {

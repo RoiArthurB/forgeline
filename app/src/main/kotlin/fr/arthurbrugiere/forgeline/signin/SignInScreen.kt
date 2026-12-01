@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
@@ -58,7 +59,6 @@ import fr.arthurbrugiere.forgeline.R
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.ForgeType
 import fr.arthurbrugiere.forgeline.core.ui.format.ForgeIcon
-import fr.arthurbrugiere.forgeline.core.ui.soft.OnTextEdited
 import fr.arthurbrugiere.forgeline.core.ui.soft.Soft
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftButton
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftHeader
@@ -356,9 +356,9 @@ private fun ChooseMethod(
                 .wrapContentHeight(Alignment.CenterVertically),
         )
     }
-    OnTextEdited(token) { if (error != null) onDismissError() }
     SoftSecureTextField(
         state = token,
+        inputTransformation = InputTransformation { if (error != null) onDismissError() },
         label = stringResource(R.string.sign_in_token_label),
         placeholder = "",
         showLabel = stringResource(R.string.sign_in_secret_show),
@@ -410,9 +410,9 @@ private fun PasswordSignIn(
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
         modifier = Modifier.fillMaxWidth(),
     )
-    OnTextEdited(password, onEdit)
     SoftSecureTextField(
         state = password,
+        inputTransformation = InputTransformation { onEdit() },
         label = stringResource(R.string.sign_in_app_password_label),
         placeholder = "",
         showLabel = stringResource(R.string.sign_in_secret_show),
