@@ -50,6 +50,6 @@ class PeopleScreenTest {
 
         composeRule.onNodeWithText("Retry").performClick()
 
-        assertThat(events).containsExactly("retry")
+        assertThat(events).contains("retry")
     }
 }

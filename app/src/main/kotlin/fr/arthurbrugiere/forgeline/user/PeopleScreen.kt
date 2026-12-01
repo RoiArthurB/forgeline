@@ -84,10 +84,10 @@ fun PeopleScreen(
                         Text(
                             stringResource(if (followers) R.string.people_followers else R.string.people_following),
                             style = Soft.type.hero,
-                            color = colors.ink,
+                            color = Soft.colors.ink,
                             modifier = Modifier.semantics { heading() },
                         )
-                        Text(state.login, style = Soft.type.secondary, color = colors.inkMuted)
+                        Text(state.login, style = Soft.type.secondary, color = Soft.colors.inkMuted)
                     }
                 }
             }
