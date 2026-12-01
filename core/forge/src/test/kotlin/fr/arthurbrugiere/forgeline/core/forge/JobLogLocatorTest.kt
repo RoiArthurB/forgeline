@@ -142,6 +142,29 @@ class JobLogLocatorTest {
         assertThat(read.lines).isEqualTo(prepare.lines)
     }
 
+    @Test
+    fun a_step_is_found_past_one_that_printed_much_within_its_second() = runTest {
+        val printed = (0 until 4_000).joinToString("\n") { "2026-12-01T05:22:10.31%05dZ a line of a file printed all at once, long enough to fill the log".format(it) }
+        val log = "2026-12-01T05:22:09.5000000Z Complete job name: check\n2026-12-01T05:22:10.3000000Z ##[group]Run cat big.txt\n$printed\n" +
+            "2026-12-01T05:22:10.3922970Z ##[group]Run actions/github-script\n2026-12-01T05:22:10.5708627Z ##[group]Run actions/upload-artifact\n2026-12-01T05:22:12.7000000Z Post job cleanup.\n"
+        assertThat(printed.length).isGreaterThan(300_000)
+
+        assertThat(located(log, "10", "10", "10", "12"))
+            .containsExactly("##[group]Run cat big.txt", "##[group]Run actions/github-script", "##[group]Run actions/upload-artifact", "Post job cleanup.").inOrder()
+    }
+
+    @Test
+    fun a_step_without_an_opening_never_has_the_whole_log_read_for_it() = runTest {
+        val line = "a line of a file printed all at once, long enough to fill the log"
+        val log = (0 until 100_000).joinToString("\n") { "2026-12-01T05:22:10.3%06dZ $line".format(it) }.toByteArray()
+        val storage = Storage(log)
+
+        JobLogLocator(storage.reader, LogFormat.GITHUB).locate(listOf(Instant.parse("2026-12-01T05:22:10Z"))).value()
+
+        assertThat(log.size).isGreaterThan(8_000_000)
+        assertThat(storage.bytesRead).isLessThan(3_000_000)
+    }
+
     private fun longLog(): ByteArray {
         val out = StringBuilder()
         fun line(time: String, text: String) = out.append("2026-10-17T").append(time).append("Z ").append(text).append('\n')

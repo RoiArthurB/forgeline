@@ -58,23 +58,32 @@ class JobLogLocator(
         var previous = -1L
         for ((index, time) in starts.withIndex()) {
             val (lo, hi) = bounds(time)
-            val read = reader.read(lo until minOf(hi + LOOK_AHEAD_BYTES, reader.size))
-            val bytes = when (read) {
-                is ForgeResult.Failure -> return read
-                is ForgeResult.Success -> read.value
+            val lines = mutableListOf<StampedLine>()
+            var opening: StampedLine? = null
+            var from = maxOf(lo, previous + 1)
+            var until = minOf(maxOf(hi, from) + LOOK_AHEAD_BYTES, reader.size)
+            for (look in 1..MAX_LOOKS) {
+                val part = when (val read = reader.read(from until until)) {
+                    is ForgeResult.Failure -> return read
+                    is ForgeResult.Success -> read.value
+                }
+                val more = stampedLines(part.bytes, part.start, keepFirst = from == 0L)
+                lines += more
+                opening = lines.filter { JobLogSteps.opening(it.content, format) != null }.openingOf(time, starts.getOrNull(index + 1))
+                val last = more.lastOrNull()
+                if (opening != null || last == null || until >= reader.size || last.time >= time.plusMillis(SECOND_MILLIS + LATE_MILLIS)) break
+                from = last.start + 1
+                until = minOf(until + LOOK_AHEAD_BYTES, reader.size)
             }
-            val lines = stampedLines(bytes.bytes, bytes.start, keepFirst = lo == 0L).filter { it.start > previous }
-            val first = lines.firstOrNull { it.time >= time }
-            val openings = lines.filter { JobLogSteps.opening(it.content, format) != null }
-            val opening = openings.firstOrNull { it.within(time, SECOND_MILLIS) } ?: openings.lateFor(time, starts.getOrNull(index + 1))
-            val start = opening?.start ?: first?.start ?: hi
+            val start = opening?.start ?: lines.firstOrNull { it.time >= time }?.start ?: hi
             found += start
             previous = start
         }
         return ForgeResult.Success(found)
     }
 
-    private fun List<StampedLine>.lateFor(time: Instant, next: Instant?): StampedLine? {
+    private fun List<StampedLine>.openingOf(time: Instant, next: Instant?): StampedLine? {
+        firstOrNull { it.within(time, SECOND_MILLIS) }?.let { return it }
         val late = firstOrNull { it.within(time, SECOND_MILLIS + LATE_MILLIS) } ?: return null
         val nextHasItsOwn = next == null || late.time < next || any { it.start > late.start && it.within(next, SECOND_MILLIS + LATE_MILLIS) }
         return late.takeIf { nextHasItsOwn }
@@ -105,6 +114,7 @@ class JobLogLocator(
         const val PARALLEL_READS = 8
         const val SECOND_MILLIS = 1_000L
         const val LATE_MILLIS = 100L
+        const val MAX_LOOKS = 16
         const val LOOK_AHEAD_BYTES = 64 * 1024L
     }
 }
