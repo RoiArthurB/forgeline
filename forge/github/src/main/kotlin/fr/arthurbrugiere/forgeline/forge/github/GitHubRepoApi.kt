@@ -383,6 +383,8 @@ private data class RepoResponse(
     @SerialName("has_discussions") val hasDiscussions: Boolean = false,
     @SerialName("has_wiki") val hasWiki: Boolean = false,
     @SerialName("open_issues_count") val openIssuesAndPulls: Int? = null,
+    val parent: ForkParent? = null,
+    @SerialName("mirror_url") val mirrorUrl: String? = null,
 ) {
     fun toModel(openPulls: Int? = null) = RepoDetails(
         id = RepoId(owner.login, name, ForgeInstance.GitHub),
@@ -404,8 +406,13 @@ private data class RepoResponse(
         hasWiki = hasWiki,
         openIssues = if (openPulls != null && openIssuesAndPulls != null) (openIssuesAndPulls - openPulls).coerceAtLeast(0) else null,
         openPulls = openPulls,
+        parent = parent?.let { RepoId(it.owner.login, it.name, ForgeInstance.GitHub) },
+        mirrorOf = mirrorUrl?.ifBlank { null },
     )
 }
+
+@Serializable
+private data class ForkParent(val name: String, val owner: Owner)
 
 @Serializable
 internal data class ContentResponse(

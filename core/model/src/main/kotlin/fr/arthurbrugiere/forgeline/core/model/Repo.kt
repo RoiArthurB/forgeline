@@ -76,6 +76,8 @@ data class RepoDetails(
     val listsConversations: Boolean = true,
     val listsPullRequests: Boolean = true,
     val listsReleases: Boolean = true,
+    val parent: RepoId? = null,
+    val mirrorOf: String? = null,
 )
 
 data class Readme(val path: String, val markdown: String)

@@ -182,6 +182,7 @@ fun RepoRoute(
         onCollect = { collecting = true },
         collected = collections.holding.isNotEmpty(),
         onSignIn = onSignIn,
+        onOpenRepo = onOpenRepo,
     )
 }
 
@@ -230,6 +231,7 @@ fun RepoScreen(
     onCollect: (() -> Unit)? = null,
     collected: Boolean = false,
     onSignIn: () -> Unit = {},
+    onOpenRepo: (RepoId) -> Unit = {},
     nowMillis: Long = rememberNow(state.issues, state.pulls, state.pinned, state.releases, state.runs),
 ) {
     val openWiki = fr.arthurbrugiere.forgeline.ui.LocalOpenWiki.current
@@ -342,7 +344,7 @@ fun RepoScreen(
                         },
                     ) {
                         if (details != null) {
-                            RepoHeader(details, state.starred, signedIn, onToggleStar, onLinkClick, onOpenUser, state.watching, onToggleWatch, state.isForking, onFork = { forking = true }, onOpenWiki = { openWiki?.invoke(details.id, null) ?: onOpenInBrowser(details.id.wikiUrl) }, languages = state.languages)
+                            RepoHeader(details, state.starred, signedIn, onToggleStar, onLinkClick, onOpenUser, state.watching, onToggleWatch, state.isForking, onFork = { forking = true }, onOpenWiki = { openWiki?.invoke(details.id, null) ?: onOpenInBrowser(details.id.wikiUrl) }, languages = state.languages, onOpenRepo = onOpenRepo)
                         } else {
                             Text(id.name, style = Soft.type.title, color = Soft.colors.ink)
                         }

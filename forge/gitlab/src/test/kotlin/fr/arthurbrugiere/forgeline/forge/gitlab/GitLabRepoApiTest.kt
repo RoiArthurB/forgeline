@@ -105,6 +105,21 @@ class GitLabRepoApiTest {
     }
 
     @Test
+    fun a_fork_says_so_and_names_the_project_it_was_forked_from() = runTest {
+        val fork = """{"id":2,"name":"gitlab","path":"gitlab","path_with_namespace":"someone/gitlab","web_url":"https://gitlab.com/someone/gitlab",""" +
+            """"forked_from_project":{"id":1,"path":"gitlab","path_with_namespace":"gitlab-org/sub/gitlab"}}"""
+        val plain = """{"id":1,"name":"gitlab","path":"gitlab","path_with_namespace":"gitlab-org/gitlab","web_url":"https://gitlab.com/gitlab-org/gitlab"}"""
+
+        val forked = api { request -> if (request.url.encodedPath.endsWith("/merge_requests")) json("[]") else json(fork) }.repo(null, RepoId("someone", "gitlab", ForgeInstance.GitLab)).value()
+        val original = api { request -> if (request.url.encodedPath.endsWith("/merge_requests")) json("[]") else json(plain) }.repo(null, repo).value()
+
+        assertThat(forked.isFork).isTrue()
+        assertThat(forked.parent).isEqualTo(RepoId("gitlab-org/sub", "gitlab", ForgeInstance.GitLab))
+        assertThat(original.isFork).isFalse()
+        assertThat(original.parent).isNull()
+    }
+
+    @Test
     fun branches_and_tags_are_fetched_and_sorted() = runTest {
         val api = api { req ->
             if (req.url.encodedPath.endsWith("/branches")) {

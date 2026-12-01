@@ -36,6 +36,30 @@ class ForgejoRepoApiTest {
     }
 
     @Test
+    fun a_fork_names_the_repository_it_was_forked_from() = runTest {
+        val forked = with(codeberg) { fixture("repo.json") }
+            .replace("\"fork\":false", "\"fork\":true")
+            .replace("\"parent\":null", "\"parent\":{\"name\":\"gitea\",\"owner\":{\"login\":\"go-gitea\"}}")
+
+        val repo = with(codeberg) { api { json(forked) } }.repo(null, forgejo).value()
+
+        assertThat(repo.isFork).isTrue()
+        assertThat(repo.parent).isEqualTo(RepoId("go-gitea", "gitea", ForgeInstance.Codeberg))
+    }
+
+    @Test
+    fun a_mirror_names_where_it_copies_from_and_another_repository_names_nothing() = runTest {
+        val mirrored = with(codeberg) { fixture("repo.json") }.replace("\"mirror\":false", "\"mirror\":true")
+
+        val mirror = with(codeberg) { api { json(mirrored) } }.repo(null, forgejo).value()
+        val plain = with(codeberg) { api { json(fixture("repo.json")) } }.repo(null, forgejo).value()
+
+        assertThat(mirror.mirrorOf).isEqualTo("https://github.com/go-gitea/gitea")
+        assertThat(plain.mirrorOf).isNull()
+        assertThat(plain.parent).isNull()
+    }
+
+    @Test
     fun what_the_account_may_do_comes_with_the_repository() = runTest {
         val pushing = with(codeberg) { fixture("repo.json") }.replace("\"permissions\":{\"admin\":false,\"push\":false", "\"permissions\":{\"admin\":false,\"push\":true")
 

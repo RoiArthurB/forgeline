@@ -63,6 +63,7 @@ internal data class GitLabProjectJson(
     @SerialName("empty_repo") val emptyRepo: Boolean? = false,
     val license: GitLabLicenseJson? = null,
     val permissions: GitLabPermissionsJson? = null,
+    @SerialName("forked_from_project") val forkedFrom: GitLabForkSourceJson? = null,
 ) {
     fun repoId(forge: ForgeInstance): RepoId {
         val owner = if (pathWithNamespace.contains('/')) pathWithNamespace.substringBeforeLast('/') else pathWithNamespace
@@ -86,7 +87,7 @@ internal data class GitLabProjectJson(
             license = license?.name ?: license?.key,
             defaultBranch = defaultBranch ?: "main",
             ownerAvatarUrl = logoUrl(forge),
-            isFork = false,
+            isFork = forkedFrom != null,
             isArchived = archived,
             pushedAt = gitlabInstant(lastActivityAt),
             hasActions = jobsEnabled ?: true,
@@ -94,6 +95,7 @@ internal data class GitLabProjectJson(
             hasWiki = wikiEnabled ?: false,
             openIssues = openIssues,
             isEmpty = emptyRepo ?: false,
+            parent = forkedFrom?.repoId(forge),
         )
     }
 
@@ -103,12 +105,20 @@ internal data class GitLabProjectJson(
         language = null,
         stars = starCount,
         forks = forksCount,
-        isFork = false,
+        isFork = forkedFrom != null,
         updatedAt = gitlabInstant(lastActivityAt) ?: gitlabInstant(createdAt) ?: Instant.EPOCH,
         ownerAvatarUrl = logoUrl(forge),
         isPrivate = visibility == "private",
         ownerIsOrganization = namespace?.kind?.let { it == "group" },
     )
+}
+
+@Serializable
+internal data class GitLabForkSourceJson(
+    val path: String,
+    @SerialName("path_with_namespace") val pathWithNamespace: String,
+) {
+    fun repoId(forge: ForgeInstance) = RepoId(pathWithNamespace.substringBeforeLast('/', pathWithNamespace), path, forge)
 }
 
 @Serializable

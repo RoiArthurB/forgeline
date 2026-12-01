@@ -123,9 +123,37 @@ class RepoScreenTest {
                 onForkErrorShown = { events += "fork-error-shown" },
                 onCollect = collect,
                 collected = collected,
+                onOpenRepo = { events += "repo:${it.fullName}" },
                 nowMillis = 0,
             )
         }
+    }
+
+    @Test
+    fun a_fork_names_its_parent_which_opens_with_a_tap() {
+        setContent(loaded.copy(details = repoDetails("octo/repo").copy(isFork = true, parent = RepoId("upstream", "repo"))))
+
+        composeRule.onNodeWithText("Forked from upstream/repo").assertIsDisplayed().performClick()
+
+        assertThat(events).containsExactly("repo:upstream/repo")
+        assertThat(composeRule.onAllNodesWithText("Fork").fetchSemanticsNodes()).hasSize(1)
+    }
+
+    @Test
+    fun a_fork_whose_parent_is_unknown_keeps_its_tag() {
+        setContent(loaded.copy(details = repoDetails("octo/repo").copy(isFork = true)))
+
+        composeRule.onNodeWithText("Forked from", substring = true).assertDoesNotExist()
+        assertThat(composeRule.onAllNodesWithText("Fork").fetchSemanticsNodes()).hasSize(2)
+    }
+
+    @Test
+    fun a_mirror_names_where_it_copies_from_and_opens_it() {
+        setContent(loaded.copy(details = repoDetails("octo/repo").copy(mirrorOf = "https://github.com/octo/repo.git")))
+
+        composeRule.onNodeWithText("Mirror of github.com/octo/repo").assertIsDisplayed().performClick()
+
+        assertThat(events).containsExactly("link:https://github.com/octo/repo")
     }
 
     @Test

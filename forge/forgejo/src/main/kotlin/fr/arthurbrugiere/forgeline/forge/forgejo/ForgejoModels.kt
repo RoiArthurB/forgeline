@@ -56,6 +56,8 @@ internal fun Repository.toDetails(forge: ForgeInstance) = RepoDetails(
     openIssues = openIssuesCount?.toInt(),
     openPulls = openPrCounter?.toInt(),
     isEmpty = empty == true,
+    parent = parent?.takeIf { fork == true }?.let { runCatching { it.id(forge) }.getOrNull() },
+    mirrorOf = originalUrl?.takeIf { mirror == true }?.ifBlank { null },
 )
 
 internal fun Repository.toSummary(forge: ForgeInstance) = RepoSummary(

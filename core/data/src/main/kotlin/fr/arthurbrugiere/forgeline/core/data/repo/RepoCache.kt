@@ -71,6 +71,9 @@ private data class StoredDetails(
     val listsConversations: Boolean = true,
     val listsReleases: Boolean = true,
     val listsPullRequests: Boolean = true,
+    val parentOwner: String? = null,
+    val parentName: String? = null,
+    val mirrorOf: String? = null,
 )
 
 private val json = Json { ignoreUnknownKeys = true }
@@ -81,7 +84,7 @@ internal fun RepoDetails.encode(): String = json.encodeToString(
     StoredDetails(
         id.forge.type, id.forge.host, id.owner, id.name, description, homepage, topics, stars, forks, watchers, language, license,
         defaultBranch, ownerAvatarUrl, isFork, isArchived, pushedAt?.epochSecond, hasActions, hasIssues, hasDiscussions, hasWiki, openIssues, openPulls, isEmpty,
-        listsConversations, listsReleases, listsPullRequests,
+        listsConversations, listsReleases, listsPullRequests, parent?.owner, parent?.name, mirrorOf,
     ),
 )
 
@@ -90,6 +93,8 @@ internal fun RepoCacheEntity.decodeDetails(): RepoDetails = json.decodeFromStrin
         RepoId(owner, name, ForgeInstance(forgeType, host)), description, homepage, topics, stars, forks, watchers, language, license,
         defaultBranch, ownerAvatarUrl, isFork, isArchived, pushedAtEpochSeconds?.let(Instant::ofEpochSecond), hasActions, hasIssues, hasDiscussions, hasWiki, openIssues, openPulls, isEmpty,
         listsConversations = listsConversations, listsReleases = listsReleases, listsPullRequests = listsPullRequests,
+        parent = if (parentOwner != null && parentName != null) RepoId(parentOwner, parentName, ForgeInstance(forgeType, host)) else null,
+        mirrorOf = mirrorOf,
     )
 }
 

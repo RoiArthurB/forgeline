@@ -290,6 +290,27 @@ class DefaultRepoRepositoryTest {
     }
 
     @Test
+    fun a_fork_remembers_what_it_was_forked_from_and_a_mirror_what_it_copies() = runTest {
+        val fork = RepoId("someone", "repo")
+        api.details[fork] = repoDetails("someone/repo").copy(isFork = true, parent = id, mirrorOf = "https://codeberg.org/octo/repo")
+
+        repository.refresh(fork)
+
+        val details = repository.observe(fork).first().details
+        assertThat(details?.parent).isEqualTo(id)
+        assertThat(details?.mirrorOf).isEqualTo("https://codeberg.org/octo/repo")
+    }
+
+    @Test
+    fun a_repository_cached_before_forks_named_their_parent_opens_without_one() = runTest {
+        api.details[id] = repoDetails("octo/repo")
+
+        repository.refresh(id)
+
+        assertThat(repository.observe(id).first().details?.parent).isNull()
+    }
+
+    @Test
     fun a_repositorys_details_and_readme_are_asked_together() = runTest {
         api.details[id] = repoDetails("octo/repo")
         api.readmes[id] = readme
