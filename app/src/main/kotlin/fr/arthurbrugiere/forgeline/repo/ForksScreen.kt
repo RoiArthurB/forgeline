@@ -81,8 +81,8 @@ fun ForksScreen(
             item(key = "header") {
                 SoftHeader(onBack = onBack, backDescription = stringResource(R.string.navigate_up)) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(stringResource(R.string.forks_title), style = Soft.type.hero, color = colors.ink, modifier = Modifier.semantics { heading() })
-                        Text(state.repo.fullName, style = Soft.type.secondary, color = colors.inkMuted)
+                        Text(stringResource(R.string.forks_title), style = Soft.type.hero, color = Soft.colors.ink, modifier = Modifier.semantics { heading() })
+                        Text(state.repo.fullName, style = Soft.type.secondary, color = Soft.colors.inkMuted)
                     }
                 }
             }
