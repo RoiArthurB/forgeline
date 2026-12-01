@@ -55,11 +55,11 @@ class ForgejoSignedInLiveTest {
         var started = System.currentTimeMillis()
         val page = feed.receivedEvents(token, me.login, page = 1)
         System.err.println("CODEBERG feed page 1: ${(page as? ForgeResult.Success)?.value?.events?.size} events in ${System.currentTimeMillis() - started} ms")
-        assertWithMessage("feed: $page").that(page).isInstanceOf(ForgeResult.Success::class.java)
+        assertWithMessage("%s", "feed: $page").that(page).isInstanceOf(ForgeResult.Success::class.java)
 
         started = System.currentTimeMillis()
         val starred = feed.starredActivity(token, Instant.now().minus(Duration.ofDays(30)))
-        assertWithMessage("starred: $starred").that(starred).isInstanceOf(ForgeResult.Success::class.java)
+        assertWithMessage("%s", "starred: $starred").that(starred).isInstanceOf(ForgeResult.Success::class.java)
         System.err.println("CODEBERG starred: ${starred.value().size} releases in ${System.currentTimeMillis() - started} ms")
         starred.value().sortedByDescending { it.createdAt }.take(8).forEach { System.err.println("CODEBERG ${it.createdAt} ${it.repo.fullName} ${it.action} by ${it.actor.login}") }
         assertWithMessage("forge").that(starred.value().all { it.repo.forge == ForgeInstance.Codeberg }).isTrue()
@@ -71,7 +71,7 @@ class ForgejoSignedInLiveTest {
         val started = System.currentTimeMillis()
         val threads = ForgejoNotificationsApi(http, ForgeInstance.Codeberg).threads(token, ifModifiedSince = null, maxPages = 1)
 
-        assertWithMessage("inbox: $threads").that(threads).isInstanceOf(ForgeResult.Success::class.java)
+        assertWithMessage("%s", "inbox: $threads").that(threads).isInstanceOf(ForgeResult.Success::class.java)
         System.err.println("CODEBERG inbox read in ${System.currentTimeMillis() - started} ms")
     }
 
@@ -84,11 +84,11 @@ class ForgejoSignedInLiveTest {
         for (kind in WorkKind.entries) {
             val started = System.currentTimeMillis()
             val found = search.work(token, me.login, kind)
-            assertWithMessage("$kind: ${(found as? ForgeResult.Failure)?.error}").that(found).isInstanceOf(ForgeResult.Success::class.java)
+            assertWithMessage("%s", "$kind: ${(found as? ForgeResult.Failure)?.error}").that(found).isInstanceOf(ForgeResult.Success::class.java)
             System.err.println("CODEBERG work $kind: ${found.value().size} in ${System.currentTimeMillis() - started} ms")
-            assertWithMessage("$kind open").that(found.value().all { it.issue.state == IssueState.OPEN }).isTrue()
-            assertWithMessage("$kind forge").that(found.value().all { it.repo.forge == ForgeInstance.Codeberg }).isTrue()
-            if (kind != WorkKind.ASSIGNED) assertWithMessage("$kind pull requests").that(found.value().all { it.issue.isPullRequest }).isTrue()
+            assertWithMessage("%s", "$kind open").that(found.value().all { it.issue.state == IssueState.OPEN }).isTrue()
+            assertWithMessage("%s", "$kind forge").that(found.value().all { it.repo.forge == ForgeInstance.Codeberg }).isTrue()
+            if (kind != WorkKind.ASSIGNED) assertWithMessage("%s", "$kind pull requests").that(found.value().all { it.issue.isPullRequest }).isTrue()
         }
     }
 

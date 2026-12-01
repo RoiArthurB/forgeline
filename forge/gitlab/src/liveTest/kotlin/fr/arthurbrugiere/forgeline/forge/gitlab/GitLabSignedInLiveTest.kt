@@ -30,11 +30,11 @@ class GitLabSignedInLiveTest {
         for (kind in WorkKind.entries) {
             val started = System.currentTimeMillis()
             val found = search.work(token, me.login, kind)
-            assertWithMessage("$kind: ${(found as? ForgeResult.Failure)?.error}").that(found).isInstanceOf(ForgeResult.Success::class.java)
+            assertWithMessage("%s", "$kind: ${(found as? ForgeResult.Failure)?.error}").that(found).isInstanceOf(ForgeResult.Success::class.java)
             System.err.println("GITLAB work $kind: ${found.value().size} in ${System.currentTimeMillis() - started} ms")
-            assertWithMessage("$kind open").that(found.value().all { it.issue.state == IssueState.OPEN }).isTrue()
-            assertWithMessage("$kind forge").that(found.value().all { it.repo.forge == ForgeInstance.GitLab && it.repo.name.isNotBlank() }).isTrue()
-            if (kind != WorkKind.ASSIGNED) assertWithMessage("$kind merge requests").that(found.value().all { it.issue.isPullRequest }).isTrue()
+            assertWithMessage("%s", "$kind open").that(found.value().all { it.issue.state == IssueState.OPEN }).isTrue()
+            assertWithMessage("%s", "$kind forge").that(found.value().all { it.repo.forge == ForgeInstance.GitLab && it.repo.name.isNotBlank() }).isTrue()
+            if (kind != WorkKind.ASSIGNED) assertWithMessage("%s", "$kind merge requests").that(found.value().all { it.issue.isPullRequest }).isTrue()
         }
     }
 
@@ -79,7 +79,7 @@ class GitLabSignedInLiveTest {
 
         val replies = GitLabIssueApi(http).savedReplies(token)
 
-        assertWithMessage("saved replies: $replies").that(replies).isInstanceOf(ForgeResult.Success::class.java)
+        assertWithMessage("%s", "saved replies: $replies").that(replies).isInstanceOf(ForgeResult.Success::class.java)
     }
 
     @Test
@@ -126,13 +126,13 @@ class GitLabSignedInLiveTest {
         assumeTrue("GITLAB_LIVE_TOKEN not set", token.isNotBlank())
         val api = GitLabOwnerSettingsApi(http, fr.arthurbrugiere.forgeline.core.model.ForgeInstance.GitLab)
         val profile = api.settings(token, fr.arthurbrugiere.forgeline.core.model.Owner.Me).value()
-        assertWithMessage("preferences: $profile").that(profile.switches.keys)
+        assertWithMessage("%s", "preferences: $profile").that(profile.switches.keys)
             .containsExactly(fr.arthurbrugiere.forgeline.core.model.OwnerSwitch.DIFFS_FILE_BY_FILE, fr.arthurbrugiere.forgeline.core.model.OwnerSwitch.SHOW_WHITESPACE)
-        assertWithMessage("status: $profile").that(profile.status).isNotNull()
+        assertWithMessage("%s", "status: $profile").that(profile.status).isNotNull()
 
         val group = api.settings(token, fr.arthurbrugiere.forgeline.core.model.Owner.Organization("gitlab-org")).value()
-        assertWithMessage("group: $group").that(group.texts[fr.arthurbrugiere.forgeline.core.model.OwnerText.NAME]).isEqualTo("GitLab.org")
-        assertWithMessage("group: $group").that(group.choices.keys).contains(fr.arthurbrugiere.forgeline.core.model.OwnerChoice.VISIBILITY)
+        assertWithMessage("%s", "group: $group").that(group.texts[fr.arthurbrugiere.forgeline.core.model.OwnerText.NAME]).isEqualTo("GitLab.org")
+        assertWithMessage("%s", "group: $group").that(group.choices.keys).contains(fr.arthurbrugiere.forgeline.core.model.OwnerChoice.VISIBILITY)
         val members = api.members(token, "gitlab-org").value()
         assertWithMessage("members").that(members.members.all { it.role in members.roles }).isTrue()
         assertWithMessage("owns gitlab-org").that(api.administers(token, "gitlab-org").value()).isFalse()

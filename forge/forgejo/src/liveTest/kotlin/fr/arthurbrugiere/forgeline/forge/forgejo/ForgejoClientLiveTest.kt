@@ -67,7 +67,7 @@ class ForgejoClientLiveTest {
         assertThat(api.contents(null, forgejo, "", repo.defaultBranch).value().map { it.path }).containsAtLeast("services", "go.mod")
         val branch = refs.branches.first { '/' in it }
         val services = api.contents(null, forgejo, "services", branch).value()
-        assertWithMessage("services on $branch").that(services.filter { it.type == fr.arthurbrugiere.forgeline.core.model.RepoFileType.DIR }.map { it.path }).contains("services/actions")
+        assertWithMessage("%s", "services on $branch").that(services.filter { it.type == fr.arthurbrugiere.forgeline.core.model.RepoFileType.DIR }.map { it.path }).contains("services/actions")
         assertThat(api.issues(null, forgejo).value()).isNotEmpty()
         assertThat(api.pullRequests(null, forgejo).value().all { it.isPullRequest }).isTrue()
     }
@@ -135,7 +135,7 @@ class ForgejoClientLiveTest {
         assertThat(api.job(null, website, finished.id, job.id).value().name).isEqualTo(job.name)
         val log = java.io.ByteArrayOutputStream().also { api.downloadJobLog(null, website, job.id, it).value() }.toByteArray()
         val steps = fr.arthurbrugiere.forgeline.core.forge.JobLogSteps.index(log.inputStream(), api.logFormat)
-        assertWithMessage("steps of job ${job.id}").that(steps.count { it.title != null }).isAtLeast(1)
+        assertWithMessage("%s", "steps of job ${job.id}").that(steps.count { it.title != null }).isAtLeast(1)
         val opened = api.openJobLog(null, website, job.id).value()
         assertThat(opened.size).isEqualTo(log.size.toLong())
         assertThat(opened.read(0L..99L).value().bytes).isEqualTo(log.copyOfRange(0, 100))
@@ -149,11 +149,11 @@ class ForgejoClientLiveTest {
         val ref = fr.arthurbrugiere.forgeline.core.model.IssueRef(forgejo, open.first().number, isPullRequest = true)
 
         val files = pulls.files(null, ref).value()
-        assertWithMessage("files of #${ref.number}").that(files.files).isNotEmpty()
+        assertWithMessage("%s", "files of #${ref.number}").that(files.files).isNotEmpty()
         val patched = files.files.firstOrNull { it.patch != null }
         if (patched != null) {
-            assertWithMessage("hunks of ${patched.path}").that(fr.arthurbrugiere.forgeline.core.model.parsePatch(patched.patch!!)).isNotEmpty()
-            assertWithMessage("counts of ${patched.path}").that(patched.additions + patched.deletions).isGreaterThan(0)
+            assertWithMessage("%s", "hunks of ${patched.path}").that(fr.arthurbrugiere.forgeline.core.model.parsePatch(patched.patch!!)).isNotEmpty()
+            assertWithMessage("%s", "counts of ${patched.path}").that(patched.additions + patched.deletions).isGreaterThan(0)
         }
         val commits = pulls.commits(null, ref).value()
         assertWithMessage("commits").that(commits).isNotEmpty()
@@ -165,7 +165,7 @@ class ForgejoClientLiveTest {
         assertWithMessage("history of go.mod").that(history.commits).isNotEmpty()
         assertWithMessage("a long history has a next page").that(history.nextPage).isEqualTo(2)
         val commit = pulls.commit(null, forgejo, history.commits.first().sha).value()
-        assertWithMessage("files of ${commit.commit.shortSha}").that(commit.files.map { it.path }).contains("go.mod")
+        assertWithMessage("%s", "files of ${commit.commit.shortSha}").that(commit.files.map { it.path }).contains("go.mod")
         System.err.println("CODEBERG #${ref.number}: ${files.files.size} files, ${checks.size} checks, ${states.size} commits with checks")
     }
 
@@ -175,13 +175,13 @@ class ForgejoClientLiveTest {
         val api = ForgejoRepoApi(http, ForgeInstance.Codeberg)
 
         val pages = api.wikiPages(null, foot)
-        assertWithMessage("pages: $pages").that(pages).isInstanceOf(fr.arthurbrugiere.forgeline.core.forge.ForgeResult.Success::class.java)
+        assertWithMessage("%s", "pages: $pages").that(pages).isInstanceOf(fr.arthurbrugiere.forgeline.core.forge.ForgeResult.Success::class.java)
         val listed = (pages as fr.arthurbrugiere.forgeline.core.forge.ForgeResult.Success).value
         assertWithMessage("Home listed").that(listed.map { it.key }).contains("Home")
         assertWithMessage("no sidebar").that(listed.none { it.title.startsWith("_") }).isTrue()
 
         val home = api.wikiPage(null, foot, "Home")
-        assertWithMessage("home: ${(home as? fr.arthurbrugiere.forgeline.core.forge.ForgeResult.Failure)?.error}").that(home).isInstanceOf(fr.arthurbrugiere.forgeline.core.forge.ForgeResult.Success::class.java)
+        assertWithMessage("%s", "home: ${(home as? fr.arthurbrugiere.forgeline.core.forge.ForgeResult.Failure)?.error}").that(home).isInstanceOf(fr.arthurbrugiere.forgeline.core.forge.ForgeResult.Success::class.java)
         assertWithMessage("home text").that((home as fr.arthurbrugiere.forgeline.core.forge.ForgeResult.Success).value.body).contains("Troubleshooting")
     }
 

@@ -43,7 +43,7 @@ class CodebergLiveContractTest {
 
     private suspend fun searchPage(query: String): Pair<HttpResponse, List<JsonObject>> {
         val response = search(query)
-        assertWithMessage("repos/search?$query").that(response.status.value).isEqualTo(200)
+        assertWithMessage("%s", "repos/search?$query").that(response.status.value).isEqualTo(200)
         return response to response.json().jsonObject.getValue("data").jsonArray.map { it.jsonObject }
     }
 
@@ -66,12 +66,12 @@ class CodebergLiveContractTest {
         assertThat(stars).isInOrder(Comparator.reverseOrder<Int>())
         for (repo in repos) {
             val name = repo.string("full_name")
-            assertWithMessage("$name id").that(repo.getValue("id").jsonPrimitive.content.toLongOrNull()).isNotNull()
-            assertWithMessage("$name forks_count").that(repo["forks_count"]).isNotNull()
-            assertWithMessage("$name created_at").that(repo.string("created_at")).isNotNull()
-            assertWithMessage("$name owner avatar").that(repo["owner"]?.jsonObject?.string("avatar_url")).isNotNull()
-            assertWithMessage("$name fork").that(repo.getValue("fork").jsonPrimitive.content).isEqualTo("false")
-            assertWithMessage("$name mirror").that(repo.getValue("mirror").jsonPrimitive.content).isEqualTo("false")
+            assertWithMessage("%s", "$name id").that(repo.getValue("id").jsonPrimitive.content.toLongOrNull()).isNotNull()
+            assertWithMessage("%s", "$name forks_count").that(repo["forks_count"]).isNotNull()
+            assertWithMessage("%s", "$name created_at").that(repo.string("created_at")).isNotNull()
+            assertWithMessage("%s", "$name owner avatar").that(repo["owner"]?.jsonObject?.string("avatar_url")).isNotNull()
+            assertWithMessage("%s", "$name fork").that(repo.getValue("fork").jsonPrimitive.content).isEqualTo("false")
+            assertWithMessage("%s", "$name mirror").that(repo.getValue("mirror").jsonPrimitive.content).isEqualTo("false")
         }
     }
 
@@ -97,8 +97,8 @@ class CodebergLiveContractTest {
         val policy = requireNotNull(response.headers["RateLimit-Policy"]) { "no RateLimit-Policy header" }
         val quota = Regex("""q=(\d+)""").find(policy)?.groupValues?.get(1)?.toInt()
         val window = Regex("""w=(\d+)""").find(policy)?.groupValues?.get(1)?.toInt()
-        assertWithMessage(policy).that(quota).isAtLeast(500)
-        assertWithMessage(policy).that(window).isAtMost(3600)
+        assertWithMessage("%s", policy).that(quota).isAtLeast(500)
+        assertWithMessage("%s", policy).that(window).isAtMost(3600)
         assertThat(response.headers["RateLimit"]).isNotNull()
     }
 
@@ -113,15 +113,15 @@ class CodebergLiveContractTest {
         )
 
         val events = activities.filter { it.string("op_type") in numbered }
-        assertWithMessage("issue or pull request events among ${activities.map { it.string("op_type") }}").that(events).isNotEmpty()
+        assertWithMessage("%s", "issue or pull request events among ${activities.map { it.string("op_type") }}").that(events).isNotEmpty()
         for (event in events) {
             val content = Json.parseToJsonElement(event.string("content")!!) as JsonArray
-            assertWithMessage("${event.string("op_type")}: $content").that(content.first().jsonPrimitive.content.toIntOrNull()).isNotNull()
+            assertWithMessage("%s", "${event.string("op_type")}: $content").that(content.first().jsonPrimitive.content.toIntOrNull()).isNotNull()
         }
         val opened = events.filter { it.string("op_type") in setOf("create_issue", "create_pull_request") }
         for (event in opened) {
             val title = (Json.parseToJsonElement(event.string("content")!!) as JsonArray)[1].jsonPrimitive.content
-            assertWithMessage("title of ${event.string("content")}").that(title).isNotEmpty()
+            assertWithMessage("%s", "title of ${event.string("content")}").that(title).isNotEmpty()
         }
     }
 

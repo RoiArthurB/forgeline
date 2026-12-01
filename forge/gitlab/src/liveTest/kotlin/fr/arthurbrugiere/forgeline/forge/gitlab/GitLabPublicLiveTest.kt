@@ -49,9 +49,9 @@ class GitLabPublicLiveTest {
         val ref = IssueRef(runner, open.first().number, isPullRequest = true)
 
         val files = pulls.files(null, ref).value()
-        assertWithMessage("files of !${ref.number}").that(files.files).isNotEmpty()
+        assertWithMessage("%s", "files of !${ref.number}").that(files.files).isNotEmpty()
         val patched = files.files.firstOrNull { it.patch != null }
-        if (patched != null) assertWithMessage("hunks of ${patched.path}").that(parsePatch(patched.patch!!)).isNotEmpty()
+        if (patched != null) assertWithMessage("%s", "hunks of ${patched.path}").that(parsePatch(patched.patch!!)).isNotEmpty()
         val commits = pulls.commits(null, ref).value()
         assertWithMessage("commits").that(commits).isNotEmpty()
         val checks = pulls.checks(null, ref).value()
@@ -67,7 +67,7 @@ class GitLabPublicLiveTest {
         val history = pulls.history(token, runner, ref = "main", path = "go.mod").value()
         assertWithMessage("history of go.mod").that(history.commits).isNotEmpty()
         val commit = pulls.commit(token, runner, history.commits.first().sha).value()
-        assertWithMessage("files of ${commit.commit.shortSha}").that(commit.files.map { it.path }).contains("go.mod")
+        assertWithMessage("%s", "files of ${commit.commit.shortSha}").that(commit.files.map { it.path }).contains("go.mod")
 
         val blame = pulls.blame(token, runner, "main", "go.mod").value()
         assertWithMessage("blame").that(blame).isNotEmpty()
