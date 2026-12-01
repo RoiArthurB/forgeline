@@ -22,10 +22,7 @@ class ScrollBenchmark {
         compilationMode = CompilationMode.Partial(BaselineProfileMode.Require),
         startupMode = StartupMode.WARM,
         iterations = 3,
-        setupBlock = {
-            pressHome()
-            startActivityAndWait()
-        },
+        setupBlock = { openPastTour() },
     ) {
         readTrending()
         search("kotlin")
@@ -38,10 +35,7 @@ class ScrollBenchmark {
         compilationMode = CompilationMode.Partial(BaselineProfileMode.Require),
         startupMode = StartupMode.WARM,
         iterations = 3,
-        setupBlock = {
-            pressHome()
-            startActivityAndWait()
-        },
+        setupBlock = { openPastTour() },
     ) {
         discover()
     }

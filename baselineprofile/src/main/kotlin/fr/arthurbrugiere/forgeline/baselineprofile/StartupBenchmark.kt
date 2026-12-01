@@ -27,8 +27,11 @@ class StartupBenchmark {
         compilationMode = mode,
         startupMode = StartupMode.COLD,
         iterations = 10,
-        setupBlock = { pressHome() },
+        setupBlock = {
+            if (iteration == 0) openPastTour()
+            pressHome()
+        },
     ) {
-        startActivityAndWait()
+        launch()
     }
 }

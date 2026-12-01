@@ -28,6 +28,7 @@ class BaselineProfileTest {
         val startup = Repo.text("$dir/startup-prof.txt")
         assertThat(startup).contains("fr/arthurbrugiere/forgeline/MainActivity")
         assertThat(startup).doesNotContain("fr/arthurbrugiere/forgeline/search/SearchScreen")
+        assertThat(startup).doesNotContain("fr/arthurbrugiere/forgeline/welcome/")
         assertThat(startup.length).isLessThan(Repo.text("$dir/baseline-prof.txt").length)
     }
 }

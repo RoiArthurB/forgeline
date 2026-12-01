@@ -4,6 +4,7 @@ import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.StaleObjectException
+import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 
 const val PACKAGE_NAME = "fr.arthurbrugiere.forgeline"
@@ -25,6 +26,30 @@ private fun MacrobenchmarkScope.flingList(direction: Direction, margin: Int = 0)
             device.waitForIdle()
         }
     }
+}
+
+fun MacrobenchmarkScope.launch() {
+    startActivityAndWait()
+    check(device.wait(Until.hasObject(By.desc("Inbox")), TIMEOUT_MS)) { "Launched on something other than the tabs" }
+}
+
+fun MacrobenchmarkScope.openPastTour() {
+    pressHome()
+    startActivityAndWait()
+    device.passTour()
+}
+
+fun UiDevice.openPastTour() {
+    executeShellCommand("am start -W -n $PACKAGE_NAME/.MainActivity")
+    passTour()
+}
+
+private fun UiDevice.passTour() {
+    val tabs = By.desc("Inbox")
+    val skip = By.text("Skip")
+    wait({ it.hasObject(tabs) || it.hasObject(skip) }, NETWORK_TIMEOUT_MS)
+    findObject(skip)?.click()
+    check(wait(Until.hasObject(tabs), TIMEOUT_MS)) { "No tabs once past the tour" }
 }
 
 fun MacrobenchmarkScope.openTab(label: String) {
