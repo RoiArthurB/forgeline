@@ -46,12 +46,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-/**
- * State for Forgeline's modal sheets: they open straight to full height, never half way.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun rememberSoftSheetState(): SheetState =
+fun rememberFullHeightSheetState(): SheetState =
     rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
@@ -116,7 +113,7 @@ fun SoftConfirmSheet(
     val colors = Soft.colors
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberSoftSheetState(),
+        sheetState = rememberFullHeightSheetState(),
         containerColor = colors.ground,
         contentColor = colors.ink,
     ) {
@@ -166,7 +163,7 @@ fun SoftSheet(title: String, onDismiss: () -> Unit, content: @Composable () -> U
     val colors = Soft.colors
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberSoftSheetState(),
+        sheetState = rememberFullHeightSheetState(),
         containerColor = colors.ground,
         contentColor = colors.ink,
     ) {

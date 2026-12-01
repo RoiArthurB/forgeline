@@ -51,7 +51,7 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftSwitch
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTag
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTextField
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
-import fr.arthurbrugiere.forgeline.core.ui.soft.rememberSoftSheetState
+import fr.arthurbrugiere.forgeline.core.ui.soft.rememberFullHeightSheetState
 import fr.arthurbrugiere.forgeline.core.ui.soft.softPressable
 import fr.arthurbrugiere.forgeline.ui.message
 
@@ -113,7 +113,7 @@ fun RefSheet(
     var filter by rememberSaveable { mutableStateOf("") }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberSoftSheetState(),
+        sheetState = rememberFullHeightSheetState(),
         containerColor = colors.ground,
         contentColor = colors.ink,
     ) {

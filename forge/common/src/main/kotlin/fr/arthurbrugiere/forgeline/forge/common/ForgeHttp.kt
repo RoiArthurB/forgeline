@@ -18,7 +18,7 @@ import io.ktor.serialization.ContentConvertException
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
-import io.ktor.utils.io.readRemaining
+import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -78,7 +78,7 @@ const val MAX_DIFF_BYTES = 10 * 1024 * 1024
 
 suspend fun HttpResponse.textUpTo(maxBytes: Int): String {
     if ((contentLength() ?: 0) > maxBytes) throw TooLongToRead()
-    val bytes = bodyAsChannel().readRemaining(maxBytes + 1L).readByteArray()
+    val bytes = bodyAsChannel().readBuffer(maxBytes + 1L).readByteArray()
     if (bytes.size > maxBytes) throw TooLongToRead()
     return bytes.decodeToString()
 }

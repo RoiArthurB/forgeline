@@ -51,11 +51,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.drop
 
-/**
- * Forgeline's text field. The text lives in [state], which the caller owns: read it with `state.text`,
- * change it with `state.edit { … }` or `state.setTextAndPlaceCursorAtEnd(…)`, and watch it with
- * `snapshotFlow { state.text }`.
- */
 @Composable
 fun SoftTextField(
     state: TextFieldState,
@@ -93,11 +88,6 @@ fun SoftTextField(
     }
 }
 
-/**
- * A [SoftTextField] for text owned somewhere else, such as a ViewModel's state. Typing goes out through
- * [onValueChange], and a [value] that the owner changes by itself (a reset, a template, a saved reply)
- * comes back into the field with the cursor at its end.
- */
 @Composable
 fun SoftTextField(
     value: String,
@@ -139,10 +129,6 @@ fun SoftTextField(
     )
 }
 
-/**
- * A field for a token or a password. It hides what is typed, keeps it out of the keyboard's
- * suggestions and the clipboard, and offers a button to show it, labelled [showLabel] and [hideLabel].
- */
 @Composable
 fun SoftSecureTextField(
     state: TextFieldState,
@@ -184,11 +170,6 @@ fun SoftSecureTextField(
     }
 }
 
-/**
- * Text owned somewhere else, such as a ViewModel's state, shown in a [TextFieldState]. Give the field
- * [reporting] as its input transformation: each edit the person makes then goes to the owner straight away.
- * Edits made in code, through `state.edit { … }`, reach the owner a moment later.
- */
 @Stable
 class HoistedText internal constructor(
     val state: TextFieldState,
@@ -204,12 +185,6 @@ class HoistedText internal constructor(
     internal fun owned(value: String): Boolean = echoes.owned(value)
 }
 
-/**
- * Remembers [HoistedText] for a [value] owned elsewhere. What is written in the field goes out through
- * [onValueChange]. When [value] comes back it is recognised as an echo of that, even a frame late, so a slow
- * owner never pulls the field back to older text. Any other [value] is the owner's own change (a reset, a
- * template, a saved reply) and replaces the field's text, with the cursor at its end.
- */
 @Composable
 fun rememberHoistedText(value: String, onValueChange: (String) -> Unit): HoistedText {
     val state = rememberTextFieldState(initialText = value)
@@ -224,7 +199,6 @@ fun rememberHoistedText(value: String, onValueChange: (String) -> Unit): Hoisted
     return hoisted
 }
 
-/** Runs [onEdit] each time the text in [state] changes, but not for the text it starts with. */
 @Composable
 fun OnTextEdited(state: TextFieldState, onEdit: () -> Unit) {
     val latestOnEdit by rememberUpdatedState(onEdit)
@@ -233,11 +207,9 @@ fun OnTextEdited(state: TextFieldState, onEdit: () -> Unit) {
     }
 }
 
-/** What the field sent its owner and has not heard back yet. */
 internal class TypedEchoes(private var owner: String) {
     private val pending = ArrayDeque<String>()
 
-    /** Returns true when [text] is new and should go to the owner. */
     fun typed(text: String): Boolean {
         if (text == (pending.lastOrNull() ?: owner)) return false
         pending.addLast(text)
@@ -245,7 +217,6 @@ internal class TypedEchoes(private var owner: String) {
         return true
     }
 
-    /** Returns true when [value] is the owner's own change rather than an echo of typing. */
     fun owned(value: String): Boolean {
         if (value == owner && pending.isEmpty()) return false
         val echo = pending.indexOf(value)

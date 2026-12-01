@@ -69,14 +69,9 @@ fun TextFieldValue.withReference(typed: TypedReference, number: Int): TextFieldV
     return TextFieldValue(text.substring(0, typed.start) + written + space + rest, TextRange(after))
 }
 
-/**
- * Watches [state] for a reference being typed, and writes the one picked from the suggestions. A picked
- * reference doesn't count as typing, so the suggestions don't come straight back for it.
- */
 internal class ReferenceWriter(private val state: TextFieldState, private val typed: (TextFieldState) -> TypedReference?) {
     private var placed: Pair<String, TextRange>? = null
 
-    /** Writes reference [number] over the one being typed. Returns false when none is being typed. */
     fun pick(number: Int, trimEnd: Boolean = false): Boolean {
         val reference = typed(state) ?: return false
         val written = TextFieldValue(state.text.toString(), state.selection).withReference(reference, number)

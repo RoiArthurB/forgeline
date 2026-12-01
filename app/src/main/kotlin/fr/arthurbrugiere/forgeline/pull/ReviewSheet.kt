@@ -37,7 +37,7 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftChoiceRow
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTextField
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTonalButton
-import fr.arthurbrugiere.forgeline.core.ui.soft.rememberSoftSheetState
+import fr.arthurbrugiere.forgeline.core.ui.soft.rememberFullHeightSheetState
 import fr.arthurbrugiere.forgeline.ui.message
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -55,7 +55,7 @@ fun ReviewSheet(
     var body by rememberSaveable { mutableStateOf("") }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberSoftSheetState(),
+        sheetState = rememberFullHeightSheetState(),
         containerColor = colors.ground,
         contentColor = colors.ink,
     ) {
@@ -113,7 +113,7 @@ fun LineRemarkSheet(target: LineTarget, onAdd: (String, DiffLine?) -> Unit, onDi
     val covered = target.above.take(reach).reversed() + listOfNotNull(line)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberSoftSheetState(),
+        sheetState = rememberFullHeightSheetState(),
         containerColor = colors.ground,
         contentColor = colors.ink,
     ) {

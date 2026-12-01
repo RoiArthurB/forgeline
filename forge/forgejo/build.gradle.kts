@@ -21,7 +21,7 @@ dependencies {
 
 val preparedSpec = layout.buildDirectory.file("spec/forgejo.json")
 
-val prepareSpec by tasks.registering {
+val prepareSpec = tasks.register("prepareSpec") {
     val source = layout.projectDirectory.file("spec/forgejo.swagger.json")
     val target = preparedSpec
     inputs.file(source)

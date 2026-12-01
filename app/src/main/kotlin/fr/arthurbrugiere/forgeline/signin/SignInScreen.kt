@@ -384,7 +384,6 @@ private fun PasswordSignIn(
 ) {
     val colors = Soft.colors
     var handle by rememberSaveable { mutableStateOf("") }
-    // Not saveable on purpose: a password never goes into the saved instance state.
     val password = remember { TextFieldState() }
     Text(stringResource(R.string.sign_in_password_title), style = Soft.type.section, color = colors.ink)
     Text(stringResource(R.string.sign_in_password_body_tangled), style = Soft.type.body, color = colors.inkMuted)

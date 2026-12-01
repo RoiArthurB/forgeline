@@ -57,7 +57,7 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftSwitch
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTag
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTextField
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
-import fr.arthurbrugiere.forgeline.core.ui.soft.rememberSoftSheetState
+import fr.arthurbrugiere.forgeline.core.ui.soft.rememberFullHeightSheetState
 import fr.arthurbrugiere.forgeline.core.ui.soft.softPressable
 import fr.arthurbrugiere.forgeline.repo.Loadable
 import fr.arthurbrugiere.forgeline.ui.message
@@ -71,7 +71,7 @@ fun WorkflowDispatchSheet(repo: RepoId, defaultBranch: String, onDismiss: () -> 
     LaunchedEffect(state.started) { if (state.started) onStarted() }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberSoftSheetState(),
+        sheetState = rememberFullHeightSheetState(),
         containerColor = Soft.colors.ground,
         contentColor = Soft.colors.ink,
     ) {

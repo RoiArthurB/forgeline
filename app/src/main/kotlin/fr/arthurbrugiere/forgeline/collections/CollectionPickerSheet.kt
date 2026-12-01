@@ -38,7 +38,7 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.Soft
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftCheck
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftIconButton
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTextField
-import fr.arthurbrugiere.forgeline.core.ui.soft.rememberSoftSheetState
+import fr.arthurbrugiere.forgeline.core.ui.soft.rememberFullHeightSheetState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,7 +52,7 @@ fun CollectionPickerSheet(
     val colors = Soft.colors
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberSoftSheetState(),
+        sheetState = rememberFullHeightSheetState(),
         containerColor = colors.ground,
         contentColor = colors.ink,
     ) {
