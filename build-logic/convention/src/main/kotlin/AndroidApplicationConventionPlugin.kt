@@ -8,7 +8,11 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) = with(target) {
         pluginManager.apply("com.android.application")
         extensions.configure<ApplicationExtension> {
-            compileSdk = ForgelineSdk.COMPILE
+            compileSdk {
+                version = release(ForgelineSdk.COMPILE) {
+                    minorApiLevel = ForgelineSdk.COMPILE_MINOR
+                }
+            }
             defaultConfig {
                 minSdk = ForgelineSdk.MIN
                 targetSdk = ForgelineSdk.TARGET
