@@ -7,6 +7,7 @@ import fr.arthurbrugiere.forgeline.core.model.ConversationAction
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.IssueQuery
 import fr.arthurbrugiere.forgeline.core.model.IssueState
+import fr.arthurbrugiere.forgeline.core.model.ReleaseDraft
 import fr.arthurbrugiere.forgeline.core.model.RepoAccess
 import fr.arthurbrugiere.forgeline.core.model.RepoFile
 import fr.arthurbrugiere.forgeline.core.model.RepoFileType
@@ -14,7 +15,9 @@ import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.RepoRights
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.time.Instant
@@ -433,5 +436,26 @@ class ForgejoRepoApiTest {
         val api = with(codeberg) { ForgejoRepoApi(client { respond("x".repeat(fr.arthurbrugiere.forgeline.forge.common.MAX_FILE_TEXT_BYTES + 1)) }, ForgeInstance.Codeberg) }
 
         assertThat(api.fileText("tok", RepoId("ana", "big", ForgeInstance.Codeberg), "dump.sql", "main")).isEqualTo(ForgeResult.Failure(ForgeError.Http(413, "Too large to read")))
+    }
+
+    @Test
+    fun a_release_is_published_and_never_left_a_draft() = runTest {
+        val api = with(codeberg) { api { json("""{"id":3,"tag_name":"v1.2.0","name":"Spring"}""", status = HttpStatusCode.Created) } }
+
+        val tag = api.createRelease("cb_token", forgejo, ReleaseDraft("v1.2.0", "forgejo", "Spring", "Fixes", isPrerelease = false)).value()
+
+        assertThat(tag).isEqualTo("v1.2.0")
+        val request = codeberg.requests.single()
+        assertThat(request.method).isEqualTo(HttpMethod.Post)
+        assertThat(request.url.encodedPath).isEqualTo("/api/v1/repos/forgejo/forgejo/releases")
+        assertThat((request.body as TextContent).text)
+            .isEqualTo("""{"tag_name":"v1.2.0","target_commitish":"forgejo","name":"Spring","body":"Fixes","prerelease":false,"draft":false}""")
+    }
+
+    @Test
+    fun a_release_forgejo_refuses_is_a_failure() = runTest {
+        val result = with(codeberg) { api { status(HttpStatusCode.Forbidden) } }.createRelease("cb_token", forgejo, ReleaseDraft("v1.2.0", "forgejo"))
+
+        assertThat(result).isInstanceOf(ForgeResult.Failure::class.java)
     }
 }

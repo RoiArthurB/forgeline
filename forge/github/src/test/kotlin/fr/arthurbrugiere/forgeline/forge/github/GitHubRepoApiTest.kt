@@ -10,6 +10,7 @@ import fr.arthurbrugiere.forgeline.core.model.DiscussionUpvotes
 import fr.arthurbrugiere.forgeline.core.model.IssueQuery
 import fr.arthurbrugiere.forgeline.core.model.IssueState
 import fr.arthurbrugiere.forgeline.core.model.Reaction
+import fr.arthurbrugiere.forgeline.core.model.ReleaseDraft
 import fr.arthurbrugiere.forgeline.core.model.RepoAccess
 import fr.arthurbrugiere.forgeline.core.model.RepoFileType
 import fr.arthurbrugiere.forgeline.core.model.RepoId
@@ -22,7 +23,9 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -868,5 +871,36 @@ class GitHubRepoApiTest {
 
         assertThat(result).isEqualTo(ForgeResult.Failure(ForgeError.Http(404, "Not Found")))
         assertThat(requests).hasSize(1)
+    }
+
+    @Test
+    fun a_release_is_published_from_its_tag_target_name_and_notes() = runTest {
+        val api = api { json("""{"id":7,"tag_name":"v1.2.0","name":"Spring","prerelease":true}""", status = HttpStatusCode.Created) }
+
+        val tag = api.createRelease("tok", paperclip, ReleaseDraft("v1.2.0", "main", "Spring", "Fixes", isPrerelease = true)).value()
+
+        assertThat(tag).isEqualTo("v1.2.0")
+        val request = requests.single()
+        assertThat(request.method).isEqualTo(HttpMethod.Post)
+        assertThat(request.url.encodedPath).isEqualTo("/repos/paperclipai/paperclip/releases")
+        assertThat(request.headers[HttpHeaders.Authorization]).isEqualTo("Bearer tok")
+        assertThat((request.body as TextContent).text)
+            .isEqualTo("""{"tag_name":"v1.2.0","target_commitish":"main","name":"Spring","body":"Fixes","prerelease":true}""")
+    }
+
+    @Test
+    fun a_release_without_a_name_is_named_after_its_tag() = runTest {
+        api { json("""{"id":7,"tag_name":"v1.2.0"}""", status = HttpStatusCode.Created) }.createRelease("tok", paperclip, ReleaseDraft("v1.2.0", "main")).value()
+
+        assertThat((requests.single().body as TextContent).text).contains(""""name":"v1.2.0"""")
+    }
+
+    @Test
+    fun a_release_github_refuses_is_a_failure() = runTest {
+        val result = api { json("""{"message":"Validation Failed"}""", status = HttpStatusCode.UnprocessableEntity) }
+            .createRelease("tok", paperclip, ReleaseDraft("v1.2.0", "main"))
+
+        assertThat((result as ForgeResult.Failure).error).isInstanceOf(ForgeError.Http::class.java)
+        assertThat((result.error as ForgeError.Http).status).isEqualTo(422)
     }
 }

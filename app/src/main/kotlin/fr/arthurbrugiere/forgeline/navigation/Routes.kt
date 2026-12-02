@@ -71,6 +71,11 @@ data class NewDiscussionRoute(val host: String, val owner: String, val name: Str
 }
 
 @Serializable
+data class NewReleaseRoute(val host: String, val owner: String, val name: String, val target: String) : NavKey {
+    val repo: RepoId get() = RepoId(owner, name, ForgeInstance.of(host))
+}
+
+@Serializable
 data class WikiRoute(val host: String, val owner: String, val name: String, val page: String? = null) : NavKey {
     val repo: RepoId get() = RepoId(owner, name, ForgeInstance.of(host))
 }

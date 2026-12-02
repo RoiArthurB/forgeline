@@ -124,6 +124,14 @@ data class IssueSummary(
     val updatedAt: java.time.Instant? = null,
 )
 
+data class ReleaseDraft(
+    val tag: String,
+    val target: String,
+    val name: String = "",
+    val notes: String = "",
+    val isPrerelease: Boolean = false,
+)
+
 data class Release(
     val tag: String,
     val name: String?,

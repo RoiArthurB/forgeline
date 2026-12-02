@@ -98,6 +98,7 @@ fun RepoRoute(
     onNewPullRequest: (RepoId) -> Unit = {},
     onOpenSettings: (RepoId) -> Unit = {},
     onNewDiscussion: (RepoId) -> Unit = {},
+    onNewRelease: (RepoId, target: String) -> Unit = { _, _ -> },
 ) {
     val id = route.repo
     val viewModel = hiltViewModel<RepoViewModel, RepoViewModel.Factory>(key = id.key) { it.create(id) }
@@ -164,6 +165,7 @@ fun RepoRoute(
         onNewIssue = { state.details?.id?.let { repo -> if (signedIn) onNewIssue(repo) else onSignInThen(repo.forge) { onNewIssue(repo) } } },
         onNewPullRequest = { state.details?.id?.let { repo -> if (signedIn) onNewPullRequest(repo) else onSignInThen(repo.forge) { onNewPullRequest(repo) } } },
         onNewDiscussion = { state.details?.let { onNewDiscussion(it.id) } },
+        onNewRelease = if (state.canPublishReleases) ({ state.details?.let { onNewRelease(it.id, it.defaultBranch) } }) else null,
         onOpenSettings = { state.details?.let { onOpenSettings(it.id) } },
         onOpenHistory = { state.details?.let { details -> onOpenHistory(details.id, state.browsedRef ?: details.defaultBranch, state.code.path.ifEmpty { null }) } },
         onShowOpen = viewModel::showOpen,
@@ -223,6 +225,7 @@ fun RepoScreen(
     onToggleWatch: () -> Unit = {},
     onOpenDiscussion: (Int) -> Unit = {},
     onNewDiscussion: () -> Unit = {},
+    onNewRelease: (() -> Unit)? = null,
     onLoadMore: () -> Unit = {},
     onFork: () -> Unit = {},
     onWatchFailureShown: () -> Unit = {},
@@ -467,8 +470,17 @@ fun RepoScreen(
                                     more(state.discussionPaging, onLoadMore)
                                 }
                             }
-                            RepoTab.RELEASES -> loadable(state.releases, R.string.repo_no_releases, onRetryTab) { releases ->
-                                items(releases, key = { "release-${it.tag}" }) { ReleaseRow(it, nowMillis, onClick = { onOpenRelease(it.tag) }) }
+                            RepoTab.RELEASES -> {
+                                if (onNewRelease != null) {
+                                    item(key = "releases-new") {
+                                        Box(RowModifier.padding(horizontal = 4.dp, vertical = 4.dp), contentAlignment = Alignment.CenterEnd) {
+                                            SoftTonalButton(stringResource(R.string.new_release_title), onClick = onNewRelease)
+                                        }
+                                    }
+                                }
+                                loadable(state.releases, R.string.repo_no_releases, onRetryTab) { releases ->
+                                    items(releases, key = { "release-${it.tag}" }) { ReleaseRow(it, nowMillis, onClick = { onOpenRelease(it.tag) }) }
+                                }
                             }
                             RepoTab.ACTIONS -> {
                                 if (onRunWorkflow != null) {

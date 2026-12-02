@@ -303,6 +303,13 @@ private fun ForgelineNavDisplay(
                 onNewPullRequest = { id -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.NewPullRequestRoute(id.forge.host, id.owner, id.name)) },
                 onOpenSettings = { id -> navigator.navigate(id.settingsRoute()) },
                 onNewDiscussion = { id -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.NewDiscussionRoute(id.forge.host, id.owner, id.name)) },
+                onNewRelease = { id, target -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.NewReleaseRoute(id.forge.host, id.owner, id.name, target)) },
+            )
+        }
+        entry<fr.arthurbrugiere.forgeline.navigation.NewReleaseRoute> { key ->
+            fr.arthurbrugiere.forgeline.release.NewReleaseRoute(
+                key, session, onBack = navigator::goBack, onSignIn = signIn,
+                onPublished = { repo, tag -> navigator.replaceCurrent(repo.releaseRoute(tag)) },
             )
         }
         entry<fr.arthurbrugiere.forgeline.navigation.NewDiscussionRoute> { key ->

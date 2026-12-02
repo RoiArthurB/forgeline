@@ -11,6 +11,7 @@ import fr.arthurbrugiere.forgeline.core.model.IssueQuery
 import fr.arthurbrugiere.forgeline.core.model.IssueSummary
 import fr.arthurbrugiere.forgeline.core.model.Readme
 import fr.arthurbrugiere.forgeline.core.model.Release
+import fr.arthurbrugiere.forgeline.core.model.ReleaseDraft
 import fr.arthurbrugiere.forgeline.core.model.RepoDetails
 import fr.arthurbrugiere.forgeline.core.model.RepoFile
 import fr.arthurbrugiere.forgeline.core.model.RepoFileType
@@ -39,6 +40,8 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import fr.arthurbrugiere.forgeline.forge.forgejo.api.Release as ApiRelease
 import fr.arthurbrugiere.forgeline.forge.forgejo.api.WikiPage as ApiWikiPage
 
@@ -137,6 +140,19 @@ class ForgejoRepoApi(private val httpClient: HttpClient, private val forge: Forg
 
     override suspend fun release(token: String?, id: RepoId, tag: String): ForgeResult<Release> = forgeCall {
         get(token, id, "releases", "tags", *tag.split('/').filter { it.isNotEmpty() }.toTypedArray()).toResult { body<ApiRelease>().toModel() }
+    }
+
+    override suspend fun createRelease(token: String, id: RepoId, draft: ReleaseDraft): ForgeResult<String> = forgeCall {
+        val payload = buildJsonObject {
+            put("tag_name", draft.tag)
+            put("target_commitish", draft.target)
+            put("name", draft.name.ifBlank { draft.tag })
+            put("body", draft.notes)
+            put("prerelease", draft.isPrerelease)
+            put("draft", false)
+        }
+        httpClient.forgejoApi(forge, token, "repos", id.owner, id.name, "releases", method = HttpMethod.Post, body = payload)
+            .toResult { body<ApiRelease>().tagName ?: draft.tag }
     }
 
     override suspend fun workflowRuns(token: String?, id: RepoId): ForgeResult<List<WorkflowRun>> = ForgejoActionsApi(httpClient, forge).runs(token, id)

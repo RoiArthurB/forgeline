@@ -12,6 +12,7 @@ import fr.arthurbrugiere.forgeline.core.model.IssueState
 import fr.arthurbrugiere.forgeline.core.model.IssueSummary
 import fr.arthurbrugiere.forgeline.core.model.Readme
 import fr.arthurbrugiere.forgeline.core.model.Release
+import fr.arthurbrugiere.forgeline.core.model.ReleaseDraft
 import fr.arthurbrugiere.forgeline.core.model.RepoDetails
 import fr.arthurbrugiere.forgeline.core.model.RepoFile
 import fr.arthurbrugiere.forgeline.core.model.RepoFileType
@@ -28,10 +29,13 @@ import fr.arthurbrugiere.forgeline.forge.common.forgeCall
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 class GitLabRepoApi(
     private val httpClient: HttpClient,
@@ -176,6 +180,17 @@ class GitLabRepoApi(
     override suspend fun release(token: String?, id: RepoId, tag: String): ForgeResult<Release> = forgeCall {
         httpClient.gitlabApi(id.forge, token, "projects", id.fullName, "releases", tag)
             .toResult { body<GitLabReleaseJson>().toModel() }
+    }
+
+    override suspend fun createRelease(token: String, id: RepoId, draft: ReleaseDraft): ForgeResult<String> = forgeCall {
+        val payload = buildJsonObject {
+            put("tag_name", draft.tag)
+            put("ref", draft.target)
+            put("name", draft.name.ifBlank { draft.tag })
+            put("description", draft.notes)
+        }
+        httpClient.gitlabApi(id.forge, token, "projects", id.fullName, "releases", method = HttpMethod.Post, body = payload)
+            .toResult { body<GitLabReleaseJson>().tagName }
     }
 
     override suspend fun workflowRuns(token: String?, id: RepoId): ForgeResult<List<WorkflowRun>> = forgeCall {

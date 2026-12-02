@@ -23,6 +23,7 @@ import fr.arthurbrugiere.forgeline.core.testing.FakeRepoApi
 import fr.arthurbrugiere.forgeline.core.testing.Rendezvous
 import fr.arthurbrugiere.forgeline.core.testing.issueSummary
 import fr.arthurbrugiere.forgeline.core.testing.repoDetails
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -198,6 +199,23 @@ class DefaultRepoRepositoryTest {
 
         accounts.signIn(ForgeInstance.GitHub, ForgeUser("me", null, null), "gh_token")
         assertThat(repository.releaseReactions(ForgeInstance.GitHub)).containsExactly(fr.arthurbrugiere.forgeline.core.model.Reaction.HEART)
+    }
+
+    @Test
+    fun a_release_is_published_only_signed_in_and_with_the_account_s_token() = runTest {
+        val draft = fr.arthurbrugiere.forgeline.core.model.ReleaseDraft("v3", "main", "Three")
+
+        assertThat(repository.createRelease(id, draft)).isEqualTo(ForgeResult.Failure(ForgeError.Unauthorized))
+        assertThat(api.calls.none { it.startsWith("createRelease:") }).isTrue()
+
+        accounts.signIn(ForgeInstance.GitHub, ForgeUser("me", null, null), "gh_token")
+
+        val changed = backgroundScope.async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { repository.releasesChanged.first() }
+
+        assertThat(repository.createRelease(id, draft)).isEqualTo(ForgeResult.Success("v3"))
+        assertThat(api.calls).contains("createRelease:octo/repo@v3<-main")
+        assertThat(api.tokens.last()).isEqualTo("gh_token")
+        assertThat(changed.await()).isEqualTo(id)
     }
 
     @Test

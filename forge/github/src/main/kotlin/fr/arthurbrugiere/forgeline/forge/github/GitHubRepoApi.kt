@@ -25,6 +25,7 @@ import fr.arthurbrugiere.forgeline.core.model.Label
 import fr.arthurbrugiere.forgeline.core.model.Reaction
 import fr.arthurbrugiere.forgeline.core.model.Readme
 import fr.arthurbrugiere.forgeline.core.model.Release
+import fr.arthurbrugiere.forgeline.core.model.ReleaseDraft
 import fr.arthurbrugiere.forgeline.core.model.ReleaseAsset
 import fr.arthurbrugiere.forgeline.core.model.RepoDetails
 import fr.arthurbrugiere.forgeline.core.model.RepoFile
@@ -77,6 +78,7 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLPathPart
@@ -335,6 +337,18 @@ class GitHubRepoApi(
         val found = get(token, "repos", id.owner, id.name, "releases", "tags", *tag.segments())
         if (!found.status.isSuccess()) return@forgeCall found.failure()
         httpClient.toggleGitHubReaction(apiBaseUrl, token, id, arrayOf("releases", found.body<ReleaseResponse>().id.toString()), reaction)
+    }
+
+    override suspend fun createRelease(token: String, id: RepoId, draft: ReleaseDraft): ForgeResult<String> = forgeCall {
+        val payload = buildJsonObject {
+            put("tag_name", draft.tag)
+            put("target_commitish", draft.target)
+            put("name", draft.name.ifBlank { draft.tag })
+            put("body", draft.notes)
+            put("prerelease", draft.isPrerelease)
+        }
+        httpClient.gitHubApi(apiBaseUrl, token, "repos", id.owner, id.name, "releases", method = HttpMethod.Post, body = payload)
+            .toResult { body<ReleaseResponse>().tag }
     }
 
     override suspend fun workflowRuns(token: String?, id: RepoId): ForgeResult<List<WorkflowRun>> = forgeCall {
