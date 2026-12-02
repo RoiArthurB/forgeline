@@ -30,8 +30,11 @@ Android only lets an update install over an existing app if **both are signed wi
 
 ## Cutting a release
 
-1. Write the release notes in `docs/release-notes/<tag>.md` (e.g. `docs/release-notes/v0.2.0.md`) and commit them. They become the GitHub Release's text; the workflow refuses a tag without them.
-2. Tag and push:
+1. Run the Performance workflow on `main` (`gh workflow run performance.yml`, or Actions → Performance → Run workflow) and wait for it to finish.
+   - Read its summary: cold start and frame timings, to compare with the previous release's run. The same commit varies by a few hundred milliseconds between runs, so look for a clear jump, not a small drift.
+   - Download its `baseline-profile` artifact (`gh run download <run-id> -n baseline-profile -D app/src/release/generated/baselineProfiles/`). If `git diff` shows the profile changed, commit it: the release build compiles that profile into the APK so the screens it covers start faster.
+2. Write the release notes in `docs/release-notes/<tag>.md` (e.g. `docs/release-notes/v0.2.0.md`) and commit them. They become the GitHub Release's text; the workflow refuses a tag without them.
+3. Tag and push:
 
    ```sh
    git tag -a v0.2.0 -m "Forgeline 0.2.0"

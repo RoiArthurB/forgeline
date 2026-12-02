@@ -29,4 +29,13 @@ class BenchmarksTest {
         assertWithMessage("names looked for").that(lookedFor).containsAtLeast("Skip", "Inbox", "Feed", "Trending", "You")
         assertWithMessage("names the app has").that(strings).containsAtLeastElementsIn(lookedFor)
     }
+
+    @Test
+    fun the_benchmarks_run_by_hand_before_a_release_rather_than_every_week() {
+        val workflow = Repo.text(".github/workflows/performance.yml")
+
+        assertWithMessage("started by hand").that(workflow).contains("workflow_dispatch:")
+        assertWithMessage("on a schedule").that(workflow).doesNotContain("schedule:")
+        assertWithMessage("in the release steps").that(Repo.text("docs/RELEASING.md")).contains("performance.yml")
+    }
 }

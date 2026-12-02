@@ -28,7 +28,7 @@
 - New Hilt bindings need a twin in the androidTest fake module (`app/src/androidTest/.../di`)
 - Product and design rules: `PRODUCT.md` and `DESIGN.md`
 - Release: tag `vX.Y.Z` with `docs/release-notes/vX.Y.Z.md` written first; the workflow takes the version name from the tag (see `docs/RELEASING.md`)
-- Scheduled workflows: live contract tests nightly at 03:00 UTC, Trending snapshot daily, performance benchmarks weekly
+- Scheduled workflows: live contract tests nightly at 03:00 UTC, Trending snapshot daily; performance benchmarks run by hand before a release
 
 ## Commits
 
