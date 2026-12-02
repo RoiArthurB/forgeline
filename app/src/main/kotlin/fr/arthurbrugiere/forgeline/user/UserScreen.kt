@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.Business
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.MailOutline
+import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -353,6 +354,7 @@ private fun Header(
                 )
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.People, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.accent)
                     PeopleCount(stringResource(R.string.user_followers_count, compactCount(profile.followers))) { onOpenPeople(Relation.FOLLOWERS) }
                     Text("·", style = Soft.type.meta, color = colors.inkMuted)
                     PeopleCount(stringResource(R.string.user_following_count, compactCount(profile.following))) { onOpenPeople(Relation.FOLLOWING) }
@@ -380,7 +382,7 @@ private fun PeopleCount(text: String, onClick: () -> Unit) {
         Modifier.clip(SoftTokens.Pill).clickable(role = Role.Button, onClick = onClick).heightIn(min = if (roomy) 48.dp else 32.dp).padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = Soft.type.meta, color = Soft.colors.ink)
+        Text(text, style = Soft.type.meta, color = Soft.colors.accent)
     }
 }
 

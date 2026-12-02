@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -1091,5 +1092,20 @@ class RepoScreenTest {
         composeRule.onNodeWithText("Contributors").performClick()
 
         assertThat(events).containsExactly("people:octo/repo:CONTRIBUTORS")
+    }
+
+    @Test
+    fun only_the_counts_that_open_a_list_are_tappable() {
+        composeRule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                fr.arthurbrugiere.forgeline.ui.LocalOpenForks provides {},
+                fr.arthurbrugiere.forgeline.ui.LocalOpenRepoPeople provides { _, _ -> },
+            ) { RepoScreenUnderTest(loaded, signedIn = true) }
+        }
+
+        composeRule.onNodeWithText("85.9k stars").assertHasClickAction()
+        composeRule.onNodeWithText("3 forks").assertHasClickAction()
+        composeRule.onNodeWithText("Contributors").assertHasClickAction()
+        composeRule.onNodeWithText("MIT").assertHasNoClickAction()
     }
 }

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Visibility
@@ -157,7 +158,7 @@ internal fun RepoHeader(
             val openPeople = LocalOpenRepoPeople.current
             val starsText = stringResource(R.string.trending_stars, compactCount(details.stars))
             if (openPeople != null && details.stars > 0 && details.id.forge.type.listsStargazers && (signedIn || details.id.forge.type.listsStargazersSignedOut)) {
-                PeopleStat(starsText, stringResource(R.string.repo_stargazers_open), tall, giveBack) { openPeople(details.id, Relation.STARGAZERS) }
+                LinkStat(Icons.Outlined.StarBorder, starsText, stringResource(R.string.repo_stargazers_open), tall, giveBack) { openPeople(details.id, Relation.STARGAZERS) }
             } else {
                 Stat(starsText)
             }
@@ -165,18 +166,13 @@ internal fun RepoHeader(
             if (openForks == null) {
                 Stat(stringResource(R.string.trending_forks, compactCount(details.forks)))
             } else {
-                Box(
-                    Modifier.bleed(top = giveBack, bottom = giveBack).clip(SoftTokens.Pill)
-                        .clickable(role = Role.Button, onClickLabel = stringResource(R.string.forks_open)) { openForks(details.id) }
-                        .heightIn(min = tall),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(stringResource(R.string.trending_forks, compactCount(details.forks)), style = Soft.type.meta, color = colors.ink)
+                LinkStat(Icons.AutoMirrored.Outlined.CallSplit, stringResource(R.string.trending_forks, compactCount(details.forks)), stringResource(R.string.forks_open), tall, giveBack) {
+                    openForks(details.id)
                 }
             }
             Stat(stringResource(R.string.repo_watchers, compactCount(details.watchers)))
             if (openPeople != null && details.id.forge.type.listsContributors) {
-                PeopleStat(stringResource(R.string.repo_contributors), null, tall, giveBack) { openPeople(details.id, Relation.CONTRIBUTORS) }
+                LinkStat(Icons.Outlined.People, stringResource(R.string.repo_contributors), null, tall, giveBack) { openPeople(details.id, Relation.CONTRIBUTORS) }
             }
             if (languages.isEmpty()) {
                 details.language?.let { language ->
@@ -339,14 +335,17 @@ private fun Stat(text: String) {
 }
 
 @Composable
-private fun PeopleStat(text: String, clickLabel: String?, tall: Dp, giveBack: Dp, onClick: () -> Unit) {
-    Box(
+private fun LinkStat(icon: ImageVector, text: String, clickLabel: String?, tall: Dp, giveBack: Dp, onClick: () -> Unit) {
+    val colors = Soft.colors
+    Row(
         Modifier.bleed(top = giveBack, bottom = giveBack).clip(SoftTokens.Pill)
             .clickable(role = Role.Button, onClickLabel = clickLabel, onClick = onClick)
             .heightIn(min = tall),
-        contentAlignment = Alignment.Center,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(text, style = Soft.type.meta, color = Soft.colors.ink)
+        Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.accent)
+        Text(text, style = Soft.type.meta, color = colors.accent)
     }
 }
 

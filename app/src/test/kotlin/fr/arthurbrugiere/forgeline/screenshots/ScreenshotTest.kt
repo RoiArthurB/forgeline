@@ -705,6 +705,20 @@ class ScreenshotTest {
         RepoPreview(repoState.copy(watching = true))
     }
 
+    @Composable
+    private fun RepoWithLists() {
+        androidx.compose.runtime.CompositionLocalProvider(
+            fr.arthurbrugiere.forgeline.ui.LocalOpenForks provides {},
+            fr.arthurbrugiere.forgeline.ui.LocalOpenRepoPeople provides { _, _ -> },
+        ) { RepoPreview(repoState.copy(watching = true)) }
+    }
+
+    @Test
+    fun repo_header_lists_light() = snapshot("repo_header_lists_light", darkTheme = false, awaitText = "teams of AI agents") { RepoWithLists() }
+
+    @Test
+    fun repo_header_lists_dark() = snapshot("repo_header_lists_dark", darkTheme = true, awaitText = "teams of AI agents") { RepoWithLists() }
+
     @Test
     fun repo_many_topics_light() = snapshot("repo_many_topics_light", darkTheme = false, awaitText = "teams of AI agents") {
         val details = repoState.details!!.copy(
@@ -1515,6 +1529,7 @@ class ScreenshotTest {
                 profile = userProfile("octocat", name = "The Octocat").copy(
                     location = "San Francisco",
                     website = "https://github.blog",
+                    publicGists = 8,
                     links = listOfNotNull(
                         fr.arthurbrugiere.forgeline.core.model.ProfileLink.email("octocat@example.org"),
                         fr.arthurbrugiere.forgeline.core.model.ProfileLink.of("https://fosstodon.org/@octocat"),
@@ -1533,7 +1548,7 @@ class ScreenshotTest {
                 contributions = shotContributions,
             ),
             signedIn = true, onBack = {}, onSelectTab = {}, onRetry = {}, onToggleFollow = {}, onSignIn = {}, onOpenRepo = {},
-            onOpenUrl = {}, onFollowFailureShown = {},
+            onOpenUrl = {}, onFollowFailureShown = {}, onOpenPeople = {},
         )
     }
 
