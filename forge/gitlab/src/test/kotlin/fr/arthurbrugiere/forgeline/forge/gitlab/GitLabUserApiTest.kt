@@ -5,6 +5,7 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.Relation
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.core.model.WatchLevel
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
@@ -296,5 +297,44 @@ class GitLabUserApiTest {
         }
 
         assertThat(api.reachableRepos("tok")).isInstanceOf(ForgeResult.Failure::class.java)
+    }
+
+    @Test
+    fun each_gitlab_notification_level_reads_as_a_watch_level() = runTest {
+        val read = mapOf(
+            "watch" to WatchLevel.WATCHING,
+            "participating" to WatchLevel.PARTICIPATING,
+            "mention" to WatchLevel.MENTIONS,
+            "global" to WatchLevel.DEFAULT,
+            "disabled" to WatchLevel.IGNORING,
+            "custom" to WatchLevel.CUSTOM,
+        )
+        for ((level, expected) in read) {
+            assertThat(starApi { json("""{"level":"$level"}""") }.watchLevel("token", repo).value()).isEqualTo(expected)
+        }
+    }
+
+    @Test
+    fun a_watch_level_is_put_as_the_project_s_notification_level() = runTest {
+        val api = starApi { json("""{"level":"mention"}""") }
+
+        for (level in api.watchLevels) assertThat(api.setWatchLevel("token", repo, level)).isEqualTo(ForgeResult.Success(Unit))
+
+        assertThat(requests.map { it.method }.distinct()).containsExactly(HttpMethod.Put)
+        assertThat(requests.map { (it.body as io.ktor.http.content.TextContent).text }).containsExactly(
+            """{"level":"global"}""", """{"level":"participating"}""", """{"level":"mention"}""", """{"level":"watch"}""", """{"level":"disabled"}""",
+        ).inOrder()
+        assertThat(api.setWatchLevel("token", repo, WatchLevel.CUSTOM)).isInstanceOf(ForgeResult.Failure::class.java)
+    }
+
+    @Test
+    fun the_viewer_reads_the_level_once() = runTest {
+        val api = starApi { request -> if (request.url.encodedPath.endsWith("/notification_settings")) json("""{"level":"disabled"}""") else json("[]") }
+
+        val viewer = api.viewer("token", repo)
+
+        assertThat(viewer.watchLevel).isEqualTo(WatchLevel.IGNORING)
+        assertThat(viewer.watching).isFalse()
+        assertThat(requests.count { it.url.encodedPath.endsWith("/notification_settings") }).isEqualTo(1)
     }
 }

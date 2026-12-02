@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -51,14 +52,17 @@ import fr.arthurbrugiere.forgeline.core.model.IssueRef
 import fr.arthurbrugiere.forgeline.core.model.RepoDetails
 import fr.arthurbrugiere.forgeline.core.model.RepoFile
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.core.model.WatchLevel
 import fr.arthurbrugiere.forgeline.core.ui.format.compactCount
 import fr.arthurbrugiere.forgeline.core.ui.soft.Soft
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftChipTabs
+import fr.arthurbrugiere.forgeline.core.ui.soft.SoftChoiceRow
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftConfirmSheet
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftHeader
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftIconButton
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftLoadingRows
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftNotice
+import fr.arthurbrugiere.forgeline.core.ui.soft.SoftSheet
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftSnackbarHost
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftStatusBarScrim
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTonalButton
@@ -148,6 +152,7 @@ fun RepoRoute(
         state = state,
         signedIn = signedIn,
         onToggleWatch = viewModel::toggleWatch,
+        onSetWatchLevel = viewModel::setWatchLevel,
         onOpenDiscussion = { number -> state.details?.let { openDiscussion?.invoke(it.id, number) ?: openUrl("${it.id.webUrl}/discussions/$number") } },
         onLoadMore = viewModel::loadMore,
         onFork = viewModel::fork,
@@ -223,6 +228,7 @@ fun RepoScreen(
     onOpenSettings: () -> Unit = {},
     onNewPullRequest: (() -> Unit)? = null,
     onToggleWatch: () -> Unit = {},
+    onSetWatchLevel: (WatchLevel) -> Unit = {},
     onOpenDiscussion: (Int) -> Unit = {},
     onNewDiscussion: () -> Unit = {},
     onLoadMore: () -> Unit = {},
@@ -261,6 +267,25 @@ fun RepoScreen(
         }
     }
     SayOnce(stringResource(R.string.repo_watch_failed).takeIf { state.watchFailed }, snackbar, onWatchFailureShown)
+    var choosingWatch by rememberSaveable { mutableStateOf(false) }
+    val watchLevel = state.watchLevel
+    if (choosingWatch && watchLevel != null) {
+        SoftSheet(stringResource(R.string.repo_watch_title), onDismiss = { choosingWatch = false }) {
+            Column {
+                (state.watchLevels + listOfNotNull(watchLevel.takeIf { it !in state.watchLevels })).forEach { level ->
+                    SoftChoiceRow(
+                        title = stringResource(level.choiceLabel),
+                        selected = level == watchLevel,
+                        onSelect = {
+                            choosingWatch = false
+                            onSetWatchLevel(level)
+                        },
+                        summary = stringResource(level.choiceSummary),
+                    )
+                }
+            }
+        }
+    }
     BackHandler(enabled = state.tab == RepoTab.CODE && state.code.path.isNotEmpty(), onBack = onOpenParentDirectory)
     val forkFailed = state.forkError?.let { error ->
         stringResource(
@@ -345,7 +370,7 @@ fun RepoScreen(
                         },
                     ) {
                         if (details != null) {
-                            RepoHeader(details, state.starred, signedIn, onToggleStar, onLinkClick, onOpenUser, state.watching, onToggleWatch, state.isForking, onFork = { forking = true }, onOpenWiki = { openWiki?.invoke(details.id, null) ?: onOpenInBrowser(details.id.wikiUrl) }, languages = state.languages, onOpenRepo = onOpenRepo)
+                            RepoHeader(details, state.starred, signedIn, onToggleStar, onLinkClick, onOpenUser, state.watching, onToggleWatch, watchLevel, { choosingWatch = true }, state.isForking, onFork = { forking = true }, onOpenWiki = { openWiki?.invoke(details.id, null) ?: onOpenInBrowser(details.id.wikiUrl) }, languages = state.languages, onOpenRepo = onOpenRepo)
                         } else {
                             Text(id.name, style = Soft.type.title, color = Soft.colors.ink)
                         }

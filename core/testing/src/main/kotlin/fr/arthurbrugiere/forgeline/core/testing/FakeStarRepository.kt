@@ -4,7 +4,9 @@ import fr.arthurbrugiere.forgeline.core.data.star.StarRepository
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.forge.RepoViewer
+import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.core.model.WatchLevel
 import kotlinx.coroutines.CompletableDeferred
 
 class FakeStarRepository : StarRepository {
@@ -48,7 +50,20 @@ class FakeStarRepository : StarRepository {
 
     override suspend fun viewer(repo: RepoId): RepoViewer {
         viewerLookups += repo
-        return RepoViewer(starred = if (signedIn) repo in starred else null, watching = isWatching(repo))
+        val level = levels[repo]?.takeIf { signedIn && watchKnown && offeredLevels.isNotEmpty() }
+        return RepoViewer(starred = if (signedIn) repo in starred else null, watching = level?.let { it == WatchLevel.WATCHING } ?: isWatching(repo), watchLevel = level)
+    }
+
+    var offeredLevels: List<WatchLevel> = emptyList()
+    val levels = mutableMapOf<RepoId, WatchLevel>()
+
+    override fun watchLevels(forge: ForgeInstance): List<WatchLevel> = offeredLevels
+
+    override suspend fun setWatchLevel(repo: RepoId, level: WatchLevel): ForgeResult<Unit> {
+        gate?.await()
+        setFailure?.let { return ForgeResult.Failure(it) }
+        levels[repo] = level
+        return ForgeResult.Success(Unit)
     }
 
     override suspend fun fork(repo: RepoId): ForgeResult<RepoId> {

@@ -27,6 +27,7 @@ import fr.arthurbrugiere.forgeline.core.model.RepoDetails
 import fr.arthurbrugiere.forgeline.core.model.RepoFile
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.RepoLanguage
+import fr.arthurbrugiere.forgeline.core.model.WatchLevel
 import fr.arthurbrugiere.forgeline.core.model.WorkflowRun
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
@@ -73,6 +74,8 @@ data class RepoUiState(
     val starred: Boolean? = null,
     val starFailed: Boolean = false,
     val watching: Boolean? = null,
+    val watchLevel: WatchLevel? = null,
+    val watchLevels: List<WatchLevel> = emptyList(),
     val watchFailed: Boolean = false,
     val isForking: Boolean = false,
     val forkedTo: RepoId? = null,
@@ -127,7 +130,7 @@ class RepoViewModel @AssistedInject constructor(
     }
 
     private val snapshot = repos.observe(requested)
-    private val local = MutableStateFlow(RepoUiState(requested, hasHistory = repos.hasHistory(requested.forge)))
+    private val local = MutableStateFlow(RepoUiState(requested, hasHistory = repos.hasHistory(requested.forge), watchLevels = stars.watchLevels(requested.forge)))
 
     val state: StateFlow<RepoUiState> = combine(snapshot, local) { snapshot, local ->
         val details = snapshot.details
@@ -160,7 +163,7 @@ class RepoViewModel @AssistedInject constructor(
                     }
                     viewModelScope.launch {
                         val viewer = if (account == null) RepoViewer(starred = null, watching = null) else stars.viewer(id)
-                        local.update { it.copy(starred = writtenStar.takeIf { account != null } ?: viewer.starred, watching = viewer.watching) }
+                        local.update { it.copy(starred = writtenStar.takeIf { account != null } ?: viewer.starred, watching = viewer.watching, watchLevel = viewer.watchLevel) }
                     }
                     viewModelScope.launch {
                         firstRefresh.await()
@@ -297,6 +300,17 @@ class RepoViewModel @AssistedInject constructor(
     fun forkOpened() = local.update { it.copy(forkedTo = null) }
 
     fun forkErrorShown() = local.update { it.copy(forkError = null) }
+
+    fun setWatchLevel(level: WatchLevel) {
+        val previous = local.value.watchLevel ?: return
+        if (level == previous || level !in local.value.watchLevels) return
+        local.update { it.copy(watchLevel = level, watching = level == WatchLevel.WATCHING) }
+        viewModelScope.launch {
+            if (stars.setWatchLevel(canonicalId(), level) is ForgeResult.Failure) {
+                local.update { it.copy(watchLevel = previous, watching = previous == WatchLevel.WATCHING, watchFailed = true) }
+            }
+        }
+    }
 
     fun watchFailureShown() = local.update { it.copy(watchFailed = false) }
 

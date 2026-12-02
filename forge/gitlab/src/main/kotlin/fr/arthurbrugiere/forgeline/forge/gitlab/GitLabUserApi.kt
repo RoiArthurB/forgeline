@@ -13,6 +13,7 @@ import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.RepoSummary
 import fr.arthurbrugiere.forgeline.core.model.UserProfile
 import fr.arthurbrugiere.forgeline.core.model.UserSummary
+import fr.arthurbrugiere.forgeline.core.model.WatchLevel
 import fr.arthurbrugiere.forgeline.forge.common.everyPage
 import fr.arthurbrugiere.forgeline.forge.common.forgeCall
 import fr.arthurbrugiere.forgeline.forge.common.orNull
@@ -203,6 +204,21 @@ class GitLabStarApi(
         ).toResult { }
     }
 
+    override val watchLevels: List<WatchLevel> = listOf(WatchLevel.DEFAULT, WatchLevel.PARTICIPATING, WatchLevel.MENTIONS, WatchLevel.WATCHING, WatchLevel.IGNORING)
+
+    override suspend fun watchLevel(token: String, repo: RepoId): ForgeResult<WatchLevel> = forgeCall {
+        httpClient.gitlabApi(repo.forge, token, "projects", repo.fullName, "notification_settings")
+            .toResult { body<GitLabNotificationLevelJson>().level.let { level -> GITLAB_LEVELS.entries.firstOrNull { it.value == level }?.key ?: WatchLevel.CUSTOM } }
+    }
+
+    override suspend fun setWatchLevel(token: String, repo: RepoId, level: WatchLevel): ForgeResult<Unit> = forgeCall {
+        val named = GITLAB_LEVELS[level] ?: return@forgeCall ForgeResult.Failure(ForgeError.Unsupported)
+        httpClient.gitlabApi(
+            repo.forge, token, "projects", repo.fullName, "notification_settings",
+            method = HttpMethod.Put, body = buildJsonObject { put("level", named) },
+        ).toResult { }
+    }
+
     override suspend fun fork(token: String, repo: RepoId): ForgeResult<RepoId> = forgeCall {
         httpClient.gitlabApi(repo.forge, token, "projects", repo.fullName, "fork", method = HttpMethod.Post)
             .toResult { body<GitLabProjectJson>().pathWithNamespace.let { path -> RepoId(path.substringBeforeLast('/'), path.substringAfterLast('/'), repo.forge) } }
@@ -219,3 +235,11 @@ class GitLabStarApi(
 private data class GitLabNotificationLevelJson(val level: String = "")
 
 private const val MAX_REACHABLE_PAGES = 10
+
+private val GITLAB_LEVELS = mapOf(
+    WatchLevel.DEFAULT to "global",
+    WatchLevel.PARTICIPATING to "participating",
+    WatchLevel.MENTIONS to "mention",
+    WatchLevel.WATCHING to "watch",
+    WatchLevel.IGNORING to "disabled",
+)

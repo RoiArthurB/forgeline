@@ -38,6 +38,7 @@ import fr.arthurbrugiere.forgeline.core.model.ReleaseAsset
 import fr.arthurbrugiere.forgeline.core.model.RepoFile
 import fr.arthurbrugiere.forgeline.core.model.RepoFileType
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.core.model.WatchLevel
 import fr.arthurbrugiere.forgeline.core.testing.discussionSummary
 import fr.arthurbrugiere.forgeline.core.testing.issueSummary
 import fr.arthurbrugiere.forgeline.core.testing.repoDetails
@@ -122,6 +123,7 @@ class RepoScreenTest {
                 onErrorShown = {},
                 onStarFailureShown = {},
                 onToggleWatch = { events += "watch" },
+                onSetWatchLevel = { events += "watch-level:$it" },
                 onSignIn = { events += "sign-in" },
                 onOpenDiscussion = { events += "discussion:$it" },
                 onNewDiscussion = { events += "new-discussion" },
@@ -792,6 +794,27 @@ class RepoScreenTest {
         setContent(loaded.copy(watching = true))
 
         composeRule.onNodeWithText("Watching", useUnmergedTree = true).onParent().assertIsOn()
+    }
+
+    @Test
+    fun where_the_forge_has_watch_levels_watch_opens_them_and_one_is_picked() {
+        val levels = listOf(WatchLevel.PARTICIPATING, WatchLevel.WATCHING, WatchLevel.IGNORING)
+        setContent(loaded.copy(watching = false, watchLevel = WatchLevel.PARTICIPATING, watchLevels = levels))
+
+        composeRule.onNodeWithText("Watch").performClick()
+        composeRule.onNodeWithText("Notifications from this repository").assertExists()
+        composeRule.onNodeWithText("Participating and mentions").assertIsSelected()
+        composeRule.onNodeWithText("Ignoring").performClick()
+
+        assertThat(events).containsExactly("watch-level:IGNORING")
+    }
+
+    @Test
+    fun an_ignored_repository_says_so() {
+        setContent(loaded.copy(watching = false, watchLevel = WatchLevel.IGNORING, watchLevels = listOf(WatchLevel.PARTICIPATING, WatchLevel.WATCHING, WatchLevel.IGNORING)))
+
+        composeRule.onNodeWithText("Ignoring").assertExists()
+        composeRule.onNodeWithText("Watch").assertDoesNotExist()
     }
 
     @Test

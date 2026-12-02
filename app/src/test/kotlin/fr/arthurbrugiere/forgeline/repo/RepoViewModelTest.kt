@@ -18,6 +18,7 @@ import fr.arthurbrugiere.forgeline.core.model.Readme
 import fr.arthurbrugiere.forgeline.core.model.RepoFile
 import fr.arthurbrugiere.forgeline.core.model.RepoFileType
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.core.model.WatchLevel
 import fr.arthurbrugiere.forgeline.core.testing.FakeAccountRepository
 import fr.arthurbrugiere.forgeline.core.testing.FakeForgeClients
 import fr.arthurbrugiere.forgeline.core.testing.FakeIssueApi
@@ -685,6 +686,58 @@ class RepoViewModelTest {
         advanceUntilIdle()
         assertThat(stars.watched).isEmpty()
         assertThat(viewModel.state.value.watching).isFalse()
+    }
+
+    @Test
+    fun where_the_forge_has_watch_levels_one_is_picked() = test {
+        signIn()
+        cache()
+        stars.offeredLevels = listOf(WatchLevel.PARTICIPATING, WatchLevel.WATCHING, WatchLevel.IGNORING)
+        stars.levels[requested] = WatchLevel.PARTICIPATING
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.watchLevel).isEqualTo(WatchLevel.PARTICIPATING)
+        assertThat(viewModel.state.value.watchLevels).containsExactly(WatchLevel.PARTICIPATING, WatchLevel.WATCHING, WatchLevel.IGNORING).inOrder()
+
+        viewModel.setWatchLevel(WatchLevel.IGNORING)
+        runCurrent()
+        assertThat(viewModel.state.value.watchLevel).isEqualTo(WatchLevel.IGNORING)
+        advanceUntilIdle()
+
+        assertThat(stars.levels[requested]).isEqualTo(WatchLevel.IGNORING)
+        assertThat(viewModel.state.value.watching).isFalse()
+    }
+
+    @Test
+    fun a_watch_level_the_forge_refuses_goes_back_and_says_so() = test {
+        signIn()
+        cache()
+        stars.offeredLevels = listOf(WatchLevel.PARTICIPATING, WatchLevel.WATCHING)
+        stars.levels[requested] = WatchLevel.PARTICIPATING
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        stars.setFailure = ForgeError.Network
+
+        viewModel.setWatchLevel(WatchLevel.WATCHING)
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.watchLevel).isEqualTo(WatchLevel.PARTICIPATING)
+        assertThat(viewModel.state.value.watchFailed).isTrue()
+    }
+
+    @Test
+    fun a_level_the_forge_does_not_offer_is_not_sent() = test {
+        signIn()
+        cache()
+        stars.offeredLevels = listOf(WatchLevel.PARTICIPATING, WatchLevel.WATCHING)
+        stars.levels[requested] = WatchLevel.PARTICIPATING
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.setWatchLevel(WatchLevel.MENTIONS)
+        advanceUntilIdle()
+
+        assertThat(stars.levels[requested]).isEqualTo(WatchLevel.PARTICIPATING)
     }
 
     @Test
