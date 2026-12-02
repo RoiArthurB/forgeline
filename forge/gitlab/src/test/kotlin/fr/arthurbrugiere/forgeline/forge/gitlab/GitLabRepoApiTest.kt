@@ -290,7 +290,7 @@ class GitLabRepoApiTest {
         val request = requests.single()
         assertThat(request.method).isEqualTo(HttpMethod.Put)
         assertThat(request.url.toString()).isEqualTo("https://gitlab.com/api/v4/projects/gitlab-org%2Fgitlab/repository/files/docs%2FREADME.md")
-        assertThat((request.body as TextContent).text).isEqualTo("""{"branch":"master","content":"hello\\n","commit_message":"Fix the intro"}""")
+        assertThat((request.body as TextContent).text).isEqualTo("""{"branch":"master","content":"hello\n","commit_message":"Fix the intro"}""")
     }
 
     @Test
