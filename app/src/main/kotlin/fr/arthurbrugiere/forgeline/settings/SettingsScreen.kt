@@ -352,6 +352,14 @@ fun SettingsScreen(
                 }
                 item {
                     SwitchItem(
+                        title = stringResource(R.string.settings_remember_searches),
+                        summary = stringResource(R.string.settings_remember_searches_summary),
+                        checked = settings.rememberSearches,
+                        onCheckedChange = { on -> onChange { it.copy(rememberSearches = on) } },
+                    )
+                }
+                item {
+                    SwitchItem(
                         title = stringResource(R.string.settings_reading_marks),
                         summary = stringResource(R.string.settings_reading_marks_summary),
                         checked = settings.readingMarks,

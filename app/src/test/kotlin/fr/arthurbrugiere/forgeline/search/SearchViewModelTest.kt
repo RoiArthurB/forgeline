@@ -2,6 +2,7 @@ package fr.arthurbrugiere.forgeline.search
 
 import androidx.lifecycle.SavedStateHandle
 import com.google.common.truth.Truth.assertThat
+import fr.arthurbrugiere.forgeline.core.data.search.InMemoryRecentSearches
 import fr.arthurbrugiere.forgeline.core.data.search.SearchRepository
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
@@ -50,8 +51,54 @@ class SearchViewModelTest {
 
     private val accountsOfDefault = FakeAccountRepository()
 
+    private val recent = InMemoryRecentSearches()
+
     private fun TestScope.viewModel(saved: SavedStateHandle = SavedStateHandle()) =
-        SearchViewModel(saved, SearchRepository(FakeForgeClients(search = api), accountsOfDefault), yours).also { it.state.launchIn(backgroundScope) }
+        SearchViewModel(saved, SearchRepository(FakeForgeClients(search = api), accountsOfDefault), yours, recent).also { it.state.launchIn(backgroundScope) }
+
+    @Test
+    fun a_submitted_search_is_remembered_and_shown_under_an_empty_field() = test {
+        val viewModel = viewModel()
+        viewModel.onQueryChange(" rocket ")
+        viewModel.submit()
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.recent).containsExactly("rocket")
+        assertThat(viewModel.state.value.showsRecent).isFalse()
+
+        viewModel.onQueryChange("")
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.showsRecent).isTrue()
+    }
+
+    @Test
+    fun a_recent_search_runs_again_in_one_tap() = test {
+        recent.remember("rocket")
+        recent.remember("launch")
+        val viewModel = viewModel()
+
+        viewModel.searchAgain("rocket")
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.query).isEqualTo("rocket")
+        assertThat(api.calls).containsExactly("repos:rocket@1")
+        assertThat(viewModel.state.value.recent).containsExactly("rocket", "launch").inOrder()
+    }
+
+    @Test
+    fun recent_searches_are_removed_one_by_one_or_all_at_once() = test {
+        listOf("rocket", "launch", "orbit").forEach { recent.remember(it) }
+        val viewModel = viewModel()
+
+        viewModel.forgetRecent("launch")
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.recent).containsExactly("orbit", "rocket").inOrder()
+
+        viewModel.clearRecent()
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.recent).isEmpty()
+        assertThat(viewModel.state.value.showsRecent).isFalse()
+    }
 
     @Test
     fun nothing_is_searched_until_submitted() = test {

@@ -50,6 +50,8 @@ import fr.arthurbrugiere.forgeline.core.data.reading.ReadingMarkDao
 import fr.arthurbrugiere.forgeline.core.data.repo.DefaultRepoRepository
 import fr.arthurbrugiere.forgeline.core.data.repo.RepoDao
 import fr.arthurbrugiere.forgeline.core.data.repo.RepoRepository
+import fr.arthurbrugiere.forgeline.core.data.search.DataStoreRecentSearches
+import fr.arthurbrugiere.forgeline.core.data.search.RecentSearches
 import fr.arthurbrugiere.forgeline.core.data.settings.DataStoreUserSettingsRepository
 import fr.arthurbrugiere.forgeline.core.data.settings.UserSettingsRepository
 import fr.arthurbrugiere.forgeline.core.data.star.DefaultStarRepository
@@ -71,6 +73,9 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class DataModule {
+    @Binds
+    abstract fun bindRecentSearches(impl: DataStoreRecentSearches): RecentSearches
+
     @Binds
     abstract fun bindUserSettingsRepository(impl: DataStoreUserSettingsRepository): UserSettingsRepository
 

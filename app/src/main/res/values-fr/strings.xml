@@ -1087,6 +1087,11 @@
     <string name="settings_show_run_reports">Afficher les rapports d’une exécution</string>
     <string name="settings_show_run_reports_summary">Une exécution terminée montre les courts rapports Markdown gardés dans ses artefacts</string>
     <string name="settings_open_at_unread_summary">Une conversation non lue s’ouvre là où vous vous étiez arrêté, pas à son titre</string>
+    <string name="settings_remember_searches">Retenir les recherches récentes</string>
+    <string name="settings_remember_searches_summary">Vos dernières recherches s’affichent sous un champ de recherche vide, gardées sur ce téléphone seulement. Désactiver l’option les oublie</string>
+    <string name="search_recent">Recherches récentes</string>
+    <string name="search_recent_clear">Effacer</string>
+    <string name="search_recent_forget">Retirer %1$s des recherches récentes</string>
     <string name="settings_reading_marks">Marquer là où vous en étiez</string>
     <string name="settings_reading_marks_summary">Le fil montre où votre dernière visite s’est arrêtée</string>
     <string name="settings_other_sites_pictures">Images d’autres sites</string>

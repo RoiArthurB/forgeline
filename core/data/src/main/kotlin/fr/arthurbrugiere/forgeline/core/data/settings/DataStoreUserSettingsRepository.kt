@@ -7,6 +7,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import fr.arthurbrugiere.forgeline.core.data.di.SettingsDataStore
+import fr.arthurbrugiere.forgeline.core.data.search.RECENT_SEARCHES
+import fr.arthurbrugiere.forgeline.core.data.search.REMEMBER_SEARCHES
 import fr.arthurbrugiere.forgeline.core.model.FeedKind
 import fr.arthurbrugiere.forgeline.core.model.Hint
 import fr.arthurbrugiere.forgeline.core.model.InboxCheckInterval
@@ -45,6 +47,7 @@ class DataStoreUserSettingsRepository @Inject constructor(
             doubleTapReaction = prefs[DOUBLE_TAP] ?: defaults.doubleTapReaction,
             swipeToReply = prefs[SWIPE_REPLY] ?: defaults.swipeToReply,
             openAtUnread = prefs[OPEN_AT_UNREAD] ?: defaults.openAtUnread,
+            rememberSearches = prefs[REMEMBER_SEARCHES] ?: defaults.rememberSearches,
             readingMarks = prefs[READING_MARKS] ?: defaults.readingMarks,
             otherSitesPictures = prefs[OTHER_SITES_PICTURES] ?: defaults.otherSitesPictures,
             feedPictures = prefs[FEED_PICTURES] ?: defaults.feedPictures,
@@ -97,6 +100,8 @@ class DataStoreUserSettingsRepository @Inject constructor(
             prefs[DOUBLE_TAP] = wanted.doubleTapReaction
             prefs[SWIPE_REPLY] = wanted.swipeToReply
             prefs[OPEN_AT_UNREAD] = wanted.openAtUnread
+            prefs[REMEMBER_SEARCHES] = wanted.rememberSearches
+            if (!wanted.rememberSearches) prefs.remove(RECENT_SEARCHES)
             prefs[READING_MARKS] = wanted.readingMarks
             prefs[OTHER_SITES_PICTURES] = wanted.otherSitesPictures
             prefs[FEED_PICTURES] = wanted.feedPictures
