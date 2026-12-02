@@ -5,6 +5,7 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.forge.RepoViewer
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.core.model.WatchLevel
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
@@ -39,17 +40,17 @@ class GitHubStarApiTest {
         val viewer = api { graphQl("""{"data":{"repository":{"viewerHasStarred":true,"viewerSubscription":"SUBSCRIBED"}}}""") }
             .viewer("tok", paperclip)
 
-        assertThat(viewer).isEqualTo(RepoViewer(starred = true, watching = true))
+        assertThat(viewer).isEqualTo(RepoViewer(starred = true, watching = true, watchLevel = WatchLevel.WATCHING))
         assertThat(requests.single().url.toString()).isEqualTo("https://api.github.com/graphql")
     }
 
     @Test
     fun a_repository_ignored_or_only_followed_for_mentions_is_not_watched() = runTest {
-        for (subscription in listOf("IGNORED", "UNSUBSCRIBED")) {
+        for ((subscription, level) in listOf("IGNORED" to WatchLevel.IGNORING, "UNSUBSCRIBED" to WatchLevel.PARTICIPATING)) {
             val viewer = api { graphQl("""{"data":{"repository":{"viewerHasStarred":false,"viewerSubscription":"$subscription"}}}""") }
                 .viewer("tok", paperclip)
 
-            assertThat(viewer).isEqualTo(RepoViewer(starred = false, watching = false))
+            assertThat(viewer).isEqualTo(RepoViewer(starred = false, watching = false, watchLevel = level))
         }
     }
 
@@ -157,5 +158,28 @@ class GitHubStarApiTest {
         val fork = api { respond("""{"message":"Forbidden"}""", HttpStatusCode.Forbidden) }.fork("tok", paperclip)
 
         assertThat(fork).isInstanceOf(ForgeResult.Failure::class.java)
+    }
+
+    @Test
+    fun the_watch_level_is_read_from_the_subscription() = runTest {
+        suspend fun level(status: HttpStatusCode, body: String) =
+            api { respond(body, status, headersOf(HttpHeaders.ContentType, "application/json")) }.watchLevel("tok", paperclip)
+
+        assertThat(level(HttpStatusCode.OK, """{"subscribed":true,"ignored":false}""")).isEqualTo(ForgeResult.Success(WatchLevel.WATCHING))
+        assertThat(level(HttpStatusCode.OK, """{"subscribed":false,"ignored":true}""")).isEqualTo(ForgeResult.Success(WatchLevel.IGNORING))
+        assertThat(level(HttpStatusCode.NotFound, """{"message":"Not Found"}""")).isEqualTo(ForgeResult.Success(WatchLevel.PARTICIPATING))
+    }
+
+    @Test
+    fun each_watch_level_is_its_own_subscription_call() = runTest {
+        val api = api { respond("", HttpStatusCode.NoContent) }
+
+        for (level in api.watchLevels) assertThat(api.setWatchLevel("tok", paperclip, level)).isEqualTo(ForgeResult.Success(Unit))
+
+        assertThat(api.watchLevels).containsExactly(WatchLevel.PARTICIPATING, WatchLevel.WATCHING, WatchLevel.IGNORING).inOrder()
+        assertThat(requests.map { it.method }).containsExactly(HttpMethod.Delete, HttpMethod.Put, HttpMethod.Put).inOrder()
+        assertThat((requests[1].body as io.ktor.http.content.TextContent).text).isEqualTo("""{"subscribed":true}""")
+        assertThat((requests[2].body as io.ktor.http.content.TextContent).text).isEqualTo("""{"ignored":true}""")
+        assertThat(api.setWatchLevel("tok", paperclip, WatchLevel.MENTIONS)).isEqualTo(ForgeResult.Failure(ForgeError.Unsupported))
     }
 }

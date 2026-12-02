@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import fr.arthurbrugiere.forgeline.R
 import fr.arthurbrugiere.forgeline.core.model.RepoDetails
 import fr.arthurbrugiere.forgeline.core.model.RepoLanguage
+import fr.arthurbrugiere.forgeline.core.model.WatchLevel
 import fr.arthurbrugiere.forgeline.core.ui.format.ForgeMark
 import fr.arthurbrugiere.forgeline.core.ui.format.compactCount
 import fr.arthurbrugiere.forgeline.core.ui.format.languageColor
@@ -78,6 +80,8 @@ internal fun RepoHeader(
     onOpenUser: (String) -> Unit,
     watching: Boolean? = null,
     onToggleWatch: () -> Unit = {},
+    watchLevel: WatchLevel? = null,
+    onChooseWatchLevel: () -> Unit = {},
     isForking: Boolean = false,
     onFork: () -> Unit = {},
     onOpenWiki: () -> Unit = {},
@@ -171,7 +175,18 @@ internal fun RepoHeader(
                     onToggle = onToggleStar,
                 )
             }
-            if (signedIn && watching != null && details.id.forge.type.isSocial) {
+            if (signedIn && watchLevel != null && details.id.forge.type.isSocial) {
+                HeaderAction(
+                    icon = when (watchLevel) {
+                        WatchLevel.WATCHING -> Icons.Filled.Visibility
+                        WatchLevel.IGNORING -> Icons.Outlined.VisibilityOff
+                        else -> Icons.Outlined.Visibility
+                    },
+                    label = stringResource(watchLevel.headerLabel),
+                    on = watchLevel == WatchLevel.WATCHING,
+                    onClick = onChooseWatchLevel,
+                )
+            } else if (signedIn && watching != null && details.id.forge.type.isSocial) {
                 HeaderAction(
                     icon = if (watching) Icons.Filled.Visibility else Icons.Outlined.Visibility,
                     label = stringResource(if (watching) R.string.repo_watching else R.string.repo_watch),
@@ -286,3 +301,31 @@ private fun Modifier.bleed(sides: Dp = 0.dp, top: Dp = 0.dp, bottom: Dp = 0.dp):
     val trimmed = (placeable.height - top.roundToPx() - bottom.roundToPx()).coerceAtLeast(0)
     layout((placeable.width - 2 * x).coerceAtLeast(0), trimmed) { placeable.place(-x, -top.roundToPx()) }
 }
+
+internal val WatchLevel.headerLabel: Int
+    get() = when (this) {
+        WatchLevel.WATCHING -> R.string.repo_watching
+        WatchLevel.IGNORING -> R.string.repo_watch_ignoring
+        WatchLevel.CUSTOM -> R.string.repo_watch_custom
+        WatchLevel.MENTIONS, WatchLevel.PARTICIPATING, WatchLevel.DEFAULT -> R.string.repo_watch
+    }
+
+internal val WatchLevel.choiceLabel: Int
+    get() = when (this) {
+        WatchLevel.WATCHING -> R.string.repo_watch_level_watching
+        WatchLevel.PARTICIPATING -> R.string.repo_watch_level_participating
+        WatchLevel.MENTIONS -> R.string.repo_watch_level_mentions
+        WatchLevel.DEFAULT -> R.string.repo_watch_level_default
+        WatchLevel.IGNORING -> R.string.repo_watch_level_ignoring
+        WatchLevel.CUSTOM -> R.string.repo_watch_custom
+    }
+
+internal val WatchLevel.choiceSummary: Int
+    get() = when (this) {
+        WatchLevel.WATCHING -> R.string.repo_watch_level_watching_summary
+        WatchLevel.PARTICIPATING -> R.string.repo_watch_level_participating_summary
+        WatchLevel.MENTIONS -> R.string.repo_watch_level_mentions_summary
+        WatchLevel.DEFAULT -> R.string.repo_watch_level_default_summary
+        WatchLevel.IGNORING -> R.string.repo_watch_level_ignoring_summary
+        WatchLevel.CUSTOM -> R.string.repo_watch_custom_summary
+    }

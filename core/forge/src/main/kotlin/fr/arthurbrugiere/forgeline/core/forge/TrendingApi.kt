@@ -4,6 +4,7 @@ import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.TrendingPeriod
 import fr.arthurbrugiere.forgeline.core.model.TrendingRepo
+import fr.arthurbrugiere.forgeline.core.model.WatchLevel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
@@ -13,7 +14,7 @@ interface TrendingApi {
     suspend fun trending(period: TrendingPeriod): ForgeResult<List<TrendingRepo>>
 }
 
-data class RepoViewer(val starred: Boolean?, val watching: Boolean?)
+data class RepoViewer(val starred: Boolean?, val watching: Boolean?, val watchLevel: WatchLevel? = null)
 
 interface StarApi {
     suspend fun starredStatus(token: String, repos: List<RepoId>): ForgeResult<Map<RepoId, Boolean>>
@@ -24,10 +25,21 @@ interface StarApi {
 
     suspend fun setWatching(token: String, repo: RepoId, watching: Boolean): ForgeResult<Unit> = ForgeResult.Failure(ForgeError.Unsupported)
 
+    val watchLevels: List<WatchLevel> get() = emptyList()
+
+    suspend fun watchLevel(token: String, repo: RepoId): ForgeResult<WatchLevel> = ForgeResult.Failure(ForgeError.Unsupported)
+
+    suspend fun setWatchLevel(token: String, repo: RepoId, level: WatchLevel): ForgeResult<Unit> = ForgeResult.Failure(ForgeError.Unsupported)
+
     suspend fun viewer(token: String, repo: RepoId): RepoViewer = coroutineScope {
         val starred = async { (starredStatus(token, listOf(repo)) as? ForgeResult.Success)?.value?.get(repo) }
-        val watching = async { (isWatching(token, repo) as? ForgeResult.Success)?.value }
-        RepoViewer(starred.await(), watching.await())
+        if (watchLevels.isEmpty()) {
+            val watching = async { (isWatching(token, repo) as? ForgeResult.Success)?.value }
+            RepoViewer(starred.await(), watching.await())
+        } else {
+            val level = (watchLevel(token, repo) as? ForgeResult.Success)?.value
+            RepoViewer(starred.await(), level?.let { it == WatchLevel.WATCHING }, level)
+        }
     }
 
     suspend fun fork(token: String, repo: RepoId): ForgeResult<RepoId> = ForgeResult.Failure(ForgeError.Unsupported)

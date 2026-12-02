@@ -230,3 +230,5 @@ sealed interface LogEntry {
 
     data class Group(val title: String, val lines: List<Line>) : LogEntry
 }
+
+enum class WatchLevel { WATCHING, PARTICIPATING, MENTIONS, DEFAULT, IGNORING, CUSTOM }

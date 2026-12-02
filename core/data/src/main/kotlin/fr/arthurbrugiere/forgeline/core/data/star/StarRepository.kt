@@ -8,6 +8,7 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.forge.RepoViewer
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.core.model.WatchLevel
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 
@@ -21,6 +22,10 @@ interface StarRepository {
     suspend fun setWatching(repo: RepoId, watching: Boolean): ForgeResult<Unit>
 
     suspend fun viewer(repo: RepoId): RepoViewer
+
+    fun watchLevels(forge: ForgeInstance): List<WatchLevel> = emptyList()
+
+    suspend fun setWatchLevel(repo: RepoId, level: WatchLevel): ForgeResult<Unit> = ForgeResult.Failure(ForgeError.Unsupported)
 
     suspend fun fork(repo: RepoId): ForgeResult<RepoId>
 }
@@ -52,6 +57,13 @@ class DefaultStarRepository @Inject constructor(
     override suspend fun setWatching(repo: RepoId, watching: Boolean): ForgeResult<Unit> {
         val token = accounts.tokenOn(repo.forge) ?: return ForgeResult.Failure(ForgeError.Unauthorized)
         return clients.stars(repo.forge).setWatching(token, repo, watching)
+    }
+
+    override fun watchLevels(forge: ForgeInstance): List<WatchLevel> = clients.stars(forge).watchLevels
+
+    override suspend fun setWatchLevel(repo: RepoId, level: WatchLevel): ForgeResult<Unit> {
+        val token = accounts.tokenOn(repo.forge) ?: return ForgeResult.Failure(ForgeError.Unauthorized)
+        return clients.stars(repo.forge).setWatchLevel(token, repo, level)
     }
 
     override suspend fun viewer(repo: RepoId): RepoViewer {
