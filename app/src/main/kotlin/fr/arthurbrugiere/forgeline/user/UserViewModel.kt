@@ -10,17 +10,20 @@ import fr.arthurbrugiere.forgeline.core.data.user.UserRepository
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
+import fr.arthurbrugiere.forgeline.core.model.GistSummary
 import fr.arthurbrugiere.forgeline.core.model.ProfileReadme
 import fr.arthurbrugiere.forgeline.core.model.RepoSummary
 import fr.arthurbrugiere.forgeline.core.model.UserProfile
+import fr.arthurbrugiere.forgeline.gist.listsGists
 import fr.arthurbrugiere.forgeline.repo.Loadable
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class UserTab { README, REPOS, STARRED }
+enum class UserTab { README, REPOS, GISTS, STARRED }
 
 data class UserUiState(
     val login: String,
@@ -35,7 +38,14 @@ data class UserUiState(
     val followFailed: Boolean = false,
     val contributions: fr.arthurbrugiere.forgeline.core.model.Contributions? = null,
     val offersSettings: Boolean = false,
-)
+    val gists: Loadable<List<GistSummary>> = Loadable.Idle,
+    val gistsNextPage: Int? = 1,
+    val gistsMoreFailed: Boolean = false,
+) {
+    val showsGists: Boolean get() = forge.type.listsGists && profile?.isOrganization == false && profile.publicGists > 0
+
+    val hasMoreGists: Boolean get() = gists is Loadable.Loaded && gistsNextPage != null
+}
 
 @HiltViewModel(assistedFactory = UserViewModel.Factory::class)
 class UserViewModel @AssistedInject constructor(
@@ -87,10 +97,47 @@ class UserViewModel @AssistedInject constructor(
     fun selectTab(tab: UserTab) {
         tabPicked = true
         _state.update { it.copy(tab = tab) }
-        if (tab.content(_state.value) == Loadable.Idle) loadTab(tab)
+        if (tab == UserTab.GISTS) {
+            if (_state.value.gists == Loadable.Idle) loadGists()
+        } else if (tab.content(_state.value) == Loadable.Idle) {
+            loadTab(tab)
+        }
+    }
+
+    fun loadMoreGists() {
+        if (_state.value.hasMoreGists && !_state.value.gistsMoreFailed) loadGists()
+    }
+
+    private var gistsLoading: Job? = null
+
+    private fun loadGists() {
+        if (gistsLoading?.isActive == true) return
+        val page = _state.value.gistsNextPage ?: return
+        val first = _state.value.gists !is Loadable.Loaded
+        _state.update { it.copy(gists = if (first) Loadable.Loading else it.gists, gistsMoreFailed = false) }
+        gistsLoading = viewModelScope.launch {
+            when (val result = repository.gists(forge, login, page)) {
+                is ForgeResult.Success -> _state.update { state ->
+                    val shown = (state.gists as? Loadable.Loaded)?.value.orEmpty()
+                    val known = shown.mapTo(HashSet()) { it.id }
+                    state.copy(
+                        gists = Loadable.Loaded(shown + result.value.gists.filter { known.add(it.id) }),
+                        gistsNextPage = result.value.nextPage?.takeIf { it > page && result.value.gists.isNotEmpty() },
+                    )
+                }
+                is ForgeResult.Failure -> _state.update {
+                    if (first) it.copy(gists = Loadable.Failed(result.error)) else it.copy(gistsMoreFailed = true)
+                }
+            }
+        }
     }
 
     fun retry() {
+        if (_state.value.tab == UserTab.GISTS) {
+            if (_state.value.gists is Loadable.Failed) _state.update { it.copy(gists = Loadable.Idle) }
+            loadGists()
+            return
+        }
         loadTab(_state.value.tab)
         if (_state.value.profile == null) {
             viewModelScope.launch {
@@ -120,7 +167,7 @@ class UserViewModel @AssistedInject constructor(
             val result = when (tab) {
                 UserTab.REPOS -> repository.repos(forge, login)
                 UserTab.STARRED -> repository.starred(forge, login)
-                UserTab.README -> return@launch
+                UserTab.README, UserTab.GISTS -> return@launch
             }
             setTab(tab, if (result is ForgeResult.Success) Loadable.Loaded(result.value) else Loadable.Failed((result as ForgeResult.Failure).error))
         }
@@ -130,14 +177,14 @@ class UserViewModel @AssistedInject constructor(
         when (tab) {
             UserTab.REPOS -> it.copy(repos = value)
             UserTab.STARRED -> it.copy(starred = value)
-            UserTab.README -> it
+            UserTab.README, UserTab.GISTS -> it
         }
     }
 
     private fun UserTab.content(state: UserUiState) = when (this) {
         UserTab.REPOS -> state.repos
         UserTab.STARRED -> state.starred
-        UserTab.README -> Loadable.Loaded(emptyList())
+        UserTab.README, UserTab.GISTS -> Loadable.Loaded(emptyList())
     }
 
     private fun UserProfile.adjustFollowers(delta: Int) = copy(followers = (followers + delta).coerceAtLeast(0))

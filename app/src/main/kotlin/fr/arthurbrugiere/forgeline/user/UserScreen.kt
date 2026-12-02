@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.MailOutline
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarHostState
@@ -33,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,7 +75,8 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftSnackbarHost
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftStatusBarScrim
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTag
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
-import fr.arthurbrugiere.forgeline.gist.listsGists
+import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTonalButton
+import fr.arthurbrugiere.forgeline.gist.GistRow
 import fr.arthurbrugiere.forgeline.navigation.UserRoute
 import fr.arthurbrugiere.forgeline.navigation.openForgeLink
 import fr.arthurbrugiere.forgeline.repo.ReadmeBody
@@ -90,7 +94,9 @@ import fr.arthurbrugiere.forgeline.ui.message
 import fr.arthurbrugiere.forgeline.ui.overBottomBarOrKeyboard
 import fr.arthurbrugiere.forgeline.ui.rememberCustomTabOpener
 import fr.arthurbrugiere.forgeline.ui.rememberLinkOpener
+import fr.arthurbrugiere.forgeline.ui.rememberNow
 import fr.arthurbrugiere.forgeline.ui.sideSafeArea
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 @Composable
 fun UserRoute(
@@ -103,7 +109,6 @@ fun UserRoute(
     onOpenUser: (String) -> Unit = {},
     onOpenSettings: (organization: Boolean) -> Unit = {},
     onOpenPeople: ((Relation) -> Unit)? = null,
-    onOpenGists: (() -> Unit)? = null,
 ) {
     val viewModel = hiltViewModel<UserViewModel, UserViewModel.Factory>(key = "${route.host}/${route.login.lowercase()}") {
         it.create(route.forge, route.login)
@@ -130,7 +135,8 @@ fun UserRoute(
         onFollowFailureShown = viewModel::followFailureShown,
         onOpenSettings = { onOpenSettings(state.profile?.isOrganization == true) },
         onOpenPeople = onOpenPeople,
-        onOpenGists = onOpenGists,
+        onOpenGist = { id -> openGist?.invoke(route.forge, id) },
+        onLoadMoreGists = viewModel::loadMoreGists,
         onLinkClick = { url ->
             openForgeLink(
                 url, route.forge, onOpenRepo, onOpenIssue, onOpenUser, openUrl, onOpenRelease = openRelease, onOpenDiscussion = openDiscussion,
@@ -157,7 +163,8 @@ fun UserScreen(
     onLinkClick: (String) -> Unit = onOpenUrl,
     onOpenSettings: () -> Unit = {},
     onOpenPeople: ((Relation) -> Unit)? = null,
-    onOpenGists: (() -> Unit)? = null,
+    onOpenGist: (String) -> Unit = {},
+    onLoadMoreGists: () -> Unit = {},
 ) {
     val profile = state.profile
     val snackbar = remember { SnackbarHostState() }
@@ -170,6 +177,14 @@ fun UserScreen(
     }
     val colors = Soft.colors
     val listState = rememberLazyListState()
+    val loadsMoreGists = state.tab == UserTab.GISTS && state.hasMoreGists
+    LaunchedEffect(listState, loadsMoreGists) {
+        if (!loadsMoreGists) return@LaunchedEffect
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
+            .distinctUntilChanged()
+            .collect { last -> if (last != null && last >= listState.layoutInfo.totalItemsCount - 5) onLoadMoreGists() }
+    }
+    val nowMillis = rememberNow(state.gists)
     Box(modifier.fillMaxSize().background(colors.ground)) {
         LazyColumn(
             state = listState,
@@ -197,7 +212,6 @@ fun UserScreen(
                         Header(
                             profile, state.following, signedIn, onToggleFollow, onSignIn, onOpenUrl, social = state.forge.type.isSocial,
                             onOpenPeople = onOpenPeople?.takeIf { state.forge.type.listsFollowers && (signedIn || state.forge.type.listsFollowersSignedOut) },
-                            onOpenGists = onOpenGists?.takeIf { state.forge.type.listsGists },
                         )
                     } else {
                         Text(fr.arthurbrugiere.forgeline.ui.handleOf(state.login), style = Soft.type.hero, color = Soft.colors.ink, modifier = Modifier.semantics { heading() })
@@ -219,7 +233,7 @@ fun UserScreen(
                 }
                 profile == null -> item(key = "loading") { SoftLoadingRows(stringResource(R.string.user_loading), rows = 3, leadingDot = false) }
                 else -> {
-                    val tabs = UserTab.entries.filter { (it != UserTab.README || state.readme != null) && (it != UserTab.STARRED || state.forge.type.isSocial) }
+                    val tabs = UserTab.entries.filter { (it != UserTab.README || state.readme != null) && (it != UserTab.STARRED || state.forge.type.isSocial) && (it != UserTab.GISTS || state.showsGists) }
                     stickyHeader(key = "tabs") {
                         SoftChipTabs(
                             options = tabs.map {
@@ -227,6 +241,7 @@ fun UserScreen(
                                     when (it) {
                                         UserTab.README -> R.string.user_tab_readme
                                         UserTab.REPOS -> R.string.user_tab_repos
+                                        UserTab.GISTS -> R.string.user_tab_gists
                                         UserTab.STARRED -> R.string.user_tab_starred
                                     },
                                 )
@@ -243,6 +258,22 @@ fun UserScreen(
                                 ReadmeContext(rawBaseUrl = readme.repo.rawBaseUrl("HEAD"), blobBaseUrl = readme.repo.blobBaseUrl("HEAD"), directory = directory)
                             }
                             ReadmeBody(readme.readme.markdown, context, onLinkClick)
+                        }
+                        return@LazyColumn
+                    }
+                    if (state.tab == UserTab.GISTS) {
+                        loadable(state.gists, R.string.user_no_gists, onRetry) { gists ->
+                            items(gists, key = { "gist-${it.id}" }) { gist -> GistRow(gist, nowMillis) { onOpenGist(gist.id) } }
+                            when {
+                                state.gistsMoreFailed -> item(key = "gists-retry") {
+                                    Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) { SoftTonalButton(stringResource(R.string.retry), onRetry) }
+                                }
+                                state.hasMoreGists -> item(key = "gists-more") {
+                                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                        CircularProgressIndicator(color = colors.accent, trackColor = colors.surface)
+                                    }
+                                }
+                            }
                         }
                         return@LazyColumn
                     }
@@ -274,7 +305,6 @@ private fun Header(
     onOpenUrl: (String) -> Unit,
     social: Boolean = true,
     onOpenPeople: ((Relation) -> Unit)? = null,
-    onOpenGists: (() -> Unit)? = null,
 ) {
     val colors = Soft.colors
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -328,9 +358,6 @@ private fun Header(
                     PeopleCount(stringResource(R.string.user_following_count, compactCount(profile.following))) { onOpenPeople(Relation.FOLLOWING) }
                 }
             }
-        }
-        if (onOpenGists != null && !profile.isOrganization && profile.publicGists > 0) {
-            PeopleCount(stringResource(R.string.user_gists_count, compactCount(profile.publicGists)), onOpenGists)
         }
         val action = Modifier.padding(top = 4.dp)
         when {

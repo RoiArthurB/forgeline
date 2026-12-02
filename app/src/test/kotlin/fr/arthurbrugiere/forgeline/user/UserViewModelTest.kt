@@ -11,6 +11,7 @@ import fr.arthurbrugiere.forgeline.core.testing.FakeAccountRepository
 import fr.arthurbrugiere.forgeline.core.testing.FakeForgeClients
 import fr.arthurbrugiere.forgeline.core.testing.FakeUserApi
 import fr.arthurbrugiere.forgeline.core.testing.MainDispatcherRule
+import fr.arthurbrugiere.forgeline.core.testing.gistSummary
 import fr.arthurbrugiere.forgeline.core.testing.userProfile
 import fr.arthurbrugiere.forgeline.repo.Loadable
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -113,6 +114,29 @@ class UserViewModelTest {
         advanceUntilIdle()
 
         assertThat(viewModel.state.value.starred).isEqualTo(Loadable.Loaded(listOf(repo)))
+    }
+
+    @Test
+    fun the_gists_tab_loads_a_page_at_a_time_once_opened() = test {
+        api.users["octocat"] = userProfile("octocat")
+        api.gistPages["octocat"] = listOf(listOf(gistSummary("a1")), listOf(gistSummary("b2"), gistSummary("a1")))
+        val viewModel = UserViewModel(ForgeInstance.GitHub, "octocat", repository, ownerSettings)
+        advanceUntilIdle()
+        assertThat(api.gistsAsked).isEmpty()
+
+        viewModel.selectTab(UserTab.GISTS)
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.gists).isEqualTo(Loadable.Loaded(listOf(gistSummary("a1"))))
+        assertThat(viewModel.state.value.hasMoreGists).isTrue()
+
+        viewModel.loadMoreGists()
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.gists).isEqualTo(Loadable.Loaded(listOf(gistSummary("a1"), gistSummary("b2"))))
+        assertThat(viewModel.state.value.hasMoreGists).isFalse()
+
+        viewModel.loadMoreGists()
+        advanceUntilIdle()
+        assertThat(api.gistsAsked).containsExactly("octocat 1", "octocat 2").inOrder()
     }
 
     @Test

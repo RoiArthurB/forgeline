@@ -302,7 +302,6 @@ private fun ForgelineNavDisplay(
                 onOpenIssue = openIssue, onOpenUser = { openUser(key.forge, it) },
                 onOpenSettings = { organization -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.OwnerSettingsRoute(key.host, key.login, organization)) },
                 onOpenPeople = { relation -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.PeopleRoute(key.host, key.login, relation)) },
-                onOpenGists = { navigator.navigate(fr.arthurbrugiere.forgeline.navigation.GistsRoute(key.host, key.login)) },
             )
         }
         entry<fr.arthurbrugiere.forgeline.navigation.GistsRoute> { key ->

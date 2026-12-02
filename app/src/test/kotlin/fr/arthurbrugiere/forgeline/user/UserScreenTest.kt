@@ -33,7 +33,7 @@ class UserScreenTest {
     private val repo = RepoSummary(RepoId("octocat", "Hello-World"), "My first repo", "Kotlin", 2_500, 10, false, null)
     private val base = UserUiState("octocat", profile = userProfile("octocat", name = "The Octocat"), repos = Loadable.Loaded(listOf(repo)))
 
-    private fun setContent(state: UserUiState, signedIn: Boolean = true, roomy: Boolean = false, listsPeople: Boolean = false, listsGists: Boolean = false) {
+    private fun setContent(state: UserUiState, signedIn: Boolean = true, roomy: Boolean = false, listsPeople: Boolean = false) {
         composeRule.setContent {
             androidx.compose.runtime.CompositionLocalProvider(fr.arthurbrugiere.forgeline.ui.LocalUserSettings provides fr.arthurbrugiere.forgeline.core.model.UserSettings(roomyTargets = roomy)) {
                 UserScreen(
@@ -44,7 +44,7 @@ class UserScreenTest {
                     onLinkClick = { events += "link:$it" },
                     onOpenSettings = { events += "settings" },
                     onOpenPeople = if (listsPeople) ({ events += "people:$it" }) else null,
-                    onOpenGists = if (listsGists) ({ events += "gists" }) else null,
+                    onOpenGist = { events += "gist:$it" },
                 )
             }
         }
@@ -224,25 +224,36 @@ class UserScreenTest {
     }
 
     @Test
-    fun someone_with_public_gists_has_them_a_tap_away() {
-        setContent(base.copy(profile = base.profile!!.copy(publicGists = 3)), listsGists = true)
-
-        composeRule.onNodeWithText("3 gists").performClick()
-
-        assertThat(events).containsExactly("gists")
-    }
-
-    @Test
-    fun no_gists_are_offered_where_there_are_none_or_the_forge_has_none() {
-        setContent(base.copy(profile = base.profile!!.copy(publicGists = 0)), listsGists = true)
-        composeRule.onNodeWithText("0 gists").assertDoesNotExist()
-    }
-
-    @Test
-    fun a_forge_without_gists_offers_none() {
-        setContent(base.copy(forge = fr.arthurbrugiere.forgeline.core.model.ForgeInstance.GitLab, profile = base.profile!!.copy(publicGists = 3)), listsGists = true)
+    fun someone_with_public_gists_has_a_gists_tab_beside_repositories() {
+        setContent(base.copy(profile = base.profile!!.copy(publicGists = 3)))
 
         composeRule.onNodeWithText("3 gists").assertDoesNotExist()
+        composeRule.onNodeWithText("Gists").performClick()
+
+        assertThat(events).containsExactly("tab:GISTS")
+    }
+
+    @Test
+    fun the_gists_tab_lists_them_and_opens_one() {
+        val gists = fr.arthurbrugiere.forgeline.repo.Loadable.Loaded(listOf(fr.arthurbrugiere.forgeline.core.testing.gistSummary("a1", description = "Shell notes")))
+        setContent(base.copy(profile = base.profile!!.copy(publicGists = 1), tab = UserTab.GISTS, gists = gists))
+
+        composeRule.onNodeWithText("Shell notes").performClick()
+
+        assertThat(events).containsExactly("gist:a1")
+    }
+
+    @Test
+    fun no_gists_tab_where_there_are_none_or_the_forge_has_none() {
+        setContent(base.copy(profile = base.profile!!.copy(publicGists = 0)))
+        composeRule.onNodeWithText("Gists").assertDoesNotExist()
+    }
+
+    @Test
+    fun a_forge_without_gists_has_no_gists_tab() {
+        setContent(base.copy(forge = fr.arthurbrugiere.forgeline.core.model.ForgeInstance.GitLab, profile = base.profile!!.copy(publicGists = 3)))
+
+        composeRule.onNodeWithText("Gists").assertDoesNotExist()
     }
 
     @Test
