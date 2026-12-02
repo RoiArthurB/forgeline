@@ -264,11 +264,16 @@ class GitLabIssueApi(
 
     override val attachments: AttachmentRule = AttachmentRule.ANYONE
 
-    override suspend fun attach(token: String, ref: IssueRef, name: String, mimeType: String, bytes: ByteArray): ForgeResult<String> = forgeCall {
+    override suspend fun attach(token: String, ref: IssueRef, name: String, mimeType: String, bytes: ByteArray): ForgeResult<String> =
+        attachToRepository(token, ref.repo, name, mimeType, bytes)
+
+    override val attachesToRepository: Boolean = true
+
+    override suspend fun attachToRepository(token: String, repo: RepoId, name: String, mimeType: String, bytes: ByteArray): ForgeResult<String> = forgeCall {
         httpClient.post {
             url {
-                takeFrom("${ref.repo.forge.webUrl}/api/v4")
-                appendPathSegments(listOf("projects", ref.repo.fullName, "uploads"), encodeSlash = true)
+                takeFrom("${repo.forge.webUrl}/api/v4")
+                appendPathSegments(listOf("projects", repo.fullName, "uploads"), encodeSlash = true)
             }
             header(HttpHeaders.Accept, "application/json")
             header(HttpHeaders.Authorization, "Bearer $token")
@@ -287,7 +292,7 @@ class GitLabIssueApi(
             )
         }.toResult {
             val kept = body<GitLabUploadJson>()
-            "![${kept.alt.replace(Regex("""[\[\]\\]"""), "").ifBlank { "image" }}](${ref.repo.forge.webUrl}${kept.fullPath})"
+            "![${kept.alt.replace(Regex("""[\[\]\\]"""), "").ifBlank { "image" }}](${repo.forge.webUrl}${kept.fullPath})"
         }
     }
 

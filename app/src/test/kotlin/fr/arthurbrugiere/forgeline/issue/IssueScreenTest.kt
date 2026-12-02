@@ -409,6 +409,29 @@ class IssueScreenTest {
     }
 
     @Test
+    fun with_a_comment_written_the_close_action_says_it_posts_it_too() {
+        setContent(closable.copy(draft = "Fixed in 2026.12"))
+
+        reach(hasText("Close with comment"))
+        composeRule.onNodeWithText("Close with comment").performClick()
+        composeRule.onNodeWithText("Close issue").assertDoesNotExist()
+        assertThat(events).containsExactly("toggle")
+
+        shown.value = closable.copy(issue = issueDetails(ref, "Crash on start", IssueState.CLOSED), draft = "Back again")
+        reach(hasText("Reopen with comment"))
+        shown.value = closable.copy(draft = "   ")
+        reach(hasText("Close issue"))
+    }
+
+    @Test
+    fun while_its_comment_is_sent_the_close_action_waits() {
+        setContent(closable.copy(draft = "Fixed", isCommenting = true))
+
+        reach(hasText("Close with comment"))
+        composeRule.onNodeWithText("Close with comment").assertIsNotEnabled()
+    }
+
+    @Test
     fun a_closed_issue_offers_to_reopen() {
         setContent(closable.copy(issue = issueDetails(ref, "Crash on start", IssueState.CLOSED)))
 

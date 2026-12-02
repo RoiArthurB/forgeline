@@ -54,6 +54,8 @@ enum class AttachmentRule {
 
     AUTHOR_OR_WRITER,
 
+    WRITER,
+
     ANYONE,
 }
 

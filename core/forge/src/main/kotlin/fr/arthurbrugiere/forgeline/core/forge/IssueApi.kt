@@ -54,6 +54,10 @@ interface IssueApi {
 
     suspend fun attach(token: String, ref: IssueRef, name: String, mimeType: String, bytes: ByteArray): ForgeResult<String> = unsupported
 
+    val attachesToRepository: Boolean get() = false
+
+    suspend fun attachToRepository(token: String, repo: RepoId, name: String, mimeType: String, bytes: ByteArray): ForgeResult<String> = unsupported
+
     suspend fun create(token: String, repo: RepoId, title: String, body: String, labels: List<String> = emptyList()): ForgeResult<IssueDetails>
 
     suspend fun issueTemplates(token: String, repo: RepoId): ForgeResult<List<IssueTemplate>> = ForgeResult.Success(emptyList())

@@ -7,6 +7,7 @@ import fr.arthurbrugiere.forgeline.core.forge.IssueApi
 import fr.arthurbrugiere.forgeline.core.forge.map
 import fr.arthurbrugiere.forgeline.core.forge.parseIssueChooser
 import fr.arthurbrugiere.forgeline.core.forge.parseIssueForm
+import fr.arthurbrugiere.forgeline.core.model.AttachmentRule
 import fr.arthurbrugiere.forgeline.core.model.CloseReason
 import fr.arthurbrugiere.forgeline.core.model.ClosingCommit
 import fr.arthurbrugiere.forgeline.core.model.ConversationAction
@@ -71,10 +72,14 @@ import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.appendPathSegments
+import io.ktor.http.content.ByteArrayContent
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import io.ktor.http.takeFrom
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -99,6 +104,7 @@ import java.util.Base64
 class GitHubIssueApi(
     private val httpClient: HttpClient,
     private val apiBaseUrl: String = "https://api.github.com",
+    private val uploadsBaseUrl: String = "https://uploads.github.com",
 ) : IssueApi {
     override suspend fun issue(token: String?, ref: IssueRef): ForgeResult<IssueDetails> = forgeCall {
         val response = httpClient.gitHubApi(apiBaseUrl, token, "repos", ref.repo.owner, ref.repo.name, "issues", ref.number.toString())
@@ -306,6 +312,35 @@ class GitHubIssueApi(
     override val editsComments: Boolean = true
 
     override val reacts: Boolean = true
+
+    override val attachments: AttachmentRule = AttachmentRule.WRITER
+
+    override suspend fun attach(token: String, ref: IssueRef, name: String, mimeType: String, bytes: ByteArray): ForgeResult<String> =
+        attachToRepository(token, ref.repo, name, mimeType, bytes)
+
+    override val attachesToRepository: Boolean = true
+
+    override suspend fun attachToRepository(token: String, repo: RepoId, name: String, mimeType: String, bytes: ByteArray): ForgeResult<String> = forgeCall {
+        val found = httpClient.gitHubApi(apiBaseUrl, token, "repos", repo.owner, repo.name)
+        if (found.status.value != 200) return@forgeCall found.failure()
+        val id = found.body<RepositoryIdJson>().id
+        val uploaded = httpClient.post {
+            url {
+                takeFrom(uploadsBaseUrl)
+                appendPathSegments("user-attachments", "assets")
+                parameters.append("name", name)
+                parameters.append("content_type", mimeType)
+                parameters.append("repository_id", id.toString())
+            }
+            bearerAuth(token)
+            header(HttpHeaders.Accept, "application/json")
+            setBody(ByteArrayContent(bytes, runCatching { ContentType.parse(mimeType) }.getOrDefault(ContentType.Application.OctetStream)))
+        }
+        if (!uploaded.status.isSuccess()) return@forgeCall uploaded.failure()
+        val address = orNull { ForgeJson.decodeFromString<UploadedAssetJson>(uploaded.bodyAsText()).address }
+            ?: return@forgeCall ForgeResult.Failure(ForgeError.Unreadable)
+        ForgeResult.Success("![${name.substringBeforeLast('.').replace(Regex("""[\[\]\\]"""), "").ifBlank { "image" }}]($address)")
+    }
 
     override suspend fun editComment(token: String, ref: IssueRef, commentId: Long, body: String): ForgeResult<Unit> = forgeCall {
         httpClient.gitHubApi(
@@ -952,3 +987,11 @@ private data class TemplateFileJson(val name: String, val path: String, val type
 }
 
 private val FORM_EXTENSIONS = setOf("yml", "yaml")
+
+@Serializable
+private data class RepositoryIdJson(val id: Long)
+
+@Serializable
+private data class UploadedAssetJson(val url: String? = null, val href: String? = null) {
+    val address: String? get() = url ?: href
+}

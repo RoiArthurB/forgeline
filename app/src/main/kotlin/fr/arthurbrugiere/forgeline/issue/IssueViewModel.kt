@@ -33,6 +33,8 @@ import fr.arthurbrugiere.forgeline.core.model.TimeTracking
 import fr.arthurbrugiere.forgeline.core.model.TimelineItem
 import fr.arthurbrugiere.forgeline.repo.Loadable
 import fr.arthurbrugiere.forgeline.ui.PickedPicture
+import fr.arthurbrugiere.forgeline.ui.unsendable
+import fr.arthurbrugiere.forgeline.ui.withPicture
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -110,6 +112,7 @@ data class IssueUiState(
             AttachmentRule.NOBODY -> false
             AttachmentRule.ANYONE -> me != null
             AttachmentRule.AUTHOR_OR_WRITER -> issue != null && (wrote(issue.author) || (me != null && access >= RepoAccess.WRITE))
+            AttachmentRule.WRITER -> me != null && access >= RepoAccess.WRITE
         }
 
     private fun wrote(author: ForgeUser?): Boolean = me != null && author != null && author.login.equals(me, ignoreCase = true)
@@ -248,9 +251,15 @@ class IssueViewModel @AssistedInject constructor(
     fun toggleOpen() {
         val issue = _state.value.issue ?: return
         if (_state.value.isChangingState || issue.state == IssueState.MERGED) return
+        if (_state.value.isCommenting) return
         val open = issue.state != IssueState.OPEN
-        _state.update { it.copy(isChangingState = true, stateError = null) }
+        val comment = commentGoingAlong()
+        _state.update { it.copy(isChangingState = true, stateError = null, isCommenting = comment != null || it.isCommenting) }
         viewModelScope.launch {
+            if (comment != null && postComment(comment) is ForgeResult.Failure) {
+                _state.update { it.copy(isChangingState = false) }
+                return@launch
+            }
             when (val result = repository.setOpen(ref, open)) {
                 is ForgeResult.Failure -> _state.update { it.copy(isChangingState = false, stateError = result.error) }
                 is ForgeResult.Success -> {
@@ -509,7 +518,7 @@ class IssueViewModel @AssistedInject constructor(
         if (_state.value.isAttaching) return
         val bytes = picture?.bytes
         if (picture == null || bytes == null) {
-            _state.update { it.copy(attachError = if (picture == null) ForgeError.Unreadable else ForgeError.Http(413, null)) }
+            _state.update { it.copy(attachError = picture.unsendable()) }
             return
         }
         _state.update { it.copy(isAttaching = true, attachError = null) }
@@ -517,8 +526,7 @@ class IssueViewModel @AssistedInject constructor(
             when (val result = repository.attach(ref, picture.name, picture.mimeType, bytes)) {
                 is ForgeResult.Failure -> _state.update { it.copy(isAttaching = false, attachError = result.error) }
                 is ForgeResult.Success -> {
-                    val written = _state.value.draft.trimEnd()
-                    draftChanged(if (written.isEmpty()) "${result.value}\n" else "$written\n\n${result.value}\n")
+                    draftChanged(withPicture(_state.value.draft, result.value))
                     _state.update { it.copy(isAttaching = false, draftPlaced = it.draftPlaced + 1) }
                 }
             }
@@ -553,29 +561,45 @@ class IssueViewModel @AssistedInject constructor(
         if (body.isEmpty() || _state.value.isCommenting) return
         _state.value.editing?.let { return sendEdit(it, body) }
         _state.update { it.copy(isCommenting = true, commentError = null) }
-        viewModelScope.launch {
-            when (val result = repository.comment(ref, body)) {
-                is ForgeResult.Failure -> _state.update { it.copy(isCommenting = false, commentError = result.error) }
-                is ForgeResult.Success -> {
-                    savedState[DRAFT_KEY] = ""
-                    drafts.keepComment(ref, "")
-                    _state.update { state ->
-                        val atEnd = state.nextPage == null
-                        state.copy(
-                            draft = "",
-                            draftPlaced = state.draftPlaced + 1,
-                            isCommenting = false,
-                            items = if (atEnd) state.items + result.value else state.items,
-                            issue = state.issue?.let { it.copy(comments = it.comments + 1) },
-                            commentPostedOutOfSight = !atEnd,
-                        )
-                    }
+        viewModelScope.launch { postComment(body) }
+    }
+
+    private fun commentGoingAlong(): String? = _state.value.takeIf { it.editing == null }?.draft?.trim()?.takeIf { it.isNotEmpty() }
+
+    private suspend fun postComment(body: String): ForgeResult<Unit> {
+        _state.update { it.copy(isCommenting = true, commentError = null) }
+        return when (val result = repository.comment(ref, body)) {
+            is ForgeResult.Failure -> {
+                _state.update { it.copy(isCommenting = false, commentError = result.error) }
+                result
+            }
+            is ForgeResult.Success -> {
+                savedState[DRAFT_KEY] = ""
+                drafts.keepComment(ref, "")
+                _state.update { state ->
+                    val atEnd = state.nextPage == null
+                    state.copy(
+                        draft = "",
+                        draftPlaced = state.draftPlaced + 1,
+                        isCommenting = false,
+                        items = if (atEnd) state.items + result.value else state.items,
+                        issue = state.issue?.let { it.copy(comments = it.comments + 1) },
+                        commentPostedOutOfSight = !atEnd,
+                    )
                 }
+                ForgeResult.Success(Unit)
             }
         }
     }
 
-    fun close(reason: CloseReason) = manage({ repository.setOpen(ref, open = false, reason) })
+    fun close(reason: CloseReason) {
+        if (_state.value.isCommenting) return
+        val comment = commentGoingAlong()
+        manage({
+            val posted = comment?.let { postComment(it) }
+            if (posted is ForgeResult.Failure) posted else repository.setOpen(ref, open = false, reason)
+        })
+    }
 
     fun manageOpened() {
         _state.update { it.copy(manage = it.manage.copy(error = null, done = false)) }

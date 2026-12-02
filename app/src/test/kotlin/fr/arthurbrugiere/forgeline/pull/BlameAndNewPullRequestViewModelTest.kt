@@ -15,6 +15,7 @@ import fr.arthurbrugiere.forgeline.core.model.NewPullRequest
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.testing.FakeAccountRepository
 import fr.arthurbrugiere.forgeline.core.testing.FakeForgeClients
+import fr.arthurbrugiere.forgeline.core.testing.FakeIssueApi
 import fr.arthurbrugiere.forgeline.core.testing.FakePullRequestApi
 import fr.arthurbrugiere.forgeline.core.testing.FakeRepoRepository
 import fr.arthurbrugiere.forgeline.core.testing.MainDispatcherRule
@@ -36,8 +37,9 @@ class BlameAndNewPullRequestViewModelTest {
     val mainDispatcherRule = MainDispatcherRule(StandardTestDispatcher())
 
     private val api = FakePullRequestApi()
+    private val issues = FakeIssueApi()
     private val accounts = FakeAccountRepository()
-    private val pulls = DefaultPullRequestRepository(FakeForgeClients(pulls = api), accounts)
+    private val pulls = DefaultPullRequestRepository(FakeForgeClients(issues = issues, pulls = api), accounts)
     private val repos = FakeRepoRepository()
     private val tools = RepoId("octo", "repo")
     private val file = FileTarget(tools, "src/Main.kt", "main")
@@ -286,5 +288,76 @@ class BlameAndNewPullRequestViewModelTest {
         advanceUntilIdle()
 
         assertThat(viewModel.state.value.templateError).isEqualTo(ForgeError.Network)
+    }
+
+    private fun picture(bytes: ByteArray? = ByteArray(3)) = fr.arthurbrugiere.forgeline.ui.PickedPicture("shot.png", "image/png", bytes)
+
+    @Test
+    fun a_new_pull_request_attaches_a_picture_where_the_repository_keeps_it_before_it_exists() = test {
+        signIn()
+        issues.attachesToRepository = true
+        val viewModel = form()
+        advanceUntilIdle()
+        viewModel.bodyChanged("Before and after:")
+        assertThat(viewModel.state.value.canAttach).isTrue()
+
+        viewModel.attach(picture())
+        assertThat(viewModel.state.value.isAttaching).isTrue()
+        advanceUntilIdle()
+
+        assertThat(issues.attached).containsExactly("octo/repo: shot.png (image/png, 3 bytes)")
+        assertThat(viewModel.state.value.body).isEqualTo("Before and after:\n\n![shot](https://files.example/1/shot.png)\n")
+        assertThat(viewModel.state.value.isAttaching).isFalse()
+    }
+
+    @Test
+    fun a_picture_for_a_new_pull_request_isn_t_offered_where_the_repository_can_t_keep_one() = test {
+        signIn()
+        issues.attachesToRepository = false
+        val viewModel = form()
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.canAttach).isFalse()
+        viewModel.attach(picture())
+        advanceUntilIdle()
+
+        assertThat(issues.attached).isEmpty()
+    }
+
+    @Test
+    fun a_picture_for_a_new_pull_request_that_wasn_t_kept_says_why() = test {
+        issues.attachesToRepository = true
+        val viewModel = form()
+        advanceUntilIdle()
+
+        viewModel.attach(picture(bytes = null))
+        assertThat(viewModel.state.value.attachError).isEqualTo(ForgeError.Http(413, null))
+
+        viewModel.attach(picture())
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.attachError).isEqualTo(ForgeError.Unauthorized)
+
+        signIn()
+        issues.attachFailure = ForgeError.Network
+        viewModel.attach(picture())
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.attachError).isEqualTo(ForgeError.Network)
+        assertThat(viewModel.state.value.body).isEmpty()
+    }
+
+    @Test
+    fun where_only_writers_may_attach_a_new_pull_request_offers_it_to_them_alone() = test {
+        signIn()
+        issues.attachesToRepository = true
+        issues.attachments = fr.arthurbrugiere.forgeline.core.model.AttachmentRule.WRITER
+        issues.access[tools] = fr.arthurbrugiere.forgeline.core.model.RepoAccess.TRIAGE
+        val outsider = form()
+        advanceUntilIdle()
+        assertThat(outsider.state.value.canAttach).isFalse()
+
+        issues.access[tools] = fr.arthurbrugiere.forgeline.core.model.RepoAccess.WRITE
+        val writer = form()
+        advanceUntilIdle()
+        assertThat(writer.state.value.canAttach).isTrue()
     }
 }

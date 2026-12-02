@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -73,7 +74,9 @@ import fr.arthurbrugiere.forgeline.session.SessionState
 import fr.arthurbrugiere.forgeline.session.signedInOn
 import fr.arthurbrugiere.forgeline.ui.LabelChip
 import fr.arthurbrugiere.forgeline.ui.listBottomPadding
+import fr.arthurbrugiere.forgeline.ui.pictureErrorText
 import fr.arthurbrugiere.forgeline.ui.rememberLinkOpener
+import fr.arthurbrugiere.forgeline.ui.rememberPicturePicker
 import fr.arthurbrugiere.forgeline.ui.sideSafeArea
 import fr.arthurbrugiere.forgeline.ui.staysAboveKeyboard
 
@@ -86,6 +89,7 @@ fun NewIssueRoute(route: NewIssueRoute, session: SessionState, onBack: () -> Uni
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.created) { state.created?.let { if (editing == null) onCreated(it) else onBack() } }
     val suggestions by viewModel.references.offer.collectAsStateWithLifecycle()
+    val pickPicture = rememberPicturePicker(viewModel::attach)
     val mine = remember(session, repo.forge) { session.loginsOn(repo.forge) }
     CompositionLocalProvider(LocalMentionSource provides rememberMentionSource(viewModel.mentions, emptyList(), mine)) {
         NewIssueScreen(
@@ -101,6 +105,7 @@ fun NewIssueRoute(route: NewIssueRoute, session: SessionState, onBack: () -> Uni
             onBodyChange = viewModel::bodyChanged,
             onAnswer = viewModel::answer,
             onWriteAsText = viewModel::writeAsText,
+            onPickPicture = pickPicture,
             onSend = viewModel::send,
             onSignIn = onSignIn,
             onBack = onBack,
@@ -126,6 +131,7 @@ fun NewIssueScreen(
     onBaseChange: (String) -> Unit = {},
     onAnswer: (Int, FormAnswer) -> Unit = { _, _ -> },
     onWriteAsText: () -> Unit = {},
+    onPickPicture: () -> Unit = {},
 ) {
     val colors = Soft.colors
     val forge = state.repo.forge.displayName
@@ -238,8 +244,24 @@ fun NewIssueScreen(
                     if (!state.formAnswered) {
                         Text(stringResource(R.string.issue_form_incomplete), style = Soft.type.secondary, color = colors.inkMuted, modifier = Modifier.align(Alignment.End))
                     }
-                    Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    state.attachError?.let { error ->
+                        Text(pictureErrorText(error), style = Soft.type.secondary, color = colors.accent, modifier = Modifier.align(Alignment.End))
+                    }
+                    FlowRow(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
                         if (state.fillsForm && !state.isSending) WritingAction(Icons.Outlined.EditNote, stringResource(R.string.issue_form_as_text), onClick = onWriteAsText)
+                        if (state.canAttach && !showPreview) {
+                            WritingAction(
+                                Icons.Outlined.Image,
+                                stringResource(if (state.isAttaching) R.string.issue_attaching else R.string.issue_attach),
+                                busy = state.isAttaching,
+                                onClick = onPickPicture,
+                            )
+                        }
                         if (state.body.isNotBlank()) PreviewToggle(showPreview) { previewing = !showPreview }
                         SoftButton(
                             stringResource(

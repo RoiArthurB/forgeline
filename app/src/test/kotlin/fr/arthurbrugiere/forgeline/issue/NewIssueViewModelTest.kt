@@ -533,4 +533,106 @@ class NewIssueViewModelTest {
 
         assertThat(NewIssueViewModel(repo, repository, drafts, edited).state.value.isPullRequest).isTrue()
     }
+
+    private fun picture(size: Int = 3) = fr.arthurbrugiere.forgeline.ui.PickedPicture("shot.png", "image/png", ByteArray(size))
+
+    @Test
+    fun a_new_issue_attaches_a_picture_where_the_repository_keeps_it_before_the_issue_exists() = test {
+        api.attachesToRepository = true
+        val viewModel = viewModel()
+        viewModel.bodyChanged("Steps:  ")
+        assertThat(viewModel.state.value.canAttach).isTrue()
+
+        viewModel.attach(picture())
+        assertThat(viewModel.state.value.isAttaching).isTrue()
+        assertThat(viewModel.state.value.canSend).isFalse()
+        advanceUntilIdle()
+
+        assertThat(api.attached).containsExactly("octo/repo: shot.png (image/png, 3 bytes)")
+        assertThat(viewModel.state.value.body).isEqualTo("Steps:\n\n![shot](https://files.example/1/shot.png)\n")
+        assertThat(viewModel.state.value.isAttaching).isFalse()
+        assertThat(drafts[repo].body).isEqualTo("Steps:\n\n![shot](https://files.example/1/shot.png)\n")
+    }
+
+    @Test
+    fun where_the_repository_keeps_no_picture_before_an_issue_exists_none_is_offered() = test {
+        api.attachesToRepository = false
+        val viewModel = viewModel()
+
+        assertThat(viewModel.state.value.canAttach).isFalse()
+        viewModel.attach(picture())
+        advanceUntilIdle()
+
+        assertThat(api.attached).isEmpty()
+    }
+
+    @Test
+    fun an_issue_being_edited_attaches_its_picture_to_itself() = test {
+        api.attachesToRepository = false
+        api.attachments = fr.arthurbrugiere.forgeline.core.model.AttachmentRule.AUTHOR_OR_WRITER
+        val viewModel = editing()
+        assertThat(viewModel.state.value.canAttach).isTrue()
+
+        viewModel.attach(picture())
+        advanceUntilIdle()
+
+        assertThat(api.attached).containsExactly("octo/repo#7: shot.png (image/png, 3 bytes)")
+        assertThat(viewModel.state.value.body).isEqualTo("Body of #7\n\n![shot](https://files.example/1/shot.png)\n")
+        assertThat(drafts[repo].body).isEmpty()
+    }
+
+    @Test
+    fun a_picture_the_forge_refused_or_that_couldn_t_be_read_says_why_and_leaves_the_text() = test {
+        api.attachesToRepository = true
+        val viewModel = viewModel()
+        viewModel.bodyChanged("Steps")
+
+        viewModel.attach(null)
+        assertThat(viewModel.state.value.attachError).isEqualTo(ForgeError.Unreadable)
+        viewModel.attach(fr.arthurbrugiere.forgeline.ui.PickedPicture("huge.png", "image/png", bytes = null))
+        assertThat(viewModel.state.value.attachError).isEqualTo(ForgeError.Http(413, null))
+
+        api.attachFailure = ForgeError.Http(403, "no")
+        viewModel.attach(picture())
+        assertThat(viewModel.state.value.attachError).isNull()
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.attachError).isEqualTo(ForgeError.Http(403, "no"))
+        assertThat(viewModel.state.value.isAttaching).isFalse()
+        assertThat(viewModel.state.value.body).isEqualTo("Steps")
+    }
+
+    @Test
+    fun an_issue_form_takes_no_picture_since_its_text_is_made_from_the_answers() = test {
+        api.attachesToRepository = true
+        val viewModel = viewModel()
+        viewModel.useTemplate(form)
+
+        assertThat(viewModel.state.value.fillsForm).isTrue()
+        assertThat(viewModel.state.value.canAttach).isFalse()
+    }
+
+    @Test
+    fun where_only_writers_may_attach_a_new_issue_offers_it_once_the_reader_is_known_to_write() = test {
+        api.attachesToRepository = true
+        api.attachments = fr.arthurbrugiere.forgeline.core.model.AttachmentRule.WRITER
+        api.access[repo] = fr.arthurbrugiere.forgeline.core.model.RepoAccess.WRITE
+        val viewModel = viewModel()
+        assertThat(viewModel.state.value.canAttach).isFalse()
+
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.canAttach).isTrue()
+    }
+
+    @Test
+    fun where_only_writers_may_attach_whoever_only_triages_is_offered_no_picture() = test {
+        api.attachesToRepository = true
+        api.attachments = fr.arthurbrugiere.forgeline.core.model.AttachmentRule.WRITER
+        api.access[repo] = fr.arthurbrugiere.forgeline.core.model.RepoAccess.TRIAGE
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.canAttach).isFalse()
+    }
 }

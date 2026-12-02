@@ -112,6 +112,7 @@ class BlameAndNewPullRequestScreenTest {
                 onTitleChange = { events += "title:$it" }, onBodyChange = { events += "body:$it" },
                 onDraftChange = { events += "draft:$it" }, onSend = { events += "send" },
                 onUseTemplate = { events += "template:${it.key}" },
+                onPickPicture = { events += "pick" },
             )
         }
     }
@@ -208,5 +209,22 @@ class BlameAndNewPullRequestScreenTest {
     fun every_target_of_a_new_pull_request_is_48dp_at_least() {
         form(NewPullRequestUiState(tools, branches, base = "main", head = "release", title = "Release 2"))
         composeRule.assertEveryTargetIsAtLeast48dp()
+    }
+
+    @Test
+    fun a_picture_is_asked_for_under_the_description_where_the_forge_can_keep_it() {
+        form(NewPullRequestUiState(tools, branches, base = "main", attachesPictures = true, attachError = ForgeError.Network))
+
+        composeRule.onNode(hasContentDescription("Attach a picture")).performScrollTo().performClick()
+        composeRule.onNodeWithText("The picture wasn't attached. Try again.").performScrollTo().assertIsDisplayed()
+
+        assertThat(events).containsExactly("pick")
+    }
+
+    @Test
+    fun no_picture_is_offered_for_a_new_pull_request_where_the_forge_can_t_keep_one() {
+        form(NewPullRequestUiState(tools, branches, base = "main"))
+
+        assertThat(composeRule.onAllNodes(hasContentDescription("Attach a picture")).fetchSemanticsNodes()).isEmpty()
     }
 }

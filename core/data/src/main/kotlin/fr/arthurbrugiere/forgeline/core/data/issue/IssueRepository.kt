@@ -72,6 +72,10 @@ interface IssueRepository {
 
     suspend fun attach(ref: IssueRef, name: String, mimeType: String, bytes: ByteArray): ForgeResult<String>
 
+    fun attachesToRepository(repo: RepoId): Boolean
+
+    suspend fun attachToRepository(repo: RepoId, name: String, mimeType: String, bytes: ByteArray): ForgeResult<String>
+
     suspend fun toggleReaction(ref: IssueRef, commentId: Long?, reaction: Reaction): ForgeResult<Map<Reaction, Int>>
 
     suspend fun edit(ref: IssueRef, title: String, body: String): ForgeResult<Unit>
@@ -268,6 +272,11 @@ class DefaultIssueRepository @Inject constructor(
 
     override suspend fun attach(ref: IssueRef, name: String, mimeType: String, bytes: ByteArray): ForgeResult<String> =
         signedIn(ref.repo.forge) { attach(it, ref, name, mimeType, bytes) }
+
+    override fun attachesToRepository(repo: RepoId): Boolean = clients.issues(repo.forge).attachesToRepository
+
+    override suspend fun attachToRepository(repo: RepoId, name: String, mimeType: String, bytes: ByteArray): ForgeResult<String> =
+        signedIn(repo.forge) { attachToRepository(it, repo, name, mimeType, bytes) }
 
     override suspend fun toggleReaction(ref: IssueRef, commentId: Long?, reaction: Reaction): ForgeResult<Map<Reaction, Int>> {
         val account = accounts.accountOn(ref.repo.forge) ?: return ForgeResult.Failure(ForgeError.Unauthorized)
