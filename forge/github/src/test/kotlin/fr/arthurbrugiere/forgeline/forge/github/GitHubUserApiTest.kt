@@ -4,6 +4,8 @@ import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.LinkKind
+import fr.arthurbrugiere.forgeline.core.model.Relation
+import fr.arthurbrugiere.forgeline.core.model.UserSummary
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
@@ -28,6 +30,34 @@ class GitHubUserApiTest {
         GitHubUserApi(gitHubHttpClient(MockEngine { requests += it; handler(it) }))
 
     private fun <T> ForgeResult<T>.value(): T = (this as ForgeResult.Success).value
+
+    @Test
+    fun followers_and_following_are_read_a_page_at_a_time() = runTest {
+        val api = api { request ->
+            if (request.url.encodedPath.endsWith("/followers")) {
+                respond(
+                    """[{"login":"ada","avatar_url":"https://a/ada","type":"User"},{"login":"acme","type":"Organization"}]""",
+                    HttpStatusCode.OK,
+                    headersOf(HttpHeaders.ContentType to listOf("application/json"), HttpHeaders.Link to listOf("<https://api.github.com/user/1/followers?per_page=50&page=3>; rel=\"next\"")),
+                )
+            } else {
+                json("""[{"login":"bob"}]""")
+            }
+        }
+
+        val followers = api.people(null, "octocat", Relation.FOLLOWERS, 2).value()
+        val following = api.people("tok", "octocat", Relation.FOLLOWING, 1).value()
+
+        assertThat(followers.people).containsExactly(
+            UserSummary("ada", "https://a/ada", isOrganization = false),
+            UserSummary("acme", null, isOrganization = true),
+        ).inOrder()
+        assertThat(followers.nextPage).isEqualTo(3)
+        assertThat(following.people.map { it.login }).containsExactly("bob")
+        assertThat(following.nextPage).isNull()
+        assertThat(requests.map { it.url.encodedPath }).containsExactly("/users/octocat/followers", "/users/octocat/following").inOrder()
+        assertThat(requests.first().url.parameters["page"]).isEqualTo("2")
+    }
 
     @Test
     fun parses_a_user_profile() = runTest {

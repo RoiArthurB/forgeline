@@ -172,4 +172,7 @@ interface UserApi {
     suspend fun isFollowing(token: String, login: String): ForgeResult<Boolean>
 
     suspend fun setFollowing(token: String, login: String, follow: Boolean): ForgeResult<Unit>
+
+    suspend fun people(token: String?, login: String, relation: fr.arthurbrugiere.forgeline.core.model.Relation, page: Int): ForgeResult<fr.arthurbrugiere.forgeline.core.model.PeoplePage> =
+        ForgeResult.Failure(ForgeError.Unsupported)
 }

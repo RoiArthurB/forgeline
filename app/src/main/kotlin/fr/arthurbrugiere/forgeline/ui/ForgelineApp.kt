@@ -271,7 +271,11 @@ private fun ForgelineNavDisplay(
                 key, session = session, onBack = navigator::goBack, onOpenRepo = openRepo, onSignIn = signIn,
                 onOpenIssue = openIssue, onOpenUser = { openUser(key.forge, it) },
                 onOpenSettings = { organization -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.OwnerSettingsRoute(key.host, key.login, organization)) },
+                onOpenPeople = { relation -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.PeopleRoute(key.host, key.login, relation)) },
             )
+        }
+        entry<fr.arthurbrugiere.forgeline.navigation.PeopleRoute> { key ->
+            fr.arthurbrugiere.forgeline.user.PeopleRoute(key, onBack = navigator::goBack, onOpenUser = { openUser(key.forge, it) })
         }
         entry<fr.arthurbrugiere.forgeline.navigation.OwnerSettingsRoute> { key ->
             fr.arthurbrugiere.forgeline.owner.OwnerSettingsRoute(

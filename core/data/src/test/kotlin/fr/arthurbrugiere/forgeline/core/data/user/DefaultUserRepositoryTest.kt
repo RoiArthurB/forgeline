@@ -42,6 +42,23 @@ class DefaultUserRepositoryTest {
         assertThat(api.reposAsked).containsExactly("Me mine", "ACROSS-Lab organization", "octocat").inOrder()
     }
 
+    @Test
+    fun followers_and_following_are_asked_of_the_forge_page_by_page_with_the_account_s_token() = runTest {
+        signIn()
+        val ada = fr.arthurbrugiere.forgeline.core.model.UserSummary("ada", null, isOrganization = false)
+        val bob = fr.arthurbrugiere.forgeline.core.model.UserSummary("bob", null, isOrganization = false)
+        api.people["octocat" to fr.arthurbrugiere.forgeline.core.model.Relation.FOLLOWERS] = listOf(listOf(ada), listOf(bob))
+
+        val first = repository.people(ForgeInstance.GitHub, "octocat", fr.arthurbrugiere.forgeline.core.model.Relation.FOLLOWERS, 1)
+        val second = repository.people(ForgeInstance.GitHub, "octocat", fr.arthurbrugiere.forgeline.core.model.Relation.FOLLOWERS, 2)
+        val following = repository.people(ForgeInstance.GitHub, "octocat", fr.arthurbrugiere.forgeline.core.model.Relation.FOLLOWING, 1)
+
+        assertThat(first).isEqualTo(ForgeResult.Success(fr.arthurbrugiere.forgeline.core.model.PeoplePage(listOf(ada), 2)))
+        assertThat(second).isEqualTo(ForgeResult.Success(fr.arthurbrugiere.forgeline.core.model.PeoplePage(listOf(bob), null)))
+        assertThat(following).isEqualTo(ForgeResult.Failure(ForgeError.Unsupported))
+        assertThat(api.tokens.takeLast(2)).containsExactly("ghp_token", "ghp_token")
+    }
+
     private val repoApi = fr.arthurbrugiere.forgeline.core.testing.FakeRepoApi()
     private val clients = FakeForgeClients(users = api, repos = repoApi).also { all ->
         all.put(ForgeInstance.Codeberg, FakeForgeClients(users = api, repos = repoApi))

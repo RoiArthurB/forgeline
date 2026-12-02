@@ -19,6 +19,8 @@ enum class ForgeType {
 
     val isSocial: Boolean get() = this != SOURCEHUT
 
+    val listsFollowers: Boolean get() = this != TANGLED && this != SOURCEHUT
+
     val hasNotifications: Boolean get() = this != TANGLED && this != SOURCEHUT
 }
 

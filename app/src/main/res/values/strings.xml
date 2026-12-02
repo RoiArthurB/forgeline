@@ -861,6 +861,16 @@
     <string name="user_follow">Follow</string>
     <string name="user_following">Following</string>
     <string name="user_followers">%1$s followers · %2$s following</string>
+    <string name="user_followers_count">%1$s followers</string>
+    <string name="user_following_count">%1$s following</string>
+    <string name="people_followers">Followers</string>
+    <string name="people_following">Following</string>
+    <string name="people_followers_loading">Loading the followers</string>
+    <string name="people_following_loading">Loading who they follow</string>
+    <string name="people_error_title">Couldn\'t load this list</string>
+    <string name="people_empty_title">No one here yet</string>
+    <string name="people_empty_followers">No one follows %1$s yet.</string>
+    <string name="people_empty_following">%1$s doesn\'t follow anyone yet.</string>
     <string name="user_tab_readme">README</string>
     <string name="user_tab_repos">Repositories</string>
     <string name="user_tab_starred">Starred</string>

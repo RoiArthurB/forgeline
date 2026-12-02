@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
+import fr.arthurbrugiere.forgeline.core.model.Relation
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.SearchScope
 import fr.arthurbrugiere.forgeline.core.model.SearchSort
@@ -17,6 +18,34 @@ class ForgejoUserApiTest {
     private val codeberg = Codeberg()
 
     private fun <T> ForgeResult<T>.value(): T = (this as ForgeResult.Success).value
+
+    @Test
+    fun followers_and_following_are_read_a_page_at_a_time() = runTest {
+        val api = with(codeberg) {
+            ForgejoUserApi(
+                client {
+                    if (it.url.encodedPath.endsWith("/followers")) {
+                        json(
+                            """[{"login":"ada","avatar_url":"https://codeberg.org/avatars/ada"}]""",
+                            headers = mapOf("Link" to "<https://codeberg.org/api/v1/users/earl-warren/followers?limit=50&page=2>; rel=\"next\""),
+                        )
+                    } else {
+                        json("[]")
+                    }
+                },
+                ForgeInstance.Codeberg,
+            )
+        }
+
+        val followers = api.people(null, "earl-warren", Relation.FOLLOWERS, 1).value()
+        val following = api.people(null, "earl-warren", Relation.FOLLOWING, 1).value()
+
+        assertThat(followers.people.map { it.login to it.forge }).containsExactly("ada" to ForgeInstance.Codeberg)
+        assertThat(followers.nextPage).isEqualTo(2)
+        assertThat(following.people).isEmpty()
+        assertThat(following.nextPage).isNull()
+        assertThat(codeberg.requests.map { it.url.encodedPath }).containsExactly("/api/v1/users/earl-warren/followers", "/api/v1/users/earl-warren/following").inOrder()
+    }
 
     @Test
     fun a_profile_counts_repositories_and_tells_organizations_apart() = runTest {

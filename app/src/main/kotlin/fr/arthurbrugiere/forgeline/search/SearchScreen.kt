@@ -348,7 +348,7 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit, onSubmit
 }
 
 @Composable
-private fun UserRow(user: UserSummary, forge: ForgeInstance?, onOpenUser: (ForgeInstance, String) -> Unit) {
+internal fun UserRow(user: UserSummary, forge: ForgeInstance?, onOpenUser: (ForgeInstance, String) -> Unit) {
     val colors = Soft.colors
     Row(
         Modifier

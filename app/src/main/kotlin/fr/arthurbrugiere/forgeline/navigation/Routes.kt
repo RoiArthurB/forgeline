@@ -192,6 +192,11 @@ data class UserRoute(val host: String, val login: String) : NavKey {
 }
 
 @Serializable
+data class PeopleRoute(val host: String, val login: String, val relation: fr.arthurbrugiere.forgeline.core.model.Relation) : NavKey {
+    val forge: ForgeInstance get() = ForgeInstance.of(host)
+}
+
+@Serializable
 data class OwnerSettingsRoute(val host: String, val login: String, val organization: Boolean) : NavKey
 
 @Serializable

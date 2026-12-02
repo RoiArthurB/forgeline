@@ -6,7 +6,9 @@ import fr.arthurbrugiere.forgeline.core.forge.UserApi
 import fr.arthurbrugiere.forgeline.core.forge.map
 import fr.arthurbrugiere.forgeline.core.model.Contributions
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
+import fr.arthurbrugiere.forgeline.core.model.PeoplePage
 import fr.arthurbrugiere.forgeline.core.model.ProfileLink
+import fr.arthurbrugiere.forgeline.core.model.Relation
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.RepoSummary
 import fr.arthurbrugiere.forgeline.core.model.StarList
@@ -143,7 +145,19 @@ class GitHubUserApi(
         httpClient.gitHubApi(apiBaseUrl, token, "user", "following", login, method = if (follow) HttpMethod.Put else HttpMethod.Delete)
             .toResult { }
     }
+
+    override suspend fun people(token: String?, login: String, relation: Relation, page: Int): ForgeResult<PeoplePage> = forgeCall {
+        val path = if (relation == Relation.FOLLOWERS) "followers" else "following"
+        httpClient.gitHubApi(apiBaseUrl, token, "users", login, path, query = mapOf("per_page" to "$PEOPLE_PER_PAGE", "page" to "$page")).toResult {
+            PeoplePage(body<List<PersonJson>>().map { UserSummary(it.login, it.avatarUrl, isOrganization = it.type == "Organization") }, nextPage())
+        }
+    }
 }
+
+@Serializable
+private data class PersonJson(val login: String, @SerialName("avatar_url") val avatarUrl: String? = null, val type: String? = null)
+
+private const val PEOPLE_PER_PAGE = 50
 
 @Serializable
 private data class OrgJson(val login: String, @SerialName("avatar_url") val avatarUrl: String? = null)
