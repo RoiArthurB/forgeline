@@ -17,6 +17,8 @@ import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.Reaction
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.SavedReply
+import fr.arthurbrugiere.forgeline.issue.MentionPeople
+import fr.arthurbrugiere.forgeline.issue.MentionTyping
 import fr.arthurbrugiere.forgeline.issue.ReferenceSuggestions
 import fr.arthurbrugiere.forgeline.issue.ReferenceTyping
 import fr.arthurbrugiere.forgeline.repo.Loadable
@@ -60,8 +62,11 @@ class DiscussionViewModel @AssistedInject constructor(
     private val repos: RepoRepository,
     suggestions: ReferenceSuggestions = ReferenceSuggestions(),
     private val saved: SavedReplySource = SavedReplySource(),
+    mentionPeople: MentionPeople = MentionPeople(),
 ) : ViewModel() {
     val references = ReferenceTyping(viewModelScope, suggestions, repo)
+
+    val mentions = MentionTyping(viewModelScope, mentionPeople, repo)
 
     @AssistedFactory
     interface Factory {

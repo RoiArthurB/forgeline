@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -36,7 +37,10 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftLoadingRows
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftNotice
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTextField
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
+import fr.arthurbrugiere.forgeline.issue.LocalMentionSource
+import fr.arthurbrugiere.forgeline.issue.MentionableTextField
 import fr.arthurbrugiere.forgeline.issue.Templates
+import fr.arthurbrugiere.forgeline.issue.rememberMentionSource
 import fr.arthurbrugiere.forgeline.navigation.NewPullRequestRoute
 import fr.arthurbrugiere.forgeline.repo.Loadable
 import fr.arthurbrugiere.forgeline.ui.LocalBottomBarSpace
@@ -48,18 +52,20 @@ fun NewPullRequestRoute(route: NewPullRequestRoute, onBack: () -> Unit, onCreate
     val viewModel = hiltViewModel<NewPullRequestViewModel, NewPullRequestViewModel.Factory>(key = "new-pull-${route.repo.key}") { it.create(route.repo) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.created) { state.created?.let(onCreated) }
-    NewPullRequestScreen(
-        state,
-        onBack = onBack,
-        onRetry = viewModel::loadBranches,
-        onBaseChange = viewModel::baseChanged,
-        onHeadChange = viewModel::headChanged,
-        onTitleChange = viewModel::titleChanged,
-        onBodyChange = viewModel::bodyChanged,
-        onUseTemplate = viewModel::useTemplate,
-        onDraftChange = viewModel::draftChanged,
-        onSend = viewModel::send,
-    )
+    CompositionLocalProvider(LocalMentionSource provides rememberMentionSource(viewModel.mentions, emptyList(), emptySet())) {
+        NewPullRequestScreen(
+            state,
+            onBack = onBack,
+            onRetry = viewModel::loadBranches,
+            onBaseChange = viewModel::baseChanged,
+            onHeadChange = viewModel::headChanged,
+            onTitleChange = viewModel::titleChanged,
+            onBodyChange = viewModel::bodyChanged,
+            onUseTemplate = viewModel::useTemplate,
+            onDraftChange = viewModel::draftChanged,
+            onSend = viewModel::send,
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -126,9 +132,9 @@ fun NewPullRequestScreen(
                     }
                     SoftTextField(value = state.title, onValueChange = onTitleChange, placeholder = "", label = stringResource(R.string.new_issue_title_placeholder))
                     if (state.offersTemplates) Templates(state.templates, state.pickingTemplate, state.templateError, onUseTemplate, selected = state.template)
-                    SoftTextField(
+                    MentionableTextField(
                         value = state.body, onValueChange = onBodyChange, placeholder = stringResource(R.string.new_pull_body_hint), label = stringResource(R.string.new_issue_body_label),
-                        singleLine = false, minLines = 5, maxLines = 14,
+                        minLines = 5, maxLines = 14,
                     )
                     SoftCheckRow(stringResource(R.string.new_pull_draft), state.draft, onDraftChange, summary = stringResource(R.string.new_pull_draft_summary))
                     state.error?.let { error ->

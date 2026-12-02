@@ -168,10 +168,7 @@ internal fun Composer(
                 if (references.pick(picked.number)) onReferenceTyped(null)
             }
             val people = remember(state.issue, state.items, state.me) { conversationPeople(state.issue, state.items, state.me) }
-            val mention = field.typedMention()
-            MentionSuggestionList(remember(mention, people) { mention?.let { people.mentionable(it.words) }.orEmpty() }) { picked ->
-                field.writeMention(picked.login)
-            }
+            MentionPicker(field, people)
         }
         FlowRow(
             Modifier.fillMaxWidth(),

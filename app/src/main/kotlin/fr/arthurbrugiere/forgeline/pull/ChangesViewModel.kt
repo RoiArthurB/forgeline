@@ -24,6 +24,8 @@ import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.ReviewThread
 import fr.arthurbrugiere.forgeline.core.model.ReviewVerdict
 import fr.arthurbrugiere.forgeline.core.model.parsePatch
+import fr.arthurbrugiere.forgeline.issue.MentionPeople
+import fr.arthurbrugiere.forgeline.issue.MentionTyping
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -96,11 +98,14 @@ class ChangesViewModel @AssistedInject constructor(
     private val repository: PullRequestRepository,
     private val accounts: AccountRepository,
     private val drafts: DraftStore,
+    mentionPeople: MentionPeople = MentionPeople(),
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
         fun create(target: ChangesTarget): ChangesViewModel
     }
+
+    val mentions = MentionTyping(viewModelScope, mentionPeople, target.repo)
 
     private val _state = MutableStateFlow(
         ChangesUiState(

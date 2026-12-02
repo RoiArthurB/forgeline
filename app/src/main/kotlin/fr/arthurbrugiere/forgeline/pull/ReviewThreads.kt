@@ -49,11 +49,11 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftButton
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftConfirmSheet
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftHairline
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftSendButton
-import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTextField
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTonalButton
 import fr.arthurbrugiere.forgeline.issue.Comment
 import fr.arthurbrugiere.forgeline.issue.CommentMenu
+import fr.arthurbrugiere.forgeline.issue.MentionableTextField
 
 @Composable
 fun ReviewThreads(
@@ -258,11 +258,10 @@ private fun Thread(
         }
         if (replying) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                SoftTextField(
+                MentionableTextField(
                     value = reply,
                     onValueChange = { reply = it },
                     placeholder = stringResource(R.string.thread_reply_placeholder),
-                    singleLine = false,
                     maxLines = 8,
                     readOnly = busy,
                     modifier = Modifier.weight(1f),
@@ -294,9 +293,9 @@ private fun Thread(
 @Composable
 internal fun ThreadCommentEditor(text: String, onChange: (String) -> Unit, busy: Boolean, onCancel: () -> Unit, onSave: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SoftTextField(
+        MentionableTextField(
             value = text, onValueChange = onChange, placeholder = stringResource(R.string.issue_comment_editing),
-            singleLine = false, maxLines = 12, readOnly = busy, modifier = Modifier.fillMaxWidth(),
+            maxLines = 12, readOnly = busy, modifier = Modifier.fillMaxWidth(),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SoftTonalButton(stringResource(R.string.cancel), onClick = onCancel, enabled = !busy)

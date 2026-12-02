@@ -14,6 +14,8 @@ import fr.arthurbrugiere.forgeline.core.model.IssueRef
 import fr.arthurbrugiere.forgeline.core.model.IssueTemplate
 import fr.arthurbrugiere.forgeline.core.model.NewPullRequest
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.issue.MentionPeople
+import fr.arthurbrugiere.forgeline.issue.MentionTyping
 import fr.arthurbrugiere.forgeline.repo.Loadable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -52,11 +54,14 @@ class NewPullRequestViewModel @AssistedInject constructor(
     @Assisted private val repo: RepoId,
     private val repos: RepoRepository,
     private val pulls: PullRequestRepository,
+    mentionPeople: MentionPeople = MentionPeople(),
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
         fun create(repo: RepoId): NewPullRequestViewModel
     }
+
+    val mentions = MentionTyping(viewModelScope, mentionPeople, repo)
 
     private val _state = MutableStateFlow(NewPullRequestUiState(repo))
     val state: StateFlow<NewPullRequestUiState> = _state.asStateFlow()

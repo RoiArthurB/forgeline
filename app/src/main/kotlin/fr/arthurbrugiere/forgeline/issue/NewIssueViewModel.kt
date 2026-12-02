@@ -95,6 +95,7 @@ class NewIssueViewModel @AssistedInject constructor(
     @Assisted private val editing: IssueRef? = null,
     suggestions: ReferenceSuggestions = ReferenceSuggestions(),
     private val branches: Branches = Branches(),
+    mentionPeople: MentionPeople = MentionPeople(),
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -102,6 +103,8 @@ class NewIssueViewModel @AssistedInject constructor(
     }
 
     val references = ReferenceTyping(viewModelScope, suggestions, repo)
+
+    val mentions = MentionTyping(viewModelScope, mentionPeople, repo)
 
     private val _state = MutableStateFlow(
         if (editing == null) {

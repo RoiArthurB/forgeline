@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -44,6 +45,8 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftNotice
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftSnackbarHost
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftStatusBarScrim
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
+import fr.arthurbrugiere.forgeline.issue.LocalMentionSource
+import fr.arthurbrugiere.forgeline.issue.rememberMentionSource
 import fr.arthurbrugiere.forgeline.navigation.ChangesRoute
 import fr.arthurbrugiere.forgeline.ui.LocalBottomBarSpace
 import fr.arthurbrugiere.forgeline.ui.SayOnce
@@ -57,28 +60,30 @@ fun ChangesRoute(route: ChangesRoute, onBack: () -> Unit) {
     val target = route.target
     val viewModel = hiltViewModel<ChangesViewModel, ChangesViewModel.Factory>(key = "changes-$route") { it.create(target) }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    ChangesScreen(
-        state = state,
-        openAt = route.path,
-        onBack = onBack,
-        onRefresh = viewModel::refresh,
-        onLoadMore = viewModel::loadMore,
-        onErrorShown = viewModel::errorShown,
-        onToggle = viewModel::toggle,
-        review = ReviewActions(
-            onStartComment = viewModel::startComment,
-            onCancelComment = viewModel::cancelComment,
-            onAddComment = viewModel::addComment,
-            onStartFileComment = viewModel::startFileComment,
-            onToggleViewed = viewModel::toggleViewed,
-            onRemoveComment = viewModel::removeComment,
-            onEditComment = viewModel::editComment,
-            onOpen = viewModel::openReview,
-            onClose = viewModel::closeReview,
-            onSubmit = viewModel::submitReview,
-            onSentShown = viewModel::reviewSentShown,
-        ),
-    )
+    CompositionLocalProvider(LocalMentionSource provides rememberMentionSource(viewModel.mentions, emptyList(), emptySet())) {
+        ChangesScreen(
+            state = state,
+            openAt = route.path,
+            onBack = onBack,
+            onRefresh = viewModel::refresh,
+            onLoadMore = viewModel::loadMore,
+            onErrorShown = viewModel::errorShown,
+            onToggle = viewModel::toggle,
+            review = ReviewActions(
+                onStartComment = viewModel::startComment,
+                onCancelComment = viewModel::cancelComment,
+                onAddComment = viewModel::addComment,
+                onStartFileComment = viewModel::startFileComment,
+                onToggleViewed = viewModel::toggleViewed,
+                onRemoveComment = viewModel::removeComment,
+                onEditComment = viewModel::editComment,
+                onOpen = viewModel::openReview,
+                onClose = viewModel::closeReview,
+                onSubmit = viewModel::submitReview,
+                onSentShown = viewModel::reviewSentShown,
+            ),
+        )
+    }
 }
 
 class ReviewActions(
