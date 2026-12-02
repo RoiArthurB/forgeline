@@ -190,6 +190,11 @@ fun YouScreen(
                     SoftHeader(
                         title = stringResource(R.string.tab_you),
                         actions = {
+                            if (onNewRepo != null && signedIn != null) {
+                                SoftIconButton(onClick = onNewRepo) {
+                                    Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.you_new_repo), tint = Soft.colors.ink)
+                                }
+                            }
                             if (openCollections != null) {
                                 SoftIconButton(onClick = openCollections) {
                                     Icon(Icons.Outlined.Bookmarks, contentDescription = stringResource(R.string.collections_title), tint = Soft.colors.ink)
@@ -214,7 +219,7 @@ fun YouScreen(
                     }
                 }
                 notices(session, onSignIn)
-                if (signedIn != null) repositories(repos, showForge, nowMillis, onSearch, onPick, onOpenOwner, onOpenRepo, onRefresh, onSignIn, onNewRepo)
+                if (signedIn != null) repositories(repos, showForge, nowMillis, onSearch, onPick, onOpenOwner, onOpenRepo, onRefresh, onSignIn)
             }
         }
         val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
@@ -268,7 +273,6 @@ private fun LazyListScope.repositories(
     onOpenRepo: (RepoId) -> Unit,
     onRefresh: () -> Unit,
     onSignIn: () -> Unit,
-    onNewRepo: (() -> Unit)?,
 ) {
     val all = repos.all
     when {
@@ -346,7 +350,6 @@ private fun LazyListScope.repositories(
             }
         }
     }
-    if (onNewRepo != null) item(key = "new-repo") { NavigationRow(Icons.Outlined.Add, stringResource(R.string.you_new_repo), onNewRepo) }
     item(key = "add-account") { NavigationRow(Icons.Outlined.PersonAdd, stringResource(R.string.settings_add_account), onSignIn) }
 }
 

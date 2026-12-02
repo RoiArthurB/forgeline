@@ -50,14 +50,15 @@ class YouScreenTest {
     }
 
     @Test
-    fun a_new_repository_is_started_from_the_repositories() {
+    fun a_new_repository_is_started_from_the_header_however_many_repositories_follow() {
         val account = Account("id", ForgeInstance.GitHub, ForgeUser("octocat", "The Octocat", null))
         var started = false
         composeRule.setContent {
             YouScreen(SessionState.SignedIn(account), onSignIn = {}, onOpenSettings = {}, onNewRepo = { started = true })
         }
 
-        composeRule.onNodeWithText("New repository").performClick()
+        composeRule.onNodeWithText("New repository").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("New repository").assertIsDisplayed().performClick()
 
         assertThat(started).isTrue()
     }
