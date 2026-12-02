@@ -1349,7 +1349,7 @@
     <string name="check_open_details">Ouvrir sur %1$s</string>
     <string name="merge_start">Fusionner</string>
     <string name="merge_title">Fusionner la pull request</string>
-    <string name="merge_blocked_draft">Un brouillon ne se fusionne pas : marquez-le comme prêt sur la forge d’abord.</string>
+    <string name="merge_blocked_draft">Un brouillon ne se fusionne pas : marquez-le d’abord comme prêt pour la relecture.</string>
     <string name="merge_blocked">La forge dit que ceci ne peut pas être fusionné en l’état : conflits, vérifications en échec ou approbations manquantes.</string>
     <string name="merge_blocker_conflicts">Elle est en conflit avec la branche où elle va : cela se résout sur la forge ou sur un ordinateur.</string>
     <string name="merge_blocker_checks">Des vérifications exigées par le dépôt n’ont pas réussi.</string>
