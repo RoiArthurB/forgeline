@@ -290,33 +290,37 @@ fun IssueRoute(
             onReviewErrorShown = { pull?.reviewErrorShown() },
         )
     }
-    IssueScreen(
-        state = state,
-        pull = pullState,
-        pullActions = pullActions,
-        comments = comments,
-        suggestions = suggestions,
-        canComment = signedIn,
-        onDraftChange = viewModel::draftChanged,
-        onSendComment = viewModel::sendComment,
-        onToggleOpen = viewModel::toggleOpen,
-        manage = manage,
-        onSignIn = onSignIn,
-        onCommentNoticeShown = viewModel::commentNoticeShown,
-        onBack = onBack,
-        onRefresh = viewModel::refresh,
-        onLoadMore = viewModel::loadMore,
-        onToEnd = viewModel::toEnd,
-        onScrolled = viewModel::scrolled,
-        onOpenIssue = onOpenIssue,
-        onOpenRepo = onOpenRepo,
-        onOpenUser = onOpenUser,
-        onOpenInBrowser = openUrl,
-        onLinkClick = { url -> openForgeLink(url, ref.repo.forge, onOpenRepo, onOpenIssue, onOpenUser, openUrl, onOpenRelease = openRelease, onOpenDiscussion = openDiscussion, onOpenWiki = openWiki, onOpenCommit = openCommit, onOpenFile = openFile) },
-        onErrorShown = viewModel::errorShown,
-        onMarkReady = viewModel::markReady,
-        onToggleSubscribed = viewModel::toggleSubscribed,
-    )
+    val mine = remember(session, ref.repo.forge) { session.loginsOn(ref.repo.forge) }
+    val conversation = remember(state.issue, state.items, state.me) { conversationPeople(state.issue, state.items, state.me) }
+    CompositionLocalProvider(LocalMentionSource provides rememberMentionSource(viewModel.mentions, conversation, mine)) {
+        IssueScreen(
+            state = state,
+            pull = pullState,
+            pullActions = pullActions,
+            comments = comments,
+            suggestions = suggestions,
+            canComment = signedIn,
+            onDraftChange = viewModel::draftChanged,
+            onSendComment = viewModel::sendComment,
+            onToggleOpen = viewModel::toggleOpen,
+            manage = manage,
+            onSignIn = onSignIn,
+            onCommentNoticeShown = viewModel::commentNoticeShown,
+            onBack = onBack,
+            onRefresh = viewModel::refresh,
+            onLoadMore = viewModel::loadMore,
+            onToEnd = viewModel::toEnd,
+            onScrolled = viewModel::scrolled,
+            onOpenIssue = onOpenIssue,
+            onOpenRepo = onOpenRepo,
+            onOpenUser = onOpenUser,
+            onOpenInBrowser = openUrl,
+            onLinkClick = { url -> openForgeLink(url, ref.repo.forge, onOpenRepo, onOpenIssue, onOpenUser, openUrl, onOpenRelease = openRelease, onOpenDiscussion = openDiscussion, onOpenWiki = openWiki, onOpenCommit = openCommit, onOpenFile = openFile) },
+            onErrorShown = viewModel::errorShown,
+            onMarkReady = viewModel::markReady,
+            onToggleSubscribed = viewModel::toggleSubscribed,
+        )
+    }
 }
 
 class CommentActions(

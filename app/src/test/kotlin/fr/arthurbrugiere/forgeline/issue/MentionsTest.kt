@@ -70,4 +70,55 @@ class MentionsTest {
         assertThat(TextFieldValue("cc @si", TextRange(6)).withMention(TypedMention(3, "si"), "~sircmpwn").text).isEqualTo("cc ~sircmpwn ")
         assertThat(TextFieldValue("@a and", TextRange(2)).withMention(TypedMention(0, "a"), "ada").text).isEqualTo("@ada and")
     }
+
+    @Test
+    fun the_conversation_comes_before_the_forge_s_list_and_your_own_accounts_are_left_out() {
+        val people = mentionCandidates(listOf(user("ada"), user("me")), listOf(user("Ada"), user("bob"), user("ME")), mine = setOf("me"))
+
+        assertThat(people.map { it.login }).containsExactly("ada", "bob").inOrder()
+    }
+
+    @Test
+    fun a_discussion_offers_its_latest_writers_then_its_author() {
+        val summary = fr.arthurbrugiere.forgeline.core.testing.discussionSummary(1, "Ideas")
+        val reply = fr.arthurbrugiere.forgeline.core.testing.discussionComment("r", "Same", login = "cy")
+        val first = fr.arthurbrugiere.forgeline.core.testing.discussionComment("a", "Hi", login = "ada", replies = listOf(reply))
+        val second = fr.arthurbrugiere.forgeline.core.testing.discussionComment("b", "Yo", login = "bob")
+        val discussion = fr.arthurbrugiere.forgeline.core.model.Discussion(summary, "Body", listOf(first, second))
+
+        assertThat(discussionPeople(discussion).map { it.login }).containsExactly("bob", "cy", "ada", "alice").inOrder()
+        assertThat(discussionPeople(null)).isEmpty()
+    }
+
+    @Test
+    fun the_forge_is_asked_once_per_repository_and_only_once_someone_types_at() = kotlinx.coroutines.test.runTest {
+        val asked = mutableListOf<RepoId>()
+        val people = MentionPeople { repo ->
+            asked += repo
+            fr.arthurbrugiere.forgeline.core.forge.ForgeResult.Success(listOf(user("ada")))
+        }
+        val typing = MentionTyping(this, people, RepoId("octo", "repo"))
+        assertThat(asked).isEmpty()
+
+        typing.ask()
+        typing.ask()
+        testScheduler.advanceUntilIdle()
+
+        assertThat(typing.forge.value.map { it.login }).containsExactly("ada")
+        assertThat(people.of(RepoId("octo", "repo")).map { it.login }).containsExactly("ada")
+        assertThat(asked).containsExactly(RepoId("octo", "repo"))
+    }
+
+    @Test
+    fun a_forge_that_will_not_list_people_offers_none_and_is_asked_again_later() = kotlinx.coroutines.test.runTest {
+        var calls = 0
+        val people = MentionPeople {
+            calls++
+            fr.arthurbrugiere.forgeline.core.forge.ForgeResult.Failure(fr.arthurbrugiere.forgeline.core.forge.ForgeError.Unauthorized)
+        }
+
+        assertThat(people.of(RepoId("octo", "repo"))).isEmpty()
+        assertThat(people.of(RepoId("octo", "repo"))).isEmpty()
+        assertThat(calls).isEqualTo(2)
+    }
 }

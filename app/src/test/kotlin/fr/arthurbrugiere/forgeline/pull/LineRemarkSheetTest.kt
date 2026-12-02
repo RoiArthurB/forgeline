@@ -3,6 +3,7 @@ package fr.arthurbrugiere.forgeline.pull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -108,5 +109,44 @@ class LineRemarkSheetTest {
         composeRule.onNodeWithText("Upload.kt, the whole file").assertIsDisplayed()
         composeRule.onNodeWithText("Suggest a change").assertDoesNotExist()
         composeRule.onNodeWithText("One more line above").assertDoesNotExist()
+    }
+
+    @Test
+    fun a_review_names_people_from_the_repository_when_at_is_typed() {
+        var asked = 0
+        val source = fr.arthurbrugiere.forgeline.issue.MentionSource(listOf(fr.arthurbrugiere.forgeline.core.model.ForgeUser("ada", "Ada Lovelace", null))) { asked++ }
+        val sent = mutableListOf<String>()
+        composeRule.setContent {
+            ForgelineTheme {
+                androidx.compose.runtime.CompositionLocalProvider(fr.arthurbrugiere.forgeline.issue.LocalMentionSource provides source) {
+                    ReviewSheet(setOf(fr.arthurbrugiere.forgeline.core.model.ReviewVerdict.COMMENT), remarks = 0, isSending = false, error = null, onSubmit = { _, body -> sent += body }, onDismiss = {})
+                }
+            }
+        }
+
+        composeRule.onNode(hasSetTextAction()).performTextInput("Thanks @ad")
+        composeRule.onNodeWithContentDescription("@ada, Ada Lovelace").performClick()
+        composeRule.onNodeWithText("Send review").performScrollTo().performClick()
+
+        assertThat(asked).isEqualTo(1)
+        assertThat(sent).containsExactly("Thanks @ada ")
+    }
+
+    @Test
+    fun a_line_remark_names_people_too() {
+        val source = fr.arthurbrugiere.forgeline.issue.MentionSource(listOf(fr.arthurbrugiere.forgeline.core.model.ForgeUser("bob", null, null))) {}
+        composeRule.setContent {
+            ForgelineTheme {
+                androidx.compose.runtime.CompositionLocalProvider(fr.arthurbrugiere.forgeline.issue.LocalMentionSource provides source) {
+                    LineRemarkSheet(LineTarget("src/Upload.kt", null, emptyList()), onAdd = { body, _ -> added += body }, onDismiss = {})
+                }
+            }
+        }
+
+        composeRule.onNode(hasSetTextAction()).performTextInput("@b")
+        composeRule.onNodeWithContentDescription("@bob").performClick()
+        composeRule.onNodeWithText("Add to the review").performScrollTo().performClick()
+
+        assertThat(added).containsExactly("@bob ")
     }
 }

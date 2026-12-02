@@ -29,6 +29,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -85,23 +86,26 @@ fun NewIssueRoute(route: NewIssueRoute, session: SessionState, onBack: () -> Uni
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.created) { state.created?.let { if (editing == null) onCreated(it) else onBack() } }
     val suggestions by viewModel.references.offer.collectAsStateWithLifecycle()
-    NewIssueScreen(
-        state = state,
-        suggestions = suggestions,
-        onReferenceTyped = viewModel.references::typed,
-        signedIn = session.signedInOn(repo.forge),
-        onTitleChange = viewModel::titleChanged,
-        onUseTemplate = viewModel::useTemplate,
-        onDropLabels = viewModel::dropLabels,
-        onOpenLink = rememberLinkOpener(),
-        onBaseChange = viewModel::baseChanged,
-        onBodyChange = viewModel::bodyChanged,
-        onAnswer = viewModel::answer,
-        onWriteAsText = viewModel::writeAsText,
-        onSend = viewModel::send,
-        onSignIn = onSignIn,
-        onBack = onBack,
-    )
+    val mine = remember(session, repo.forge) { session.loginsOn(repo.forge) }
+    CompositionLocalProvider(LocalMentionSource provides rememberMentionSource(viewModel.mentions, emptyList(), mine)) {
+        NewIssueScreen(
+            state = state,
+            suggestions = suggestions,
+            onReferenceTyped = viewModel.references::typed,
+            signedIn = session.signedInOn(repo.forge),
+            onTitleChange = viewModel::titleChanged,
+            onUseTemplate = viewModel::useTemplate,
+            onDropLabels = viewModel::dropLabels,
+            onOpenLink = rememberLinkOpener(),
+            onBaseChange = viewModel::baseChanged,
+            onBodyChange = viewModel::bodyChanged,
+            onAnswer = viewModel::answer,
+            onWriteAsText = viewModel::writeAsText,
+            onSend = viewModel::send,
+            onSignIn = onSignIn,
+            onBack = onBack,
+        )
+    }
 }
 
 @Composable
@@ -229,6 +233,7 @@ fun NewIssueScreen(
                         ReferenceSuggestionList(suggestions) { picked ->
                             if (references.pick(picked.number)) onReferenceTyped(null)
                         }
+                        MentionPicker(field)
                     }
                     if (!state.formAnswered) {
                         Text(stringResource(R.string.issue_form_incomplete), style = Soft.type.secondary, color = colors.inkMuted, modifier = Modifier.align(Alignment.End))

@@ -34,10 +34,10 @@ import fr.arthurbrugiere.forgeline.core.model.ReviewVerdict
 import fr.arthurbrugiere.forgeline.core.ui.soft.Soft
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftButton
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftChoiceRow
-import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTextField
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTonalButton
 import fr.arthurbrugiere.forgeline.core.ui.soft.rememberFullHeightSheetState
+import fr.arthurbrugiere.forgeline.issue.MentionableTextField
 import fr.arthurbrugiere.forgeline.ui.message
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -66,11 +66,10 @@ fun ReviewSheet(
                     SoftChoiceRow(stringResource(option.label), verdict == option, { verdict = option })
                 }
             }
-            SoftTextField(
+            MentionableTextField(
                 value = body,
                 onValueChange = { body = it },
                 placeholder = stringResource(R.string.review_body),
-                singleLine = false,
                 minLines = 3,
                 maxLines = 8,
             )
@@ -141,10 +140,10 @@ fun LineRemarkSheet(target: LineTarget, onAdd: (String, DiffLine?) -> Unit, onDi
                     if (reach > 0) SoftTonalButton(stringResource(R.string.changes_remark_fewer), onClick = { reach-- })
                 }
             }
-            SoftTextField(
+            MentionableTextField(
                 value = body, onValueChange = { body = it },
                 placeholder = stringResource(if (line == null) R.string.changes_remark_file_body else R.string.changes_remark_body),
-                singleLine = false, minLines = 3, maxLines = 8,
+                minLines = 3, maxLines = 8,
             )
             if (line != null && covered.none { it.kind == DiffLineKind.REMOVED }) {
                 SoftTonalButton(stringResource(R.string.changes_remark_suggest), onClick = { body = withSuggestion(body, covered.joinToString("\n") { it.text }) })

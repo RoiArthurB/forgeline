@@ -157,6 +157,7 @@ class IssueViewModel @AssistedInject constructor(
     private val savedState: SavedStateHandle,
     private val drafts: IssueDrafts,
     suggestions: ReferenceSuggestions = ReferenceSuggestions(),
+    mentionPeople: MentionPeople = MentionPeople(),
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -164,6 +165,8 @@ class IssueViewModel @AssistedInject constructor(
     }
 
     val references = ReferenceTyping(viewModelScope, suggestions, ref.repo)
+
+    val mentions = MentionTyping(viewModelScope, mentionPeople, ref.repo)
 
     private val _state = MutableStateFlow(
         repository.cached(ref).let { cached ->

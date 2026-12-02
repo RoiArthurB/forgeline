@@ -36,6 +36,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -91,6 +92,9 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTonalButton
 import fr.arthurbrugiere.forgeline.core.ui.soft.rememberHoistedText
 import fr.arthurbrugiere.forgeline.issue.Comment
 import fr.arthurbrugiere.forgeline.issue.CommentMenu
+import fr.arthurbrugiere.forgeline.issue.LocalMentionSource
+import fr.arthurbrugiere.forgeline.issue.MentionPicker
+import fr.arthurbrugiere.forgeline.issue.MentionableTextField
 import fr.arthurbrugiere.forgeline.issue.PreviewToggle
 import fr.arthurbrugiere.forgeline.issue.ReferenceOffer
 import fr.arthurbrugiere.forgeline.issue.ReferenceSuggestionList
@@ -99,7 +103,10 @@ import fr.arthurbrugiere.forgeline.issue.Subscription
 import fr.arthurbrugiere.forgeline.issue.TypedReference
 import fr.arthurbrugiere.forgeline.issue.WritingAction
 import fr.arthurbrugiere.forgeline.issue.WritingPreview
+import fr.arthurbrugiere.forgeline.issue.discussionPeople
+import fr.arthurbrugiere.forgeline.issue.loginsOn
 import fr.arthurbrugiere.forgeline.issue.referenceMarks
+import fr.arthurbrugiere.forgeline.issue.rememberMentionSource
 import fr.arthurbrugiere.forgeline.issue.rememberReferenceWriter
 import fr.arthurbrugiere.forgeline.issue.typedReferenceAt
 import fr.arthurbrugiere.forgeline.navigation.DiscussionRoute
@@ -147,33 +154,37 @@ fun DiscussionRoute(
     val openFile = fr.arthurbrugiere.forgeline.ui.LocalOpenFile.current
     val atUnread = fr.arthurbrugiere.forgeline.ui.LocalUserSettings.current.openAtUnread
     LaunchedEffect(viewModel) { if (route.unread && atUnread) viewModel.openAtUnread(route.lastReadAtMillis?.let(java.time.Instant::ofEpochMilli)) }
-    DiscussionScreen(
-        state = state,
-        signedIn = session.signedInOn(repo.forge),
-        onBack = onBack,
-        onRefresh = viewModel::refresh,
-        onOpenRepo = onOpenRepo,
-        onOpenUser = onOpenUser,
-        onOpenInBrowser = openUrl,
-        onLinkClick = { url -> openForgeLink(url, repo.forge, onOpenRepo, onOpenIssue, onOpenUser, openUrl, onOpenRelease = openRelease, onOpenDiscussion = openDiscussion, onOpenWiki = openWiki, onOpenCommit = openCommit, onOpenFile = openFile) },
-        onSignIn = onSignIn,
-        onErrorShown = viewModel::errorShown,
-        onSend = viewModel::send,
-        onSetAnswer = viewModel::setAnswer,
-        onSendErrorShown = viewModel::sendErrorShown,
-        onReact = viewModel::react,
-        onUpvote = viewModel::upvote,
-        onEditComment = viewModel::editComment,
-        onDeleteComment = viewModel::deleteComment,
-        onEditDiscussion = viewModel::editDiscussion,
-        onDeleteDiscussion = viewModel::deleteDiscussion,
-        onReactionErrorShown = viewModel::reactionErrorShown,
-        onScrolled = viewModel::scrolled,
-        onToggleSubscribed = viewModel::toggleSubscribed,
-        suggestions = suggestions,
-        onReferenceTyped = viewModel.references::typed,
-        onLoadSavedReplies = viewModel::loadSavedReplies,
-    )
+    val mine = remember(session, repo.forge) { session.loginsOn(repo.forge) }
+    val conversation = remember(state.discussion) { discussionPeople(state.discussion) }
+    CompositionLocalProvider(LocalMentionSource provides rememberMentionSource(viewModel.mentions, conversation, mine)) {
+        DiscussionScreen(
+            state = state,
+            signedIn = session.signedInOn(repo.forge),
+            onBack = onBack,
+            onRefresh = viewModel::refresh,
+            onOpenRepo = onOpenRepo,
+            onOpenUser = onOpenUser,
+            onOpenInBrowser = openUrl,
+            onLinkClick = { url -> openForgeLink(url, repo.forge, onOpenRepo, onOpenIssue, onOpenUser, openUrl, onOpenRelease = openRelease, onOpenDiscussion = openDiscussion, onOpenWiki = openWiki, onOpenCommit = openCommit, onOpenFile = openFile) },
+            onSignIn = onSignIn,
+            onErrorShown = viewModel::errorShown,
+            onSend = viewModel::send,
+            onSetAnswer = viewModel::setAnswer,
+            onSendErrorShown = viewModel::sendErrorShown,
+            onReact = viewModel::react,
+            onUpvote = viewModel::upvote,
+            onEditComment = viewModel::editComment,
+            onDeleteComment = viewModel::deleteComment,
+            onEditDiscussion = viewModel::editDiscussion,
+            onDeleteDiscussion = viewModel::deleteDiscussion,
+            onReactionErrorShown = viewModel::reactionErrorShown,
+            onScrolled = viewModel::scrolled,
+            onToggleSubscribed = viewModel::toggleSubscribed,
+            suggestions = suggestions,
+            onReferenceTyped = viewModel.references::typed,
+            onLoadSavedReplies = viewModel::loadSavedReplies,
+        )
+    }
 }
 
 private val ReplyInset = 40.dp
@@ -680,9 +691,9 @@ private fun editorFor(
 private fun DiscussionEditor(title: String, onTitleChange: (String) -> Unit, body: String, onBodyChange: (String) -> Unit, busy: Boolean, onCancel: () -> Unit, onSave: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SoftTextField(value = title, onValueChange = onTitleChange, placeholder = stringResource(R.string.discussion_title_placeholder), readOnly = busy, modifier = Modifier.fillMaxWidth())
-        SoftTextField(
+        MentionableTextField(
             value = body, onValueChange = onBodyChange, placeholder = stringResource(R.string.discussion_editing),
-            singleLine = false, maxLines = 12, readOnly = busy, modifier = Modifier.fillMaxWidth(),
+            maxLines = 12, readOnly = busy, modifier = Modifier.fillMaxWidth(),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SoftTonalButton(stringResource(R.string.cancel), onClick = onCancel, enabled = !busy)
@@ -733,6 +744,7 @@ private fun Writing(
             ReferenceSuggestionList(suggestions.takeIf { it.field == key } ?: ReferenceOffer()) { picked ->
                 if (references.pick(picked.number)) onReferenceTyped(null)
             }
+            MentionPicker(field)
         }
         Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             onSavedReplies?.let { WritingAction(Icons.Outlined.BookmarkBorder, stringResource(R.string.issue_saved_replies), onClick = it) }
