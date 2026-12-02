@@ -520,4 +520,75 @@ class GitHubLiveContractTest {
         val blocked = api.blocked(pat, fr.arthurbrugiere.forgeline.core.model.Owner.Me)
         assertWithMessage("%s", "blocked: $blocked").that(blocked is ForgeResult.Success || blocked == ForgeResult.Failure(fr.arthurbrugiere.forgeline.core.forge.ForgeError.Unauthorized)).isTrue()
     }
+
+    @Test
+    fun a_repository_s_forks_read_most_starred_first_and_each_names_its_parent() = runBlocking {
+        val okhttp = GitHubRepoApi(client).repo(publicToken, RepoId("square", "okhttp")).read("repo").id
+        val page = GitHubRepoApi(client).forks(publicToken, okhttp, 1).read("forks")
+
+        assertWithMessage("%s", "forks: $page").that(page.repos.size).isAtLeast(10)
+        assertThat(page.nextPage).isEqualTo(2)
+        assertThat(page.repos.map { it.stars }).isInOrder(Comparator.reverseOrder<Int>())
+        val fork = GitHubRepoApi(client).repo(publicToken, page.repos.first().id).read("fork")
+        assertThat(fork.isFork).isTrue()
+        assertThat(fork.parent).isEqualTo(okhttp)
+    }
+
+    @Test
+    fun who_follows_someone_whom_they_follow_and_who_wrote_a_repository_read() = runBlocking {
+        val users = GitHubUserApi(client)
+        val followers = users.people(publicToken, "octocat", fr.arthurbrugiere.forgeline.core.model.Relation.FOLLOWERS, 1).read("followers")
+        assertWithMessage("%s", "followers: $followers").that(followers.people.size).isAtLeast(10)
+        assertThat(followers.nextPage).isEqualTo(2)
+        val following = users.people(publicToken, "octocat", fr.arthurbrugiere.forgeline.core.model.Relation.FOLLOWING, 1).read("following")
+        assertWithMessage("%s", "following: $following").that(following.people).isNotEmpty()
+
+        val okhttp = RepoId("cli", "cli")
+        val contributors = users.repoPeople(publicToken, okhttp, fr.arthurbrugiere.forgeline.core.model.Relation.CONTRIBUTORS, 1).read("contributors")
+        assertWithMessage("%s", "contributors: $contributors").that(contributors.people.size).isAtLeast(10)
+        assertThat(contributors.people.map { it.contributions ?: 0 }.first()).isGreaterThan(100)
+    }
+
+    @Test
+    fun who_starred_a_repository_reads_signed_in_only() = runBlocking {
+        val users = GitHubUserApi(client)
+        val cli = RepoId("cli", "cli")
+        assertThat(users.repoPeople(null, cli, fr.arthurbrugiere.forgeline.core.model.Relation.STARGAZERS, 1)).isEqualTo(ForgeResult.Failure(fr.arthurbrugiere.forgeline.core.forge.ForgeError.Unauthorized))
+        assumeTrue("neither GITHUB_READ_TOKEN nor LIVE_TEST_PAT set", runToken.isNotBlank())
+
+        val stargazers = users.repoPeople(runToken, cli, fr.arthurbrugiere.forgeline.core.model.Relation.STARGAZERS, 1).read("stargazers")
+        assertWithMessage("%s", "stargazers: $stargazers").that(stargazers.people.size).isAtLeast(10)
+        assertThat(stargazers.nextPage).isEqualTo(2)
+    }
+
+    @Test
+    fun a_person_s_gists_list_and_one_reads_file_by_file() = runBlocking {
+        val users = GitHubUserApi(client)
+        val page = users.gists(publicToken, "octocat", 1).read("gists")
+        assertWithMessage("%s", "gists: $page").that(page.gists).isNotEmpty()
+        assertThat(page.gists.all { it.owner.equals("octocat", ignoreCase = true) && it.fileNames.isNotEmpty() }).isTrue()
+
+        val gist = users.gist(publicToken, page.gists.first().id).read("gist")
+        assertWithMessage("%s", "gist: $gist").that(gist.files).isNotEmpty()
+        assertThat(gist.files.any { it.text != null }).isTrue()
+        assertThat(gist.webUrl).startsWith("https://gist.github.com/")
+    }
+
+    @Test
+    fun two_tags_compare_into_commits_and_files() = runBlocking {
+        val comparison = GitHubPullRequestApi(client).compare(publicToken, RepoId("cli", "cli"), "v2.40.0", "v2.40.1").read("compare")
+
+        assertWithMessage("%s", "compare: $comparison").that(comparison.aheadBy).isGreaterThan(0)
+        assertThat(comparison.behindBy).isEqualTo(0)
+        assertThat(comparison.commits).isNotEmpty()
+        assertThat(comparison.files.orEmpty()).isNotEmpty()
+    }
+
+    @Test
+    fun how_much_a_repository_notifies_the_signed_in_person_still_reads() = runBlocking {
+        assumeTrue("LIVE_TEST_PAT not set", pat.isNotBlank())
+        val level = GitHubStarApi(client).watchLevel(pat, RepoId("cli", "cli"))
+
+        assertWithMessage("%s", "watch level: $level").that(level).isInstanceOf(ForgeResult.Success::class.java)
+    }
 }

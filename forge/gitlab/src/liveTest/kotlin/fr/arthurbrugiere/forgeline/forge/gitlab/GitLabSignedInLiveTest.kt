@@ -124,7 +124,7 @@ class GitLabSignedInLiveTest {
     @Test
     fun a_profile_s_preferences_and_a_group_s_settings_read() = runBlocking {
         assumeTrue("GITLAB_LIVE_TOKEN not set", token.isNotBlank())
-        val api = GitLabOwnerSettingsApi(http, fr.arthurbrugiere.forgeline.core.model.ForgeInstance.GitLab)
+        val api = GitLabOwnerSettingsApi(http, ForgeInstance.GitLab)
         val profile = api.settings(token, fr.arthurbrugiere.forgeline.core.model.Owner.Me).value()
         assertWithMessage("%s", "preferences: $profile").that(profile.switches.keys)
             .containsExactly(fr.arthurbrugiere.forgeline.core.model.OwnerSwitch.DIFFS_FILE_BY_FILE, fr.arthurbrugiere.forgeline.core.model.OwnerSwitch.SHOW_WHITESPACE)
@@ -136,5 +136,18 @@ class GitLabSignedInLiveTest {
         val members = api.members(token, "gitlab-org").value()
         assertWithMessage("members").that(members.members.all { it.role in members.roles }).isTrue()
         assertWithMessage("owns gitlab-org").that(api.administers(token, "gitlab-org").value()).isFalse()
+    }
+
+    @Test
+    fun who_follows_someone_and_how_much_a_project_notifies_read_signed_in() = runBlocking {
+        val users = GitLabUserApi(http)
+        val runner = RepoId("gitlab-org", "gitlab-runner", ForgeInstance.GitLab)
+        assertWithMessage("signed out").that(users.people(null, "dzaporozhets", fr.arthurbrugiere.forgeline.core.model.Relation.FOLLOWERS, 1)).isInstanceOf(ForgeResult.Failure::class.java)
+        assumeTrue("GITLAB_LIVE_TOKEN not set", token.isNotBlank())
+
+        val followers = users.people(token, "dzaporozhets", fr.arthurbrugiere.forgeline.core.model.Relation.FOLLOWERS, 1).value()
+        assertWithMessage("followers").that(followers.people).isNotEmpty()
+        assertWithMessage("following").that(users.people(token, "dzaporozhets", fr.arthurbrugiere.forgeline.core.model.Relation.FOLLOWING, 1)).isInstanceOf(ForgeResult.Success::class.java)
+        assertWithMessage("watch level").that(GitLabStarApi(http).watchLevel(token, runner)).isInstanceOf(ForgeResult.Success::class.java)
     }
 }

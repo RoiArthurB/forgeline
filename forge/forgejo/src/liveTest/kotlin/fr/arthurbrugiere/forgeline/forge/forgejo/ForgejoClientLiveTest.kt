@@ -196,4 +196,41 @@ class ForgejoClientLiveTest {
             fr.arthurbrugiere.forgeline.core.model.ConversationEvent.BRANCH_DELETED,
         )
     }
+
+    @Test
+    fun a_repository_s_forks_read_and_each_names_its_parent() = runBlocking<Unit> {
+        val api = ForgejoRepoApi(http, ForgeInstance.Codeberg)
+        val page = api.forks(null, forgejo, 1).value()
+
+        assertThat(page.repos).isNotEmpty()
+        val fork = api.repo(null, page.repos.first().id).value()
+        assertThat(fork.isFork).isTrue()
+        assertThat(fork.parent).isEqualTo(forgejo)
+    }
+
+    @Test
+    fun who_starred_a_repository_reads_signed_out() = runBlocking<Unit> {
+        val page = ForgejoUserApi(http, ForgeInstance.Codeberg).repoPeople(null, forgejo, fr.arthurbrugiere.forgeline.core.model.Relation.STARGAZERS, 1).value()
+
+        assertThat(page.people.size).isAtLeast(10)
+        assertThat(page.nextPage).isEqualTo(2)
+    }
+
+    @Test
+    fun who_follows_someone_reads_signed_in_only() = runBlocking<Unit> {
+        val users = ForgejoUserApi(http, ForgeInstance.Codeberg)
+        assertThat(users.people(null, "earl-warren", fr.arthurbrugiere.forgeline.core.model.Relation.FOLLOWERS, 1)).isEqualTo(ForgeResult.Failure(ForgeError.Unauthorized))
+        org.junit.Assume.assumeTrue("CODEBERG_LIVE_TOKEN not set", codebergToken != null)
+
+        assertThat(users.people(codebergToken, "earl-warren", fr.arthurbrugiere.forgeline.core.model.Relation.FOLLOWERS, 1).value().people).isNotEmpty()
+        assertThat(users.people(codebergToken, "earl-warren", fr.arthurbrugiere.forgeline.core.model.Relation.FOLLOWING, 1)).isInstanceOf(ForgeResult.Success::class.java)
+    }
+
+    @Test
+    fun two_tags_compare_into_commits_and_files() = runBlocking<Unit> {
+        val comparison = ForgejoPullRequestApi(http, ForgeInstance.Codeberg).compare(null, forgejo, "v9.0.0", "v9.0.1").value()
+
+        assertThat(comparison.aheadBy).isGreaterThan(0)
+        assertThat(comparison.commits).hasSize(comparison.aheadBy)
+    }
 }

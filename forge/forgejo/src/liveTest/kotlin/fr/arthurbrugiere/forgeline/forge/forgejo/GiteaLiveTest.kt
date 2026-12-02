@@ -85,4 +85,17 @@ class GiteaLiveTest {
             fr.arthurbrugiere.forgeline.core.model.ConversationEvent.BRANCH_DELETED,
         )
     }
+
+    @Test
+    fun forks_stargazers_and_a_comparison_read_signed_out() = runBlocking<Unit> {
+        val forks = ForgejoRepoApi(http, gitea).forks(null, tea, 1).value()
+        assertThat(forks.repos).isNotEmpty()
+
+        val stargazers = ForgejoUserApi(http, gitea).repoPeople(null, tea, fr.arthurbrugiere.forgeline.core.model.Relation.STARGAZERS, 1).value()
+        assertThat(stargazers.people).isNotEmpty()
+
+        val comparison = ForgejoPullRequestApi(http, gitea).compare(null, tea, "v0.9.0", "v0.9.1").value()
+        assertThat(comparison.aheadBy).isGreaterThan(0)
+        assertThat(comparison.commits).isNotEmpty()
+    }
 }

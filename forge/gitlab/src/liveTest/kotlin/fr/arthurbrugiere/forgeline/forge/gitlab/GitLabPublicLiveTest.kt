@@ -75,4 +75,34 @@ class GitLabPublicLiveTest {
         assertWithMessage("blame is continuous").that(blame.zipWithNext().all { (a, b) -> b.startLine == a.endLine + 1 }).isTrue()
         System.err.println("GITLAB go.mod: history of ${history.commits.size}, blame in ${blame.size} runs")
     }
+
+    @Test
+    fun a_project_s_forks_read_most_starred_first_and_each_names_its_parent() = runBlocking<Unit> {
+        val api = GitLabRepoApi(http)
+        val page = api.forks(null, runner, 1).value()
+
+        assertWithMessage("forks").that(page.repos.size).isAtLeast(10)
+        assertWithMessage("next page").that(page.nextPage).isEqualTo(2)
+        assertWithMessage("order").that(page.repos.map { it.stars }).isInOrder(Comparator.reverseOrder<Int>())
+        val fork = api.repo(null, page.repos.first().id).value()
+        assertWithMessage("is fork").that(fork.isFork).isTrue()
+        assertWithMessage("parent").that(fork.parent).isEqualTo(runner)
+    }
+
+    @Test
+    fun who_starred_a_project_reads_signed_out() = runBlocking<Unit> {
+        val page = GitLabUserApi(http).repoPeople(null, runner, fr.arthurbrugiere.forgeline.core.model.Relation.STARGAZERS, 1).value()
+
+        assertWithMessage("stargazers").that(page.people.size).isAtLeast(10)
+        assertWithMessage("next page").that(page.nextPage).isEqualTo(2)
+    }
+
+    @Test
+    fun two_tags_compare_into_commits_and_files() = runBlocking<Unit> {
+        val comparison = GitLabPullRequestApi(http).compare(null, runner, "v16.0.0", "v16.0.1").value()
+
+        assertWithMessage("ahead").that(comparison.aheadBy).isGreaterThan(0)
+        assertWithMessage("commits").that(comparison.commits).isNotEmpty()
+        assertWithMessage("files").that(comparison.files.orEmpty()).isNotEmpty()
+    }
 }
