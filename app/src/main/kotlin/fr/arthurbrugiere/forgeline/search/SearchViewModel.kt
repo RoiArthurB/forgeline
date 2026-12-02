@@ -4,7 +4,9 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import fr.arthurbrugiere.forgeline.core.data.search.InMemoryRecentSearches
 import fr.arthurbrugiere.forgeline.core.data.search.MergedSearchPage
+import fr.arthurbrugiere.forgeline.core.data.search.RecentSearches
 import fr.arthurbrugiere.forgeline.core.data.search.SearchCursor
 import fr.arthurbrugiere.forgeline.core.data.search.SearchRepository
 import fr.arthurbrugiere.forgeline.core.data.yours.YourReposRepository
@@ -60,7 +62,10 @@ data class SearchUiState(
     val yours: List<RepoSummary> = emptyList(),
     val sort: SearchSort = SearchSort.BEST_MATCH,
     val sorts: List<SearchSort> = listOf(SearchSort.BEST_MATCH),
+    val recent: List<String> = emptyList(),
 ) {
+    val showsRecent: Boolean get() = query.isBlank() && recent.isNotEmpty()
+
     val forgeItems: List<SearchResult> by lazy {
         if (yours.isEmpty()) return@lazy results.items
         val ids = yours.mapTo(HashSet()) { it.id }
@@ -73,6 +78,7 @@ class SearchViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
     private val search: SearchRepository,
     yourRepos: YourReposRepository,
+    private val recent: RecentSearches = InMemoryRecentSearches(),
 ) : ViewModel() {
     private val query = savedState.getStateFlow(QUERY_KEY, "")
     private val scope = savedState.getStateFlow(SCOPE_KEY, SearchScope.REPOSITORIES)
@@ -103,7 +109,8 @@ class SearchViewModel @Inject constructor(
         .combine(sorts) { state, chosen ->
             val available = offered(state.scope, state.forges, state.onlyForge)
             state.copy(sort = chosen[state.scope]?.takeIf { it in available } ?: SearchSort.BEST_MATCH, sorts = available)
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState(query.value, scope.value))
+        }.combine(recent.queries) { state, queries -> state.copy(recent = queries) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState(query.value, scope.value))
 
     init {
         if (submitted != null) load(scope.value, cursor = null)
@@ -126,6 +133,20 @@ class SearchViewModel @Inject constructor(
         savedState[SUBMITTED_KEY] = text
         results.value = emptyMap()
         load(scope.value, cursor = null)
+        viewModelScope.launch { recent.remember(text) }
+    }
+
+    fun searchAgain(query: String) {
+        savedState[QUERY_KEY] = query
+        submit()
+    }
+
+    fun forgetRecent(query: String) {
+        viewModelScope.launch { recent.forget(query) }
+    }
+
+    fun clearRecent() {
+        viewModelScope.launch { recent.clear() }
     }
 
     fun selectScope(selected: SearchScope) {

@@ -1056,6 +1056,11 @@
     <string name="settings_show_run_reports">Show a run’s reports</string>
     <string name="settings_show_run_reports_summary">A finished run shows the short Markdown reports it kept in its artifacts</string>
     <string name="settings_open_at_unread_summary">An unread conversation opens where you stopped reading, not at its title</string>
+    <string name="settings_remember_searches">Remember recent searches</string>
+    <string name="settings_remember_searches_summary">Your last searches show under an empty search field, kept on this phone only. Turning this off forgets them</string>
+    <string name="search_recent">Recent searches</string>
+    <string name="search_recent_clear">Clear</string>
+    <string name="search_recent_forget">Remove %1$s from recent searches</string>
     <string name="settings_reading_marks">Mark where you left off</string>
     <string name="settings_reading_marks_summary">The Feed shows where your last visit stopped</string>
     <string name="settings_other_sites_pictures">Pictures from other sites</string>

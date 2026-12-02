@@ -52,6 +52,7 @@ data class UserSettings(
     val swipeToReply: Boolean = true,
     val shareTap: ShareTap = ShareTap.SHARE,
     val openAtUnread: Boolean = true,
+    val rememberSearches: Boolean = true,
     val readingMarks: Boolean = true,
     val otherSitesPictures: Boolean = true,
     val feedPictures: Boolean = true,

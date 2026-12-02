@@ -111,6 +111,7 @@ class DataStoreUserSettingsRepositoryTest {
         swipeToReply = false,
         shareTap = fr.arthurbrugiere.forgeline.core.model.ShareTap.COPY,
         openAtUnread = false,
+        rememberSearches = false,
         readingMarks = false,
         otherSitesPictures = false,
         feedPictures = false,
@@ -149,6 +150,7 @@ class DataStoreUserSettingsRepositoryTest {
         assertThat(changed.swipeToReply).isNotEqualTo(defaults.swipeToReply)
         assertThat(changed.shareTap).isNotEqualTo(defaults.shareTap)
         assertThat(changed.openAtUnread).isNotEqualTo(defaults.openAtUnread)
+        assertThat(changed.rememberSearches).isNotEqualTo(defaults.rememberSearches)
         assertThat(changed.readingMarks).isNotEqualTo(defaults.readingMarks)
         assertThat(changed.otherSitesPictures).isNotEqualTo(defaults.otherSitesPictures)
         assertThat(changed.feedPictures).isNotEqualTo(defaults.feedPictures)

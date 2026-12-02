@@ -17,11 +17,14 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicTextField
@@ -29,6 +32,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
@@ -54,7 +58,9 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -122,6 +128,9 @@ fun SearchRoute(
         onBack = onBack,
         onOpenLink = onOpenLink,
         onSignIn = onSignIn,
+        onSearchAgain = viewModel::searchAgain,
+        onForgetRecent = viewModel::forgetRecent,
+        onClearRecent = viewModel::clearRecent,
     )
 }
 
@@ -144,6 +153,9 @@ fun SearchScreen(
     nowMillis: Long = rememberNow(state.results),
     onOpenLink: (NavKey) -> Unit = {},
     onSignIn: () -> Unit = {},
+    onSearchAgain: (String) -> Unit = {},
+    onForgetRecent: (String) -> Unit = {},
+    onClearRecent: () -> Unit = {},
 ) {
     val link = remember(state.query) { ForgeLinks.routeFor(state.query.trim()) }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -220,6 +232,17 @@ fun SearchScreen(
                     NavigationRow(Icons.Outlined.Link, stringResource(R.string.search_open_link), { onOpenLink(link) }, summary = state.query.trim())
                 }
             }
+            if (state.showsRecent) {
+                recent(
+                    state.recent,
+                    onPick = { query ->
+                        keyboard?.hide()
+                        onSearchAgain(query)
+                    },
+                    onForget = onForgetRecent,
+                    onClear = onClearRecent,
+                )
+            }
             if (state.yours.isNotEmpty() && link == null) yours(state, onOpenRepo)
             if (link == null) results.refused.forEach { forge -> item(key = "sign-in-${forge.host}") { SignInToSearch(forge, onSignIn) } }
             if (link == null) {
@@ -238,6 +261,7 @@ fun SearchScreen(
             when {
                 !results.submitted && link != null -> Unit
                 !results.submitted && state.yours.isNotEmpty() -> Unit
+                !results.submitted && state.showsRecent -> Unit
                 !results.submitted -> item(key = "intro") {
                     val target = state.searchTarget()
                     SoftNotice(
@@ -304,6 +328,52 @@ fun SearchScreen(
         }
         val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
         SoftStatusBarScrim(scrolled)
+    }
+}
+
+private fun LazyListScope.recent(queries: List<String>, onPick: (String) -> Unit, onForget: (String) -> Unit, onClear: () -> Unit) {
+    item(key = "recent-title") {
+        Row(Modifier.widthIn(max = SoftTokens.MaxReadingWidth).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            SoftSectionTitle(stringResource(R.string.search_recent), Modifier.weight(1f))
+            Text(
+                stringResource(R.string.search_recent_clear),
+                style = Soft.type.control,
+                color = Soft.colors.accent,
+                modifier = Modifier
+                    .padding(end = 8.dp, top = 10.dp)
+                    .clip(SoftTokens.RowCorner)
+                    .softPressable(role = Role.Button, onClick = onClear)
+                    .heightIn(min = 48.dp)
+                    .wrapContentHeight()
+                    .padding(horizontal = 8.dp),
+            )
+        }
+    }
+    items(queries, key = { "recent-$it" }, contentType = { "recent" }) { query ->
+        val colors = Soft.colors
+        Row(
+            Modifier
+                .widthIn(max = SoftTokens.MaxReadingWidth)
+                .fillMaxWidth()
+                .animateItem()
+                .softPressable(role = Role.Button) { onPick(query) }
+                .heightIn(min = 48.dp)
+                .padding(start = 16.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Outlined.History, contentDescription = null, tint = colors.inkMuted, modifier = Modifier.size(20.dp))
+            Text(
+                query,
+                style = Soft.type.body,
+                color = colors.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(start = 14.dp),
+            )
+            SoftIconButton(onClick = { onForget(query) }) {
+                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.search_recent_forget, query), tint = colors.inkMuted)
+            }
+        }
     }
 }
 

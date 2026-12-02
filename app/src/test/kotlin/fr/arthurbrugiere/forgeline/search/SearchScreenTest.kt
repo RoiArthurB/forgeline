@@ -58,8 +58,32 @@ class SearchScreenTest {
                 onOpenLink = { events += "link:$it" },
                 onSignIn = { events += "sign-in" },
                 onSelectSort = { events += "sort:$it" },
+                onSearchAgain = { events += "again:$it" },
+                onForgetRecent = { events += "forget:$it" },
+                onClearRecent = { events += "clear" },
             )
         }
+    }
+
+    @Test
+    fun recent_searches_show_under_an_empty_field_and_run_again() {
+        setContent(SearchUiState(recent = listOf("rocket", "launch")))
+
+        composeRule.onNodeWithText("Recent searches").assertIsDisplayed()
+        composeRule.onNodeWithText("launch").performClick()
+        composeRule.onNodeWithContentDescription("Remove rocket from recent searches").performClick()
+        composeRule.onNodeWithText("Clear").performClick()
+
+        assertThat(events).containsExactly("again:launch", "forget:rocket", "clear").inOrder()
+        composeRule.onNodeWithText("Find anything on GitHub").assertDoesNotExist()
+        composeRule.assertEveryTargetIsAtLeast48dp()
+    }
+
+    @Test
+    fun recent_searches_step_aside_while_typing() {
+        setContent(SearchUiState(query = "ro", recent = listOf("rocket")))
+
+        composeRule.onNodeWithText("Recent searches").assertDoesNotExist()
     }
 
     private fun loaded(vararg items: SearchResult, total: Int = items.size, more: Boolean = false, scope: SearchScope = SearchScope.REPOSITORIES) =
