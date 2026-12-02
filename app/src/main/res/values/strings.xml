@@ -266,6 +266,12 @@
     <string name="trending_unstar">Unstar %1$s</string>
     <string name="trending_stars">%1$s stars</string>
     <string name="trending_forks">%1$s forks</string>
+    <string name="forks_title">Forks</string>
+    <string name="forks_open">see its forks</string>
+    <string name="forks_loading">Loading the forks</string>
+    <string name="forks_error_title">Couldn\'t load the forks</string>
+    <string name="forks_empty_title">No forks yet</string>
+    <string name="forks_empty_body">No one has forked %1$s yet.</string>
     <string name="trending_error_title">Couldn\'t load Trending</string>
     <string name="trending_error_offline">Check your connection and try again.</string>
     <string name="trending_error_rate_limited">The forge is limiting requests right now. Try again in a few minutes.</string>

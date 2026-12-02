@@ -16,6 +16,7 @@ import fr.arthurbrugiere.forgeline.core.model.RepoFile
 import fr.arthurbrugiere.forgeline.core.model.RepoFileType
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.RepoLanguage
+import fr.arthurbrugiere.forgeline.core.model.RepoPage
 import fr.arthurbrugiere.forgeline.core.model.RepoRights
 import fr.arthurbrugiere.forgeline.core.model.WikiPage
 import fr.arthurbrugiere.forgeline.core.model.WikiPageSummary
@@ -54,6 +55,13 @@ class ForgejoRepoApi(private val httpClient: HttpClient, private val forge: Forg
 
     override suspend fun languages(token: String?, id: RepoId): ForgeResult<List<RepoLanguage>> = forgeCall {
         get(token, id, "languages").toResult { languageShares(body<Map<String, Double>>()) }
+    }
+
+    override suspend fun forks(token: String?, id: RepoId, page: Int): ForgeResult<RepoPage> = forgeCall {
+        get(token, id, "forks", query = mapOf("limit" to "$FORKS_PER_PAGE", "page" to "$page")).toResult {
+            val forks = body<List<Repository>>()
+            RepoPage(forks.map { it.toSummary(forge) }, nextPage() ?: (page + 1).takeIf { forks.size == FORKS_PER_PAGE })
+        }
     }
 
     override suspend fun readme(token: String?, id: RepoId, ref: String?): ForgeResult<Readme?> = forgeCall {
@@ -167,3 +175,5 @@ class ForgejoRepoApi(private val httpClient: HttpClient, private val forge: Forg
         }
     }
 }
+
+private const val FORKS_PER_PAGE = 30

@@ -233,6 +233,17 @@ class FakeRepoRepository : RepoRepository {
 
     override suspend fun languages(id: RepoId) = languages
 
+    var forkPages: List<List<fr.arthurbrugiere.forgeline.core.model.RepoSummary>>? = null
+    var forksFailure: fr.arthurbrugiere.forgeline.core.forge.ForgeError? = null
+    val forksAsked = mutableListOf<Int>()
+
+    override suspend fun forks(id: RepoId, page: Int): ForgeResult<fr.arthurbrugiere.forgeline.core.model.RepoPage> {
+        forksAsked += page
+        forksFailure?.let { return ForgeResult.Failure(it) }
+        val pages = forkPages ?: return ForgeResult.Failure(fr.arthurbrugiere.forgeline.core.forge.ForgeError.Unsupported)
+        return ForgeResult.Success(fr.arthurbrugiere.forgeline.core.model.RepoPage(pages.getOrElse(page - 1) { emptyList() }, (page + 1).takeIf { it <= pages.size }))
+    }
+
     val seenReleases = mutableMapOf<String, Release>()
 
     val releaseAnswers = mutableMapOf<String, ForgeResult<Release>>()

@@ -1010,4 +1010,17 @@ class RepoScreenTest {
 
         assertThat(fr.arthurbrugiere.forgeline.ui.sharedLink()).isEqualTo("https://gitlab.com/group/sub/tool" to "group/sub/tool")
     }
+
+    @Test
+    fun the_fork_count_opens_the_forks_where_the_forge_lists_them() {
+        composeRule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(fr.arthurbrugiere.forgeline.ui.LocalOpenForks provides { events += "forks:${it.fullName}" }) {
+                RepoScreenUnderTest(loaded, signedIn = true)
+            }
+        }
+
+        composeRule.onNodeWithText("3 forks").performClick()
+
+        assertThat(events).containsExactly("forks:octo/repo")
+    }
 }

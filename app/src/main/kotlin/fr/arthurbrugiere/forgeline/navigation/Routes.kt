@@ -177,6 +177,11 @@ data class RepoSettingsRoute(val host: String, val owner: String, val name: Stri
 }
 
 @Serializable
+data class ForksRoute(val host: String, val owner: String, val name: String) : NavKey {
+    val repo: RepoId get() = RepoId(owner, name, ForgeInstance.of(host))
+}
+
+@Serializable
 data class CheckRoute(val host: String, val owner: String, val name: String, val checkId: Long, val checkName: String) : NavKey {
     val repo: RepoId get() = RepoId(owner, name, ForgeInstance.of(host))
 }

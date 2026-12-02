@@ -76,6 +76,11 @@ class FakeRepoApi : RepoApi {
 
     override suspend fun releases(token: String?, id: RepoId) = answer("releases:${id.fullName}", token) { releases }
 
+    var forks: List<fr.arthurbrugiere.forgeline.core.model.RepoSummary> = emptyList()
+
+    override suspend fun forks(token: String?, id: RepoId, page: Int) =
+        answer("forks:${id.fullName}:$page", token) { fr.arthurbrugiere.forgeline.core.model.RepoPage(forks, null) }
+
     override suspend fun release(token: String?, id: RepoId, tag: String): ForgeResult<Release> {
         calls += "release:${id.fullName}@$tag"
         tokens += token

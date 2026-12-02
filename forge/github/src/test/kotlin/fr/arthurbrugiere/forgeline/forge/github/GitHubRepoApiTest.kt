@@ -50,6 +50,26 @@ class GitHubRepoApiTest {
     }
 
     @Test
+    fun forks_are_listed_most_starred_first_a_page_at_a_time() = runTest {
+        val api = api {
+            respond(
+                """[{"full_name":"ana/paperclip","owner":{"avatar_url":"https://a/ana","type":"User"},"stargazers_count":12,"forks_count":1,"fork":true}]""",
+                HttpStatusCode.OK,
+                headersOf(HttpHeaders.ContentType to listOf("application/json"), HttpHeaders.Link to listOf("<https://api.github.com/repositories/1/forks?page=3>; rel=\"next\"")),
+            )
+        }
+
+        val page = api.forks(null, paperclip, 2).value()
+
+        assertThat(page.repos.map { it.id to it.stars }).containsExactly(RepoId("ana", "paperclip") to 12)
+        assertThat(page.repos.single().isFork).isTrue()
+        assertThat(page.nextPage).isEqualTo(3)
+        assertThat(requests.single().url.encodedPath).isEqualTo("/repos/paperclipai/paperclip/forks")
+        assertThat(requests.single().url.parameters["sort"]).isEqualTo("stargazers")
+        assertThat(requests.single().url.parameters["page"]).isEqualTo("2")
+    }
+
+    @Test
     fun parses_repository_details() = runTest {
         val repo = api { json(fixture("repo.json")) }.repo(null, paperclip).value()
 

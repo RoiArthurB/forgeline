@@ -137,6 +137,7 @@ fun ForgelineApp(
             LocalOpenCollections provides { navigator.navigate(fr.arthurbrugiere.forgeline.navigation.CollectionsRoute) },
             LocalOpenFirstIssues provides { navigator.navigate(fr.arthurbrugiere.forgeline.navigation.FirstIssuesRoute) },
             LocalOpenTopic provides { topic -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.TopicRoute(topic)) },
+            LocalOpenForks provides { repo -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.ForksRoute(repo.forge.host, repo.owner, repo.name)) },
             LocalOpenRelease provides { repo, tag -> navigator.navigate(repo.releaseRoute(tag)) },
             LocalOpenDiscussion provides { repo, number -> navigator.navigate(DiscussionRoute(repo.forge.host, repo.owner, repo.name, number)) },
             LocalOpenCommit provides { repo, sha -> navigator.navigate(repo.commitRoute(sha)) },
@@ -382,6 +383,9 @@ private fun ForgelineNavDisplay(
         }
         entry<fr.arthurbrugiere.forgeline.navigation.TopicRoute> { key ->
             fr.arthurbrugiere.forgeline.topic.TopicRoute(key, onBack = navigator::goBack, onOpenRepo = openRepo, onSignIn = signIn)
+        }
+        entry<fr.arthurbrugiere.forgeline.navigation.ForksRoute> { key ->
+            fr.arthurbrugiere.forgeline.repo.ForksRoute(key, onBack = navigator::goBack, onOpenRepo = openRepo)
         }
         entry<SearchKey> {
             SearchDestination(onOpenRepo = openRepo, onOpenIssue = openIssue, onOpenUser = openUser, onBack = navigator::goBack, onOpenLink = navigator::navigate, onSignIn = signIn)
