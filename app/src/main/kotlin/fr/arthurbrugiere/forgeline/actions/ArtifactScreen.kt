@@ -89,6 +89,7 @@ fun ArtifactRoute(
     val openWiki = LocalOpenWiki.current
     val openCommit = LocalOpenCommit.current
     val openFile = fr.arthurbrugiere.forgeline.ui.LocalOpenFile.current
+    val openGist = fr.arthurbrugiere.forgeline.ui.LocalOpenGist.current
     ArtifactScreen(
         state = state,
         onBack = onBack,
@@ -100,7 +101,7 @@ fun ArtifactRoute(
         onLinkClick = { url ->
             openForgeLink(
                 url, repo.forge, onOpenRepo, onOpenIssue, onOpenUser, openUrl,
-                onOpenRelease = openRelease, onOpenDiscussion = openDiscussion, onOpenWiki = openWiki, onOpenCommit = openCommit, onOpenFile = openFile,
+                onOpenRelease = openRelease, onOpenDiscussion = openDiscussion, onOpenWiki = openWiki, onOpenCommit = openCommit, onOpenFile = openFile, onOpenGist = openGist,
             )
         },
     )

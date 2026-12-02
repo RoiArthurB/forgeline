@@ -72,6 +72,7 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftSnackbarHost
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftStatusBarScrim
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTag
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
+import fr.arthurbrugiere.forgeline.gist.listsGists
 import fr.arthurbrugiere.forgeline.navigation.UserRoute
 import fr.arthurbrugiere.forgeline.navigation.openForgeLink
 import fr.arthurbrugiere.forgeline.repo.ReadmeBody
@@ -102,6 +103,7 @@ fun UserRoute(
     onOpenUser: (String) -> Unit = {},
     onOpenSettings: (organization: Boolean) -> Unit = {},
     onOpenPeople: ((Relation) -> Unit)? = null,
+    onOpenGists: (() -> Unit)? = null,
 ) {
     val viewModel = hiltViewModel<UserViewModel, UserViewModel.Factory>(key = "${route.host}/${route.login.lowercase()}") {
         it.create(route.forge, route.login)
@@ -112,6 +114,7 @@ fun UserRoute(
     val openWiki = fr.arthurbrugiere.forgeline.ui.LocalOpenWiki.current
     val openCommit = fr.arthurbrugiere.forgeline.ui.LocalOpenCommit.current
     val openFile = fr.arthurbrugiere.forgeline.ui.LocalOpenFile.current
+    val openGist = fr.arthurbrugiere.forgeline.ui.LocalOpenGist.current
     val openRelease = fr.arthurbrugiere.forgeline.ui.LocalOpenRelease.current
     val openTopic = fr.arthurbrugiere.forgeline.ui.LocalOpenTopic.current
     UserScreen(
@@ -127,10 +130,11 @@ fun UserRoute(
         onFollowFailureShown = viewModel::followFailureShown,
         onOpenSettings = { onOpenSettings(state.profile?.isOrganization == true) },
         onOpenPeople = onOpenPeople,
+        onOpenGists = onOpenGists,
         onLinkClick = { url ->
             openForgeLink(
                 url, route.forge, onOpenRepo, onOpenIssue, onOpenUser, openUrl, onOpenRelease = openRelease, onOpenDiscussion = openDiscussion,
-                onOpenWiki = openWiki, onOpenCommit = openCommit, onOpenTopic = openTopic, onOpenFile = openFile,
+                onOpenWiki = openWiki, onOpenCommit = openCommit, onOpenTopic = openTopic, onOpenFile = openFile, onOpenGist = openGist,
             )
         },
     )
@@ -153,6 +157,7 @@ fun UserScreen(
     onLinkClick: (String) -> Unit = onOpenUrl,
     onOpenSettings: () -> Unit = {},
     onOpenPeople: ((Relation) -> Unit)? = null,
+    onOpenGists: (() -> Unit)? = null,
 ) {
     val profile = state.profile
     val snackbar = remember { SnackbarHostState() }
@@ -192,6 +197,7 @@ fun UserScreen(
                         Header(
                             profile, state.following, signedIn, onToggleFollow, onSignIn, onOpenUrl, social = state.forge.type.isSocial,
                             onOpenPeople = onOpenPeople?.takeIf { state.forge.type.listsFollowers },
+                            onOpenGists = onOpenGists?.takeIf { state.forge.type.listsGists },
                         )
                     } else {
                         Text(fr.arthurbrugiere.forgeline.ui.handleOf(state.login), style = Soft.type.hero, color = Soft.colors.ink, modifier = Modifier.semantics { heading() })
@@ -268,6 +274,7 @@ private fun Header(
     onOpenUrl: (String) -> Unit,
     social: Boolean = true,
     onOpenPeople: ((Relation) -> Unit)? = null,
+    onOpenGists: (() -> Unit)? = null,
 ) {
     val colors = Soft.colors
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -321,6 +328,9 @@ private fun Header(
                     PeopleCount(stringResource(R.string.user_following_count, compactCount(profile.following))) { onOpenPeople(Relation.FOLLOWING) }
                 }
             }
+        }
+        if (onOpenGists != null && !profile.isOrganization && profile.publicGists > 0) {
+            PeopleCount(stringResource(R.string.user_gists_count, compactCount(profile.publicGists)), onOpenGists)
         }
         val action = Modifier.padding(top = 4.dp)
         when {

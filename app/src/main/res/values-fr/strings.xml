@@ -843,6 +843,27 @@
     <string name="people_empty_title">Personne pour l\'instant</string>
     <string name="people_empty_followers">Personne ne suit encore %1$s.</string>
     <string name="people_empty_following">%1$s ne suit encore personne.</string>
+    <string name="user_gists_count">%1$s gists</string>
+    <string name="gists_title">Gists</string>
+    <string name="gists_loading">Chargement des gists</string>
+    <string name="gists_error_title">Impossible de charger les gists</string>
+    <string name="gists_empty_title">Aucun gist pour l\'instant</string>
+    <string name="gists_empty_body">%1$s n’a partagé aucun gist.</string>
+    <string name="gists_secret">Gist secret</string>
+    <plurals name="gists_more_files">
+        <item quantity="one">%1$d autre fichier</item>
+        <item quantity="many">%1$d autres fichiers</item>
+        <item quantity="other">%1$d autres fichiers</item>
+    </plurals>
+    <string name="gist_title">Gist</string>
+    <string name="gist_loading">Chargement du gist</string>
+    <string name="gist_error_title">Impossible de charger ce gist</string>
+    <string name="gist_empty_title">Rien dans ce gist</string>
+    <string name="gist_empty_body">Il n’a aucun fichier.</string>
+    <string name="gist_file">Fichier</string>
+    <string name="gist_too_large_title">Trop grand pour être affiché ici</string>
+    <string name="gist_too_large_body">%1$s est trop gros pour que GitHub l’envoie en entier. Ouvrez-le brut à la place.</string>
+    <string name="gist_open_raw">Ouvrir le fichier brut</string>
     <string name="user_tab_readme">README</string>
     <string name="user_tab_repos">Dépôts</string>
     <string name="user_tab_starred">Étoilés</string>

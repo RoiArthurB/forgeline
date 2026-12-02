@@ -300,6 +300,7 @@ data class UserProfile(
     val isOrganization: Boolean,
     val createdAt: Instant?,
     val links: List<ProfileLink> = emptyList(),
+    val publicGists: Int = 0,
 )
 
 data class RepoSummary(

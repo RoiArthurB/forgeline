@@ -4,6 +4,8 @@ import fr.arthurbrugiere.forgeline.core.model.AttachmentRule
 import fr.arthurbrugiere.forgeline.core.model.CloseReason
 import fr.arthurbrugiere.forgeline.core.model.ConversationAction
 import fr.arthurbrugiere.forgeline.core.model.ForgeUser
+import fr.arthurbrugiere.forgeline.core.model.Gist
+import fr.arthurbrugiere.forgeline.core.model.GistPage
 import fr.arthurbrugiere.forgeline.core.model.HideReason
 import fr.arthurbrugiere.forgeline.core.model.IssueChooser
 import fr.arthurbrugiere.forgeline.core.model.IssueDetails
@@ -175,4 +177,8 @@ interface UserApi {
 
     suspend fun people(token: String?, login: String, relation: fr.arthurbrugiere.forgeline.core.model.Relation, page: Int): ForgeResult<fr.arthurbrugiere.forgeline.core.model.PeoplePage> =
         ForgeResult.Failure(ForgeError.Unsupported)
+
+    suspend fun gists(token: String?, login: String, page: Int): ForgeResult<GistPage> = ForgeResult.Failure(ForgeError.Unsupported)
+
+    suspend fun gist(token: String?, id: String): ForgeResult<Gist> = ForgeResult.Failure(ForgeError.Unsupported)
 }

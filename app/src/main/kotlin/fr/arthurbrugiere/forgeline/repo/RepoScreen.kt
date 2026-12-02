@@ -103,6 +103,7 @@ fun RepoRoute(
     val viewModel = hiltViewModel<RepoViewModel, RepoViewModel.Factory>(key = id.key) { it.create(id) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val openUrl = rememberCustomTabOpener()
+    val openGist = fr.arthurbrugiere.forgeline.ui.LocalOpenGist.current
     val openDiscussion = fr.arthurbrugiere.forgeline.ui.LocalOpenDiscussion.current
     val openWiki = fr.arthurbrugiere.forgeline.ui.LocalOpenWiki.current
     val openCommit = fr.arthurbrugiere.forgeline.ui.LocalOpenCommit.current
@@ -171,7 +172,7 @@ fun RepoRoute(
         onOpenRelease = { tag -> state.details?.let { openRelease?.invoke(it.id, tag) } },
         onOpenRun = { runId -> state.details?.let { onOpenRun(it.id, runId) } },
         onOpenUser = onOpenUser,
-        onLinkClick = { url -> openForgeLink(url, id.forge, onOpenRepo, onOpenIssue, onOpenUser, openUrl, onOpenRun, openRelease, openDiscussion, openWiki, openCommit, openTopic, onOpenFile) },
+        onLinkClick = { url -> openForgeLink(url, id.forge, onOpenRepo, onOpenIssue, onOpenUser, openUrl, onOpenRun, openRelease, openDiscussion, openWiki, openCommit, openTopic, onOpenFile, openGist) },
         onOpenInBrowser = openUrl,
         onLoadRefs = viewModel::loadRefs,
         onRunWorkflow = if (signedIn) ({ dispatching = true }) else null,

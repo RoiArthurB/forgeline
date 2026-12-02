@@ -463,7 +463,26 @@ class FakeUserApi : UserApi {
         val pages = people[login to relation] ?: return ForgeResult.Failure(ForgeError.Unsupported)
         return answer(token) { fr.arthurbrugiere.forgeline.core.model.PeoplePage(pages.getOrElse(page - 1) { emptyList() }, (page + 1).takeIf { it <= pages.size }) }
     }
+
+    val gistPages = mutableMapOf<String, List<List<fr.arthurbrugiere.forgeline.core.model.GistSummary>>>()
+    val gists = mutableMapOf<String, fr.arthurbrugiere.forgeline.core.model.Gist>()
+    val gistsAsked: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
+
+    override suspend fun gists(token: String?, login: String, page: Int): ForgeResult<fr.arthurbrugiere.forgeline.core.model.GistPage> {
+        gistsAsked += "$login $page"
+        val pages = gistPages[login] ?: return ForgeResult.Failure(ForgeError.Unsupported)
+        return answer(token) { fr.arthurbrugiere.forgeline.core.model.GistPage(pages.getOrElse(page - 1) { emptyList() }, (page + 1).takeIf { it <= pages.size }) }
+    }
+
+    override suspend fun gist(token: String?, id: String): ForgeResult<fr.arthurbrugiere.forgeline.core.model.Gist> {
+        gistsAsked += "gist $id"
+        val gist = gists[id] ?: return ForgeResult.Failure(ForgeError.Http(404, "Not Found"))
+        return answer(token) { gist }
+    }
 }
+
+fun gistSummary(id: String, owner: String = "octocat", description: String? = "A gist", files: List<String> = listOf("hello.kt")) =
+    fr.arthurbrugiere.forgeline.core.model.GistSummary(id, owner, description, files, "Kotlin", isPublic = true, comments = 0, updatedAt = Instant.parse("2026-11-30T08:00:00Z"))
 
 fun issueDetails(ref: IssueRef, title: String = "An issue", state: IssueState = IssueState.OPEN) = IssueDetails(
     ref = ref, title = title, body = "Body of #${ref.number}", state = state, stateReason = null,

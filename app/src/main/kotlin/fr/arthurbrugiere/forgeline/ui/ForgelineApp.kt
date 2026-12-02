@@ -137,6 +137,7 @@ fun ForgelineApp(
             LocalOpenCollections provides { navigator.navigate(fr.arthurbrugiere.forgeline.navigation.CollectionsRoute) },
             LocalOpenFirstIssues provides { navigator.navigate(fr.arthurbrugiere.forgeline.navigation.FirstIssuesRoute) },
             LocalOpenTopic provides { topic -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.TopicRoute(topic)) },
+            LocalOpenGist provides { forge, id -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.GistRoute(forge.host, id)) },
             LocalOpenRelease provides { repo, tag -> navigator.navigate(repo.releaseRoute(tag)) },
             LocalOpenDiscussion provides { repo, number -> navigator.navigate(DiscussionRoute(repo.forge.host, repo.owner, repo.name, number)) },
             LocalOpenCommit provides { repo, sha -> navigator.navigate(repo.commitRoute(sha)) },
@@ -272,6 +273,17 @@ private fun ForgelineNavDisplay(
                 onOpenIssue = openIssue, onOpenUser = { openUser(key.forge, it) },
                 onOpenSettings = { organization -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.OwnerSettingsRoute(key.host, key.login, organization)) },
                 onOpenPeople = { relation -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.PeopleRoute(key.host, key.login, relation)) },
+                onOpenGists = { navigator.navigate(fr.arthurbrugiere.forgeline.navigation.GistsRoute(key.host, key.login)) },
+            )
+        }
+        entry<fr.arthurbrugiere.forgeline.navigation.GistsRoute> { key ->
+            fr.arthurbrugiere.forgeline.gist.GistsRoute(key, onBack = navigator::goBack, onOpenGist = { navigator.navigate(fr.arthurbrugiere.forgeline.navigation.GistRoute(key.host, it)) })
+        }
+        entry<fr.arthurbrugiere.forgeline.navigation.GistRoute> { key ->
+            val openUrl = rememberCustomTabOpener()
+            fr.arthurbrugiere.forgeline.gist.GistRoute(
+                key, onBack = navigator::goBack, onOpenUser = { openUser(key.forge, it) },
+                onLinkClick = { url -> fr.arthurbrugiere.forgeline.navigation.openForgeLink(url, key.forge, openRepo, openIssue, { openUser(key.forge, it) }, openUrl, onOpenGist = { forge, id -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.GistRoute(forge.host, id)) }) },
             )
         }
         entry<fr.arthurbrugiere.forgeline.navigation.PeopleRoute> { key ->

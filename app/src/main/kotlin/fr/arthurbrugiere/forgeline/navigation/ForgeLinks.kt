@@ -48,6 +48,21 @@ object ForgeLinks {
     fun addressIn(text: String?): String? =
         text?.let { ADDRESS.find(it) }?.value?.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '>', '"', '\'')
 
+    private const val GIST_HOST = "gist.github.com"
+
+    private val GIST_ID = Regex("[0-9a-fA-F]{5,}")
+
+    private fun gistRoute(uri: URI): NavKey? {
+        val segments = uri.path.orEmpty().split('/').filter { it.isNotEmpty() }
+        val github = ForgeInstance.GitHub.host
+        return when {
+            segments.size == 2 && GIST_ID.matches(segments[1]) -> GistRoute(github, segments[1].lowercase())
+            segments.size == 1 && GIST_ID.matches(segments[0]) -> GistRoute(github, segments[0].lowercase())
+            segments.size == 1 && segments[0] !in setOf("discover", "starred", "search", "auth", "login", "logout", "mine") -> GistsRoute(github, segments[0])
+            else -> null
+        }
+    }
+
     private val ADDRESS = Regex("""https?://[^\s<>"]+""", RegexOption.IGNORE_CASE)
 
     private fun topicRoute(forge: ForgeInstance, segments: List<String>, uri: URI): TopicRoute? {
@@ -67,6 +82,7 @@ object ForgeLinks {
         val asked = runCatching { URI(url) }.getOrNull() ?: return null
         if (asked.scheme !in setOf("http", "https")) return null
         if (asked.path.orEmpty().split('/').any { it == "." || it == ".." }) return null
+        if (asked.host?.lowercase() == GIST_HOST) return gistRoute(asked)
         ticketRoute(asked)?.let { return it }
         val (forge, path) = forgeAt(asked) ?: return null
         val uri = if (path == asked.rawPath.orEmpty()) asked else asked.underRoot(path)

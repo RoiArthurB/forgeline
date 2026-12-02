@@ -114,6 +114,7 @@ fun ReleaseRoute(
     val openWiki = fr.arthurbrugiere.forgeline.ui.LocalOpenWiki.current
     val openCommit = fr.arthurbrugiere.forgeline.ui.LocalOpenCommit.current
     val openFile = fr.arthurbrugiere.forgeline.ui.LocalOpenFile.current
+    val openGist = fr.arthurbrugiere.forgeline.ui.LocalOpenGist.current
     ReleaseScreen(
         state = state,
         onBack = onBack,
@@ -122,7 +123,7 @@ fun ReleaseRoute(
         onOpenUser = onOpenUser,
         onDownload = openUrl,
         onOpenInBrowser = openUrl,
-        onLinkClick = { url -> openForgeLink(url, repo.forge, onOpenRepo, onOpenIssue, onOpenUser, openUrl, onOpenRelease = onOpenRelease, onOpenDiscussion = openDiscussion, onOpenWiki = openWiki, onOpenCommit = openCommit, onOpenFile = openFile) },
+        onLinkClick = { url -> openForgeLink(url, repo.forge, onOpenRepo, onOpenIssue, onOpenUser, openUrl, onOpenRelease = onOpenRelease, onOpenDiscussion = openDiscussion, onOpenWiki = openWiki, onOpenCommit = openCommit, onOpenFile = openFile, onOpenGist = openGist) },
         onErrorShown = viewModel::errorShown,
         onReact = viewModel::react,
         onReactionErrorShown = viewModel::reactionErrorShown,
