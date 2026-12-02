@@ -470,4 +470,26 @@ class ForgeLinksTest {
         assertThat(ForgeLinks.routeFor("https://codeberg.org/explore/repos?q=selfhosted")).isNull()
         assertThat(ForgeLinks.routeFor("https://github.com/topics")).isNull()
     }
+
+    @Test
+    fun a_gist_link_opens_the_gist_and_a_gist_profile_opens_their_gists() {
+        assertThat(ForgeLinks.routeFor("https://gist.github.com/octocat/6cad326836d38bd3a7ae"))
+            .isEqualTo(GistRoute("github.com", "6cad326836d38bd3a7ae"))
+        assertThat(ForgeLinks.routeFor("https://gist.github.com/6CAD326836D38BD3A7AE#file-hello-kt"))
+            .isEqualTo(GistRoute("github.com", "6cad326836d38bd3a7ae"))
+        assertThat(ForgeLinks.routeFor("https://gist.github.com/octocat")).isEqualTo(GistsRoute("github.com", "octocat"))
+        assertThat(ForgeLinks.routeFor("https://gist.github.com/discover")).isNull()
+        assertThat(ForgeLinks.routeFor("https://gist.github.com/octocat/6cad326836d38bd3a7ae/raw/hello.kt")).isNull()
+    }
+
+    @Test
+    fun a_gist_link_in_text_opens_in_the_app_where_gists_can_be_opened() {
+        val opened = mutableListOf<String>()
+        val link = "https://gist.github.com/octocat/6cad326836d38bd3a7ae"
+
+        openForgeLink(link, fr.arthurbrugiere.forgeline.core.model.ForgeInstance.GitHub, {}, {}, {}, { opened += "browser:$it" }, onOpenGist = { forge, id -> opened += "gist:${forge.host}:$id" })
+        openForgeLink(link, fr.arthurbrugiere.forgeline.core.model.ForgeInstance.GitHub, {}, {}, {}, { opened += "browser:$it" })
+
+        assertThat(opened).containsExactly("gist:github.com:6cad326836d38bd3a7ae", "browser:$link").inOrder()
+    }
 }

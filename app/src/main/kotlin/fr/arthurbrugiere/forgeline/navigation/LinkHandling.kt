@@ -18,6 +18,7 @@ fun openForgeLink(
     onOpenCommit: ((RepoId, String) -> Unit)? = null,
     onOpenTopic: ((String) -> Unit)? = null,
     onOpenFile: ((RepoId, path: String, ref: String, lines: IntRange?) -> Unit)? = null,
+    onOpenGist: ((ForgeInstance, String) -> Unit)? = null,
 ) {
     when (val target = ForgeLinks.routeFor(url)) {
         is RepoRoute -> onOpenRepo(target.repo)
@@ -30,6 +31,7 @@ fun openForgeLink(
         is RunRoute -> if (onOpenRun != null) onOpenRun(target.repo, target.runId) else onOpenRepo(target.repo)
         is UserRoute -> if (target.forge == here) onOpenUser(target.login) else openUrl(url)
         is TopicRoute -> if (onOpenTopic != null) onOpenTopic(target.topic) else openUrl(url)
+        is GistRoute -> if (onOpenGist != null) onOpenGist(target.forge, target.id) else openUrl(url)
         else -> if (!url.startsWith("#")) openUrl(url)
     }
 }

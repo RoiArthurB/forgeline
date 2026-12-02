@@ -152,6 +152,7 @@ fun DiscussionRoute(
     val openWiki = LocalOpenWiki.current
     val openCommit = LocalOpenCommit.current
     val openFile = fr.arthurbrugiere.forgeline.ui.LocalOpenFile.current
+    val openGist = fr.arthurbrugiere.forgeline.ui.LocalOpenGist.current
     val atUnread = fr.arthurbrugiere.forgeline.ui.LocalUserSettings.current.openAtUnread
     LaunchedEffect(viewModel) { if (route.unread && atUnread) viewModel.openAtUnread(route.lastReadAtMillis?.let(java.time.Instant::ofEpochMilli)) }
     val mine = remember(session, repo.forge) { session.loginsOn(repo.forge) }
@@ -165,7 +166,7 @@ fun DiscussionRoute(
             onOpenRepo = onOpenRepo,
             onOpenUser = onOpenUser,
             onOpenInBrowser = openUrl,
-            onLinkClick = { url -> openForgeLink(url, repo.forge, onOpenRepo, onOpenIssue, onOpenUser, openUrl, onOpenRelease = openRelease, onOpenDiscussion = openDiscussion, onOpenWiki = openWiki, onOpenCommit = openCommit, onOpenFile = openFile) },
+            onLinkClick = { url -> openForgeLink(url, repo.forge, onOpenRepo, onOpenIssue, onOpenUser, openUrl, onOpenRelease = openRelease, onOpenDiscussion = openDiscussion, onOpenWiki = openWiki, onOpenCommit = openCommit, onOpenFile = openFile, onOpenGist = openGist) },
             onSignIn = onSignIn,
             onErrorShown = viewModel::errorShown,
             onSend = viewModel::send,

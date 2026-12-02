@@ -105,6 +105,7 @@ fun FileRoute(
     val openWiki = fr.arthurbrugiere.forgeline.ui.LocalOpenWiki.current
     val openCommit = fr.arthurbrugiere.forgeline.ui.LocalOpenCommit.current
     val openFile = fr.arthurbrugiere.forgeline.ui.LocalOpenFile.current
+    val openGist = fr.arthurbrugiere.forgeline.ui.LocalOpenGist.current
     val openRelease = fr.arthurbrugiere.forgeline.ui.LocalOpenRelease.current
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
@@ -113,7 +114,7 @@ fun FileRoute(
         onBack = onBack,
         onRetry = viewModel::retry,
         onOpenInBrowser = openUrl,
-        onLinkClick = { url -> openForgeLink(url, target.id.forge, onOpenRepo, onOpenIssue, onOpenUser, openUrl, onOpenRelease = openRelease, onOpenDiscussion = openDiscussion, onOpenWiki = openWiki, onOpenCommit = openCommit, onOpenFile = openFile) },
+        onLinkClick = { url -> openForgeLink(url, target.id.forge, onOpenRepo, onOpenIssue, onOpenUser, openUrl, onOpenRelease = openRelease, onOpenDiscussion = openDiscussion, onOpenWiki = openWiki, onOpenCommit = openCommit, onOpenFile = openFile, onOpenGist = openGist) },
         onCopy = { text -> scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(target.name, text))) } },
         onOpenHistory = { onOpenHistory(target) },
         onOpenBlame = { onOpenBlame(target) },
@@ -239,7 +240,7 @@ private fun MarkdownFile(text: String, state: FileUiState, onLinkClick: (String)
 }
 
 @Composable
-private fun CodeFile(text: String, path: String, linked: IntRange? = null) {
+internal fun CodeFile(text: String, path: String, linked: IntRange? = null) {
     val colors = currentCodeColors
     val darkTheme = colors.isDark
     val highlighted by produceState<List<AnnotatedString>?>(initialValue = null, text, path, darkTheme) {

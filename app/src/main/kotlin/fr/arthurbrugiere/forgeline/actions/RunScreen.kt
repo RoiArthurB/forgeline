@@ -116,6 +116,7 @@ fun RunRoute(
     val openWiki = LocalOpenWiki.current
     val openCommit = LocalOpenCommit.current
     val openFile = fr.arthurbrugiere.forgeline.ui.LocalOpenFile.current
+    val openGist = fr.arthurbrugiere.forgeline.ui.LocalOpenGist.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(state.run != null && !state.isFinished) {
         if (state.run == null || state.isFinished) return@LaunchedEffect
@@ -141,7 +142,7 @@ fun RunRoute(
         onLinkClick = { url ->
             openForgeLink(
                 url, repo.forge, onOpenRepo, onOpenIssue, onOpenUser, openUrl,
-                onOpenRelease = openRelease, onOpenDiscussion = openDiscussion, onOpenWiki = openWiki, onOpenCommit = openCommit, onOpenFile = openFile,
+                onOpenRelease = openRelease, onOpenDiscussion = openDiscussion, onOpenWiki = openWiki, onOpenCommit = openCommit, onOpenFile = openFile, onOpenGist = openGist,
             )
         },
     )

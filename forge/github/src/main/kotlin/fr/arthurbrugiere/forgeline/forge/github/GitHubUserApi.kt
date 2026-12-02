@@ -6,6 +6,10 @@ import fr.arthurbrugiere.forgeline.core.forge.UserApi
 import fr.arthurbrugiere.forgeline.core.forge.map
 import fr.arthurbrugiere.forgeline.core.model.Contributions
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
+import fr.arthurbrugiere.forgeline.core.model.Gist
+import fr.arthurbrugiere.forgeline.core.model.GistFile
+import fr.arthurbrugiere.forgeline.core.model.GistPage
+import fr.arthurbrugiere.forgeline.core.model.GistSummary
 import fr.arthurbrugiere.forgeline.core.model.PeoplePage
 import fr.arthurbrugiere.forgeline.core.model.ProfileLink
 import fr.arthurbrugiere.forgeline.core.model.Relation
@@ -152,7 +156,61 @@ class GitHubUserApi(
             PeoplePage(body<List<PersonJson>>().map { UserSummary(it.login, it.avatarUrl, isOrganization = it.type == "Organization") }, nextPage())
         }
     }
+
+    override suspend fun gists(token: String?, login: String, page: Int): ForgeResult<GistPage> = forgeCall {
+        httpClient.gitHubApi(apiBaseUrl, token, "users", login, "gists", query = mapOf("per_page" to "$GISTS_PER_PAGE", "page" to "$page")).toResult {
+            GistPage(body<List<GistJson>>().map { it.toSummary(login) }, nextPage())
+        }
+    }
+
+    override suspend fun gist(token: String?, id: String): ForgeResult<Gist> = forgeCall {
+        httpClient.gitHubApi(apiBaseUrl, token, "gists", id).toResult {
+            val gist = body<GistJson>()
+            Gist(
+                summary = gist.toSummary(gist.owner?.login.orEmpty()),
+                files = gist.files.values.map { GistFile(it.filename, it.language, it.content, it.truncated, it.rawUrl) },
+                webUrl = gist.htmlUrl ?: "https://gist.github.com/$id",
+            )
+        }
+    }
 }
+
+@Serializable
+private data class GistOwnerJson(val login: String)
+
+@Serializable
+private data class GistFileJson(
+    val filename: String,
+    val language: String? = null,
+    @SerialName("raw_url") val rawUrl: String? = null,
+    val content: String? = null,
+    val truncated: Boolean = false,
+)
+
+@Serializable
+private data class GistJson(
+    val id: String,
+    val description: String? = null,
+    val public: Boolean = true,
+    val files: Map<String, GistFileJson> = emptyMap(),
+    val owner: GistOwnerJson? = null,
+    val comments: Int = 0,
+    @SerialName("updated_at") val updatedAt: String? = null,
+    @SerialName("html_url") val htmlUrl: String? = null,
+) {
+    fun toSummary(fallbackOwner: String) = GistSummary(
+        id = id,
+        owner = owner?.login ?: fallbackOwner,
+        description = description?.ifBlank { null },
+        fileNames = files.values.map { it.filename },
+        language = files.values.firstNotNullOfOrNull { it.language },
+        isPublic = public,
+        comments = comments,
+        updatedAt = updatedAt?.let(Instant::parse),
+    )
+}
+
+private const val GISTS_PER_PAGE = 30
 
 @Serializable
 private data class PersonJson(val login: String, @SerialName("avatar_url") val avatarUrl: String? = null, val type: String? = null)
@@ -179,6 +237,7 @@ private data class ProfileJson(
     val followers: Int = 0,
     val following: Int = 0,
     @SerialName("public_repos") val publicRepos: Int = 0,
+    @SerialName("public_gists") val publicGists: Int = 0,
     val type: String = "User",
     @SerialName("created_at") val createdAt: String? = null,
     val email: String? = null,
@@ -203,6 +262,7 @@ private data class ProfileJson(
         publicRepos = publicRepos,
         isOrganization = type == "Organization",
         createdAt = createdAt?.let(Instant::parse),
+        publicGists = publicGists,
     )
 }
 

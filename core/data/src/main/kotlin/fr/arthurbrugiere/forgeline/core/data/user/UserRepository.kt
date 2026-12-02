@@ -8,6 +8,8 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.ForgeType
+import fr.arthurbrugiere.forgeline.core.model.Gist
+import fr.arthurbrugiere.forgeline.core.model.GistPage
 import fr.arthurbrugiere.forgeline.core.model.PeoplePage
 import fr.arthurbrugiere.forgeline.core.model.ProfileReadme
 import fr.arthurbrugiere.forgeline.core.model.Readme
@@ -38,6 +40,10 @@ interface UserRepository {
 
     suspend fun people(forge: ForgeInstance, login: String, relation: Relation, page: Int): ForgeResult<PeoplePage> =
         ForgeResult.Failure(ForgeError.Unsupported)
+
+    suspend fun gists(forge: ForgeInstance, login: String, page: Int): ForgeResult<GistPage> = ForgeResult.Failure(ForgeError.Unsupported)
+
+    suspend fun gist(forge: ForgeInstance, id: String): ForgeResult<Gist> = ForgeResult.Failure(ForgeError.Unsupported)
 
     fun forget(forge: ForgeInstance)
 }
@@ -111,6 +117,10 @@ class DefaultUserRepository @Inject constructor(
 
     override suspend fun people(forge: ForgeInstance, login: String, relation: Relation, page: Int) =
         clients.users(forge).people(accounts.tokenOn(forge), login, relation, page)
+
+    override suspend fun gists(forge: ForgeInstance, login: String, page: Int) = clients.users(forge).gists(accounts.tokenOn(forge), login, page)
+
+    override suspend fun gist(forge: ForgeInstance, id: String) = clients.users(forge).gist(accounts.tokenOn(forge), id)
 
     private companion object {
         const val PROFILE_README = "profile/README.md"

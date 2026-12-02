@@ -877,6 +877,26 @@
     <string name="people_empty_title">No one here yet</string>
     <string name="people_empty_followers">No one follows %1$s yet.</string>
     <string name="people_empty_following">%1$s doesn\'t follow anyone yet.</string>
+    <string name="user_gists_count">%1$s gists</string>
+    <string name="gists_title">Gists</string>
+    <string name="gists_loading">Loading the gists</string>
+    <string name="gists_error_title">Couldn\'t load the gists</string>
+    <string name="gists_empty_title">No gists yet</string>
+    <string name="gists_empty_body">%1$s hasn\'t shared any gist.</string>
+    <string name="gists_secret">Secret gist</string>
+    <plurals name="gists_more_files">
+        <item quantity="one">%1$d more file</item>
+        <item quantity="other">%1$d more files</item>
+    </plurals>
+    <string name="gist_title">Gist</string>
+    <string name="gist_loading">Loading the gist</string>
+    <string name="gist_error_title">Couldn\'t load this gist</string>
+    <string name="gist_empty_title">Nothing in this gist</string>
+    <string name="gist_empty_body">It has no files.</string>
+    <string name="gist_file">File</string>
+    <string name="gist_too_large_title">Too large to show here</string>
+    <string name="gist_too_large_body">%1$s is too big for GitHub to send whole. Open it raw instead.</string>
+    <string name="gist_open_raw">Open raw file</string>
     <string name="user_tab_readme">README</string>
     <string name="user_tab_repos">Repositories</string>
     <string name="user_tab_starred">Starred</string>

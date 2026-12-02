@@ -294,4 +294,63 @@ class GitHubUserApiTest {
 
         assertThat(api.reachableRepos("tok")).isInstanceOf(ForgeResult.Failure::class.java)
     }
+
+    @Test
+    fun someone_s_gists_are_read_a_page_at_a_time() = runTest {
+        val api = api {
+            respond(
+                """[{"id":"aa5a315d61ae9438b18d","description":"Hello World Examples","public":true,"comments":2,"updated_at":"2026-11-30T08:00:00Z",
+                   "owner":{"login":"octocat"},
+                   "files":{"hello_world.rb":{"filename":"hello_world.rb","language":"Ruby","raw_url":"https://gist.githubusercontent.com/raw/hello_world.rb"},
+                            "hello_world.py":{"filename":"hello_world.py","language":"Python"}}},
+                   {"id":"bb12","description":"","public":false,"files":{"notes.md":{"filename":"notes.md","language":"Markdown"}}}]""",
+                HttpStatusCode.OK,
+                headersOf(HttpHeaders.ContentType to listOf("application/json"), HttpHeaders.Link to listOf("<https://api.github.com/user/1/gists?per_page=30&page=2>; rel=\"next\"")),
+            )
+        }
+
+        val page = api.gists("tok", "octocat", 1).value()
+
+        assertThat(page.nextPage).isEqualTo(2)
+        val (hello, notes) = page.gists
+        assertThat(hello.id).isEqualTo("aa5a315d61ae9438b18d")
+        assertThat(hello.title).isEqualTo("Hello World Examples")
+        assertThat(hello.fileNames).containsExactly("hello_world.rb", "hello_world.py").inOrder()
+        assertThat(hello.language).isEqualTo("Ruby")
+        assertThat(hello.comments).isEqualTo(2)
+        assertThat(notes.description).isNull()
+        assertThat(notes.title).isEqualTo("notes.md")
+        assertThat(notes.isPublic).isFalse()
+        assertThat(notes.owner).isEqualTo("octocat")
+        assertThat(requests.single().url.encodedPath).isEqualTo("/users/octocat/gists")
+        assertThat(requests.single().headers[HttpHeaders.Authorization]).isEqualTo("Bearer tok")
+    }
+
+    @Test
+    fun a_gist_comes_with_its_files_text() = runTest {
+        val api = api {
+            json(
+                """{"id":"aa5a315d61ae9438b18d","description":"Hello","html_url":"https://gist.github.com/aa5a315d61ae9438b18d","owner":{"login":"octocat"},
+                   "files":{"hello.kt":{"filename":"hello.kt","language":"Kotlin","content":"fun main() = println(1)","truncated":false},
+                            "big.log":{"filename":"big.log","content":"start","truncated":true,"raw_url":"https://gist.githubusercontent.com/raw/big.log"}}}""",
+            )
+        }
+
+        val gist = api.gist(null, "aa5a315d61ae9438b18d").value()
+
+        assertThat(gist.webUrl).isEqualTo("https://gist.github.com/aa5a315d61ae9438b18d")
+        assertThat(gist.summary.owner).isEqualTo("octocat")
+        assertThat(gist.files.map { it.name }).containsExactly("hello.kt", "big.log").inOrder()
+        assertThat(gist.files[0].text).isEqualTo("fun main() = println(1)")
+        assertThat(gist.files[1].isTruncated).isTrue()
+        assertThat(gist.files[1].rawUrl).isEqualTo("https://gist.githubusercontent.com/raw/big.log")
+        assertThat(requests.single().url.encodedPath).isEqualTo("/gists/aa5a315d61ae9438b18d")
+    }
+
+    @Test
+    fun a_profile_says_how_many_public_gists_it_has() = runTest {
+        val user = api { json(fixture("user.json")) }.user(null, "octocat").value()
+
+        assertThat(user.publicGists).isEqualTo(8)
+    }
 }
