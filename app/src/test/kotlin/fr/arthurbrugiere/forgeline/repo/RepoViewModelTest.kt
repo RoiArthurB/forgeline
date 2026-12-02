@@ -170,6 +170,42 @@ class RepoViewModelTest {
     }
 
     @Test
+    fun who_may_write_to_the_repository_is_offered_to_publish_a_release() = test {
+        cache()
+        issueApi.access[requested] = fr.arthurbrugiere.forgeline.core.model.RepoAccess.TRIAGE
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.canPublishReleases).isFalse()
+
+        accounts.signIn(fr.arthurbrugiere.forgeline.core.model.ForgeInstance.GitHub, fr.arthurbrugiere.forgeline.core.model.ForgeUser("triager", null, null), "tok")
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.canPublishReleases).isFalse()
+
+        issueApi.access[requested] = fr.arthurbrugiere.forgeline.core.model.RepoAccess.WRITE
+        accounts.signIn(fr.arthurbrugiere.forgeline.core.model.ForgeInstance.GitHub, fr.arthurbrugiere.forgeline.core.model.ForgeUser("writer", null, null), "tok-writer")
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.canPublishReleases).isTrue()
+    }
+
+    @Test
+    fun a_release_published_from_the_app_reloads_the_releases_shown() = test {
+        cache()
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        viewModel.selectTab(RepoTab.RELEASES)
+        advanceUntilIdle()
+        val before = repos.calls.count { it == "releases:octo/repo" }
+
+        repos.releaseWrites.emit(RepoId("someone", "else"))
+        advanceUntilIdle()
+        assertThat(repos.calls.count { it == "releases:octo/repo" }).isEqualTo(before)
+
+        repos.releaseWrites.emit(requested)
+        advanceUntilIdle()
+        assertThat(repos.calls.count { it == "releases:octo/repo" }).isEqualTo(before + 1)
+    }
+
+    @Test
     fun shows_the_cached_repo_and_refreshes_it_if_stale() = test {
         cache()
 

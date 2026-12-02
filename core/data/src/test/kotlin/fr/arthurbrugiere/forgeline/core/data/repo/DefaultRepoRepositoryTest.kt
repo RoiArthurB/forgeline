@@ -26,6 +26,7 @@ import fr.arthurbrugiere.forgeline.core.testing.issueSummary
 import fr.arthurbrugiere.forgeline.core.testing.repoDetails
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeoutOrNull
@@ -228,6 +229,42 @@ class DefaultRepoRepositoryTest {
 
         accounts.signIn(ForgeInstance.GitHub, ForgeUser("me", null, null), "gh_token")
         assertThat(repository.releaseReactions(ForgeInstance.GitHub)).containsExactly(fr.arthurbrugiere.forgeline.core.model.Reaction.HEART)
+    }
+
+    @Test
+    fun a_release_is_published_only_signed_in_and_with_the_account_s_token() = runTest {
+        val draft = fr.arthurbrugiere.forgeline.core.model.ReleaseDraft("v3", "main", "Three")
+
+        assertThat(repository.createRelease(id, draft)).isEqualTo(ForgeResult.Failure(ForgeError.Unauthorized))
+        assertThat(api.calls.none { it.startsWith("createRelease:") }).isTrue()
+
+        accounts.signIn(ForgeInstance.GitHub, ForgeUser("me", null, null), "gh_token")
+
+        val changed = backgroundScope.async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { repository.releasesChanged.first() }
+
+        assertThat(repository.createRelease(id, draft)).isEqualTo(ForgeResult.Success("v3"))
+        assertThat(api.calls).contains("createRelease:octo/repo@v3<-main")
+        assertThat(api.tokens.last()).isEqualTo("gh_token")
+        assertThat(changed.await()).isEqualTo(id)
+    }
+
+    @Test
+    fun an_edited_release_is_kept_as_edited_and_a_deleted_one_forgotten() = runTest {
+        api.releases = listOf(release("v2"), release("v1"))
+        repository.releases(id)
+        assertThat(repository.updateRelease(id, fr.arthurbrugiere.forgeline.core.model.ReleaseDraft("v2", "", "Two", "New notes", isPrerelease = true)))
+            .isEqualTo(ForgeResult.Failure(ForgeError.Unauthorized))
+        accounts.signIn(ForgeInstance.GitHub, ForgeUser("me", null, null), "gh_token")
+
+        assertThat(repository.updateRelease(id, fr.arthurbrugiere.forgeline.core.model.ReleaseDraft("v2", "", "Two", "New notes", isPrerelease = true))).isEqualTo(ForgeResult.Success(Unit))
+        assertThat(repository.deleteRelease(id, "v1")).isEqualTo(ForgeResult.Success(Unit))
+
+        assertThat(api.calls).containsAtLeast("updateRelease:octo/repo@v2:Two:true", "deleteRelease:octo/repo@v1").inOrder()
+        val edited = repository.cachedRelease(id, "v2")
+        assertThat(edited?.name).isEqualTo("Two")
+        assertThat(edited?.body).isEqualTo("New notes")
+        assertThat(edited?.isPrerelease).isTrue()
+        assertThat(repository.cachedRelease(id, "v1")).isNull()
     }
 
     @Test

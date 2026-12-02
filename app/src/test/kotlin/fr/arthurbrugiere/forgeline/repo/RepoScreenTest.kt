@@ -127,6 +127,7 @@ class RepoScreenTest {
                 onSignIn = { events += "sign-in" },
                 onOpenDiscussion = { events += "discussion:$it" },
                 onNewDiscussion = { events += "new-discussion" },
+                onNewRelease = if (state.canPublishReleases) ({ events += "new-release" }) else null,
                 onFork = { events += "fork" },
                 onWatchFailureShown = { events += "watch-failure-shown" },
                 onForkErrorShown = { events += "fork-error-shown" },
@@ -981,6 +982,23 @@ class RepoScreenTest {
         composeRule.onNodeWithText("New discussion").performClick()
 
         assertThat(events).containsExactly("new-discussion")
+    }
+
+    @Test
+    fun who_may_publish_starts_a_release_from_the_releases_tab() {
+        setContent(loaded.copy(tab = RepoTab.RELEASES, releases = Loadable.Loaded(emptyList()), canPublishReleases = true))
+
+        composeRule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("New release"))
+        composeRule.onNodeWithText("New release").performClick()
+
+        assertThat(events).containsExactly("new-release")
+    }
+
+    @Test
+    fun no_release_is_offered_to_publish_to_who_may_not() {
+        setContent(loaded.copy(tab = RepoTab.RELEASES, releases = Loadable.Loaded(emptyList())))
+
+        composeRule.onNodeWithText("New release").assertDoesNotExist()
     }
 
     @Test

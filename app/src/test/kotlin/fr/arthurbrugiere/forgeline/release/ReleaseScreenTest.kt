@@ -70,6 +70,7 @@ class ReleaseScreenTest {
                 onErrorShown = { events += "error-shown" },
                 onReact = { events += "react:$it" },
                 onReactionErrorShown = { events += "reaction-error-shown" },
+                onEdit = if (state.canEdit) ({ events += "edit" }) else null,
                 nowMillis = Instant.parse("2026-10-02T10:00:00Z").toEpochMilli(),
             )
         }
@@ -316,5 +317,21 @@ class ReleaseScreenTest {
         composeRule.onNodeWithContentDescription("Share link").performClick()
 
         assertThat(fr.arthurbrugiere.forgeline.ui.sharedLink()?.first).isEqualTo("https://codeberg.org/alice/tool/releases/tag/v2.0.0")
+    }
+
+    @Test
+    fun who_may_write_to_the_repository_edits_the_release_from_its_page() {
+        setContent(ReleaseUiState(repo, release.tag, release, canEdit = true))
+
+        composeRule.onNodeWithContentDescription("Edit release").performClick()
+
+        assertThat(events).containsExactly("edit")
+    }
+
+    @Test
+    fun no_one_else_is_offered_to_edit_it() {
+        setContent(ReleaseUiState(repo, release.tag, release))
+
+        composeRule.onNodeWithContentDescription("Edit release").assertDoesNotExist()
     }
 }

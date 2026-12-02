@@ -273,6 +273,7 @@ private fun ForgelineNavDisplay(
                 key, onBack = navigator::goBack,
                 onOpenCommit = { sha -> navigator.navigate(key.repo.commitRoute(sha)) },
                 onOpenFiles = { repo, base, head -> navigator.navigate(repo.comparedChangesRoute(base, head)) },
+                onEdit = { repo, tag -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.NewReleaseRoute(repo.forge.host, repo.owner, repo.name, "", editing = tag)) },
             )
         }
         entry<RunKey> { key ->
@@ -348,6 +349,18 @@ private fun ForgelineNavDisplay(
                 onNewPullRequest = { id -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.NewPullRequestRoute(id.forge.host, id.owner, id.name)) },
                 onOpenSettings = { id -> navigator.navigate(id.settingsRoute()) },
                 onNewDiscussion = { id -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.NewDiscussionRoute(id.forge.host, id.owner, id.name)) },
+                onNewRelease = { id, target -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.NewReleaseRoute(id.forge.host, id.owner, id.name, target)) },
+            )
+        }
+        entry<fr.arthurbrugiere.forgeline.navigation.NewReleaseRoute> { key ->
+            fr.arthurbrugiere.forgeline.release.NewReleaseRoute(
+                key, session, onBack = navigator::goBack, onSignIn = signIn,
+                onPublished = { repo, tag -> navigator.replaceCurrent(repo.releaseRoute(tag)) },
+                onSaved = navigator::goBack,
+                onDeleted = {
+                    navigator.goBack()
+                    navigator.goBack()
+                },
             )
         }
         entry<fr.arthurbrugiere.forgeline.navigation.NewDiscussionRoute> { key ->

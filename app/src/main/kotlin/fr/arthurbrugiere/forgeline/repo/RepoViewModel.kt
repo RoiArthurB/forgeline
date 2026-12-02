@@ -29,6 +29,7 @@ import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.RepoLanguage
 import fr.arthurbrugiere.forgeline.core.model.WatchLevel
 import fr.arthurbrugiere.forgeline.core.model.WorkflowRun
+import fr.arthurbrugiere.forgeline.release.publishesReleases
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -97,6 +98,7 @@ data class RepoUiState(
     val refs: Loadable<GitRefs> = Loadable.Idle,
     val refReadme: Loadable<Readme?> = Loadable.Idle,
     val canAdminister: Boolean = false,
+    val canPublishReleases: Boolean = false,
     val hasHistory: Boolean = true,
     val workflowStarted: Boolean = false,
     val languages: List<RepoLanguage> = emptyList(),
@@ -167,10 +169,18 @@ class RepoViewModel @AssistedInject constructor(
                     }
                     viewModelScope.launch {
                         firstRefresh.await()
-                        val administers = account != null && repos.hasSettings(id.forge) && conversations.access(id) == RepoAccess.ADMIN
-                        local.update { it.copy(canAdminister = administers) }
+                        val access = if (account == null) RepoAccess.NONE else conversations.access(id)
+                        val administers = account != null && repos.hasSettings(id.forge) && access == RepoAccess.ADMIN
+                        val publishes = account != null && id.forge.type.publishesReleases && access >= RepoAccess.WRITE
+                        local.update { it.copy(canAdminister = administers, canPublishReleases = publishes) }
                     }
                 }
+        }
+
+        viewModelScope.launch {
+            repos.releasesChanged.collect { changed ->
+                if (changed == canonicalId() && local.value.releases != Loadable.Idle) loadTab(RepoTab.RELEASES)
+            }
         }
 
         viewModelScope.launch {

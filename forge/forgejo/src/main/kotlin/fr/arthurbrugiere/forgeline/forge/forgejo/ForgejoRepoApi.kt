@@ -12,6 +12,7 @@ import fr.arthurbrugiere.forgeline.core.model.IssueQuery
 import fr.arthurbrugiere.forgeline.core.model.IssueSummary
 import fr.arthurbrugiere.forgeline.core.model.Readme
 import fr.arthurbrugiere.forgeline.core.model.Release
+import fr.arthurbrugiere.forgeline.core.model.ReleaseDraft
 import fr.arthurbrugiere.forgeline.core.model.RepoDetails
 import fr.arthurbrugiere.forgeline.core.model.RepoFile
 import fr.arthurbrugiere.forgeline.core.model.RepoFileType
@@ -45,6 +46,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import fr.arthurbrugiere.forgeline.forge.forgejo.api.Release as ApiRelease
 import fr.arthurbrugiere.forgeline.forge.forgejo.api.WikiPage as ApiWikiPage
@@ -165,6 +168,37 @@ class ForgejoRepoApi(private val httpClient: HttpClient, private val forge: Forg
 
     override suspend fun release(token: String?, id: RepoId, tag: String): ForgeResult<Release> = forgeCall {
         get(token, id, "releases", "tags", *tag.split('/').filter { it.isNotEmpty() }.toTypedArray()).toResult { body<ApiRelease>().toModel() }
+    }
+
+    override suspend fun createRelease(token: String, id: RepoId, draft: ReleaseDraft): ForgeResult<String> = forgeCall {
+        val payload = buildJsonObject {
+            put("tag_name", draft.tag)
+            put("target_commitish", draft.target)
+            put("name", draft.name.ifBlank { draft.tag })
+            put("body", draft.notes)
+            put("prerelease", draft.isPrerelease)
+            put("draft", false)
+        }
+        httpClient.forgejoApi(forge, token, "repos", id.owner, id.name, "releases", method = HttpMethod.Post, body = payload)
+            .toResult { body<ApiRelease>().tagName ?: draft.tag }
+    }
+
+    override suspend fun updateRelease(token: String, id: RepoId, draft: ReleaseDraft): ForgeResult<Unit> = forgeCall {
+        val found = get(token, id, "releases", "tags", *draft.tag.split('/').filter { it.isNotEmpty() }.toTypedArray())
+        if (found.status.value !in 200..299) return@forgeCall found.failure()
+        val releaseId = found.body<ApiRelease>().id ?: return@forgeCall ForgeResult.Failure(ForgeError.Http(404, "Not Found"))
+        val payload = buildJsonObject {
+            put("name", draft.name.ifBlank { draft.tag })
+            put("body", draft.notes)
+            put("prerelease", draft.isPrerelease)
+        }
+        httpClient.forgejoApi(forge, token, "repos", id.owner, id.name, "releases", releaseId.toString(), method = HttpMethod.Patch, body = payload)
+            .toResult { }
+    }
+
+    override suspend fun deleteRelease(token: String, id: RepoId, tag: String): ForgeResult<Unit> = forgeCall {
+        httpClient.forgejoApi(forge, token, "repos", id.owner, id.name, "releases", "tags", *tag.split('/').filter { it.isNotEmpty() }.toTypedArray(), method = HttpMethod.Delete)
+            .toResult { }
     }
 
     override suspend fun workflowRuns(token: String?, id: RepoId): ForgeResult<List<WorkflowRun>> = ForgejoActionsApi(httpClient, forge).runs(token, id)

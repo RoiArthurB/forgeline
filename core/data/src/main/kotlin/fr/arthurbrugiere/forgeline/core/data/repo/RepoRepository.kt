@@ -22,6 +22,7 @@ import fr.arthurbrugiere.forgeline.core.model.IssueSummary
 import fr.arthurbrugiere.forgeline.core.model.Reaction
 import fr.arthurbrugiere.forgeline.core.model.Readme
 import fr.arthurbrugiere.forgeline.core.model.Release
+import fr.arthurbrugiere.forgeline.core.model.ReleaseDraft
 import fr.arthurbrugiere.forgeline.core.model.RepoDetails
 import fr.arthurbrugiere.forgeline.core.model.RepoFile
 import fr.arthurbrugiere.forgeline.core.model.RepoId
@@ -83,6 +84,14 @@ interface RepoRepository {
     suspend fun releaseReactions(forge: ForgeInstance): List<Reaction> = emptyList()
 
     suspend fun toggleReleaseReaction(id: RepoId, tag: String, reaction: Reaction): ForgeResult<Map<Reaction, Int>> = ForgeResult.Failure(ForgeError.Unsupported)
+
+    suspend fun createRelease(id: RepoId, draft: ReleaseDraft): ForgeResult<String> = ForgeResult.Failure(ForgeError.Unsupported)
+
+    suspend fun updateRelease(id: RepoId, draft: ReleaseDraft): ForgeResult<Unit> = ForgeResult.Failure(ForgeError.Unsupported)
+
+    suspend fun deleteRelease(id: RepoId, tag: String): ForgeResult<Unit> = ForgeResult.Failure(ForgeError.Unsupported)
+
+    val releasesChanged: Flow<RepoId> get() = emptyFlow()
 
     suspend fun workflowRuns(id: RepoId): ForgeResult<List<WorkflowRun>>
 
@@ -263,6 +272,35 @@ class DefaultRepoRepository @Inject constructor(
         val token = accounts.tokenOn(id.forge) ?: return ForgeResult.Failure(ForgeError.Unauthorized)
         return clients.repos(id.forge).toggleReleaseReaction(token, id, tag, reaction).also { result ->
             if (result is ForgeResult.Success) seenReleases.computeIfPresent(id to tag) { _, kept -> kept.copy(reactions = result.value) }
+        }
+    }
+
+    private val releaseWrites = MutableSharedFlow<RepoId>(extraBufferCapacity = 8)
+
+    override val releasesChanged: Flow<RepoId> = releaseWrites.asSharedFlow()
+
+    override suspend fun createRelease(id: RepoId, draft: ReleaseDraft): ForgeResult<String> {
+        val token = accounts.tokenOn(id.forge) ?: return ForgeResult.Failure(ForgeError.Unauthorized)
+        return clients.repos(id.forge).createRelease(token, id, draft).also { if (it is ForgeResult.Success) releaseWrites.emit(id) }
+    }
+
+    override suspend fun updateRelease(id: RepoId, draft: ReleaseDraft): ForgeResult<Unit> {
+        val token = accounts.tokenOn(id.forge) ?: return ForgeResult.Failure(ForgeError.Unauthorized)
+        return clients.repos(id.forge).updateRelease(token, id, draft).also { result ->
+            if (result is ForgeResult.Success) {
+                seenReleases.computeIfPresent(id to draft.tag) { _, kept -> kept.copy(name = draft.name.ifBlank { null }, body = draft.notes.ifBlank { null }, isPrerelease = draft.isPrerelease) }
+                releaseWrites.emit(id)
+            }
+        }
+    }
+
+    override suspend fun deleteRelease(id: RepoId, tag: String): ForgeResult<Unit> {
+        val token = accounts.tokenOn(id.forge) ?: return ForgeResult.Failure(ForgeError.Unauthorized)
+        return clients.repos(id.forge).deleteRelease(token, id, tag).also { result ->
+            if (result is ForgeResult.Success) {
+                seenReleases.remove(id to tag)
+                releaseWrites.emit(id)
+            }
         }
     }
 

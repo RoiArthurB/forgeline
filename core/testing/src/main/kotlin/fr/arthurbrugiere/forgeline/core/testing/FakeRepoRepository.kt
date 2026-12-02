@@ -283,6 +283,30 @@ class FakeRepoRepository : RepoRepository {
         return releaseReactionAnswer
     }
 
+    var releaseWriteFailure: fr.arthurbrugiere.forgeline.core.forge.ForgeError? = null
+
+    val releaseWrites = kotlinx.coroutines.flow.MutableSharedFlow<RepoId>(extraBufferCapacity = 8)
+
+    override val releasesChanged: kotlinx.coroutines.flow.Flow<RepoId> = releaseWrites
+
+    override suspend fun createRelease(id: RepoId, draft: fr.arthurbrugiere.forgeline.core.model.ReleaseDraft): ForgeResult<String> {
+        calls += "createRelease:${id.fullName}:${draft.tag}:${draft.target}:${draft.name}:${draft.notes}:${draft.isPrerelease}"
+        gate?.await()
+        return releaseWriteFailure?.let { ForgeResult.Failure(it) } ?: ForgeResult.Success(draft.tag)
+    }
+
+    override suspend fun updateRelease(id: RepoId, draft: fr.arthurbrugiere.forgeline.core.model.ReleaseDraft): ForgeResult<Unit> {
+        calls += "updateRelease:${id.fullName}:${draft.tag}:${draft.name}:${draft.notes}:${draft.isPrerelease}"
+        gate?.await()
+        return releaseWriteFailure?.let { ForgeResult.Failure(it) } ?: ForgeResult.Success(Unit)
+    }
+
+    override suspend fun deleteRelease(id: RepoId, tag: String): ForgeResult<Unit> {
+        calls += "deleteRelease:${id.fullName}:$tag"
+        gate?.await()
+        return releaseWriteFailure?.let { ForgeResult.Failure(it) } ?: ForgeResult.Success(Unit)
+    }
+
     override suspend fun workflowRuns(id: RepoId) = runs.also { calls += "runs:${id.fullName}" }
 
     override fun rawBaseUrl(id: RepoId, ref: String) = "https://raw.example/${id.fullName}/$ref/"

@@ -8,6 +8,7 @@ import fr.arthurbrugiere.forgeline.core.model.FileEdit
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.IssueQuery
 import fr.arthurbrugiere.forgeline.core.model.IssueState
+import fr.arthurbrugiere.forgeline.core.model.ReleaseDraft
 import fr.arthurbrugiere.forgeline.core.model.RepoAccess
 import fr.arthurbrugiere.forgeline.core.model.RepoFile
 import fr.arthurbrugiere.forgeline.core.model.RepoFileType
@@ -519,5 +520,43 @@ class ForgejoRepoApiTest {
 
         assertThat(result).isInstanceOf(ForgeResult.Failure::class.java)
         assertThat(codeberg.requests).hasSize(1)
+    }
+
+    @Test
+    fun a_release_is_published_and_never_left_a_draft() = runTest {
+        val api = with(codeberg) { api { json("""{"id":3,"tag_name":"v1.2.0","name":"Spring"}""", status = HttpStatusCode.Created) } }
+
+        val tag = api.createRelease("cb_token", forgejo, ReleaseDraft("v1.2.0", "forgejo", "Spring", "Fixes", isPrerelease = false)).value()
+
+        assertThat(tag).isEqualTo("v1.2.0")
+        val request = codeberg.requests.single()
+        assertThat(request.method).isEqualTo(HttpMethod.Post)
+        assertThat(request.url.encodedPath).isEqualTo("/api/v1/repos/forgejo/forgejo/releases")
+        assertThat((request.body as TextContent).text)
+            .isEqualTo("""{"tag_name":"v1.2.0","target_commitish":"forgejo","name":"Spring","body":"Fixes","prerelease":false,"draft":false}""")
+    }
+
+    @Test
+    fun a_release_forgejo_refuses_is_a_failure() = runTest {
+        val result = with(codeberg) { api { status(HttpStatusCode.Forbidden) } }.createRelease("cb_token", forgejo, ReleaseDraft("v1.2.0", "forgejo"))
+
+        assertThat(result).isInstanceOf(ForgeResult.Failure::class.java)
+    }
+
+    @Test
+    fun a_release_is_edited_by_its_number_found_from_its_tag_and_deleted_by_its_tag() = runTest {
+        val api = with(codeberg) {
+            ForgejoRepoApi(client { request -> if (request.method == HttpMethod.Delete) status(HttpStatusCode.NoContent) else json("""{"id":3,"tag_name":"v1.2.0"}""") }, ForgeInstance.Codeberg)
+        }
+
+        api.updateRelease("cb_token", forgejo, ReleaseDraft("v1.2.0", "", "Spring", "Fixed notes", isPrerelease = true)).value()
+        api.deleteRelease("cb_token", forgejo, "v1.2.0").value()
+
+        assertThat(codeberg.requests.map { "${it.method.value} ${it.url.encodedPath}" }).containsExactly(
+            "GET /api/v1/repos/forgejo/forgejo/releases/tags/v1.2.0",
+            "PATCH /api/v1/repos/forgejo/forgejo/releases/3",
+            "DELETE /api/v1/repos/forgejo/forgejo/releases/tags/v1.2.0",
+        ).inOrder()
+        assertThat((codeberg.requests[1].body as TextContent).text).isEqualTo("""{"name":"Spring","body":"Fixed notes","prerelease":true}""")
     }
 }

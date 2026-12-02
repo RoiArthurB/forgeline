@@ -6,6 +6,7 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.FileEdit
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.IssueQuery
+import fr.arthurbrugiere.forgeline.core.model.ReleaseDraft
 import fr.arthurbrugiere.forgeline.core.model.RepoAccess
 import fr.arthurbrugiere.forgeline.core.model.RepoFileType
 import fr.arthurbrugiere.forgeline.core.model.RepoId
@@ -342,5 +343,43 @@ class GitLabRepoApiTest {
         val result = api.commitFile("tok", repo, FileEdit("README.md", "master", "hello", "Fix"))
 
         assertThat((result as ForgeResult.Failure).error).isInstanceOf(ForgeError.Http::class.java)
+    }
+
+    @Test
+    fun a_release_is_published_with_its_tag_made_from_the_chosen_ref() = runTest {
+        val api = api { json("""{"tag_name":"v1.2.0","name":"Spring","description":"Fixes"}""", status = HttpStatusCode.Created) }
+
+        val tag = api.createRelease("tok", repo, ReleaseDraft("v1.2.0", "master", "Spring", "Fixes", isPrerelease = true)).value()
+
+        assertThat(tag).isEqualTo("v1.2.0")
+        val request = requests.single()
+        assertThat(request.method).isEqualTo(HttpMethod.Post)
+        assertThat(request.url.encodedPath).endsWith("/releases")
+        assertThat(request.url.toString()).contains("gitlab-org%2Fgitlab")
+        assertThat((request.body as TextContent).text)
+            .isEqualTo("""{"tag_name":"v1.2.0","ref":"master","name":"Spring","description":"Fixes"}""")
+    }
+
+    @Test
+    fun a_release_gitlab_refuses_is_a_failure() = runTest {
+        val result = api { json("""{"message":"Release already exists"}""", status = HttpStatusCode.Conflict) }
+            .createRelease("tok", repo, ReleaseDraft("v1.2.0", "master"))
+
+        assertThat(result).isInstanceOf(ForgeResult.Failure::class.java)
+    }
+
+    @Test
+    fun a_release_is_edited_and_deleted_by_its_tag() = runTest {
+        val api = api { request -> if (request.method == HttpMethod.Delete) json("{}") else json("""{"tag_name":"v1.2.0"}""") }
+
+        api.updateRelease("tok", repo, ReleaseDraft("v1.2.0", "", "Spring", "Fixed notes", isPrerelease = true)).value()
+        api.deleteRelease("tok", repo, "v1.2.0").value()
+
+        assertThat(requests.map { it.method }).containsExactly(HttpMethod.Put, HttpMethod.Delete).inOrder()
+        assertThat(requests.map { it.url.encodedPath }).containsExactly(
+            "/api/v4/projects/gitlab-org%2Fgitlab/releases/v1.2.0",
+            "/api/v4/projects/gitlab-org%2Fgitlab/releases/v1.2.0",
+        )
+        assertThat((requests[0].body as TextContent).text).isEqualTo("""{"name":"Spring","description":"Fixed notes"}""")
     }
 }

@@ -13,6 +13,7 @@ import fr.arthurbrugiere.forgeline.core.model.IssueState
 import fr.arthurbrugiere.forgeline.core.model.IssueSummary
 import fr.arthurbrugiere.forgeline.core.model.Readme
 import fr.arthurbrugiere.forgeline.core.model.Release
+import fr.arthurbrugiere.forgeline.core.model.ReleaseDraft
 import fr.arthurbrugiere.forgeline.core.model.RepoDetails
 import fr.arthurbrugiere.forgeline.core.model.RepoFile
 import fr.arthurbrugiere.forgeline.core.model.RepoFileType
@@ -197,6 +198,31 @@ class GitLabRepoApi(
     override suspend fun release(token: String?, id: RepoId, tag: String): ForgeResult<Release> = forgeCall {
         httpClient.gitlabApi(id.forge, token, "projects", id.fullName, "releases", tag)
             .toResult { body<GitLabReleaseJson>().toModel() }
+    }
+
+    override suspend fun createRelease(token: String, id: RepoId, draft: ReleaseDraft): ForgeResult<String> = forgeCall {
+        val payload = buildJsonObject {
+            put("tag_name", draft.tag)
+            put("ref", draft.target)
+            put("name", draft.name.ifBlank { draft.tag })
+            put("description", draft.notes)
+        }
+        httpClient.gitlabApi(id.forge, token, "projects", id.fullName, "releases", method = HttpMethod.Post, body = payload)
+            .toResult { body<GitLabReleaseJson>().tagName }
+    }
+
+    override suspend fun updateRelease(token: String, id: RepoId, draft: ReleaseDraft): ForgeResult<Unit> = forgeCall {
+        val payload = buildJsonObject {
+            put("name", draft.name.ifBlank { draft.tag })
+            put("description", draft.notes)
+        }
+        httpClient.gitlabApi(id.forge, token, "projects", id.fullName, "releases", draft.tag, method = HttpMethod.Put, body = payload)
+            .toResult { }
+    }
+
+    override suspend fun deleteRelease(token: String, id: RepoId, tag: String): ForgeResult<Unit> = forgeCall {
+        httpClient.gitlabApi(id.forge, token, "projects", id.fullName, "releases", tag, method = HttpMethod.Delete)
+            .toResult { }
     }
 
     override suspend fun workflowRuns(token: String?, id: RepoId): ForgeResult<List<WorkflowRun>> = forgeCall {

@@ -1,12 +1,20 @@
 package fr.arthurbrugiere.forgeline.release
 
 import com.google.common.truth.Truth.assertThat
+import fr.arthurbrugiere.forgeline.core.data.issue.DefaultIssueRepository
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
+import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
+import fr.arthurbrugiere.forgeline.core.model.ForgeUser
 import fr.arthurbrugiere.forgeline.core.model.Reaction
 import fr.arthurbrugiere.forgeline.core.model.Release
+import fr.arthurbrugiere.forgeline.core.model.RepoAccess
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.core.testing.FakeAccountRepository
+import fr.arthurbrugiere.forgeline.core.testing.FakeForgeClients
+import fr.arthurbrugiere.forgeline.core.testing.FakeIssueApi
 import fr.arthurbrugiere.forgeline.core.testing.FakeRepoRepository
+import fr.arthurbrugiere.forgeline.core.testing.InMemoryConversationDao
 import fr.arthurbrugiere.forgeline.core.testing.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -17,6 +25,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
+import java.time.Clock
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReleaseViewModelTest {
@@ -24,6 +33,9 @@ class ReleaseViewModelTest {
     val mainDispatcherRule = MainDispatcherRule(StandardTestDispatcher())
 
     private val repos = FakeRepoRepository()
+    private val accounts = FakeAccountRepository()
+    private val issueApi = FakeIssueApi()
+    private val conversations = DefaultIssueRepository(FakeForgeClients(issues = issueApi), accounts, InMemoryConversationDao(), Clock.systemUTC())
     private val repo = RepoId("octo", "repo")
     private val listed = Release("v2", "Tools 2.0", "Faster.", null, false, null, isLatest = true)
 
@@ -35,7 +47,7 @@ class ReleaseViewModelTest {
     fun a_release_opened_from_its_list_shows_at_once_and_asks_the_forge_nothing() = test {
         repos.seenReleases["v2"] = listed
 
-        val viewModel = ReleaseViewModel(repo, "v2", repos)
+        val viewModel = ReleaseViewModel(repo, "v2", repos, conversations)
         advanceUntilIdle()
 
         assertThat(viewModel.state.value).isEqualTo(ReleaseUiState(repo, "v2", listed))
@@ -47,7 +59,7 @@ class ReleaseViewModelTest {
         repos.releaseAnswers["v2"] = ForgeResult.Success(listed)
         repos.gate = CompletableDeferred()
 
-        val viewModel = ReleaseViewModel(repo, "v2", repos)
+        val viewModel = ReleaseViewModel(repo, "v2", repos, conversations)
         runCurrent()
         assertThat(viewModel.state.value.isRefreshing).isTrue()
         assertThat(viewModel.state.value.release).isNull()
@@ -60,7 +72,7 @@ class ReleaseViewModelTest {
 
     @Test
     fun a_tag_without_a_release_is_an_error_to_retry() = test {
-        val viewModel = ReleaseViewModel(repo, "nope", repos)
+        val viewModel = ReleaseViewModel(repo, "nope", repos, conversations)
         advanceUntilIdle()
         assertThat(viewModel.state.value.error).isEqualTo(ForgeError.Http(404, "Not Found"))
         assertThat(viewModel.state.value.release).isNull()
@@ -79,7 +91,7 @@ class ReleaseViewModelTest {
         repos.seenReleases["v2"] = listed
         repos.releaseReactions = listOf(Reaction.HEART, Reaction.ROCKET)
 
-        val viewModel = ReleaseViewModel(repo, "v2", repos)
+        val viewModel = ReleaseViewModel(repo, "v2", repos, conversations)
         advanceUntilIdle()
 
         assertThat(viewModel.state.value.reactions).containsExactly(Reaction.HEART, Reaction.ROCKET).inOrder()
@@ -90,7 +102,7 @@ class ReleaseViewModelTest {
         repos.seenReleases["v2"] = listed.copy(reactions = mapOf(Reaction.HEART to 1))
         repos.releaseReactions = listOf(Reaction.HEART, Reaction.ROCKET)
         repos.releaseReactionAnswer = ForgeResult.Success(mapOf(Reaction.HEART to 1, Reaction.ROCKET to 1))
-        val viewModel = ReleaseViewModel(repo, "v2", repos)
+        val viewModel = ReleaseViewModel(repo, "v2", repos, conversations)
         advanceUntilIdle()
 
         viewModel.react(Reaction.ROCKET)
@@ -106,7 +118,7 @@ class ReleaseViewModelTest {
         repos.seenReleases["v2"] = listed.copy(reactions = mapOf(Reaction.HEART to 1))
         repos.releaseReactions = listOf(Reaction.HEART)
         repos.releaseReactionAnswer = ForgeResult.Failure(ForgeError.Network)
-        val viewModel = ReleaseViewModel(repo, "v2", repos)
+        val viewModel = ReleaseViewModel(repo, "v2", repos, conversations)
         advanceUntilIdle()
 
         viewModel.react(Reaction.HEART)
@@ -121,7 +133,7 @@ class ReleaseViewModelTest {
     @Test
     fun a_reaction_it_doesn_t_take_is_never_sent() = test {
         repos.seenReleases["v2"] = listed
-        val viewModel = ReleaseViewModel(repo, "v2", repos)
+        val viewModel = ReleaseViewModel(repo, "v2", repos, conversations)
         advanceUntilIdle()
 
         viewModel.react(Reaction.HEART)
@@ -133,7 +145,7 @@ class ReleaseViewModelTest {
     @Test
     fun refreshing_loads_it_again_and_a_failure_keeps_what_was_shown() = test {
         repos.seenReleases["v2"] = listed
-        val viewModel = ReleaseViewModel(repo, "v2", repos)
+        val viewModel = ReleaseViewModel(repo, "v2", repos, conversations)
         repos.releaseAnswers["v2"] = ForgeResult.Success(listed.copy(body = "Faster, and fixed."))
 
         viewModel.refresh()
@@ -180,5 +192,36 @@ class ReleaseViewModelTest {
         advanceUntilIdle()
 
         assertThat(repos.calls.filter { it.startsWith("releases:") }).isEmpty()
+    }
+
+    @Test
+    fun who_may_write_to_the_repository_may_edit_its_releases() = test {
+        repos.seenReleases["v2"] = listed
+        val reader = ReleaseViewModel(repo, "v2", repos, conversations)
+        advanceUntilIdle()
+        assertThat(reader.state.value.canEdit).isFalse()
+
+        issueApi.access[repo] = RepoAccess.WRITE
+        accounts.signIn(ForgeInstance.GitHub, ForgeUser("writer", null, null), "tok")
+        val writer = ReleaseViewModel(repo, "v2", repos, conversations)
+        advanceUntilIdle()
+        assertThat(writer.state.value.canEdit).isTrue()
+    }
+
+    @Test
+    fun an_edit_made_in_the_app_reads_the_release_again() = test {
+        repos.seenReleases["v2"] = listed
+        val viewModel = ReleaseViewModel(repo, "v2", repos, conversations)
+        advanceUntilIdle()
+        assertThat(loads).isEmpty()
+
+        repos.releaseWrites.emit(RepoId("other", "repo"))
+        advanceUntilIdle()
+        assertThat(loads).isEmpty()
+
+        repos.releaseWrites.emit(repo)
+        advanceUntilIdle()
+        assertThat(loads).containsExactly("release:octo/repo@v2")
+        assertThat(viewModel.state.value.tag).isEqualTo("v2")
     }
 }
