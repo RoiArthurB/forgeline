@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -1080,5 +1081,15 @@ class RepoScreenTest {
         composeRule.onNodeWithText("Contributors").performClick()
 
         assertThat(events).containsExactly("people:octo/repo:STARGAZERS", "people:octo/repo:CONTRIBUTORS").inOrder()
+    }
+
+    @Test
+    fun signed_out_on_github_the_star_count_does_not_open_who_starred_but_contributors_still_open() {
+        setContent(loaded, signedIn = false, openPeople = { repo, relation -> events += "people:${repo.fullName}:$relation" })
+
+        composeRule.onNodeWithText("85.9k stars").assertHasNoClickAction()
+        composeRule.onNodeWithText("Contributors").performClick()
+
+        assertThat(events).containsExactly("people:octo/repo:CONTRIBUTORS")
     }
 }
