@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -57,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.arthurbrugiere.forgeline.R
 import fr.arthurbrugiere.forgeline.core.model.RepoDetails
+import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.RepoLanguage
 import fr.arthurbrugiere.forgeline.core.ui.format.ForgeMark
 import fr.arthurbrugiere.forgeline.core.ui.format.compactCount
@@ -82,6 +84,7 @@ internal fun RepoHeader(
     onFork: () -> Unit = {},
     onOpenWiki: () -> Unit = {},
     languages: List<RepoLanguage> = emptyList(),
+    onOpenRepo: (RepoId) -> Unit = {},
 ) {
     val colors = Soft.colors
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -103,6 +106,13 @@ internal fun RepoHeader(
         val roomy = LocalUserSettings.current.roomyTargets
         val tall = if (roomy) 48.dp else 0.dp
         val giveBack = if (roomy) 10.dp else 0.dp
+        details.parent?.let { parent ->
+            Origin(Icons.AutoMirrored.Outlined.CallSplit, stringResource(R.string.repo_forked_from, parent.fullName), tall, giveBack) { onOpenRepo(parent) }
+        }
+        details.mirrorOf?.let { source ->
+            val address = source.removeSuffix("/").removeSuffix(".git")
+            Origin(Icons.Outlined.Sync, stringResource(R.string.repo_mirror_of, address.removePrefix("https://").removePrefix("http://")), tall, giveBack) { onLinkClick(address) }
+        }
         details.homepage?.let { url ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -154,10 +164,10 @@ internal fun RepoHeader(
             details.license?.let { Stat(it) }
         }
         if (languages.isNotEmpty()) LanguageBar(languages)
-        if (details.isArchived || details.isFork) {
+        if (details.isArchived || (details.isFork && details.parent == null)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (details.isArchived) SoftTag(stringResource(R.string.repo_archived), background = colors.surface)
-                if (details.isFork) SoftTag(stringResource(R.string.repo_fork), background = colors.surface)
+                if (details.isFork && details.parent == null) SoftTag(stringResource(R.string.repo_fork), background = colors.surface)
             }
         }
         val isStarred = starred == true && signedIn
@@ -191,6 +201,19 @@ internal fun RepoHeader(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun Origin(icon: ImageVector, text: String, tall: Dp, giveBack: Dp, onClick: () -> Unit) {
+    val colors = Soft.colors
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.bleed(top = giveBack).clip(SoftTokens.Pill).clickable(role = Role.Button, onClick = onClick).heightIn(min = tall).padding(end = 8.dp),
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = colors.accent)
+        Text(text, style = Soft.type.secondary, color = colors.accent)
     }
 }
 

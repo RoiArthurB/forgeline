@@ -65,6 +65,30 @@ class GitHubRepoApiTest {
     }
 
     @Test
+    fun a_fork_names_the_repository_it_was_forked_from() = runTest {
+        val forked = fixture("repo.json")
+            .replace("\"fork\":false", "\"fork\":true")
+            .replaceFirst("{", """{"parent":{"name":"upstream","owner":{"login":"someone"}},""")
+
+        val repo = api { json(forked) }.repo(null, paperclip).value()
+
+        assertThat(repo.isFork).isTrue()
+        assertThat(repo.parent).isEqualTo(RepoId("someone", "upstream"))
+    }
+
+    @Test
+    fun a_mirror_names_where_it_copies_from_and_another_repository_names_nothing() = runTest {
+        val mirrored = fixture("repo.json").replace("\"mirror_url\":null", "\"mirror_url\":\"https://git.example.org/paperclip.git\"")
+
+        val mirror = api { json(mirrored) }.repo(null, paperclip).value()
+        val plain = api { json(fixture("repo.json")) }.repo(null, paperclip).value()
+
+        assertThat(mirror.mirrorOf).isEqualTo("https://git.example.org/paperclip.git")
+        assertThat(plain.mirrorOf).isNull()
+        assertThat(plain.parent).isNull()
+    }
+
+    @Test
     fun what_the_account_may_do_comes_with_the_repository() = runTest {
         val permitted = fixture("repo.json").replaceFirst("{", """{"permissions":{"admin":false,"maintain":false,"push":true,"triage":true,"pull":true},""")
         val api = api { if (it.url.encodedPath.endsWith("/pulls")) json("[]") else json(permitted) }
