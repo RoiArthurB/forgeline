@@ -4,6 +4,8 @@ import fr.arthurbrugiere.forgeline.core.data.star.StarRepository
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.forge.RepoViewer
+import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
+import fr.arthurbrugiere.forgeline.core.model.NewRepo
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import kotlinx.coroutines.CompletableDeferred
 
@@ -49,6 +51,16 @@ class FakeStarRepository : StarRepository {
     override suspend fun viewer(repo: RepoId): RepoViewer {
         viewerLookups += repo
         return RepoViewer(starred = if (signedIn) repo in starred else null, watching = isWatching(repo))
+    }
+
+    val created = mutableListOf<Pair<ForgeInstance, NewRepo>>()
+    var createFailure: ForgeError? = null
+
+    override suspend fun createRepo(forge: ForgeInstance, repo: NewRepo): ForgeResult<RepoId> {
+        gate?.await()
+        createFailure?.let { return ForgeResult.Failure(it) }
+        created += forge to repo
+        return ForgeResult.Success(RepoId("me", repo.name, forge))
     }
 
     override suspend fun fork(repo: RepoId): ForgeResult<RepoId> {

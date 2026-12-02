@@ -6,6 +6,7 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.forge.RepoViewer
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.ForgeUser
+import fr.arthurbrugiere.forgeline.core.model.NewRepo
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.testing.FakeAccountRepository
 import fr.arthurbrugiere.forgeline.core.testing.FakeForgeClients
@@ -105,5 +106,18 @@ class DefaultStarRepositoryTest {
         api.forkedTo = RepoId("octocat", "paperclip")
 
         assertThat(repository.fork(repo)).isEqualTo(ForgeResult.Success(RepoId("octocat", "paperclip")))
+    }
+
+    @Test
+    fun a_new_repository_is_made_with_the_forge_s_token_and_needs_a_sign_in() = runTest {
+        val repo = NewRepo("notes", isPrivate = true)
+        assertThat(repository.createRepo(ForgeInstance.GitHub, repo)).isEqualTo(ForgeResult.Failure(ForgeError.Unauthorized))
+        assertThat(api.tokensSeen).isEmpty()
+
+        signIn()
+
+        assertThat(repository.createRepo(ForgeInstance.GitHub, repo)).isEqualTo(ForgeResult.Success(RepoId("me", "notes", ForgeInstance.GitHub)))
+        assertThat(api.created).containsExactly(repo)
+        assertThat(api.tokensSeen).containsExactly("ghp_token")
     }
 }

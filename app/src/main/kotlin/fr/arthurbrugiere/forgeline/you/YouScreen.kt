@@ -32,6 +32,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.Close
@@ -107,6 +108,7 @@ fun YouDestination(
     onOpenProfile: (Account) -> Unit,
     onOpenOwner: (ForgeInstance, String) -> Unit,
     onOpenRepo: (RepoId) -> Unit,
+    onNewRepo: () -> Unit = {},
 ) {
     if (session !is SessionState.SignedIn) {
         YouScreen(session, onSignIn, onOpenSettings, onOpenProfile = onOpenProfile)
@@ -124,6 +126,7 @@ fun YouDestination(
         onOpenRepo = onOpenRepo,
         onRefresh = viewModel::refresh,
         onErrorShown = viewModel::errorShown,
+        onNewRepo = onNewRepo.takeIf { session.repoForges().isNotEmpty() },
     )
 }
 
@@ -142,6 +145,7 @@ fun YouScreen(
     onOpenRepo: (RepoId) -> Unit = {},
     onRefresh: () -> Unit = {},
     onErrorShown: () -> Unit = {},
+    onNewRepo: (() -> Unit)? = null,
     nowMillis: Long = rememberNow(repos.all),
 ) {
     val colors = Soft.colors
@@ -210,7 +214,7 @@ fun YouScreen(
                     }
                 }
                 notices(session, onSignIn)
-                if (signedIn != null) repositories(repos, showForge, nowMillis, onSearch, onPick, onOpenOwner, onOpenRepo, onRefresh, onSignIn)
+                if (signedIn != null) repositories(repos, showForge, nowMillis, onSearch, onPick, onOpenOwner, onOpenRepo, onRefresh, onSignIn, onNewRepo)
             }
         }
         val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
@@ -264,6 +268,7 @@ private fun LazyListScope.repositories(
     onOpenRepo: (RepoId) -> Unit,
     onRefresh: () -> Unit,
     onSignIn: () -> Unit,
+    onNewRepo: (() -> Unit)?,
 ) {
     val all = repos.all
     when {
@@ -341,6 +346,7 @@ private fun LazyListScope.repositories(
             }
         }
     }
+    if (onNewRepo != null) item(key = "new-repo") { NavigationRow(Icons.Outlined.Add, stringResource(R.string.you_new_repo), onNewRepo) }
     item(key = "add-account") { NavigationRow(Icons.Outlined.PersonAdd, stringResource(R.string.settings_add_account), onSignIn) }
 }
 

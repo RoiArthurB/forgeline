@@ -7,6 +7,7 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.forge.RepoViewer
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
+import fr.arthurbrugiere.forgeline.core.model.NewRepo
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
@@ -23,6 +24,8 @@ interface StarRepository {
     suspend fun viewer(repo: RepoId): RepoViewer
 
     suspend fun fork(repo: RepoId): ForgeResult<RepoId>
+
+    suspend fun createRepo(forge: ForgeInstance, repo: NewRepo): ForgeResult<RepoId> = ForgeResult.Failure(ForgeError.Unsupported)
 }
 
 class DefaultStarRepository @Inject constructor(
@@ -57,6 +60,11 @@ class DefaultStarRepository @Inject constructor(
     override suspend fun viewer(repo: RepoId): RepoViewer {
         val token = accounts.tokenOn(repo.forge) ?: return RepoViewer(starred = null, watching = null)
         return clients.stars(repo.forge).viewer(token, repo)
+    }
+
+    override suspend fun createRepo(forge: ForgeInstance, repo: NewRepo): ForgeResult<RepoId> {
+        val token = accounts.tokenOn(forge) ?: return ForgeResult.Failure(ForgeError.Unauthorized)
+        return clients.stars(forge).createRepo(token, forge, repo)
     }
 
     override suspend fun fork(repo: RepoId): ForgeResult<RepoId> {

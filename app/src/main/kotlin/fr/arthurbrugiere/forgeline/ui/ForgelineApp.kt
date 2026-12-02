@@ -36,6 +36,7 @@ import fr.arthurbrugiere.forgeline.navigation.AppNavigator
 import fr.arthurbrugiere.forgeline.navigation.DiscussionRoute
 import fr.arthurbrugiere.forgeline.navigation.FeedRoute
 import fr.arthurbrugiere.forgeline.navigation.InboxRoute
+import fr.arthurbrugiere.forgeline.navigation.NewRepoRoute
 import fr.arthurbrugiere.forgeline.navigation.PictureRoute
 import fr.arthurbrugiere.forgeline.navigation.SettingsRoute
 import fr.arthurbrugiere.forgeline.navigation.SettingsSectionRoute
@@ -58,6 +59,7 @@ import fr.arthurbrugiere.forgeline.session.actingOn
 import fr.arthurbrugiere.forgeline.signin.SignInRoute
 import fr.arthurbrugiere.forgeline.trending.TrendingViewModel
 import fr.arthurbrugiere.forgeline.welcome.TourRoute
+import fr.arthurbrugiere.forgeline.you.NewRepoDestination
 import fr.arthurbrugiere.forgeline.you.YouDestination
 import fr.arthurbrugiere.forgeline.actions.JobLogRoute as JobLogDestination
 import fr.arthurbrugiere.forgeline.actions.RunRoute as RunDestination
@@ -332,7 +334,11 @@ private fun ForgelineNavDisplay(
                 onOpenProfile = { account -> openUser(account.forge, account.user.login) },
                 onOpenOwner = openUser,
                 onOpenRepo = openRepo,
+                onNewRepo = { navigator.navigate(NewRepoRoute) },
             )
+        }
+        entry<NewRepoRoute> {
+            NewRepoDestination(session, onBack = navigator::goBack, onSignIn = signIn, onCreated = { navigator.replaceCurrent(it.route()) })
         }
         entry<SettingsRoute> {
             SettingsDestination(

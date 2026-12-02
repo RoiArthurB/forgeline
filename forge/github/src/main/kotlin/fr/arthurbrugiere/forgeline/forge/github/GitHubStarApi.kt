@@ -4,7 +4,10 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.forge.RepoViewer
 import fr.arthurbrugiere.forgeline.core.forge.StarApi
 import fr.arthurbrugiere.forgeline.core.forge.map
+import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
+import fr.arthurbrugiere.forgeline.core.model.NewRepo
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.core.model.RepoLicense
 import fr.arthurbrugiere.forgeline.forge.common.forgeCall
 import fr.arthurbrugiere.forgeline.forge.github.graphql.ViewerQuery
 import fr.arthurbrugiere.forgeline.forge.github.graphql.type.SubscriptionState
@@ -53,6 +56,27 @@ class GitHubStarApi(
             starred = node.viewerHasStarred,
             watching = node.viewerSubscription?.let { it == SubscriptionState.SUBSCRIBED },
         )
+    }
+
+    override suspend fun createRepo(token: String, forge: ForgeInstance, repo: NewRepo): ForgeResult<RepoId> = forgeCall {
+        val payload = buildJsonObject {
+            put("name", repo.name)
+            if (repo.description.isNotBlank()) put("description", repo.description.trim())
+            put("private", repo.isPrivate)
+            put("auto_init", repo.withReadme || repo.license != null)
+            repo.license?.let {
+                put(
+                    "license_template",
+                    when (it) {
+                        RepoLicense.MIT -> "mit"
+                        RepoLicense.APACHE_2 -> "apache-2.0"
+                        RepoLicense.GPL_3 -> "gpl-3.0"
+                    },
+                )
+            }
+        }
+        httpClient.gitHubApi(apiBaseUrl, token, "user", "repos", method = HttpMethod.Post, body = payload)
+            .toResult { body<ForkJson>().let { RepoId(it.owner.login, it.name, forge) } }
     }
 
     override suspend fun fork(token: String, repo: RepoId): ForgeResult<RepoId> = forgeCall {

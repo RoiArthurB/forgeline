@@ -20,6 +20,10 @@ enum class ForgeType {
     val isSocial: Boolean get() = this != SOURCEHUT
 
     val hasNotifications: Boolean get() = this != TANGLED && this != SOURCEHUT
+
+    val createsRepos: Boolean get() = this == GITHUB || this == GITLAB || speaksForgejo
+
+    val offersLicenses: Boolean get() = this == GITHUB || speaksForgejo
 }
 
 data class ForgeInstance(val type: ForgeType, val host: String) {

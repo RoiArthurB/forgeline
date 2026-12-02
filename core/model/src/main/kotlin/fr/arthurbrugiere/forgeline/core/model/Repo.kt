@@ -230,3 +230,13 @@ sealed interface LogEntry {
 
     data class Group(val title: String, val lines: List<Line>) : LogEntry
 }
+
+enum class RepoLicense { MIT, APACHE_2, GPL_3 }
+
+data class NewRepo(
+    val name: String,
+    val description: String = "",
+    val isPrivate: Boolean = false,
+    val withReadme: Boolean = true,
+    val license: RepoLicense? = null,
+)
