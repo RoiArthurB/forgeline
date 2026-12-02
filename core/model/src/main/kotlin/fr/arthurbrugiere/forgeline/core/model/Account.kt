@@ -21,6 +21,8 @@ enum class ForgeType {
 
     val listsFollowers: Boolean get() = this != TANGLED && this != SOURCEHUT
 
+    val listsFollowersSignedOut: Boolean get() = this == GITHUB
+
     val listsStargazers: Boolean get() = this == GITHUB || this == GITLAB || speaksForgejo
 
     val listsContributors: Boolean get() = this == GITHUB

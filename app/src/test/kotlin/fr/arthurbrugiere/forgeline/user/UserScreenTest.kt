@@ -254,6 +254,23 @@ class UserScreenTest {
     }
 
     @Test
+    fun signed_out_where_followers_are_listed_only_to_accounts_the_counts_are_not_a_tap_away() {
+        setContent(base.copy(forge = fr.arthurbrugiere.forgeline.core.model.ForgeInstance.Codeberg), signedIn = false, listsPeople = true)
+
+        composeRule.onNodeWithText("10 followers · 2 following").assertIsDisplayed()
+        composeRule.onNodeWithText("10 followers").assertDoesNotExist()
+    }
+
+    @Test
+    fun signed_out_on_github_followers_are_still_a_tap_away() {
+        setContent(base, signedIn = false, listsPeople = true)
+
+        composeRule.onNodeWithText("10 followers").performClick()
+
+        assertThat(events).containsExactly("people:FOLLOWERS")
+    }
+
+    @Test
     fun the_follower_counts_are_a_finger_tall_with_roomy_links() {
         setContent(base, roomy = true, listsPeople = true)
 

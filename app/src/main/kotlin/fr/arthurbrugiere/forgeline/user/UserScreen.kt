@@ -196,7 +196,7 @@ fun UserScreen(
                     if (profile != null) {
                         Header(
                             profile, state.following, signedIn, onToggleFollow, onSignIn, onOpenUrl, social = state.forge.type.isSocial,
-                            onOpenPeople = onOpenPeople?.takeIf { state.forge.type.listsFollowers },
+                            onOpenPeople = onOpenPeople?.takeIf { state.forge.type.listsFollowers && (signedIn || state.forge.type.listsFollowersSignedOut) },
                             onOpenGists = onOpenGists?.takeIf { state.forge.type.listsGists },
                         )
                     } else {
