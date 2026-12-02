@@ -20,9 +20,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-val ForgeType.publishesReleases: Boolean get() = this == ForgeType.GITHUB || this == ForgeType.GITLAB || this == ForgeType.FORGEJO
+val ForgeType.publishesReleases: Boolean get() = this == ForgeType.GITHUB || this == ForgeType.GITLAB || speaksForgejo
 
-val ForgeType.marksPrereleases: Boolean get() = this == ForgeType.GITHUB || this == ForgeType.FORGEJO
+val ForgeType.marksPrereleases: Boolean get() = this == ForgeType.GITHUB || speaksForgejo
 
 data class NewReleaseUiState(
     val repo: RepoId,

@@ -87,7 +87,8 @@ class NewReleaseViewModelTest {
         assertThat(viewModel.state.value.isPrerelease).isFalse()
         assertThat(ForgeType.GITLAB.publishesReleases).isTrue()
         assertThat(ForgeType.GITLAB.marksPrereleases).isFalse()
-        assertThat(ForgeType.entries.filter { it.publishesReleases }).containsExactly(ForgeType.GITHUB, ForgeType.FORGEJO, ForgeType.GITLAB)
+        assertThat(ForgeType.entries.filter { it.publishesReleases }).containsExactly(ForgeType.GITHUB, ForgeType.FORGEJO, ForgeType.GITLAB, ForgeType.GITEA)
+        assertThat(ForgeType.entries.filter { it.marksPrereleases }).containsExactly(ForgeType.GITHUB, ForgeType.FORGEJO, ForgeType.GITEA)
     }
 
     private val v2 = Release("v2", "Tools 2.0", "Faster.", null, true, null, isLatest = true)
