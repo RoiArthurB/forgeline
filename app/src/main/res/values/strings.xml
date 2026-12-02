@@ -867,6 +867,18 @@
     <string name="people_empty_title">No one here yet</string>
     <string name="people_empty_followers">No one follows %1$s yet.</string>
     <string name="people_empty_following">%1$s doesn\'t follow anyone yet.</string>
+    <string name="people_stargazers">Stargazers</string>
+    <string name="people_contributors">Contributors</string>
+    <string name="people_stargazers_loading">Loading who starred it</string>
+    <string name="people_contributors_loading">Loading the contributors</string>
+    <string name="people_empty_stargazers">No one has starred %1$s yet.</string>
+    <string name="people_empty_contributors">%1$s has no commits yet.</string>
+    <string name="repo_stargazers_open">See who starred it</string>
+    <string name="repo_contributors">Contributors</string>
+    <plurals name="people_contributions">
+        <item quantity="one">%1$s commit</item>
+        <item quantity="other">%1$s commits</item>
+    </plurals>
     <string name="user_tab_readme">README</string>
     <string name="user_tab_repos">Repositories</string>
     <string name="user_tab_starred">Starred</string>

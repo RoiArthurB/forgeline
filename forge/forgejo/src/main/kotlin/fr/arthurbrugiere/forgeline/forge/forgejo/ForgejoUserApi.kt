@@ -1,5 +1,6 @@
 package fr.arthurbrugiere.forgeline.forge.forgejo
 
+import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.forge.SearchApi
 import fr.arthurbrugiere.forgeline.core.forge.StarApi
@@ -126,6 +127,14 @@ class ForgejoUserApi(
     override suspend fun people(token: String?, login: String, relation: Relation, page: Int): ForgeResult<PeoplePage> = forgeCall {
         val path = if (relation == Relation.FOLLOWERS) "followers" else "following"
         httpClient.forgejoApi(forge, token, "users", login, path, query = mapOf("limit" to "$PEOPLE_PER_PAGE", "page" to "$page")).toResult {
+            val people = body<List<User>>()
+            PeoplePage(people.map { it.toSummary(forge) }, nextPage() ?: (page + 1).takeIf { people.size == PEOPLE_PER_PAGE })
+        }
+    }
+
+    override suspend fun repoPeople(token: String?, repo: RepoId, relation: Relation, page: Int): ForgeResult<PeoplePage> = forgeCall {
+        if (relation != Relation.STARGAZERS) return@forgeCall ForgeResult.Failure(ForgeError.Unsupported)
+        httpClient.forgejoApi(forge, token, "repos", repo.owner, repo.name, "stargazers", query = mapOf("limit" to "$PEOPLE_PER_PAGE", "page" to "$page")).toResult {
             val people = body<List<User>>()
             PeoplePage(people.map { it.toSummary(forge) }, nextPage() ?: (page + 1).takeIf { people.size == PEOPLE_PER_PAGE })
         }

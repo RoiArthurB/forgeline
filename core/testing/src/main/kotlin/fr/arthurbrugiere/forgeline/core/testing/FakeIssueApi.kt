@@ -463,6 +463,14 @@ class FakeUserApi : UserApi {
         val pages = people[login to relation] ?: return ForgeResult.Failure(ForgeError.Unsupported)
         return answer(token) { fr.arthurbrugiere.forgeline.core.model.PeoplePage(pages.getOrElse(page - 1) { emptyList() }, (page + 1).takeIf { it <= pages.size }) }
     }
+
+    val repoPeople = mutableMapOf<Pair<RepoId, fr.arthurbrugiere.forgeline.core.model.Relation>, List<List<fr.arthurbrugiere.forgeline.core.model.UserSummary>>>()
+
+    override suspend fun repoPeople(token: String?, repo: RepoId, relation: fr.arthurbrugiere.forgeline.core.model.Relation, page: Int): ForgeResult<fr.arthurbrugiere.forgeline.core.model.PeoplePage> {
+        peopleAsked += "${repo.fullName} $relation $page"
+        val pages = repoPeople[repo to relation] ?: return ForgeResult.Failure(ForgeError.Unsupported)
+        return answer(token) { fr.arthurbrugiere.forgeline.core.model.PeoplePage(pages.getOrElse(page - 1) { emptyList() }, (page + 1).takeIf { it <= pages.size }) }
+    }
 }
 
 fun issueDetails(ref: IssueRef, title: String = "An issue", state: IssueState = IssueState.OPEN) = IssueDetails(

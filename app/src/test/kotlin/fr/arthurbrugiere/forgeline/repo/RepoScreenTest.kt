@@ -70,10 +70,17 @@ class RepoScreenTest {
         readmeContext = context,
     )
 
-    private fun setContent(state: RepoUiState, signedIn: Boolean = true, openTopic: ((String) -> Unit)? = null, roomy: Boolean = false) {
+    private fun setContent(
+        state: RepoUiState,
+        signedIn: Boolean = true,
+        openTopic: ((String) -> Unit)? = null,
+        roomy: Boolean = false,
+        openPeople: ((RepoId, fr.arthurbrugiere.forgeline.core.model.Relation) -> Unit)? = null,
+    ) {
         composeRule.setContent {
             androidx.compose.runtime.CompositionLocalProvider(
                 fr.arthurbrugiere.forgeline.ui.LocalOpenTopic provides openTopic,
+                fr.arthurbrugiere.forgeline.ui.LocalOpenRepoPeople provides openPeople,
                 fr.arthurbrugiere.forgeline.ui.LocalUserSettings provides fr.arthurbrugiere.forgeline.core.model.UserSettings(roomyTargets = roomy),
             ) { RepoScreenUnderTest(state, signedIn) }
         }
@@ -981,5 +988,15 @@ class RepoScreenTest {
         composeRule.onNode(androidx.compose.ui.test.hasContentDescription("Share link")).performClick()
 
         assertThat(fr.arthurbrugiere.forgeline.ui.sharedLink()).isEqualTo("https://gitlab.com/group/sub/tool" to "group/sub/tool")
+    }
+
+    @Test
+    fun the_star_count_opens_who_starred_and_contributors_open_on_github() {
+        setContent(loaded, openPeople = { repo, relation -> events += "people:${repo.fullName}:$relation" })
+
+        composeRule.onNodeWithText("85.9k stars").performClick()
+        composeRule.onNodeWithText("Contributors").performClick()
+
+        assertThat(events).containsExactly("people:octo/repo:STARGAZERS", "people:octo/repo:CONTRIBUTORS").inOrder()
     }
 }

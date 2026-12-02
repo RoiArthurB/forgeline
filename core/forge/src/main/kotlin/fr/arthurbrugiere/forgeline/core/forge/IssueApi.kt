@@ -175,4 +175,7 @@ interface UserApi {
 
     suspend fun people(token: String?, login: String, relation: fr.arthurbrugiere.forgeline.core.model.Relation, page: Int): ForgeResult<fr.arthurbrugiere.forgeline.core.model.PeoplePage> =
         ForgeResult.Failure(ForgeError.Unsupported)
+
+    suspend fun repoPeople(token: String?, repo: RepoId, relation: fr.arthurbrugiere.forgeline.core.model.Relation, page: Int): ForgeResult<fr.arthurbrugiere.forgeline.core.model.PeoplePage> =
+        ForgeResult.Failure(ForgeError.Unsupported)
 }

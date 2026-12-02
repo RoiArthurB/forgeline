@@ -25,9 +25,17 @@ data class UserSummary(
     val avatarUrl: String?,
     val isOrganization: Boolean,
     val forge: ForgeInstance = ForgeInstance.GitHub,
+    val contributions: Int? = null,
 )
 
-enum class Relation { FOLLOWERS, FOLLOWING }
+enum class Relation {
+    FOLLOWERS,
+    FOLLOWING,
+    STARGAZERS,
+    CONTRIBUTORS;
+
+    val ofRepository: Boolean get() = this == STARGAZERS || this == CONTRIBUTORS
+}
 
 data class PeoplePage(val people: List<UserSummary>, val nextPage: Int?)
 

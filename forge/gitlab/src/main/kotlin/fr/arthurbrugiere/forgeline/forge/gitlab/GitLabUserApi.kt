@@ -147,7 +147,17 @@ class GitLabUserApi(
             PeoplePage(body<List<GitLabUserJson>>().map { UserSummary(it.username, it.avatarUrl, isOrganization = false, forge = forge) }, nextPage())
         }
     }
+
+    override suspend fun repoPeople(token: String?, repo: RepoId, relation: Relation, page: Int): ForgeResult<PeoplePage> = forgeCall {
+        if (relation != Relation.STARGAZERS) return@forgeCall ForgeResult.Failure(ForgeError.Unsupported)
+        httpClient.gitlabApi(forge, token, "projects", repo.fullName, "starrers", query = mapOf("per_page" to "$PEOPLE_PER_PAGE", "page" to "$page")).toResult {
+            PeoplePage(body<List<GitLabStarrerJson>>().map { UserSummary(it.user.username, it.user.avatarUrl, isOrganization = false, forge = forge) }, nextPage())
+        }
+    }
 }
+
+@Serializable
+private data class GitLabStarrerJson(val user: GitLabUserJson)
 
 private const val PEOPLE_PER_PAGE = 50
 

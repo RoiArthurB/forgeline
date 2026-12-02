@@ -39,6 +39,9 @@ interface UserRepository {
     suspend fun people(forge: ForgeInstance, login: String, relation: Relation, page: Int): ForgeResult<PeoplePage> =
         ForgeResult.Failure(ForgeError.Unsupported)
 
+    suspend fun repoPeople(repo: RepoId, relation: Relation, page: Int): ForgeResult<PeoplePage> =
+        ForgeResult.Failure(ForgeError.Unsupported)
+
     fun forget(forge: ForgeInstance)
 }
 
@@ -111,6 +114,9 @@ class DefaultUserRepository @Inject constructor(
 
     override suspend fun people(forge: ForgeInstance, login: String, relation: Relation, page: Int) =
         clients.users(forge).people(accounts.tokenOn(forge), login, relation, page)
+
+    override suspend fun repoPeople(repo: RepoId, relation: Relation, page: Int) =
+        clients.users(repo.forge).repoPeople(accounts.tokenOn(repo.forge), repo, relation, page)
 
     private companion object {
         const val PROFILE_README = "profile/README.md"

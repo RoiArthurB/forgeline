@@ -365,10 +365,12 @@ internal fun UserRow(user: UserSummary, forge: ForgeInstance?, onOpenUser: (Forg
         Column {
             Text(user.login, style = Soft.type.body, color = colors.ink)
             val organization = stringResource(R.string.search_organization).takeIf { user.isOrganization }
-            if (organization != null || forge != null) {
+            val commits = user.contributions?.let { pluralStringResource(R.plurals.people_contributions, it, compactCount(it)) }
+            if (organization != null || forge != null || commits != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     forge?.let { ForgeMark(it, style = Soft.type.meta, color = colors.inkMuted) }
                     organization?.let { Text(it, style = Soft.type.meta, color = colors.inkMuted) }
+                    commits?.let { Text(it, style = Soft.type.meta, color = colors.inkMuted) }
                 }
             }
         }

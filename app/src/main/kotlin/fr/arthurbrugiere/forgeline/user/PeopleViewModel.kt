@@ -11,6 +11,7 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.Relation
+import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.UserSummary
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +28,7 @@ data class PeopleUiState(
     val nextPage: Int? = 1,
     val isLoading: Boolean = true,
     val error: ForgeError? = null,
+    val repo: RepoId? = null,
 ) {
     val hasMore: Boolean get() = nextPage != null
 }
@@ -37,13 +39,14 @@ class PeopleViewModel @AssistedInject constructor(
     @Assisted private val login: String,
     @Assisted private val relation: Relation,
     private val repository: UserRepository,
+    @Assisted private val repo: RepoId? = null,
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
-        fun create(forge: ForgeInstance, login: String, relation: Relation): PeopleViewModel
+        fun create(forge: ForgeInstance, login: String, relation: Relation, repo: RepoId?): PeopleViewModel
     }
 
-    private val _state = MutableStateFlow(PeopleUiState(login, relation, forge))
+    private val _state = MutableStateFlow(PeopleUiState(login, relation, forge, repo = repo))
     val state: StateFlow<PeopleUiState> = _state.asStateFlow()
 
     private var loading: Job? = null
@@ -64,7 +67,8 @@ class PeopleViewModel @AssistedInject constructor(
         val page = _state.value.nextPage ?: return
         _state.update { it.copy(isLoading = true, error = null) }
         loading = viewModelScope.launch {
-            when (val result = repository.people(forge, login, relation, page)) {
+            val asked = if (repo != null) repository.repoPeople(repo, relation, page) else repository.people(forge, login, relation, page)
+            when (val result = asked) {
                 is ForgeResult.Success -> _state.update { state ->
                     val known = state.people.mapTo(HashSet()) { it.login.lowercase() }
                     state.copy(

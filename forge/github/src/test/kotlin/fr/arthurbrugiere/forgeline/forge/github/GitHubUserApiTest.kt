@@ -32,6 +32,39 @@ class GitHubUserApiTest {
     private fun <T> ForgeResult<T>.value(): T = (this as ForgeResult.Success).value
 
     @Test
+    fun stargazers_and_contributors_are_read_a_page_at_a_time_with_commit_counts() = runTest {
+        val api = api { request ->
+            if (request.url.encodedPath.endsWith("/stargazers")) {
+                respond(
+                    """[{"login":"ada","avatar_url":"https://a/ada","type":"User"}]""",
+                    HttpStatusCode.OK,
+                    headersOf(HttpHeaders.ContentType to listOf("application/json"), HttpHeaders.Link to listOf("<https://api.github.com/repositories/1/stargazers?per_page=50&page=2>; rel=\"next\"")),
+                )
+            } else {
+                json("""[{"login":"bob","type":"User","contributions":42}]""")
+            }
+        }
+        val repo = fr.arthurbrugiere.forgeline.core.model.RepoId("octo", "rocket")
+
+        val stars = api.repoPeople(null, repo, Relation.STARGAZERS, 1).value()
+        val contributors = api.repoPeople("tok", repo, Relation.CONTRIBUTORS, 1).value()
+
+        assertThat(stars.people).containsExactly(UserSummary("ada", "https://a/ada", isOrganization = false))
+        assertThat(stars.nextPage).isEqualTo(2)
+        assertThat(contributors.people).containsExactly(UserSummary("bob", null, isOrganization = false, contributions = 42))
+        assertThat(contributors.nextPage).isNull()
+        assertThat(requests.map { it.url.encodedPath }).containsExactly("/repos/octo/rocket/stargazers", "/repos/octo/rocket/contributors").inOrder()
+    }
+
+    @Test
+    fun an_empty_repository_has_no_contributors_rather_than_an_error() = runTest {
+        val result = api { respond("", HttpStatusCode.NoContent) }
+            .repoPeople(null, fr.arthurbrugiere.forgeline.core.model.RepoId("octo", "empty"), Relation.CONTRIBUTORS, 1)
+
+        assertThat(result).isEqualTo(ForgeResult.Success(fr.arthurbrugiere.forgeline.core.model.PeoplePage(emptyList(), null)))
+    }
+
+    @Test
     fun followers_and_following_are_read_a_page_at_a_time() = runTest {
         val api = api { request ->
             if (request.url.encodedPath.endsWith("/followers")) {
