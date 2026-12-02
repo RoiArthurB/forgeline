@@ -5,6 +5,7 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.forge.RepoApi
 import fr.arthurbrugiere.forgeline.core.forge.VersionOrder
 import fr.arthurbrugiere.forgeline.core.forge.map
+import fr.arthurbrugiere.forgeline.core.model.FileChange
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.GitRefs
 import fr.arthurbrugiere.forgeline.core.model.IssueQuery
@@ -28,10 +29,13 @@ import fr.arthurbrugiere.forgeline.forge.common.forgeCall
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 class GitLabRepoApi(
     private val httpClient: HttpClient,
@@ -120,6 +124,16 @@ class GitLabRepoApi(
 
     override suspend fun fileText(token: String?, id: RepoId, path: String, ref: String): ForgeResult<String> = forgeCall {
         httpClient.gitlabText(id.forge, token, "projects", id.fullName, "repository", "files", path, "raw", maxBytes = MAX_FILE_TEXT_BYTES, query = mapOf("ref" to ref))
+    }
+
+    override suspend fun commitFile(token: String, id: RepoId, change: FileChange): ForgeResult<Unit> = forgeCall {
+        val payload = buildJsonObject {
+            put("branch", change.branch)
+            change.fromBranch?.let { put("start_branch", it) }
+            put("content", change.text)
+            put("commit_message", change.message)
+        }
+        httpClient.gitlabApi(id.forge, token, "projects", id.fullName, "repository", "files", change.path, method = HttpMethod.Put, body = payload).toResult { }
     }
 
     override suspend fun issues(token: String?, id: RepoId, query: IssueQuery): ForgeResult<List<IssueSummary>> = forgeCall {

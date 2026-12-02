@@ -55,6 +55,7 @@ class FileScreenTest {
                 onCopy = { events += "copy:${it.length}" },
                 onOpenHistory = { events += "history" },
                 onOpenBlame = { events += "blame" },
+                onEdit = { events += "edit" },
                 lines = lines,
                 onOpenRepo = onOpenRepo,
             )
@@ -68,6 +69,27 @@ class FileScreenTest {
         composeRule.onNodeWithText("octo/repo").performClick()
 
         assertThat(events).containsExactly("repo")
+    }
+
+    @Test
+    fun a_file_someone_may_push_to_can_be_edited() {
+        setContent(state("src/Main.kt", Loadable.Loaded(FileContent.Text("fun main() {}\n"))).copy(canEdit = true))
+
+        composeRule.onNode(hasContentDescription("Edit file")).performClick()
+
+        assertThat(events).containsExactly("edit")
+    }
+
+    @Test
+    fun editing_is_not_offered_without_the_rights_nor_for_a_file_that_is_not_text() {
+        setContent(state("logo.bin", Loadable.Loaded(FileContent.Binary)).copy(canEdit = true))
+        composeRule.onNode(hasContentDescription("Edit file")).assertDoesNotExist()
+    }
+
+    @Test
+    fun editing_is_not_offered_to_someone_who_may_not_push() {
+        setContent(state("src/Main.kt", Loadable.Loaded(FileContent.Text("fun main() {}\n"))))
+        composeRule.onNode(hasContentDescription("Edit file")).assertDoesNotExist()
     }
 
     @Test

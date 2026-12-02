@@ -3,6 +3,7 @@ package fr.arthurbrugiere.forgeline.forge.gitlab
 import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
+import fr.arthurbrugiere.forgeline.core.model.FileChange
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.IssueQuery
 import fr.arthurbrugiere.forgeline.core.model.RepoAccess
@@ -15,7 +16,9 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -275,5 +278,36 @@ class GitLabRepoApiTest {
 
         assertThat(GitLabRepoApi(client).fileText("tok", RepoId("acme", "big", ForgeInstance.GitLab), "dump.sql", "main"))
             .isEqualTo(ForgeResult.Failure(ForgeError.Http(413, "Too large to read")))
+    }
+
+    @Test
+    fun an_edited_file_is_committed_in_one_call() = runTest {
+        val api = api { json("""{"file_path":"docs/README.md","branch":"master"}""") }
+
+        val result = api.commitFile("tok", repo, FileChange("docs/README.md", "master", "hello\n", "Fix the intro"))
+
+        assertThat(result).isEqualTo(ForgeResult.Success(Unit))
+        val request = requests.single()
+        assertThat(request.method).isEqualTo(HttpMethod.Put)
+        assertThat(request.url.toString()).isEqualTo("https://gitlab.com/api/v4/projects/gitlab-org%2Fgitlab/repository/files/docs%2FREADME.md")
+        assertThat((request.body as TextContent).text).isEqualTo("""{"branch":"master","content":"hello\\n","commit_message":"Fix the intro"}""")
+    }
+
+    @Test
+    fun an_edit_on_a_new_branch_names_where_it_starts() = runTest {
+        val api = api { json("""{"file_path":"README.md","branch":"edit-readme"}""") }
+
+        api.commitFile("tok", repo, FileChange("README.md", "edit-readme", "hello", "Fix", fromBranch = "master"))
+
+        assertThat((requests.single().body as TextContent).text).isEqualTo("""{"branch":"edit-readme","start_branch":"master","content":"hello","commit_message":"Fix"}""")
+    }
+
+    @Test
+    fun a_refused_commit_says_why() = runTest {
+        val api = api { json("""{"message":"You are not allowed to push into this branch"}""", HttpStatusCode.Forbidden) }
+
+        val result = api.commitFile("tok", repo, FileChange("README.md", "master", "hello", "Fix"))
+
+        assertThat((result as ForgeResult.Failure).error).isInstanceOf(ForgeError.Http::class.java)
     }
 }

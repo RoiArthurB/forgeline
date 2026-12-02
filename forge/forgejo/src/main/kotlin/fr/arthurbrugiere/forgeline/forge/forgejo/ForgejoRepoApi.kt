@@ -5,6 +5,7 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.forge.RepoApi
 import fr.arthurbrugiere.forgeline.core.forge.VersionOrder
 import fr.arthurbrugiere.forgeline.core.forge.map
+import fr.arthurbrugiere.forgeline.core.model.FileChange
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.GitRefs
 import fr.arthurbrugiere.forgeline.core.model.IssueQuery
@@ -39,6 +40,11 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import fr.arthurbrugiere.forgeline.forge.forgejo.api.Release as ApiRelease
 import fr.arthurbrugiere.forgeline.forge.forgejo.api.WikiPage as ApiWikiPage
 
@@ -92,6 +98,20 @@ class ForgejoRepoApi(private val httpClient: HttpClient, private val forge: Forg
 
     override suspend fun fileText(token: String?, id: RepoId, path: String, ref: String): ForgeResult<String> = forgeCall {
         raw(token, id, path, ref)
+    }
+
+    override suspend fun commitFile(token: String, id: RepoId, change: FileChange): ForgeResult<Unit> = forgeCall {
+        val base = change.fromBranch ?: change.branch
+        val current = get(token, id, "contents", *change.path.segments(), query = mapOf("ref" to base))
+        if (current.status.value !in 200..299) return@forgeCall current.failure()
+        val payload = buildJsonObject {
+            put("message", change.message)
+            put("content", java.util.Base64.getEncoder().encodeToString(change.text.encodeToByteArray()))
+            current.body<JsonObject>()["sha"]?.jsonPrimitive?.contentOrNull?.let { put("sha", it) }
+            put("branch", base)
+            if (change.fromBranch != null) put("new_branch", change.branch)
+        }
+        httpClient.forgejoApi(forge, token, "repos", id.owner, id.name, "contents", *change.path.segments(), method = HttpMethod.Put, body = payload).toResult { }
     }
 
     override suspend fun issues(token: String?, id: RepoId, query: IssueQuery): ForgeResult<List<IssueSummary>> = forgeCall { list(token, id, "issues", query) }

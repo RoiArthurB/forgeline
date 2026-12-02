@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -94,6 +95,7 @@ fun FileRoute(
     onOpenUser: (String) -> Unit,
     onOpenHistory: (FileTarget) -> Unit = {},
     onOpenBlame: (FileTarget) -> Unit = {},
+    onEdit: (FileTarget) -> Unit = {},
 ) {
     val target = FileTarget(route.repo, route.path, route.ref)
     val viewModel = hiltViewModel<FileViewModel, FileViewModel.Factory>(
@@ -117,6 +119,7 @@ fun FileRoute(
         onCopy = { text -> scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(target.name, text))) } },
         onOpenHistory = { onOpenHistory(target) },
         onOpenBlame = { onOpenBlame(target) },
+        onEdit = { onEdit(target) },
         lines = route.lines,
         onOpenRepo = { onOpenRepo(target.id) },
     )
@@ -134,6 +137,7 @@ fun FileScreen(
     modifier: Modifier = Modifier,
     onOpenHistory: () -> Unit = {},
     onOpenBlame: () -> Unit = {},
+    onEdit: () -> Unit = {},
     lines: IntRange? = null,
     onOpenRepo: (() -> Unit)? = null,
 ) {
@@ -145,6 +149,11 @@ fun FileScreen(
             backDescription = stringResource(R.string.navigate_up),
             actions = {
                 if (content is Loadable.Loaded && content.value is FileContent.Text) {
+                    if (state.canEdit) {
+                        SoftIconButton(onClick = onEdit) {
+                            Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.file_edit), tint = Soft.colors.ink)
+                        }
+                    }
                     SoftIconButton(onClick = { onCopy(content.value.text) }) {
                         Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(R.string.file_copy), tint = Soft.colors.ink)
                     }

@@ -15,6 +15,7 @@ import fr.arthurbrugiere.forgeline.core.model.DiscussionPage
 import fr.arthurbrugiere.forgeline.core.model.DiscussionReactions
 import fr.arthurbrugiere.forgeline.core.model.DiscussionSummary
 import fr.arthurbrugiere.forgeline.core.model.DiscussionUpvotes
+import fr.arthurbrugiere.forgeline.core.model.FileChange
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.ForgeUser
 import fr.arthurbrugiere.forgeline.core.model.GitRefs
@@ -77,6 +78,7 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLPathPart
@@ -165,6 +167,32 @@ class GitHubRepoApi(
         if (response.status != HttpStatusCode.OK) return@forgeCall response.failure()
         response.body<ContentResponse>().decodedText()?.let { ForgeResult.Success(it) }
             ?: ForgeResult.Failure(ForgeError.Http(413, "File too large to preview"))
+    }
+
+    override suspend fun commitFile(token: String, id: RepoId, change: FileChange): ForgeResult<Unit> = forgeCall {
+        val repo = arrayOf("repos", id.owner, id.name)
+        change.fromBranch?.let { from ->
+            val start = get(token, *repo, "git", "ref", "heads", *from.segments())
+            if (!start.status.isSuccess()) return@forgeCall start.failure()
+            val sha = start.body<GitRefObjectResponse>().obj.sha
+            val created = httpClient.gitHubApi(
+                apiBaseUrl, token, *repo, "git", "refs", method = HttpMethod.Post,
+                body = buildJsonObject {
+                    put("ref", "refs/heads/${change.branch}")
+                    put("sha", sha)
+                },
+            )
+            if (!created.status.isSuccess()) return@forgeCall created.failure()
+        }
+        val current = get(token, *repo, "contents", *change.path.segments(), query = mapOf("ref" to change.branch))
+        if (!current.status.isSuccess()) return@forgeCall current.failure()
+        val payload = buildJsonObject {
+            put("message", change.message)
+            put("content", Base64.getEncoder().encodeToString(change.text.encodeToByteArray()))
+            current.body<ContentResponse>().sha?.let { put("sha", it) }
+            put("branch", change.branch)
+        }
+        httpClient.gitHubApi(apiBaseUrl, token, *repo, "contents", *change.path.segments(), method = HttpMethod.Put, body = payload).toResult { }
     }
 
     override suspend fun issues(token: String?, id: RepoId, query: IssueQuery): ForgeResult<List<IssueSummary>> = forgeCall {
@@ -356,6 +384,12 @@ class GitHubRepoApi(
 private data class GitRefResponse(val ref: String)
 
 @Serializable
+private data class GitObjectResponse(val sha: String)
+
+@Serializable
+private data class GitRefObjectResponse(@SerialName("object") val obj: GitObjectResponse)
+
+@Serializable
 internal data class Owner(val login: String, @SerialName("avatar_url") val avatarUrl: String? = null) {
     fun toModel() = ForgeUser(login = login, name = null, avatarUrl = avatarUrl)
 }
@@ -415,6 +449,7 @@ internal data class ContentResponse(
     val size: Long = 0,
     val content: String? = null,
     val encoding: String? = null,
+    val sha: String? = null,
 ) {
     fun decodedText(): String? =
         if (encoding == "base64" && content != null) Base64.getMimeDecoder().decode(content).decodeToString() else null
