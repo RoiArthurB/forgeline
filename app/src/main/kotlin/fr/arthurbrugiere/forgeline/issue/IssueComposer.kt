@@ -170,9 +170,7 @@ internal fun Composer(
             val people = remember(state.issue, state.items, state.me) { conversationPeople(state.issue, state.items, state.me) }
             val mention = field.typedMention()
             MentionSuggestionList(remember(mention, people) { mention?.let { people.mentionable(it.words) }.orEmpty() }) { picked ->
-                val typed = field.typedMention() ?: return@MentionSuggestionList
-                field = field.withMention(typed, picked.login)
-                onDraftChange(field.text)
+                field.writeMention(picked.login)
             }
         }
         FlowRow(

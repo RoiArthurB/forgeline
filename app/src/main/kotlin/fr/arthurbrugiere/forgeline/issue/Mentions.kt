@@ -1,5 +1,6 @@
 package fr.arthurbrugiere.forgeline.issue
 
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import fr.arthurbrugiere.forgeline.core.model.ForgeUser
@@ -27,6 +28,19 @@ fun typedMention(text: String, cursor: Int): TypedMention? {
 }
 
 fun TextFieldValue.typedMention(): TypedMention? = if (selection.collapsed) typedMention(text, selection.end) else null
+
+fun TextFieldState.typedMention(): TypedMention? = TextFieldValue(text.toString(), selection).typedMention()
+
+fun TextFieldState.writeMention(login: String): Boolean {
+    val current = TextFieldValue(text.toString(), selection)
+    val typed = current.typedMention() ?: return false
+    val written = current.withMention(typed, login)
+    edit {
+        replace(0, length, written.text)
+        selection = written.selection
+    }
+    return true
+}
 
 fun conversationPeople(issue: IssueDetails?, items: List<TimelineItem>, me: String?): List<ForgeUser> {
     val latestFirst = items.asReversed().mapNotNull {
