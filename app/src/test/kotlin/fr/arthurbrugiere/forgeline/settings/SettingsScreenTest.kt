@@ -30,6 +30,7 @@ import fr.arthurbrugiere.forgeline.core.model.InboxCheckInterval
 import fr.arthurbrugiere.forgeline.core.model.TextSize
 import fr.arthurbrugiere.forgeline.core.model.ThemeMode
 import fr.arthurbrugiere.forgeline.core.model.UserSettings
+import fr.arthurbrugiere.forgeline.notifications.BackgroundLimits
 import fr.arthurbrugiere.forgeline.session.SessionState
 import fr.arthurbrugiere.forgeline.ui.assertEveryTargetIsAtLeast48dp
 import org.junit.Rule
@@ -62,12 +63,15 @@ class SettingsScreenTest {
     private var language: AppLanguageChoice? = null
     private val languages = mutableListOf<String?>()
 
+    private var backgroundLimitsLifted = false
+
     private val shownSection = androidx.compose.runtime.mutableStateOf<SettingsSection?>(null)
 
     private fun setContent(
         settings: UserSettings = UserSettings(),
         session: SessionState = SessionState.SignedOut,
         section: SettingsSection? = null,
+        backgroundLimits: BackgroundLimits? = null,
     ) {
         composeRule.setContent {
             SettingsScreen(
@@ -89,6 +93,8 @@ class SettingsScreenTest {
                 language = language,
                 onLanguageChange = { languages += it },
                 onActAs = { actingAs = it },
+                backgroundLimits = backgroundLimits,
+                onLiftBackgroundLimits = { backgroundLimitsLifted = true },
             )
         }
     }
@@ -214,6 +220,43 @@ class SettingsScreenTest {
         composeRule.onNodeWithText("Every 15 minutes").performClick()
 
         assertThat(interval).isEqualTo(InboxCheckInterval.MIN_15)
+    }
+
+    @Test
+    fun a_battery_optimized_app_is_warned_its_checks_may_be_delayed_and_offered_a_way_out() {
+        setContent(section = SettingsSection.INBOX, backgroundLimits = BackgroundLimits(batteryOptimized = true, restricted = false))
+
+        reach("Checks may be delayed")
+        composeRule.onNodeWithText("Tap to let Forgeline check in the background", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Checks may be delayed").performClick()
+
+        assertThat(backgroundLimitsLifted).isTrue()
+    }
+
+    @Test
+    fun a_restricted_app_is_told_to_set_its_battery_use_to_unrestricted() {
+        setContent(section = SettingsSection.INBOX, backgroundLimits = BackgroundLimits(batteryOptimized = true, restricted = true))
+
+        reach("Checks may be delayed")
+        composeRule.onNodeWithText("set it to Unrestricted", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun no_delay_warning_once_android_lets_the_app_check() {
+        setContent(section = SettingsSection.INBOX, backgroundLimits = BackgroundLimits(batteryOptimized = false, restricted = false))
+        reach("Check for new notifications")
+        composeRule.onAllNodesWithText("Checks may be delayed").assertCountEquals(0)
+    }
+
+    @Test
+    fun no_delay_warning_when_background_checks_are_off() {
+        setContent(
+            UserSettings(inboxCheckInterval = InboxCheckInterval.OFF),
+            section = SettingsSection.INBOX,
+            backgroundLimits = BackgroundLimits(batteryOptimized = true, restricted = false),
+        )
+        reach("Check for new notifications")
+        composeRule.onAllNodesWithText("Checks may be delayed").assertCountEquals(0)
     }
 
     @Test

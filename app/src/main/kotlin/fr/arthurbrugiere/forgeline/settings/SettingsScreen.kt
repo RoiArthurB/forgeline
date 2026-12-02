@@ -1,5 +1,6 @@
 package fr.arthurbrugiere.forgeline.settings
 
+import android.content.Intent
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +50,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.arthurbrugiere.forgeline.BuildConfig
 import fr.arthurbrugiere.forgeline.R
@@ -82,6 +84,8 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftSwitch
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTonalButton
 import fr.arthurbrugiere.forgeline.core.ui.soft.softPressable
+import fr.arthurbrugiere.forgeline.notifications.BackgroundLimits
+import fr.arthurbrugiere.forgeline.notifications.liftBackgroundLimitsIntent
 import fr.arthurbrugiere.forgeline.session.SessionState
 import fr.arthurbrugiere.forgeline.session.actingOn
 import fr.arthurbrugiere.forgeline.ui.Avatar
@@ -122,6 +126,11 @@ fun SettingsRoute(
     val measuredAt by viewModel.measuredAt.collectAsStateWithLifecycle()
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
+    var backgroundLimits by remember { mutableStateOf(BackgroundLimits.of(context)) }
+    LifecycleResumeEffect(Unit) {
+        backgroundLimits = BackgroundLimits.of(context)
+        onPauseOrDispose {}
+    }
     SettingsScreen(
         session = session,
         onSignIn = onSignIn,
@@ -145,6 +154,12 @@ fun SettingsRoute(
         measuredAt = measuredAt,
         onTrendingMeasuredChange = viewModel::setTrendingMeasured,
         canMeasure = viewModel::canMeasure,
+        backgroundLimits = backgroundLimits,
+        onLiftBackgroundLimits = {
+            liftBackgroundLimitsIntent(context, backgroundLimits)?.let { intent ->
+                runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+        },
     )
 }
 
@@ -175,6 +190,8 @@ fun SettingsScreen(
     language: AppLanguageChoice? = null,
     onLanguageChange: (String?) -> Unit = {},
     onActAs: (Account) -> Unit = {},
+    backgroundLimits: BackgroundLimits? = null,
+    onLiftBackgroundLimits: () -> Unit = {},
 ) {
     val colors = Soft.colors
     val listState = rememberLazyListState()
@@ -270,6 +287,15 @@ fun SettingsScreen(
                 )
             }
             if (section == SettingsSection.INBOX) item { InboxCheckItem(settings.inboxCheckInterval, onInboxCheckIntervalChange) }
+            if (section == SettingsSection.INBOX && settings.inboxCheckInterval != InboxCheckInterval.OFF && backgroundLimits?.delaysChecks == true) item {
+                SettingRow(
+                    title = stringResource(R.string.settings_background_limited),
+                    summary = stringResource(
+                        if (backgroundLimits.restricted) R.string.settings_background_restricted_summary else R.string.settings_background_optimized_summary,
+                    ),
+                    onClick = onLiftBackgroundLimits,
+                )
+            }
             if (section == SettingsSection.INBOX) item {
                 NotificationButtonsItem(settings.notificationButtons) { button, on ->
                     onChange { it.copy(notificationButtons = if (on) it.notificationButtons + button else it.notificationButtons - button) }
