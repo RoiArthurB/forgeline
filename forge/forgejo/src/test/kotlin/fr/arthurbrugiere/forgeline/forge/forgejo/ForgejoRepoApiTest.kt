@@ -416,6 +416,15 @@ class ForgejoRepoApiTest {
     }
 
     @Test
+    fun a_repository_with_releases_switched_off_says_so() = runTest {
+        val with = with(codeberg) { api { json(fixture("repo.json")) } }.repo(null, forgejo).value()
+        assertThat(with.listsReleases).isTrue()
+
+        val without = with(codeberg) { api { json(fixture("repo.json").replace("\"has_releases\":true", "\"has_releases\":false")) } }.repo(null, forgejo).value()
+        assertThat(without.listsReleases).isFalse()
+    }
+
+    @Test
     fun a_repository_says_whether_it_has_a_wiki_and_never_holds_discussions() = runTest {
         val without = with(codeberg) { api { json(fixture("repo.json")) } }.repo(null, forgejo).value()
         assertThat(without.hasWiki).isFalse()

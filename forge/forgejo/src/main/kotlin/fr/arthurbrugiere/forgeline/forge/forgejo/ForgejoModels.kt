@@ -53,6 +53,7 @@ internal fun Repository.toDetails(forge: ForgeInstance) = RepoDetails(
     hasActions = hasActions == true,
     hasIssues = hasIssues != false,
     hasWiki = hasWiki == true,
+    listsReleases = hasReleases != false,
     openIssues = openIssuesCount?.toInt(),
     openPulls = openPrCounter?.toInt(),
     isEmpty = empty == true,
