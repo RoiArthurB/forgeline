@@ -1,5 +1,7 @@
 package fr.arthurbrugiere.forgeline
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
@@ -87,7 +89,7 @@ class AppSmokeTest {
         awaitTabs()
         tab("You").performClick()
         composeRule.onNode(androidx.compose.ui.test.hasContentDescription("Settings")).performClick()
-        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("About"))
+        composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(hasText("About"))
         composeRule.onNodeWithText("About").performClick()
         composeRule.onNodeWithText("Credits and licenses").performClick()
         composeRule.onNodeWithText("Read the license").assertIsDisplayed()

@@ -1,5 +1,7 @@
 package fr.arthurbrugiere.forgeline
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
@@ -45,9 +47,9 @@ class WikiFlowTest {
         composeRule.onNodeWithText("Wiki").performClick()
         waitFor("Wiki of paperclipai/paperclip")
         waitFor("Welcome to the Paperclip wiki.")
-        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("All pages (2)"))
+        composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(hasText("All pages (2)"))
         composeRule.onNodeWithText("All pages (2)").performClick()
-        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Install"))
+        composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(hasText("Install"))
         composeRule.onNodeWithText("Install").performClick()
         waitFor("Run the installer, then sign in.")
 

@@ -34,7 +34,7 @@ internal class DragPick {
         before = picked
         anchorIndex = -1
         met.clear()
-        last = null
+        last = if (adding) picked + thread else picked - thread
     }
 
     fun stop() {

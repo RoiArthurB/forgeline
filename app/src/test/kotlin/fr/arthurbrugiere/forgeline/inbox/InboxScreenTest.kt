@@ -320,6 +320,23 @@ class InboxScreenTest {
     }
 
     @Test
+    fun a_long_press_held_still_picks_the_thread_once() {
+        setContent(grouped)
+        val at = composeRule.onNodeWithText("Add retry").fetchSemanticsNode().boundsInRoot.center
+
+        composeRule.onRoot().performTouchInput {
+            down(at)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+            move()
+            advanceEventTime(100)
+            move()
+            up()
+        }
+
+        assertThat(events).containsExactly("pick:43")
+    }
+
+    @Test
     fun a_long_press_drawn_down_the_list_picks_every_thread_it_passes_over() {
         setContent(grouped)
         val from = composeRule.onNodeWithText("Launch fails on cold start").fetchSemanticsNode().boundsInRoot.center
