@@ -54,22 +54,24 @@ class NewIssueScreenTest {
     private fun setContent(state: NewIssueUiState = empty, signedIn: Boolean = true, mentions: MentionSource = MentionSource(emptyList()) {}) {
         shown.value = state
         composeRule.setContent {
-            androidx.compose.runtime.CompositionLocalProvider(LocalMentionSource provides mentions) { NewIssueScreen(
-                state = shown.value,
-                signedIn = signedIn,
-                onTitleChange = { events += "title:$it" },
-                onBodyChange = { events += "body:$it" },
-                onSend = { events += "send" },
-                onSignIn = { events += "signin" },
-                onBack = { events += "back" },
-                suggestions = suggested.value,
-                onReferenceTyped = { typedReferences += it },
-                onUseTemplate = { events += "template:${it.key}" },
-                onDropLabels = { events += "dropLabels" },
-                onOpenLink = { events += "link:$it" },
-                onAnswer = { index, answer -> events += "answer:$index:${answer.text}${answer.picked.sorted()}" },
-                onWriteAsText = { events += "asText" },
-            ) }
+            androidx.compose.runtime.CompositionLocalProvider(LocalMentionSource provides mentions) {
+                NewIssueScreen(
+                    state = shown.value,
+                    signedIn = signedIn,
+                    onTitleChange = { events += "title:$it" },
+                    onBodyChange = { events += "body:$it" },
+                    onSend = { events += "send" },
+                    onSignIn = { events += "signin" },
+                    onBack = { events += "back" },
+                    suggestions = suggested.value,
+                    onReferenceTyped = { typedReferences += it },
+                    onUseTemplate = { events += "template:${it.key}" },
+                    onDropLabels = { events += "dropLabels" },
+                    onOpenLink = { events += "link:$it" },
+                    onAnswer = { index, answer -> events += "answer:$index:${answer.text}${answer.picked.sorted()}" },
+                    onWriteAsText = { events += "asText" },
+                )
+            }
         }
     }
 
