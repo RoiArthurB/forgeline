@@ -97,7 +97,7 @@ class MentionsTest {
             asked += repo
             fr.arthurbrugiere.forgeline.core.forge.ForgeResult.Success(listOf(user("ada")))
         }
-        val typing = MentionTyping(backgroundScope, people, RepoId("octo", "repo"))
+        val typing = MentionTyping(this, people, RepoId("octo", "repo"))
         assertThat(asked).isEmpty()
 
         typing.ask()
