@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -298,6 +299,28 @@ class IssueScreenTest {
 
     private fun reach(matcher: SemanticsMatcher) {
         composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(matcher)
+    }
+
+    @Test
+    fun an_at_sign_offers_the_people_in_the_conversation_and_a_tap_writes_their_name() {
+        setContent(
+            opened.copy(items = listOf(comment(1, "Same here", login = "hubot"), comment(2, "Me too", login = "ada")), me = "me", draft = "Thanks @a"),
+        )
+
+        reach(hasTestTag(MENTION_SUGGESTIONS_TAG))
+        composeRule.onNode(hasTestTag(MENTION_SUGGESTIONS_TAG)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("@hubot").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("@ada").performClick()
+
+        assertThat(events).contains("draft:Thanks @ada ")
+    }
+
+    @Test
+    fun no_one_is_offered_without_an_at_sign_starting_a_word() {
+        setContent(opened.copy(draft = "write to me@example"))
+
+        reach(hasSetTextAction())
+        composeRule.onNode(hasTestTag(MENTION_SUGGESTIONS_TAG)).assertDoesNotExist()
     }
 
     @Test
