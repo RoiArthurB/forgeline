@@ -16,8 +16,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -47,7 +49,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -61,6 +62,7 @@ import fr.arthurbrugiere.forgeline.core.ui.format.ForgeIcon
 import fr.arthurbrugiere.forgeline.core.ui.soft.Soft
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftButton
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftHeader
+import fr.arthurbrugiere.forgeline.core.ui.soft.SoftSecureTextField
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftSwitch
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTextField
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
@@ -254,7 +256,7 @@ private fun ChooseMethod(
     onDismissError: () -> Unit,
 ) {
     val colors = Soft.colors
-    var token by rememberSaveable { mutableStateOf("") }
+    val token = rememberTextFieldState()
 
     if (state.forge == SignInForge.GITLAB) {
         SoftSwitch(
@@ -354,24 +356,22 @@ private fun ChooseMethod(
                 .wrapContentHeight(Alignment.CenterVertically),
         )
     }
-    SoftTextField(
-        value = token,
-        onValueChange = {
-            token = it
-            if (error != null) onDismissError()
-        },
+    SoftSecureTextField(
+        state = token,
+        inputTransformation = InputTransformation { if (error != null) onDismissError() },
         label = stringResource(R.string.sign_in_token_label),
         placeholder = "",
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { onSubmitToken(token) }),
+        showLabel = stringResource(R.string.sign_in_secret_show),
+        hideLabel = stringResource(R.string.sign_in_secret_hide),
+        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+        onKeyboardAction = { onSubmitToken(token.text.toString()) },
         modifier = Modifier.fillMaxWidth(),
     )
     val submit = stringResource(R.string.sign_in_with_token)
     if (quickSignIn) {
-        SoftTonalButton(submit, { onSubmitToken(token) }, Modifier.fillMaxWidth())
+        SoftTonalButton(submit, { onSubmitToken(token.text.toString()) }, Modifier.fillMaxWidth())
     } else {
-        SoftButton(submit, { onSubmitToken(token) }, Modifier.fillMaxWidth())
+        SoftButton(submit, { onSubmitToken(token.text.toString()) }, Modifier.fillMaxWidth())
     }
 }
 
@@ -384,7 +384,7 @@ private fun PasswordSignIn(
 ) {
     val colors = Soft.colors
     var handle by rememberSaveable { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+    val password = remember { TextFieldState() }
     Text(stringResource(R.string.sign_in_password_title), style = Soft.type.section, color = colors.ink)
     Text(stringResource(R.string.sign_in_password_body_tangled), style = Soft.type.body, color = colors.inkMuted)
     state.personalAccessTokenUrl?.let { url ->
@@ -410,20 +410,18 @@ private fun PasswordSignIn(
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
         modifier = Modifier.fillMaxWidth(),
     )
-    SoftTextField(
-        value = password,
-        onValueChange = {
-            password = it
-            onEdit()
-        },
+    SoftSecureTextField(
+        state = password,
+        inputTransformation = InputTransformation { onEdit() },
         label = stringResource(R.string.sign_in_app_password_label),
         placeholder = "",
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { onSubmit(handle, password) }),
+        showLabel = stringResource(R.string.sign_in_secret_show),
+        hideLabel = stringResource(R.string.sign_in_secret_hide),
+        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+        onKeyboardAction = { onSubmit(handle, password.text.toString()) },
         modifier = Modifier.fillMaxWidth(),
     )
-    SoftButton(stringResource(R.string.sign_in_with_forge, state.forgeName), { onSubmit(handle, password) }, Modifier.fillMaxWidth())
+    SoftButton(stringResource(R.string.sign_in_with_forge, state.forgeName), { onSubmit(handle, password.text.toString()) }, Modifier.fillMaxWidth())
 }
 
 @Composable

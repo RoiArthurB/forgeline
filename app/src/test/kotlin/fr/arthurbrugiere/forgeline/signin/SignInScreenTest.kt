@@ -1,7 +1,9 @@
 package fr.arthurbrugiere.forgeline.signin
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -271,7 +273,8 @@ class SignInScreenTest {
 
         val token = composeRule.onNode(hasContentDescription("Personal access token") and hasSetTextAction())
         token.performTextInput("ghp_abc")
-        token.assertIsDisplayed().assertTextEquals("•••••••")
+        token.assertIsDisplayed()
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
     }
 
     @Test

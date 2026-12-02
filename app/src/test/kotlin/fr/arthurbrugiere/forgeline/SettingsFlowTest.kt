@@ -1,6 +1,8 @@
 package fr.arthurbrugiere.forgeline
 
 import android.content.Intent
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
@@ -89,9 +91,9 @@ class SettingsFlowTest {
             composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasContentDescription("You") and isSelectable()).fetchSemanticsNodes().isNotEmpty() }
             tab("You").performClick()
             composeRule.onNode(androidx.compose.ui.test.hasContentDescription("Settings")).performClick()
-            composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Gestures"))
+            composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(hasText("Gestures"))
             composeRule.onNodeWithText("Gestures").performClick()
-            composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Share button"))
+            composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(hasText("Share button"))
             composeRule.onNodeWithText("A tap shares, a long press copies the link").performClick()
             composeRule.onNodeWithText("A tap copies the link, a long press shares").performClick()
             composeRule.waitUntil(5_000) {

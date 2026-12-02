@@ -15,6 +15,7 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 internal object ForgelineSdk {
     const val COMPILE = 37
+    const val COMPILE_MINOR = 1
     const val TARGET = 37
     const val MIN = 31
 }

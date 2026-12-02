@@ -1,5 +1,7 @@
 package fr.arthurbrugiere.forgeline.actions
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
@@ -214,7 +216,7 @@ class RunScreenTest {
         )
         setContent(RunUiState(repo, 7, run = workflowRun(7), jobs = emptyList(), artifacts = artifacts))
 
-        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("2 artifacts"))
+        composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(hasText("2 artifacts"))
         composeRule.onNodeWithText("2 artifacts").assertIsDisplayed()
         composeRule.onNodeWithText("1.1 MB", substring = true).assertExists()
         composeRule.onNodeWithText("Expired", substring = true).assertExists()
@@ -237,11 +239,11 @@ class RunScreenTest {
         val document = fr.arthurbrugiere.forgeline.core.model.ArtifactDocument("report.md", "# Trending\n\nEvery forge was measured.")
         setContent(failedRun.copy(artifacts = listOf(artifact), reports = listOf(fr.arthurbrugiere.forgeline.core.model.RunReport(artifact, document))))
 
-        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("1 report"))
+        composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(hasText("1 report"))
         composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasText("Every forge was measured.")).fetchSemanticsNodes().isNotEmpty() }
         val report = composeRule.onNodeWithText("Every forge was measured.").fetchSemanticsNode().positionInRoot.y
         assertThat(report).isGreaterThan(composeRule.onNodeWithText("lint").fetchSemanticsNode().positionInRoot.y)
-        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("trending-report"))
+        composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(hasText("trending-report"))
         composeRule.onNodeWithText("trending-report").performClick()
 
         assertThat(events).containsExactly("artifact:trending-report")

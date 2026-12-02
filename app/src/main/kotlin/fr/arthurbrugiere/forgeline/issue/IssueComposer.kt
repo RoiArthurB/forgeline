@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.then
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.CallMerge
 import androidx.compose.material.icons.outlined.Adjust
@@ -51,9 +52,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.arthurbrugiere.forgeline.R
@@ -73,6 +72,7 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftSheet
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTextField
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTonalButton
+import fr.arthurbrugiere.forgeline.core.ui.soft.rememberHoistedText
 import fr.arthurbrugiere.forgeline.core.ui.soft.softPressable
 import fr.arthurbrugiere.forgeline.repo.Loadable
 import fr.arthurbrugiere.forgeline.ui.Markdown
@@ -131,11 +131,10 @@ internal fun Composer(
         if (isEditing) {
             Text(stringResource(R.string.issue_comment_editing), style = Soft.type.secondary, color = colors.inkMuted, modifier = Modifier.semantics { heading() })
         }
-        var field by remember { mutableStateOf(TextFieldValue(state.draft, TextRange(state.draft.length))) }
-        LaunchedEffect(state.draftPlaced) {
-            if (field.text != state.draft) field = TextFieldValue(state.draft, TextRange(state.draft.length))
-        }
+        val hoisted = rememberHoistedText(state.draft, onDraftChange)
+        val field = hoisted.state
         val marks = state.ref.repo.referenceMarks
+        val references = rememberReferenceWriter(field, { text, selection -> typedReferenceAt(text, selection, marks) }, onReferenceTyped)
         var previewing by rememberSaveable { mutableStateOf(false) }
         val showPreview = previewing && state.draft.isNotBlank()
         if (showPreview) {
@@ -149,13 +148,8 @@ internal fun Composer(
                 )
             }
         } else SoftTextField(
-            value = if (field.text == state.draft) field else field.copy(text = state.draft),
-            onValueChange = { written ->
-                val changed = written.text != state.draft
-                field = written
-                if (changed) onDraftChange(written.text)
-                onReferenceTyped(written.typedReference(marks))
-            },
+            state = field,
+            inputTransformation = hoisted.reporting.then(references.reporting),
             placeholder = LocalCommentingAs.current?.let { stringResource(R.string.issue_comment_placeholder_as, fr.arthurbrugiere.forgeline.ui.handleOf(it)) }
                 ?: stringResource(R.string.issue_comment_placeholder),
             error = state.commentError?.let { error ->
@@ -171,10 +165,7 @@ internal fun Composer(
         )
         if (!showPreview) {
             ReferenceSuggestionList(suggestions.takeIf { it.field.isEmpty() } ?: ReferenceOffer()) { picked ->
-                val typed = field.typedReference(marks) ?: return@ReferenceSuggestionList
-                field = field.withReference(typed, picked.number)
-                onDraftChange(field.text)
-                onReferenceTyped(null)
+                if (references.pick(picked.number)) onReferenceTyped(null)
             }
             val people = remember(state.issue, state.items, state.me) { conversationPeople(state.issue, state.items, state.me) }
             val mention = field.typedMention()
@@ -304,9 +295,6 @@ internal fun WritingPreview(text: String, repo: RepoId, modifier: Modifier = Mod
 
 const val WRITING_PREVIEW_TAG = "writing-preview"
 
-internal fun TextFieldValue.typedReference(marks: String): TypedReference? =
-    if (selection.collapsed) typedReference(text, selection.end, marks) else null
-
 const val REFERENCE_SUGGESTIONS_TAG = "reference-suggestions"
 
 @Composable
@@ -322,28 +310,25 @@ internal fun ReferenceField(
     label: String? = null,
     readOnly: Boolean = false,
 ) {
-    var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
-    if (field.text != value) field = TextFieldValue(value, TextRange(value.length))
-    fun typed(written: TextFieldValue) = if (written.selection.collapsed) typedReferenceAlone(written.text, written.selection.end, marks)?.copy(field = key) else null
+    val hoisted = rememberHoistedText(value, onValueChange)
+    val field = hoisted.state
+    val references = rememberReferenceWriter(
+        field,
+        { text, selection -> if (selection.collapsed) typedReferenceAlone(text, selection.end, marks)?.copy(field = key) else null },
+        onReferenceTyped,
+    )
     DisposableEffect(Unit) { onDispose { onReferenceTyped(null) } }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SoftTextField(
-            value = field,
-            onValueChange = { written ->
-                field = written
-                if (written.text != value) onValueChange(written.text)
-                onReferenceTyped(typed(written))
-            },
+            state = field,
+            inputTransformation = hoisted.reporting.then(references.reporting),
             placeholder = placeholder,
             label = label,
             readOnly = readOnly,
             modifier = Modifier.fillMaxWidth(),
         )
         ReferenceSuggestionList(suggestions.takeIf { it.field == key } ?: ReferenceOffer()) { picked ->
-            val typed = typed(field) ?: return@ReferenceSuggestionList
-            field = field.withReference(typed, picked.number).let { it.copy(text = it.text.trimEnd(), selection = TextRange(it.text.trimEnd().length)) }
-            onValueChange(field.text)
-            onReferenceTyped(null)
+            if (references.pick(picked.number, trimEnd = true)) onReferenceTyped(null)
         }
     }
 }

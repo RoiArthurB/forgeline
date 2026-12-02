@@ -1,5 +1,13 @@
 package fr.arthurbrugiere.forgeline.issue
 
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import fr.arthurbrugiere.forgeline.core.data.repo.RepoRepository
@@ -60,6 +68,62 @@ fun TextFieldValue.withReference(typed: TypedReference, number: Int): TextFieldV
     val after = typed.start + written.length + if (space.isNotEmpty() || rest.startsWith(' ')) 1 else 0
     return TextFieldValue(text.substring(0, typed.start) + written + space + rest, TextRange(after))
 }
+
+internal class ReferenceWriter(
+    private val state: TextFieldState,
+    private val typed: (String, TextRange) -> TypedReference?,
+    private val onReferenceTyped: (TypedReference?) -> Unit,
+) {
+    private var seen: Pair<String, TextRange> = state.text.toString() to state.selection
+    private var placed: Pair<String, TextRange>? = null
+
+    val reporting: InputTransformation = InputTransformation { saw(asCharSequence().toString(), selection) }
+
+    fun pick(number: Int, trimEnd: Boolean = false): Boolean {
+        val reference = typed(state.text.toString(), state.selection) ?: return false
+        val written = TextFieldValue(state.text.toString(), state.selection).withReference(reference, number)
+        val text = if (trimEnd) written.text.trimEnd() else written.text
+        val cursor = if (trimEnd) TextRange(text.length) else written.selection
+        placed = text to cursor
+        seen = text to cursor
+        state.edit {
+            replace(0, length, text)
+            selection = cursor
+        }
+        return true
+    }
+
+    fun saw(text: String, selection: TextRange) {
+        val now = text to selection
+        if (now == seen) return
+        seen = now
+        if (now == placed) return
+        placed = null
+        onReferenceTyped(typed(text, selection))
+    }
+
+    suspend fun watch() {
+        snapshotFlow { state.text.toString() to state.selection }.collect { (text, selection) ->
+            if (text == state.text.toString() && selection == state.selection) saw(text, selection)
+        }
+    }
+}
+
+@Composable
+internal fun rememberReferenceWriter(
+    state: TextFieldState,
+    typed: (String, TextRange) -> TypedReference?,
+    onReferenceTyped: (TypedReference?) -> Unit,
+): ReferenceWriter {
+    val latestTyped by rememberUpdatedState(typed)
+    val latestOnReferenceTyped by rememberUpdatedState(onReferenceTyped)
+    val writer = remember(state) { ReferenceWriter(state, { text, selection -> latestTyped(text, selection) }, { latestOnReferenceTyped(it) }) }
+    LaunchedEffect(writer) { writer.watch() }
+    return writer
+}
+
+fun typedReferenceAt(text: String, selection: TextRange, marks: String): TypedReference? =
+    if (selection.collapsed) typedReference(text, selection.end, marks) else null
 
 class ReferenceSuggestions(private val list: suspend (RepoId, pullRequests: Boolean, IssueQuery) -> ForgeResult<List<IssueSummary>>) {
     @Inject

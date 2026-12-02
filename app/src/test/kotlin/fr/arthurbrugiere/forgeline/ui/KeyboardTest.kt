@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -15,8 +16,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -46,7 +50,7 @@ class KeyboardTest {
             item { Box(Modifier.fillMaxWidth().height(1200.dp)) }
             item {
                 Column((if (kept) Modifier.staysAboveKeyboard(keyboard) else Modifier).fillMaxWidth()) {
-                    BasicTextField("", {}, Modifier.fillMaxWidth().height(60.dp))
+                    BasicTextField(rememberTextFieldState(), Modifier.fillMaxWidth().height(60.dp))
                     if (suggestions) Box(Modifier.fillMaxWidth().height(150.dp).testTag("suggestions"))
                     Box(Modifier.fillMaxWidth().height(56.dp).testTag("send"))
                 }
@@ -60,7 +64,7 @@ class KeyboardTest {
     private fun aboveKeyboard() = composeRule.onRoot().fetchSemanticsNode().boundsInRoot.bottom - keyboard
 
     private fun writeAtTheEnd() {
-        composeRule.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToIndexCompat(2)
+        composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToIndexCompat(2)
         composeRule.onNode(hasSetTextAction()).performClick()
         composeRule.waitForIdle()
     }

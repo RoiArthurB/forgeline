@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
@@ -627,7 +626,7 @@ private fun TopicsSheet(current: List<String>, saving: Boolean, refusal: String?
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SoftTextField(
                 text, { text = it }, placeholder = stringResource(R.string.repo_settings_topic_add), error = refusal, modifier = Modifier.weight(1f),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { add() }),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), onKeyboardAction = { add() },
             )
             SoftTonalButton(stringResource(R.string.repo_settings_topic_add_action), onClick = add, enabled = normalizeTopic(text) != null)
         }

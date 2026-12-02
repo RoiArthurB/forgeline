@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BookmarkAdd
@@ -189,7 +188,7 @@ private fun RenameField(current: String, onRename: (String) -> Unit) {
         label = stringResource(R.string.collection_name),
         background = Soft.colors.surface,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { onRename(name) }),
+        onKeyboardAction = { onRename(name) },
         trailing = if (name.isBlank() || name.trim() == current) {
             null
         } else {
