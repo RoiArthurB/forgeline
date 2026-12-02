@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.arthurbrugiere.forgeline.R
+import fr.arthurbrugiere.forgeline.core.model.Relation
 import fr.arthurbrugiere.forgeline.core.model.RepoDetails
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.RepoLanguage
@@ -68,6 +69,7 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTag
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
 import fr.arthurbrugiere.forgeline.ui.Avatar
 import fr.arthurbrugiere.forgeline.ui.LocalOpenForks
+import fr.arthurbrugiere.forgeline.ui.LocalOpenRepoPeople
 import fr.arthurbrugiere.forgeline.ui.LocalOpenTopic
 import fr.arthurbrugiere.forgeline.ui.LocalUserSettings
 
@@ -148,7 +150,13 @@ internal fun RepoHeader(
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Stat(stringResource(R.string.trending_stars, compactCount(details.stars)))
+            val openPeople = LocalOpenRepoPeople.current
+            val starsText = stringResource(R.string.trending_stars, compactCount(details.stars))
+            if (openPeople != null && details.stars > 0 && details.id.forge.type.listsStargazers) {
+                PeopleStat(starsText, stringResource(R.string.repo_stargazers_open), tall, giveBack) { openPeople(details.id, Relation.STARGAZERS) }
+            } else {
+                Stat(starsText)
+            }
             val openForks = LocalOpenForks.current?.takeIf { details.forks > 0 && details.id.forge.type.listsForks }
             if (openForks == null) {
                 Stat(stringResource(R.string.trending_forks, compactCount(details.forks)))
@@ -163,6 +171,9 @@ internal fun RepoHeader(
                 }
             }
             Stat(stringResource(R.string.repo_watchers, compactCount(details.watchers)))
+            if (openPeople != null && details.id.forge.type.listsContributors) {
+                PeopleStat(stringResource(R.string.repo_contributors), null, tall, giveBack) { openPeople(details.id, Relation.CONTRIBUTORS) }
+            }
             if (languages.isEmpty()) {
                 details.language?.let { language ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -310,6 +321,18 @@ private fun HeaderAction(
 @Composable
 private fun Stat(text: String) {
     Text(text, style = Soft.type.meta, color = Soft.colors.inkMuted)
+}
+
+@Composable
+private fun PeopleStat(text: String, clickLabel: String?, tall: Dp, giveBack: Dp, onClick: () -> Unit) {
+    Box(
+        Modifier.bleed(top = giveBack, bottom = giveBack).clip(SoftTokens.Pill)
+            .clickable(role = Role.Button, onClickLabel = clickLabel, onClick = onClick)
+            .heightIn(min = tall),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = Soft.type.meta, color = Soft.colors.ink)
+    }
 }
 
 private val HeaderInset = 20.dp

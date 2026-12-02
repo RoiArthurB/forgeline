@@ -20,6 +20,24 @@ class ForgejoUserApiTest {
     private fun <T> ForgeResult<T>.value(): T = (this as ForgeResult.Success).value
 
     @Test
+    fun a_repository_s_stargazers_are_read_a_page_at_a_time() = runTest {
+        val api = with(codeberg) {
+            ForgejoUserApi(
+                client { json("""[{"login":"ada","avatar_url":"https://codeberg.org/avatars/ada"}]""") },
+                ForgeInstance.Codeberg,
+            )
+        }
+        val repo = fr.arthurbrugiere.forgeline.core.model.RepoId("forgejo", "forgejo", ForgeInstance.Codeberg)
+
+        val stars = api.repoPeople(null, repo, Relation.STARGAZERS, 1).value()
+
+        assertThat(stars.people.map { it.login to it.forge }).containsExactly("ada" to ForgeInstance.Codeberg)
+        assertThat(stars.nextPage).isNull()
+        assertThat(codeberg.requests.single().url.encodedPath).isEqualTo("/api/v1/repos/forgejo/forgejo/stargazers")
+        assertThat(api.repoPeople(null, repo, Relation.CONTRIBUTORS, 1)).isEqualTo(ForgeResult.Failure(fr.arthurbrugiere.forgeline.core.forge.ForgeError.Unsupported))
+    }
+
+    @Test
     fun followers_and_following_are_read_a_page_at_a_time() = runTest {
         val api = with(codeberg) {
             ForgejoUserApi(

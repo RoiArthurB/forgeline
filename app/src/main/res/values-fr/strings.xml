@@ -874,6 +874,19 @@
     <string name="gist_too_large_title">Trop grand pour être affiché ici</string>
     <string name="gist_too_large_body">%1$s est trop gros pour que GitHub l’envoie en entier. Ouvrez-le brut à la place.</string>
     <string name="gist_open_raw">Ouvrir le fichier brut</string>
+    <string name="people_stargazers">Étoiles</string>
+    <string name="people_contributors">Contributeurs</string>
+    <string name="people_stargazers_loading">Chargement de qui l’a étoilé</string>
+    <string name="people_contributors_loading">Chargement des contributeurs</string>
+    <string name="people_empty_stargazers">Personne n’a encore étoilé %1$s.</string>
+    <string name="people_empty_contributors">%1$s n’a encore aucun commit.</string>
+    <string name="repo_stargazers_open">Voir qui l’a étoilé</string>
+    <string name="repo_contributors">Contributeurs</string>
+    <plurals name="people_contributions">
+        <item quantity="one">%1$s commit</item>
+        <item quantity="many">%1$s commits</item>
+        <item quantity="other">%1$s commits</item>
+    </plurals>
     <string name="user_tab_readme">README</string>
     <string name="user_tab_repos">Dépôts</string>
     <string name="user_tab_starred">Étoilés</string>

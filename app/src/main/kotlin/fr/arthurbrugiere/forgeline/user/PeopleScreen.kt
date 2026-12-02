@@ -1,5 +1,6 @@
 package fr.arthurbrugiere.forgeline.user
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,8 +47,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 
 @Composable
 fun PeopleRoute(route: PeopleRoute, onBack: () -> Unit, onOpenUser: (String) -> Unit) {
-    val viewModel = hiltViewModel<PeopleViewModel, PeopleViewModel.Factory>(key = "people/${route.host}/${route.login.lowercase()}/${route.relation}") {
-        it.create(route.forge, route.login, route.relation)
+    val viewModel = hiltViewModel<PeopleViewModel, PeopleViewModel.Factory>(key = "people/${route.host}/${route.login.lowercase()}/${route.name.orEmpty().lowercase()}/${route.relation}") {
+        it.create(route.forge, route.login, route.relation, route.repo)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     PeopleScreen(state, onBack = onBack, onOpenUser = onOpenUser, onLoadMore = viewModel::loadMore, onRetry = viewModel::retry)
@@ -70,7 +71,7 @@ fun PeopleScreen(
             .distinctUntilChanged()
             .collect { last -> if (last != null && last >= listState.layoutInfo.totalItemsCount - 5) onLoadMore() }
     }
-    val followers = state.relation == Relation.FOLLOWERS
+    val texts = state.relation.texts
     Box(modifier.fillMaxSize().background(colors.ground)) {
         LazyColumn(
             state = listState,
@@ -82,12 +83,12 @@ fun PeopleScreen(
                 SoftHeader(onBack = onBack, backDescription = stringResource(R.string.navigate_up)) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            stringResource(if (followers) R.string.people_followers else R.string.people_following),
+                            stringResource(texts.title),
                             style = Soft.type.hero,
                             color = Soft.colors.ink,
                             modifier = Modifier.semantics { heading() },
                         )
-                        Text(state.login, style = Soft.type.secondary, color = Soft.colors.inkMuted)
+                        Text(state.repo?.fullName ?: state.login, style = Soft.type.secondary, color = Soft.colors.inkMuted)
                     }
                 }
             }
@@ -96,12 +97,12 @@ fun PeopleScreen(
                     SoftNotice(stringResource(R.string.people_error_title), stringResource(state.error.message), action = stringResource(R.string.retry), onAction = onRetry)
                 }
                 state.people.isEmpty() && state.isLoading -> item(key = "loading") {
-                    SoftLoadingRows(stringResource(if (followers) R.string.people_followers_loading else R.string.people_following_loading), rows = 6)
+                    SoftLoadingRows(stringResource(texts.loading), rows = 6)
                 }
                 state.people.isEmpty() -> item(key = "empty") {
                     SoftNotice(
                         stringResource(R.string.people_empty_title),
-                        stringResource(if (followers) R.string.people_empty_followers else R.string.people_empty_following, state.login),
+                        stringResource(texts.empty, state.repo?.fullName ?: state.login),
                         icon = Icons.Outlined.PersonOff,
                     )
                 }
@@ -126,3 +127,13 @@ fun PeopleScreen(
         SoftStatusBarScrim(scrolled)
     }
 }
+
+private class PeopleTexts(@StringRes val title: Int, @StringRes val loading: Int, @StringRes val empty: Int)
+
+private val Relation.texts: PeopleTexts
+    get() = when (this) {
+        Relation.FOLLOWERS -> PeopleTexts(R.string.people_followers, R.string.people_followers_loading, R.string.people_empty_followers)
+        Relation.FOLLOWING -> PeopleTexts(R.string.people_following, R.string.people_following_loading, R.string.people_empty_following)
+        Relation.STARGAZERS -> PeopleTexts(R.string.people_stargazers, R.string.people_stargazers_loading, R.string.people_empty_stargazers)
+        Relation.CONTRIBUTORS -> PeopleTexts(R.string.people_contributors, R.string.people_contributors_loading, R.string.people_empty_contributors)
+    }

@@ -139,6 +139,7 @@ fun ForgelineApp(
             LocalOpenTopic provides { topic -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.TopicRoute(topic)) },
             LocalOpenForks provides { repo -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.ForksRoute(repo.forge.host, repo.owner, repo.name)) },
             LocalOpenGist provides { forge, id -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.GistRoute(forge.host, id)) },
+            LocalOpenRepoPeople provides { repo, relation -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.PeopleRoute(repo.forge.host, repo.owner, relation, repo.name)) },
             LocalOpenRelease provides { repo, tag -> navigator.navigate(repo.releaseRoute(tag)) },
             LocalOpenDiscussion provides { repo, number -> navigator.navigate(DiscussionRoute(repo.forge.host, repo.owner, repo.name, number)) },
             LocalOpenCommit provides { repo, sha -> navigator.navigate(repo.commitRoute(sha)) },

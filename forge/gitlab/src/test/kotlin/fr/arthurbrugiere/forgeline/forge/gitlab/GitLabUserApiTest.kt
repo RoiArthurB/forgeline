@@ -57,6 +57,26 @@ class GitLabUserApiTest {
     }
 
     @Test
+    fun a_project_s_starrers_are_read_a_page_at_a_time_and_it_lists_no_contributors() = runTest {
+        val api = userApi {
+            respond(
+                """[{"starred_since":"2026-11-01T10:00:00Z","user":{"id":7,"username":"ada","avatar_url":"https://gitlab.com/ada.png"}}]""",
+                HttpStatusCode.OK,
+                headersOf(HttpHeaders.ContentType to listOf("application/json"), "X-Next-Page" to listOf("2")),
+            )
+        }
+        val repo = fr.arthurbrugiere.forgeline.core.model.RepoId("gitlab-org", "gitlab-runner", ForgeInstance.GitLab)
+
+        val stars = api.repoPeople(null, repo, Relation.STARGAZERS, 1).value()
+        val contributors = api.repoPeople(null, repo, Relation.CONTRIBUTORS, 1)
+
+        assertThat(stars.people.map { it.login to it.avatarUrl }).containsExactly("ada" to "https://gitlab.com/ada.png")
+        assertThat(stars.nextPage).isEqualTo(2)
+        assertThat(contributors).isEqualTo(ForgeResult.Failure(fr.arthurbrugiere.forgeline.core.forge.ForgeError.Unsupported))
+        assertThat(requests.map { it.url.encodedPath }).containsExactly("/api/v4/projects/gitlab-org%2Fgitlab-runner/starrers")
+    }
+
+    @Test
     fun a_group_has_no_followers_to_list() = runTest {
         val result = userApi { json("[]") }.people(null, "gitlab-org", Relation.FOLLOWERS, 1)
 

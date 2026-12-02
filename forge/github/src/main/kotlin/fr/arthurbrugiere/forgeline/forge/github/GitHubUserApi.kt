@@ -1,6 +1,7 @@
 package fr.arthurbrugiere.forgeline.forge.github
 
 import com.apollographql.apollo.api.Optional
+import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.forge.UserApi
 import fr.arthurbrugiere.forgeline.core.forge.map
@@ -173,6 +174,22 @@ class GitHubUserApi(
             )
         }
     }
+
+    override suspend fun repoPeople(token: String?, repo: RepoId, relation: Relation, page: Int): ForgeResult<PeoplePage> = forgeCall {
+        val path = when (relation) {
+            Relation.STARGAZERS -> "stargazers"
+            Relation.CONTRIBUTORS -> "contributors"
+            else -> return@forgeCall ForgeResult.Failure(ForgeError.Unsupported)
+        }
+        val res = httpClient.gitHubApi(apiBaseUrl, token, "repos", repo.owner, repo.name, path, query = mapOf("per_page" to "$PEOPLE_PER_PAGE", "page" to "$page"))
+        if (res.status == HttpStatusCode.NoContent) return@forgeCall ForgeResult.Success(PeoplePage(emptyList(), null))
+        res.toResult {
+            val people = body<List<PersonJson>>().map {
+                UserSummary(it.login, it.avatarUrl, isOrganization = it.type == "Organization", contributions = it.contributions)
+            }
+            PeoplePage(people, nextPage())
+        }
+    }
 }
 
 @Serializable
@@ -213,7 +230,12 @@ private data class GistJson(
 private const val GISTS_PER_PAGE = 30
 
 @Serializable
-private data class PersonJson(val login: String, @SerialName("avatar_url") val avatarUrl: String? = null, val type: String? = null)
+private data class PersonJson(
+    val login: String,
+    @SerialName("avatar_url") val avatarUrl: String? = null,
+    val type: String? = null,
+    val contributions: Int? = null,
+)
 
 private const val PEOPLE_PER_PAGE = 50
 

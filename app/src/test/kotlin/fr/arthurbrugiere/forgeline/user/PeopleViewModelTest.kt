@@ -84,4 +84,17 @@ class PeopleViewModelTest {
         assertThat(viewModel.state.value.people.map { it.login }).containsExactly("ada")
         assertThat(api.peopleAsked).containsExactly("octocat FOLLOWERS 1", "octocat FOLLOWERS 1")
     }
+
+    @Test
+    fun a_repository_s_stargazers_are_asked_of_the_repository() = test {
+        val repo = fr.arthurbrugiere.forgeline.core.model.RepoId("octo", "rocket")
+        api.repoPeople[repo to Relation.STARGAZERS] = listOf(listOf(person("ada")))
+
+        val viewModel = PeopleViewModel(ForgeInstance.GitHub, "octo", Relation.STARGAZERS, repository, repo)
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.people.map { it.login }).containsExactly("ada")
+        assertThat(viewModel.state.value.repo).isEqualTo(repo)
+        assertThat(api.peopleAsked).containsExactly("octo/rocket STARGAZERS 1")
+    }
 }

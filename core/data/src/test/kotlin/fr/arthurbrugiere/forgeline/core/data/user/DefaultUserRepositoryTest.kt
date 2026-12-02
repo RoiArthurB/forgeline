@@ -5,6 +5,7 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.ForgeUser
+import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.testing.FakeAccountRepository
 import fr.arthurbrugiere.forgeline.core.testing.FakeForgeClients
 import fr.arthurbrugiere.forgeline.core.testing.FakeUserApi
@@ -166,5 +167,20 @@ class DefaultUserRepositoryTest {
         repository.setFollowing(ForgeInstance.Codeberg, "alice", true)
 
         assertThat(codeberg.tokens).containsExactly("cb_token")
+    }
+
+    @Test
+    fun a_repository_s_people_are_asked_of_its_forge_with_the_account_s_token() = runTest {
+        signIn()
+        val repo = RepoId("octo", "rocket")
+        val ada = fr.arthurbrugiere.forgeline.core.model.UserSummary("ada", null, isOrganization = false, contributions = 3)
+        api.repoPeople[repo to fr.arthurbrugiere.forgeline.core.model.Relation.CONTRIBUTORS] = listOf(listOf(ada))
+
+        val contributors = repository.repoPeople(repo, fr.arthurbrugiere.forgeline.core.model.Relation.CONTRIBUTORS, 1)
+        val stars = repository.repoPeople(repo, fr.arthurbrugiere.forgeline.core.model.Relation.STARGAZERS, 1)
+
+        assertThat(contributors).isEqualTo(ForgeResult.Success(fr.arthurbrugiere.forgeline.core.model.PeoplePage(listOf(ada), null)))
+        assertThat(stars).isEqualTo(ForgeResult.Failure(ForgeError.Unsupported))
+        assertThat(api.tokens.last()).isEqualTo("ghp_token")
     }
 }

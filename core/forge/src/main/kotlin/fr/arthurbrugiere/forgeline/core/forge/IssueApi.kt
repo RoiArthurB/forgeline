@@ -181,4 +181,7 @@ interface UserApi {
     suspend fun gists(token: String?, login: String, page: Int): ForgeResult<GistPage> = ForgeResult.Failure(ForgeError.Unsupported)
 
     suspend fun gist(token: String?, id: String): ForgeResult<Gist> = ForgeResult.Failure(ForgeError.Unsupported)
+
+    suspend fun repoPeople(token: String?, repo: RepoId, relation: fr.arthurbrugiere.forgeline.core.model.Relation, page: Int): ForgeResult<fr.arthurbrugiere.forgeline.core.model.PeoplePage> =
+        ForgeResult.Failure(ForgeError.Unsupported)
 }

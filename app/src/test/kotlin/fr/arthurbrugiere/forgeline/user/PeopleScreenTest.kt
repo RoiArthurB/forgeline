@@ -52,4 +52,28 @@ class PeopleScreenTest {
 
         assertThat(events).contains("retry")
     }
+
+    @Test
+    fun contributors_show_their_commit_count_under_the_repository_s_name() {
+        val repo = fr.arthurbrugiere.forgeline.core.model.RepoId("octo", "rocket")
+        setContent(
+            PeopleUiState(
+                "octo", Relation.CONTRIBUTORS, repo = repo, nextPage = null, isLoading = false,
+                people = listOf(UserSummary("ada", null, isOrganization = false, contributions = 1), UserSummary("bob", null, isOrganization = false, contributions = 42)),
+            ),
+        )
+
+        composeRule.onNodeWithText("Contributors").assertIsDisplayed()
+        composeRule.onNodeWithText("octo/rocket").assertIsDisplayed()
+        composeRule.onNodeWithText("1 commit").assertIsDisplayed()
+        composeRule.onNodeWithText("42 commits").assertIsDisplayed()
+    }
+
+    @Test
+    fun no_stargazers_yet_names_the_repository() {
+        setContent(PeopleUiState("octo", Relation.STARGAZERS, repo = fr.arthurbrugiere.forgeline.core.model.RepoId("octo", "rocket"), nextPage = null, isLoading = false))
+
+        composeRule.onNodeWithText("Stargazers").assertIsDisplayed()
+        composeRule.onNodeWithText("No one has starred octo/rocket yet.").assertIsDisplayed()
+    }
 }

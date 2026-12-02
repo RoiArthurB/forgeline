@@ -479,6 +479,14 @@ class FakeUserApi : UserApi {
         val gist = gists[id] ?: return ForgeResult.Failure(ForgeError.Http(404, "Not Found"))
         return answer(token) { gist }
     }
+
+    val repoPeople = mutableMapOf<Pair<RepoId, fr.arthurbrugiere.forgeline.core.model.Relation>, List<List<fr.arthurbrugiere.forgeline.core.model.UserSummary>>>()
+
+    override suspend fun repoPeople(token: String?, repo: RepoId, relation: fr.arthurbrugiere.forgeline.core.model.Relation, page: Int): ForgeResult<fr.arthurbrugiere.forgeline.core.model.PeoplePage> {
+        peopleAsked += "${repo.fullName} $relation $page"
+        val pages = repoPeople[repo to relation] ?: return ForgeResult.Failure(ForgeError.Unsupported)
+        return answer(token) { fr.arthurbrugiere.forgeline.core.model.PeoplePage(pages.getOrElse(page - 1) { emptyList() }, (page + 1).takeIf { it <= pages.size }) }
+    }
 }
 
 fun gistSummary(id: String, owner: String = "octocat", description: String? = "A gist", files: List<String> = listOf("hello.kt")) =
