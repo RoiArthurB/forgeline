@@ -3,13 +3,17 @@ package fr.arthurbrugiere.forgeline.forge.forgejo
 import com.google.common.truth.Truth.assertWithMessage
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
+import fr.arthurbrugiere.forgeline.core.model.FileEdit
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.LineComment
 import fr.arthurbrugiere.forgeline.core.model.MergeMethod
 import fr.arthurbrugiere.forgeline.core.model.NewPullRequest
+import fr.arthurbrugiere.forgeline.core.model.NewRepo
 import fr.arthurbrugiere.forgeline.core.model.PagesChange
+import fr.arthurbrugiere.forgeline.core.model.ReleaseDraft
 import fr.arthurbrugiere.forgeline.core.model.RepoDeletion
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.core.model.RepoLicense
 import fr.arthurbrugiere.forgeline.core.model.RepoSettingsChange
 import fr.arthurbrugiere.forgeline.core.model.RepoSwitch
 import fr.arthurbrugiere.forgeline.core.model.RepoVisibility
@@ -281,6 +285,43 @@ class ForgejoWriteLiveTest {
         } finally {
             val deleted = http.delete("$api/repos/$owner/$name") { header("Authorization", "token $token") }
             System.err.println("CODEBERG scratch repository $owner/$name deleted: ${deleted.status}")
+        }
+    }
+
+    @Test
+    fun a_repository_is_created_a_file_edited_and_a_release_published_changed_and_deleted() = runBlocking<Unit> {
+        assumeTrue("CODEBERG_LIVE_TOKEN not set", token.isNotBlank())
+        assumeTrue("CODEBERG_LIVE_WRITES not set", System.getenv("CODEBERG_LIVE_WRITES") == "1")
+        val name = "forgeline-scratch-${System.currentTimeMillis()}"
+        val repo = ForgejoStarApi(http, forge).createRepo(
+            token, forge, NewRepo(name, "Scratch repository for Forgeline API tests. Safe to delete.", isPrivate = true, withReadme = true, license = RepoLicense.MIT),
+        ).value("create")
+        val repos = ForgejoRepoApi(http, forge)
+        try {
+            check(repo.name == name) { "created: $repo" }
+            check(repos.contents(token, repo, "", repos.repo(token, repo).value("repo").defaultBranch).value("files").any { it.name == "LICENSE" }) { "no licence" }
+            if (!repos.repo(token, repo).value("details").listsReleases) {
+                ForgejoRepoSettingsApi(http, forge).change(token, repo, RepoSettingsChange.Switch(RepoSwitch.RELEASES, true)).value("releases on")
+            }
+            check(repos.repo(token, repo).value("with releases").listsReleases) { "releases still off" }
+            val branch = repos.repo(token, repo).value("repo").defaultBranch
+            repos.commitFile(token, repo, FileEdit("README.md", branch, "Edited by Forgeline's live test.\n", "Edit the README")).value("commit")
+            check(repos.fileText(token, repo, "README.md", branch).value("edited").trim() == "Edited by Forgeline's live test.") { "the edit didn't land" }
+            repos.commitFile(token, repo, FileEdit("README.md", "forgeline-edit", "Edited on a new branch.\n", "Edit on a new branch", fromBranch = branch)).value("commit to a new branch")
+            check(repos.fileText(token, repo, "README.md", "forgeline-edit").value("new branch").trim() == "Edited on a new branch.") { "the new branch lacks the edit" }
+            check(repos.fileText(token, repo, "README.md", branch).value("untouched").trim() == "Edited by Forgeline's live test.") { "the first branch changed" }
+
+            repos.createRelease(token, repo, ReleaseDraft("v0.0.1", branch, "First", "Published by a test.", isPrerelease = true)).value("publish")
+            val published = repos.release(token, repo, "v0.0.1").value("published")
+            check(published.name == "First" && published.body?.trim() == "Published by a test.") { "published: $published" }
+            repos.updateRelease(token, repo, ReleaseDraft("v0.0.1", branch, "Renamed", "Changed by a test.")).value("edit release")
+            val edited = repos.release(token, repo, "v0.0.1").value("edited release")
+            check(edited.name == "Renamed" && edited.body?.trim() == "Changed by a test." && !edited.isPrerelease) { "edited: $edited" }
+            repos.deleteRelease(token, repo, "v0.0.1").value("delete release")
+            check(repos.release(token, repo, "v0.0.1") is ForgeResult.Failure) { "the release is still there" }
+        } finally {
+            val deleted = http.delete("$api/repos/${repo.owner}/${repo.name}") { header("Authorization", "token $token") }
+            System.err.println("CODEBERG scratch repository ${repo.fullName} deleted: ${deleted.status}")
         }
     }
 }

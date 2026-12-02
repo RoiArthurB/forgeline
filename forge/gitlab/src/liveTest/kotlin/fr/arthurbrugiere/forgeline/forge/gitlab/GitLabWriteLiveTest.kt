@@ -4,15 +4,19 @@ import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.DiffLineKind
+import fr.arthurbrugiere.forgeline.core.model.FileEdit
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.LineComment
 import fr.arthurbrugiere.forgeline.core.model.MergeMethod
 import fr.arthurbrugiere.forgeline.core.model.MergeStyle
 import fr.arthurbrugiere.forgeline.core.model.NewPullRequest
+import fr.arthurbrugiere.forgeline.core.model.NewRepo
+import fr.arthurbrugiere.forgeline.core.model.ReleaseDraft
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.RepoSettingsChange
 import fr.arthurbrugiere.forgeline.core.model.RepoSwitch
 import fr.arthurbrugiere.forgeline.core.model.ReviewVerdict
+import fr.arthurbrugiere.forgeline.core.model.WatchLevel
 import fr.arthurbrugiere.forgeline.core.model.parsePatch
 import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
@@ -317,5 +321,48 @@ class GitLabWriteLiveTest {
             val deleted = http.delete("$api/projects/$id") { header("Authorization", "Bearer $token") }
             System.err.println("GITLAB scratch project deleted: ${deleted.status}")
         }
+    }
+
+    @Test
+    fun a_project_is_created_a_file_edited_a_release_published_changed_and_deleted_and_its_notifications_set() = runBlocking<Unit> {
+        assumeTrue("GITLAB_LIVE_TOKEN not set", token.isNotBlank())
+        assumeTrue("GITLAB_LIVE_WRITES not set", System.getenv("GITLAB_LIVE_WRITES") == "1")
+        val name = "forgeline-scratch-${System.currentTimeMillis()}"
+        val stars = GitLabStarApi(http)
+        val repo = stars.createRepo(token, ForgeInstance.GitLab, NewRepo(name, "Scratch project for Forgeline API tests. Safe to delete.", isPrivate = true, withReadme = true)).value("create")
+        val repos = GitLabRepoApi(http)
+        try {
+            check(repo.name == name) { "created: $repo" }
+            val branch = repos.repo(token, repo).value("repo").defaultBranch
+            repos.commitFile(token, repo, FileEdit("README.md", branch, "Edited by Forgeline's live test.\n", "Edit the README")).value("commit")
+            check(repos.fileText(token, repo, "README.md", branch).value("edited").trim() == "Edited by Forgeline's live test.") { "the edit didn't land" }
+            repos.commitFile(token, repo, FileEdit("README.md", "forgeline-edit", "Edited on a new branch.\n", "Edit on a new branch", fromBranch = branch)).value("commit to a new branch")
+            check(repos.fileText(token, repo, "README.md", "forgeline-edit").value("new branch").trim() == "Edited on a new branch.") { "the new branch lacks the edit" }
+            check(repos.fileText(token, repo, "README.md", branch).value("untouched").trim() == "Edited by Forgeline's live test.") { "the first branch changed" }
+
+            repos.createRelease(token, repo, ReleaseDraft("v0.0.1", branch, "First", "Published by a test.", isPrerelease = false)).value("publish")
+            val published = repos.release(token, repo, "v0.0.1").value("published")
+            check(published.name == "First" && published.body?.trim() == "Published by a test.") { "published: $published" }
+            repos.updateRelease(token, repo, ReleaseDraft("v0.0.1", branch, "Renamed", "Changed by a test.")).value("edit release")
+            val edited = repos.release(token, repo, "v0.0.1").value("edited release")
+            check(edited.name == "Renamed" && edited.body?.trim() == "Changed by a test." && !edited.isPrerelease) { "edited: $edited" }
+            repos.deleteRelease(token, repo, "v0.0.1").value("delete release")
+            check(repos.release(token, repo, "v0.0.1") is ForgeResult.Failure) { "the release is still there" }
+
+            stars.setWatchLevel(token, repo, WatchLevel.WATCHING).value("watch")
+            check(stars.watchLevel(token, repo).value("watching") == WatchLevel.WATCHING) { "not watching" }
+            stars.setWatchLevel(token, repo, WatchLevel.MENTIONS).value("mentions")
+            check(stars.watchLevel(token, repo).value("mentions") == WatchLevel.MENTIONS) { "not on mentions" }
+
+            val picture = GitLabIssueApi(http).attachToRepository(token, repo, "dot.png", "image/png", java.util.Base64.getDecoder().decode(PNG)).value("picture")
+            check(picture.startsWith("![dot](https://gitlab.com/") && "/uploads/" in picture) { "picture: $picture" }
+        } finally {
+            val deleted = http.delete("$api/projects/${java.net.URLEncoder.encode(repo.fullName, Charsets.UTF_8)}") { header("Authorization", "Bearer $token") }
+            System.err.println("GITLAB scratch project deleted: ${deleted.status}")
+        }
+    }
+
+    private companion object {
+        const val PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
     }
 }
