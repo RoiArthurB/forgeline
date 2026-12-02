@@ -14,7 +14,7 @@ import fr.arthurbrugiere.forgeline.core.model.DiscussionPage
 import fr.arthurbrugiere.forgeline.core.model.DiscussionReactions
 import fr.arthurbrugiere.forgeline.core.model.DiscussionSummary
 import fr.arthurbrugiere.forgeline.core.model.DiscussionUpvotes
-import fr.arthurbrugiere.forgeline.core.model.FileChange
+import fr.arthurbrugiere.forgeline.core.model.FileEdit
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.GitRefs
 import fr.arthurbrugiere.forgeline.core.model.IssueQuery
@@ -60,9 +60,9 @@ interface RepoRepository {
 
     suspend fun fileText(id: RepoId, path: String, ref: String): ForgeResult<String>
 
-    suspend fun commitFile(id: RepoId, change: FileChange): ForgeResult<Unit> = ForgeResult.Failure(ForgeError.Unsupported)
+    suspend fun commitFile(id: RepoId, change: FileEdit): ForgeResult<Unit> = ForgeResult.Failure(ForgeError.Unsupported)
 
-    val fileCommits: Flow<Pair<RepoId, FileChange>> get() = emptyFlow()
+    val fileCommits: Flow<Pair<RepoId, FileEdit>> get() = emptyFlow()
 
     suspend fun issues(id: RepoId, query: IssueQuery = IssueQuery()): ForgeResult<List<IssueSummary>>
 
@@ -219,11 +219,11 @@ class DefaultRepoRepository @Inject constructor(
 
     override suspend fun fileText(id: RepoId, path: String, ref: String) = clients.repos(id.forge).fileText(accounts.tokenOn(id.forge), id, path, ref)
 
-    private val commits = MutableSharedFlow<Pair<RepoId, FileChange>>(extraBufferCapacity = 8)
+    private val commits = MutableSharedFlow<Pair<RepoId, FileEdit>>(extraBufferCapacity = 8)
 
-    override val fileCommits: Flow<Pair<RepoId, FileChange>> = commits.asSharedFlow()
+    override val fileCommits: Flow<Pair<RepoId, FileEdit>> = commits.asSharedFlow()
 
-    override suspend fun commitFile(id: RepoId, change: FileChange): ForgeResult<Unit> {
+    override suspend fun commitFile(id: RepoId, change: FileEdit): ForgeResult<Unit> {
         val token = accounts.tokenOn(id.forge) ?: return ForgeResult.Failure(ForgeError.Unauthorized)
         return clients.repos(id.forge).commitFile(token, id, change).also { if (it is ForgeResult.Success) commits.emit(id to change) }
     }

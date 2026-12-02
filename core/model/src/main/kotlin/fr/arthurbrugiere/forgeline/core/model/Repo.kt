@@ -124,7 +124,7 @@ data class IssueSummary(
     val updatedAt: java.time.Instant? = null,
 )
 
-data class FileChange(
+data class FileEdit(
     val path: String,
     val branch: String,
     val text: String,

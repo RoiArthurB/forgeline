@@ -35,7 +35,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.arthurbrugiere.forgeline.R
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
-import fr.arthurbrugiere.forgeline.core.model.FileChange
+import fr.arthurbrugiere.forgeline.core.model.FileEdit
 import fr.arthurbrugiere.forgeline.core.ui.soft.Soft
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftButton
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftChoiceRow
@@ -56,7 +56,7 @@ const val FILE_EDITOR_TAG = "file-editor"
 fun EditFileRoute(
     route: EditFileRoute,
     onBack: () -> Unit,
-    onCommitted: (FileChange) -> Unit,
+    onCommitted: (FileEdit) -> Unit,
 ) {
     val target = FileTarget(route.repo, route.path, route.ref)
     val viewModel = hiltViewModel<EditFileViewModel, EditFileViewModel.Factory>(key = "edit:${target.id.key}@${target.ref}:${target.path}") { it.create(target) }

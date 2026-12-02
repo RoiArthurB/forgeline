@@ -9,7 +9,7 @@ import fr.arthurbrugiere.forgeline.core.data.trending.RefreshResult
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.forge.RepoApi
-import fr.arthurbrugiere.forgeline.core.model.FileChange
+import fr.arthurbrugiere.forgeline.core.model.FileEdit
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.ForgeUser
 import fr.arthurbrugiere.forgeline.core.model.IssueQuery
@@ -153,7 +153,7 @@ class DefaultRepoRepositoryTest {
 
     @Test
     fun a_file_is_committed_only_when_signed_in_and_the_commit_is_announced() = runTest {
-        val change = FileChange("README.md", "main", "hello", "Fix")
+        val change = FileEdit("README.md", "main", "hello", "Fix")
         assertThat(repository.commitFile(id, change)).isEqualTo(ForgeResult.Failure(ForgeError.Unauthorized))
         assertThat(api.calls).isEmpty()
 
@@ -173,7 +173,7 @@ class DefaultRepoRepositoryTest {
         api.failure = ForgeError.Http(409, "Conflict")
         val announced = async(start = CoroutineStart.UNDISPATCHED) { withTimeoutOrNull(1_000) { repository.fileCommits.first() } }
 
-        assertThat(repository.commitFile(id, FileChange("README.md", "main", "hello", "Fix"))).isEqualTo(ForgeResult.Failure(ForgeError.Http(409, "Conflict")))
+        assertThat(repository.commitFile(id, FileEdit("README.md", "main", "hello", "Fix"))).isEqualTo(ForgeResult.Failure(ForgeError.Http(409, "Conflict")))
         assertThat(announced.await()).isNull()
     }
 

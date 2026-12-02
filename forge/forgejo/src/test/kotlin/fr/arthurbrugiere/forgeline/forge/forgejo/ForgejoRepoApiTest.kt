@@ -4,7 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.ConversationAction
-import fr.arthurbrugiere.forgeline.core.model.FileChange
+import fr.arthurbrugiere.forgeline.core.model.FileEdit
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.IssueQuery
 import fr.arthurbrugiere.forgeline.core.model.IssueState
@@ -448,7 +448,7 @@ class ForgejoRepoApiTest {
             committing { if (it.method == HttpMethod.Get) json("""{"name":"README.md","path":"README.md","sha":"abc123","type":"file"}""") else json("""{"content":{}}""") }
         }
 
-        val result = api.commitFile("cb_token", forgejo, FileChange("README.md", "forgejo", "hello", "Fix the intro"))
+        val result = api.commitFile("cb_token", forgejo, FileEdit("README.md", "forgejo", "hello", "Fix the intro"))
 
         assertThat(result).isEqualTo(ForgeResult.Success(Unit))
         assertThat(codeberg.requests.map { it.method to it.url.toString() }).containsExactly(
@@ -466,7 +466,7 @@ class ForgejoRepoApiTest {
             committing { if (it.method == HttpMethod.Get) json("""{"name":"README.md","path":"docs/README.md","sha":"abc123","type":"file"}""") else json("""{"content":{}}""", HttpStatusCode.Created) }
         }
 
-        val result = api.commitFile("cb_token", forgejo, FileChange("docs/README.md", "edit-readme", "hello", "Fix", fromBranch = "forgejo"))
+        val result = api.commitFile("cb_token", forgejo, FileEdit("docs/README.md", "edit-readme", "hello", "Fix", fromBranch = "forgejo"))
 
         assertThat(result).isEqualTo(ForgeResult.Success(Unit))
         assertThat(codeberg.requests.first().url.toString()).isEqualTo("https://codeberg.org/api/v1/repos/forgejo/forgejo/contents/docs/README.md?ref=forgejo")
@@ -477,7 +477,7 @@ class ForgejoRepoApiTest {
     fun a_file_that_cannot_be_read_is_not_committed() = runTest {
         val api = with(codeberg) { committing { status(HttpStatusCode.NotFound) } }
 
-        val result = api.commitFile("cb_token", forgejo, FileChange("gone.md", "forgejo", "hello", "Fix"))
+        val result = api.commitFile("cb_token", forgejo, FileEdit("gone.md", "forgejo", "hello", "Fix"))
 
         assertThat(result).isInstanceOf(ForgeResult.Failure::class.java)
         assertThat(codeberg.requests).hasSize(1)

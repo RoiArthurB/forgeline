@@ -15,7 +15,7 @@ import fr.arthurbrugiere.forgeline.core.model.DiscussionPage
 import fr.arthurbrugiere.forgeline.core.model.DiscussionReactions
 import fr.arthurbrugiere.forgeline.core.model.DiscussionSummary
 import fr.arthurbrugiere.forgeline.core.model.DiscussionUpvotes
-import fr.arthurbrugiere.forgeline.core.model.FileChange
+import fr.arthurbrugiere.forgeline.core.model.FileEdit
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.ForgeUser
 import fr.arthurbrugiere.forgeline.core.model.GitRefs
@@ -169,7 +169,7 @@ class GitHubRepoApi(
             ?: ForgeResult.Failure(ForgeError.Http(413, "File too large to preview"))
     }
 
-    override suspend fun commitFile(token: String, id: RepoId, change: FileChange): ForgeResult<Unit> = forgeCall {
+    override suspend fun commitFile(token: String, id: RepoId, change: FileEdit): ForgeResult<Unit> = forgeCall {
         val repo = arrayOf("repos", id.owner, id.name)
         change.fromBranch?.let { from ->
             val start = get(token, *repo, "git", "ref", "heads", *from.segments())

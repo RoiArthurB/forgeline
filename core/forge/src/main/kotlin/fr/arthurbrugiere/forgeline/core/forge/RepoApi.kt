@@ -6,7 +6,7 @@ import fr.arthurbrugiere.forgeline.core.model.DiscussionCommentPage
 import fr.arthurbrugiere.forgeline.core.model.DiscussionPage
 import fr.arthurbrugiere.forgeline.core.model.DiscussionReactions
 import fr.arthurbrugiere.forgeline.core.model.DiscussionUpvotes
-import fr.arthurbrugiere.forgeline.core.model.FileChange
+import fr.arthurbrugiere.forgeline.core.model.FileEdit
 import fr.arthurbrugiere.forgeline.core.model.GitRefs
 import fr.arthurbrugiere.forgeline.core.model.IssueQuery
 import fr.arthurbrugiere.forgeline.core.model.IssueSummary
@@ -35,7 +35,7 @@ interface RepoApi {
 
     suspend fun fileText(token: String?, id: RepoId, path: String, ref: String): ForgeResult<String>
 
-    suspend fun commitFile(token: String, id: RepoId, change: FileChange): ForgeResult<Unit> = ForgeResult.Failure(ForgeError.Unsupported)
+    suspend fun commitFile(token: String, id: RepoId, change: FileEdit): ForgeResult<Unit> = ForgeResult.Failure(ForgeError.Unsupported)
 
     suspend fun issues(token: String?, id: RepoId, query: IssueQuery = IssueQuery()): ForgeResult<List<IssueSummary>>
 

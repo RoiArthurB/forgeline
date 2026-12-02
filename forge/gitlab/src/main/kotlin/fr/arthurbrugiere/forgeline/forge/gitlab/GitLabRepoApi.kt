@@ -5,7 +5,7 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.forge.RepoApi
 import fr.arthurbrugiere.forgeline.core.forge.VersionOrder
 import fr.arthurbrugiere.forgeline.core.forge.map
-import fr.arthurbrugiere.forgeline.core.model.FileChange
+import fr.arthurbrugiere.forgeline.core.model.FileEdit
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.GitRefs
 import fr.arthurbrugiere.forgeline.core.model.IssueQuery
@@ -126,7 +126,7 @@ class GitLabRepoApi(
         httpClient.gitlabText(id.forge, token, "projects", id.fullName, "repository", "files", path, "raw", maxBytes = MAX_FILE_TEXT_BYTES, query = mapOf("ref" to ref))
     }
 
-    override suspend fun commitFile(token: String, id: RepoId, change: FileChange): ForgeResult<Unit> = forgeCall {
+    override suspend fun commitFile(token: String, id: RepoId, change: FileEdit): ForgeResult<Unit> = forgeCall {
         val payload = buildJsonObject {
             put("branch", change.branch)
             change.fromBranch?.let { put("start_branch", it) }

@@ -3,7 +3,7 @@ package fr.arthurbrugiere.forgeline.file
 import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
-import fr.arthurbrugiere.forgeline.core.model.FileChange
+import fr.arthurbrugiere.forgeline.core.model.FileEdit
 import fr.arthurbrugiere.forgeline.core.model.ForgeType
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.testing.FakeRepoRepository
@@ -72,7 +72,7 @@ class EditFileViewModelTest {
         viewModel.send()
         advanceUntilIdle()
 
-        val change = FileChange("docs/Getting Started.md", "main", "hello, world", "Update Getting Started.md")
+        val change = FileEdit("docs/Getting Started.md", "main", "hello, world", "Update Getting Started.md")
         assertThat(repos.committed).containsExactly(change)
         assertThat(viewModel.state.value.committed).isEqualTo(change)
     }
@@ -89,7 +89,7 @@ class EditFileViewModelTest {
         viewModel.send()
         advanceUntilIdle()
 
-        assertThat(repos.committed).containsExactly(FileChange("docs/Getting Started.md", "docs/fix-intro", "hello, world", "Fix the intro", fromBranch = "main"))
+        assertThat(repos.committed).containsExactly(FileEdit("docs/Getting Started.md", "docs/fix-intro", "hello, world", "Fix the intro", fromBranch = "main"))
     }
 
     @Test

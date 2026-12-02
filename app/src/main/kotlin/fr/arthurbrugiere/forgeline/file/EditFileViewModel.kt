@@ -9,7 +9,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.arthurbrugiere.forgeline.core.data.repo.RepoRepository
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
-import fr.arthurbrugiere.forgeline.core.model.FileChange
+import fr.arthurbrugiere.forgeline.core.model.FileEdit
 import fr.arthurbrugiere.forgeline.core.model.ForgeType
 import fr.arthurbrugiere.forgeline.repo.Loadable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,7 +29,7 @@ data class EditFileUiState(
     val newBranch: String = suggestedBranch(target.name),
     val isSending: Boolean = false,
     val error: ForgeError? = null,
-    val committed: FileChange? = null,
+    val committed: FileEdit? = null,
 ) {
     val defaultMessage: String get() = "Update ${target.name}"
 
@@ -78,7 +78,7 @@ class EditFileViewModel @AssistedInject constructor(
     fun send() {
         val current = _state.value
         if (!current.canSend) return
-        val change = FileChange(
+        val change = FileEdit(
             path = target.path,
             branch = if (current.toNewBranch) current.newBranch.trim() else target.ref,
             text = current.text,

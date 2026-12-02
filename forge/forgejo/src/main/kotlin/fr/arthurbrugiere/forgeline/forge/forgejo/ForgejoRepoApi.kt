@@ -5,7 +5,7 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.forge.RepoApi
 import fr.arthurbrugiere.forgeline.core.forge.VersionOrder
 import fr.arthurbrugiere.forgeline.core.forge.map
-import fr.arthurbrugiere.forgeline.core.model.FileChange
+import fr.arthurbrugiere.forgeline.core.model.FileEdit
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.GitRefs
 import fr.arthurbrugiere.forgeline.core.model.IssueQuery
@@ -100,7 +100,7 @@ class ForgejoRepoApi(private val httpClient: HttpClient, private val forge: Forg
         raw(token, id, path, ref)
     }
 
-    override suspend fun commitFile(token: String, id: RepoId, change: FileChange): ForgeResult<Unit> = forgeCall {
+    override suspend fun commitFile(token: String, id: RepoId, change: FileEdit): ForgeResult<Unit> = forgeCall {
         val base = change.fromBranch ?: change.branch
         val current = get(token, id, "contents", *change.path.segments(), query = mapOf("ref" to base))
         if (current.status.value !in 200..299) return@forgeCall current.failure()

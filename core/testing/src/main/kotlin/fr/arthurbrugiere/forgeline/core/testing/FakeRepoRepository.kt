@@ -60,12 +60,12 @@ class FakeRepoRepository : RepoRepository {
     }
 
     var commitFailure: fr.arthurbrugiere.forgeline.core.forge.ForgeError? = null
-    val committed = mutableListOf<fr.arthurbrugiere.forgeline.core.model.FileChange>()
-    val commits = kotlinx.coroutines.flow.MutableSharedFlow<Pair<RepoId, fr.arthurbrugiere.forgeline.core.model.FileChange>>(extraBufferCapacity = 8)
+    val committed = mutableListOf<fr.arthurbrugiere.forgeline.core.model.FileEdit>()
+    val commits = kotlinx.coroutines.flow.MutableSharedFlow<Pair<RepoId, fr.arthurbrugiere.forgeline.core.model.FileEdit>>(extraBufferCapacity = 8)
 
-    override val fileCommits: Flow<Pair<RepoId, fr.arthurbrugiere.forgeline.core.model.FileChange>> = commits
+    override val fileCommits: Flow<Pair<RepoId, fr.arthurbrugiere.forgeline.core.model.FileEdit>> = commits
 
-    override suspend fun commitFile(id: RepoId, change: fr.arthurbrugiere.forgeline.core.model.FileChange): ForgeResult<Unit> {
+    override suspend fun commitFile(id: RepoId, change: fr.arthurbrugiere.forgeline.core.model.FileEdit): ForgeResult<Unit> {
         calls += "commitFile:${id.fullName}:${change.path}@${change.branch}"
         gate?.await()
         commitFailure?.let { return ForgeResult.Failure(it) }

@@ -7,7 +7,7 @@ import fr.arthurbrugiere.forgeline.core.model.DiscussionCategory
 import fr.arthurbrugiere.forgeline.core.model.DiscussionCommentPage
 import fr.arthurbrugiere.forgeline.core.model.DiscussionReactions
 import fr.arthurbrugiere.forgeline.core.model.DiscussionUpvotes
-import fr.arthurbrugiere.forgeline.core.model.FileChange
+import fr.arthurbrugiere.forgeline.core.model.FileEdit
 import fr.arthurbrugiere.forgeline.core.model.IssueQuery
 import fr.arthurbrugiere.forgeline.core.model.IssueState
 import fr.arthurbrugiere.forgeline.core.model.Reaction
@@ -883,7 +883,7 @@ class GitHubRepoApiTest {
             }
         }
 
-        val result = api.commitFile("tok", paperclip, FileChange("docs/README.md", "master", "héllo\n", "Fix the intro"))
+        val result = api.commitFile("tok", paperclip, FileEdit("docs/README.md", "master", "héllo\n", "Fix the intro"))
 
         assertThat(result).isEqualTo(ForgeResult.Success(Unit))
         assertThat(requests.map { it.method to it.url.toString() }).containsExactly(
@@ -906,7 +906,7 @@ class GitHubRepoApiTest {
             }
         }
 
-        val result = api.commitFile("tok", paperclip, FileChange("README.md", "edit-readme", "new", "Fix", fromBranch = "master"))
+        val result = api.commitFile("tok", paperclip, FileEdit("README.md", "edit-readme", "new", "Fix", fromBranch = "master"))
 
         assertThat(result).isEqualTo(ForgeResult.Success(Unit))
         assertThat(requests.map { it.method to it.url.toString() }).containsExactly(
@@ -928,7 +928,7 @@ class GitHubRepoApiTest {
             }
         }
 
-        val result = api.commitFile("tok", paperclip, FileChange("README.md", "taken", "new", "Fix", fromBranch = "master"))
+        val result = api.commitFile("tok", paperclip, FileEdit("README.md", "taken", "new", "Fix", fromBranch = "master"))
 
         assertThat(result).isInstanceOf(ForgeResult.Failure::class.java)
         assertThat(requests.none { it.method == HttpMethod.Put }).isTrue()
@@ -943,7 +943,7 @@ class GitHubRepoApiTest {
             }
         }
 
-        val result = api.commitFile("tok", paperclip, FileChange("README.md", "master", "new", "Fix"))
+        val result = api.commitFile("tok", paperclip, FileEdit("README.md", "master", "new", "Fix"))
 
         assertThat((result as ForgeResult.Failure).error).isEqualTo(ForgeError.Http(409, "README.md does not match stale"))
     }

@@ -4,7 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.core.data.issue.DefaultIssueRepository
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
-import fr.arthurbrugiere.forgeline.core.model.FileChange
+import fr.arthurbrugiere.forgeline.core.model.FileEdit
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.ForgeUser
 import fr.arthurbrugiere.forgeline.core.model.GitRefs
@@ -181,7 +181,7 @@ class FileViewModelTest {
         val viewModel = viewModel("README.md")
         advanceUntilIdle()
 
-        repos.commitFile(id, FileChange("README.md", "main", "hello, world", "Fix"))
+        repos.commitFile(id, FileEdit("README.md", "main", "hello, world", "Fix"))
         advanceUntilIdle()
 
         assertThat(viewModel.state.value.content).isEqualTo(Loadable.Loaded(FileContent.Text("hello, world")))
@@ -194,7 +194,7 @@ class FileViewModelTest {
         val viewModel = viewModel("README.md")
         advanceUntilIdle()
 
-        repos.commitFile(id, FileChange("README.md", "edit-readme", "hello, world", "Fix", fromBranch = "main"))
+        repos.commitFile(id, FileEdit("README.md", "edit-readme", "hello, world", "Fix", fromBranch = "main"))
         advanceUntilIdle()
 
         assertThat(viewModel.state.value.content).isEqualTo(Loadable.Loaded(FileContent.Text("hello")))
