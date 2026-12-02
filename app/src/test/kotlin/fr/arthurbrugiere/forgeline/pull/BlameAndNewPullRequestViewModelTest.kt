@@ -88,7 +88,22 @@ class BlameAndNewPullRequestViewModelTest {
     private fun form(): NewPullRequestViewModel {
         repos.refs = ForgeResult.Success(GitRefs(listOf("fix/slow-uploads", "main", "release"), listOf("v1")))
         repos.snapshot.value = RepoSnapshot(repoDetails("octo/repo", defaultBranch = "main"), null, null)
-        return NewPullRequestViewModel(tools, repos, pulls)
+        return NewPullRequestViewModel(tools, null, null, null, repos, pulls)
+    }
+
+    @Test
+    fun a_pull_request_started_after_an_edit_keeps_its_branches_and_title() = test {
+        repos.refs = ForgeResult.Success(GitRefs(listOf("main", "edit-readme", "release"), emptyList()))
+        repos.snapshot.value = RepoSnapshot(repoDetails("octo/repo", defaultBranch = "main"), null, null)
+
+        val viewModel = NewPullRequestViewModel(tools, "edit-readme", "release", "Fix the install steps", repos, pulls)
+        advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertThat(state.head).isEqualTo("edit-readme")
+        assertThat(state.base).isEqualTo("release")
+        assertThat(state.title).isEqualTo("Fix the install steps")
+        assertThat(state.canSend).isTrue()
     }
 
     @Test
@@ -173,7 +188,7 @@ class BlameAndNewPullRequestViewModelTest {
     @Test
     fun branches_that_cannot_be_listed_say_so_and_can_be_asked_again() = test {
         repos.refs = ForgeResult.Failure(ForgeError.Network)
-        val viewModel = NewPullRequestViewModel(tools, repos, pulls)
+        val viewModel = NewPullRequestViewModel(tools, null, null, null, repos, pulls)
         advanceUntilIdle()
         assertThat(viewModel.state.value.branches).isEqualTo(Loadable.Failed(ForgeError.Network))
 

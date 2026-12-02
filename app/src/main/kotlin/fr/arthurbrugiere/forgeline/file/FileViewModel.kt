@@ -6,11 +6,13 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import fr.arthurbrugiere.forgeline.core.data.issue.IssueRepository
 import fr.arthurbrugiere.forgeline.core.data.pull.PullRequestRepository
 import fr.arthurbrugiere.forgeline.core.data.repo.RepoRepository
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.markdown.CodeHighlighter
 import fr.arthurbrugiere.forgeline.core.markdown.ReadmeContext
+import fr.arthurbrugiere.forgeline.core.model.RepoAccess
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.repo.Loadable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,6 +44,7 @@ data class FileUiState(
     val readmeContext: ReadmeContext,
     val canBlame: Boolean = false,
     val hasHistory: Boolean = true,
+    val canEdit: Boolean = false,
 )
 
 @HiltViewModel(assistedFactory = FileViewModel.Factory::class)
@@ -49,6 +52,7 @@ class FileViewModel @AssistedInject constructor(
     @Assisted private val target: FileTarget,
     private val repos: RepoRepository,
     pulls: PullRequestRepository,
+    private val conversations: IssueRepository,
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -72,6 +76,18 @@ class FileViewModel @AssistedInject constructor(
 
     init {
         load()
+        if (target.id.forge.type.editsFiles && !isPicture(target.name)) {
+            viewModelScope.launch {
+                val writes = conversations.access(target.id) >= RepoAccess.WRITE
+                val onBranch = writes && (repos.refs(target.id) as? ForgeResult.Success)?.value?.branches?.contains(target.ref) == true
+                _state.update { it.copy(canEdit = onBranch) }
+            }
+            viewModelScope.launch {
+                repos.fileCommits.collect { (id, change) ->
+                    if (id == target.id && change.path == target.path && change.branch == target.ref) _state.update { it.copy(content = Loadable.Loaded(FileContent.Text(change.text))) }
+                }
+            }
+        }
     }
 
     fun retry() = load()

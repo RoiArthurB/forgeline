@@ -61,6 +61,9 @@ class FakeRepoApi : RepoApi {
     override suspend fun fileText(token: String?, id: RepoId, path: String, ref: String): ForgeResult<String> =
         answer("file:${id.fullName}:$path@$ref", token) { files[id to path] ?: "" }
 
+    override suspend fun commitFile(token: String, id: RepoId, change: fr.arthurbrugiere.forgeline.core.model.FileEdit): ForgeResult<Unit> =
+        answer("commitFile:${id.fullName}:${change.path}@${change.branch}" + (change.fromBranch?.let { "<$it" } ?: ""), token) { Unit }
+
     private fun List<IssueSummary>.matching(query: IssueQuery) =
         filter { (it.state == IssueState.OPEN) == query.open && it.title.contains(query.text.trim(), ignoreCase = true) }
 

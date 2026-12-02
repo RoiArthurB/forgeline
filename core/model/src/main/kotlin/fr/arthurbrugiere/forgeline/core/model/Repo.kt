@@ -128,6 +128,14 @@ data class IssueSummary(
     val updatedAt: java.time.Instant? = null,
 )
 
+data class FileEdit(
+    val path: String,
+    val branch: String,
+    val text: String,
+    val message: String,
+    val fromBranch: String? = null,
+)
+
 data class Release(
     val tag: String,
     val name: String?,

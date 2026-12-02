@@ -49,7 +49,7 @@ import fr.arthurbrugiere.forgeline.ui.sideSafeArea
 
 @Composable
 fun NewPullRequestRoute(route: NewPullRequestRoute, onBack: () -> Unit, onCreated: (IssueRef) -> Unit) {
-    val viewModel = hiltViewModel<NewPullRequestViewModel, NewPullRequestViewModel.Factory>(key = "new-pull-${route.repo.key}") { it.create(route.repo) }
+    val viewModel = hiltViewModel<NewPullRequestViewModel, NewPullRequestViewModel.Factory>(key = "new-pull-${route.repo.key}:${route.head.orEmpty()}") { it.create(route.repo, route.head, route.base, route.title) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.created) { state.created?.let(onCreated) }
     CompositionLocalProvider(LocalMentionSource provides rememberMentionSource(viewModel.mentions, emptyList(), emptySet())) {

@@ -210,6 +210,20 @@ private fun ForgelineNavDisplay(
                 key, onBack = navigator::goBack, onOpenRepo = openRepo, onOpenIssue = openIssue, onOpenUser = { openUser(key.repo.forge, it) },
                 onOpenHistory = { file -> navigator.navigate(file.id.historyRoute(file.ref, file.path)) },
                 onOpenBlame = { file -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.BlameRoute(file.id.forge.host, file.id.owner, file.id.name, file.path, file.ref)) },
+                onEdit = { file -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.EditFileRoute(file.id.forge.host, file.id.owner, file.id.name, file.path, file.ref)) },
+            )
+        }
+        entry<fr.arthurbrugiere.forgeline.navigation.EditFileRoute> { key ->
+            fr.arthurbrugiere.forgeline.file.EditFileRoute(
+                key, onBack = navigator::goBack,
+                onCommitted = { change ->
+                    val from = change.fromBranch
+                    if (from == null) {
+                        navigator.goBack()
+                    } else {
+                        navigator.replaceCurrent(fr.arthurbrugiere.forgeline.navigation.NewPullRequestRoute(key.host, key.owner, key.name, head = change.branch, base = from, title = change.message))
+                    }
+                },
             )
         }
         entry<IssueKey> { key ->

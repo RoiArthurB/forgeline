@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.ConversationAction
+import fr.arthurbrugiere.forgeline.core.model.FileEdit
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.IssueQuery
 import fr.arthurbrugiere.forgeline.core.model.IssueState
@@ -14,10 +15,13 @@ import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.RepoRights
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.time.Instant
+import java.util.Base64
 
 class ForgejoRepoApiTest {
     private val codeberg = Codeberg()
@@ -471,5 +475,49 @@ class ForgejoRepoApiTest {
         val api = with(codeberg) { ForgejoRepoApi(client { respond("x".repeat(fr.arthurbrugiere.forgeline.forge.common.MAX_FILE_TEXT_BYTES + 1)) }, ForgeInstance.Codeberg) }
 
         assertThat(api.fileText("tok", RepoId("ana", "big", ForgeInstance.Codeberg), "dump.sql", "main")).isEqualTo(ForgeResult.Failure(ForgeError.Http(413, "Too large to read")))
+    }
+
+    private fun committing(answer: suspend io.ktor.client.engine.mock.MockRequestHandleScope.(io.ktor.client.request.HttpRequestData) -> io.ktor.client.request.HttpResponseData) =
+        ForgejoRepoApi(codeberg.client(answer), ForgeInstance.Codeberg)
+
+    @Test
+    fun an_edited_file_is_committed_over_its_current_version() = runTest {
+        val api = with(codeberg) {
+            committing { if (it.method == HttpMethod.Get) json("""{"name":"README.md","path":"README.md","sha":"abc123","type":"file"}""") else json("""{"content":{}}""") }
+        }
+
+        val result = api.commitFile("cb_token", forgejo, FileEdit("README.md", "forgejo", "hello", "Fix the intro"))
+
+        assertThat(result).isEqualTo(ForgeResult.Success(Unit))
+        assertThat(codeberg.requests.map { it.method to it.url.toString() }).containsExactly(
+            HttpMethod.Get to "https://codeberg.org/api/v1/repos/forgejo/forgejo/contents/README.md?ref=forgejo",
+            HttpMethod.Put to "https://codeberg.org/api/v1/repos/forgejo/forgejo/contents/README.md",
+        ).inOrder()
+        val encoded = Base64.getEncoder().encodeToString("hello".encodeToByteArray())
+        assertThat((codeberg.requests.last().body as TextContent).text)
+            .isEqualTo("""{"message":"Fix the intro","content":"$encoded","sha":"abc123","branch":"forgejo"}""")
+    }
+
+    @Test
+    fun an_edit_on_a_new_branch_reads_the_file_where_the_branch_starts() = runTest {
+        val api = with(codeberg) {
+            committing { if (it.method == HttpMethod.Get) json("""{"name":"README.md","path":"docs/README.md","sha":"abc123","type":"file"}""") else json("""{"content":{}}""", HttpStatusCode.Created) }
+        }
+
+        val result = api.commitFile("cb_token", forgejo, FileEdit("docs/README.md", "edit-readme", "hello", "Fix", fromBranch = "forgejo"))
+
+        assertThat(result).isEqualTo(ForgeResult.Success(Unit))
+        assertThat(codeberg.requests.first().url.toString()).isEqualTo("https://codeberg.org/api/v1/repos/forgejo/forgejo/contents/docs/README.md?ref=forgejo")
+        assertThat((codeberg.requests.last().body as TextContent).text).endsWith(""""sha":"abc123","branch":"forgejo","new_branch":"edit-readme"}""")
+    }
+
+    @Test
+    fun a_file_that_cannot_be_read_is_not_committed() = runTest {
+        val api = with(codeberg) { committing { status(HttpStatusCode.NotFound) } }
+
+        val result = api.commitFile("cb_token", forgejo, FileEdit("gone.md", "forgejo", "hello", "Fix"))
+
+        assertThat(result).isInstanceOf(ForgeResult.Failure::class.java)
+        assertThat(codeberg.requests).hasSize(1)
     }
 }

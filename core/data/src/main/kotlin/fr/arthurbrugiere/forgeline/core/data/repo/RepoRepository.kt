@@ -14,6 +14,7 @@ import fr.arthurbrugiere.forgeline.core.model.DiscussionPage
 import fr.arthurbrugiere.forgeline.core.model.DiscussionReactions
 import fr.arthurbrugiere.forgeline.core.model.DiscussionSummary
 import fr.arthurbrugiere.forgeline.core.model.DiscussionUpvotes
+import fr.arthurbrugiere.forgeline.core.model.FileEdit
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.GitRefs
 import fr.arthurbrugiere.forgeline.core.model.IssueQuery
@@ -29,6 +30,9 @@ import fr.arthurbrugiere.forgeline.core.model.WorkflowRun
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.time.Clock
@@ -55,6 +59,10 @@ interface RepoRepository {
     suspend fun contents(id: RepoId, path: String, ref: String): ForgeResult<List<RepoFile>>
 
     suspend fun fileText(id: RepoId, path: String, ref: String): ForgeResult<String>
+
+    suspend fun commitFile(id: RepoId, change: FileEdit): ForgeResult<Unit> = ForgeResult.Failure(ForgeError.Unsupported)
+
+    val fileCommits: Flow<Pair<RepoId, FileEdit>> get() = emptyFlow()
 
     suspend fun issues(id: RepoId, query: IssueQuery = IssueQuery()): ForgeResult<List<IssueSummary>>
 
@@ -212,6 +220,15 @@ class DefaultRepoRepository @Inject constructor(
     override fun rememberedReleases(id: RepoId): List<Release>? = remembered(listKeyNow(id, "releases"))
 
     override suspend fun fileText(id: RepoId, path: String, ref: String) = clients.repos(id.forge).fileText(accounts.tokenOn(id.forge), id, path, ref)
+
+    private val commits = MutableSharedFlow<Pair<RepoId, FileEdit>>(extraBufferCapacity = 8)
+
+    override val fileCommits: Flow<Pair<RepoId, FileEdit>> = commits.asSharedFlow()
+
+    override suspend fun commitFile(id: RepoId, change: FileEdit): ForgeResult<Unit> {
+        val token = accounts.tokenOn(id.forge) ?: return ForgeResult.Failure(ForgeError.Unauthorized)
+        return clients.repos(id.forge).commitFile(token, id, change).also { if (it is ForgeResult.Success) commits.emit(id to change) }
+    }
 
     override suspend fun issues(id: RepoId, query: IssueQuery) =
         clients.repos(id.forge).issues(token(id), id, query).remember(listKeyNow(id, "issues|${query.key}"))

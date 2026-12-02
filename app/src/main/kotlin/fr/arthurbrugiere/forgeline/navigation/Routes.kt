@@ -153,12 +153,24 @@ data class CommitsRoute(val host: String, val owner: String, val name: String, v
 }
 
 @Serializable
+data class EditFileRoute(val host: String, val owner: String, val name: String, val path: String, val ref: String) : NavKey {
+    val repo: RepoId get() = RepoId(owner, name, ForgeInstance.of(host))
+}
+
+@Serializable
 data class BlameRoute(val host: String, val owner: String, val name: String, val path: String, val ref: String) : NavKey {
     val repo: RepoId get() = RepoId(owner, name, ForgeInstance.of(host))
 }
 
 @Serializable
-data class NewPullRequestRoute(val host: String, val owner: String, val name: String) : NavKey {
+data class NewPullRequestRoute(
+    val host: String,
+    val owner: String,
+    val name: String,
+    val head: String? = null,
+    val base: String? = null,
+    val title: String? = null,
+) : NavKey {
     val repo: RepoId get() = RepoId(owner, name, ForgeInstance.of(host))
 }
 

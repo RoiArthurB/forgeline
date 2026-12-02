@@ -52,18 +52,21 @@ data class NewPullRequestUiState(
 @HiltViewModel(assistedFactory = NewPullRequestViewModel.Factory::class)
 class NewPullRequestViewModel @AssistedInject constructor(
     @Assisted private val repo: RepoId,
+    @Assisted("head") head: String?,
+    @Assisted("base") base: String?,
+    @Assisted("title") title: String?,
     private val repos: RepoRepository,
     private val pulls: PullRequestRepository,
     mentionPeople: MentionPeople = MentionPeople(),
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
-        fun create(repo: RepoId): NewPullRequestViewModel
+        fun create(repo: RepoId, @Assisted("head") head: String?, @Assisted("base") base: String?, @Assisted("title") title: String?): NewPullRequestViewModel
     }
 
     val mentions = MentionTyping(viewModelScope, mentionPeople, repo)
 
-    private val _state = MutableStateFlow(NewPullRequestUiState(repo))
+    private val _state = MutableStateFlow(NewPullRequestUiState(repo, base = base, head = head, title = title.orEmpty()))
     val state: StateFlow<NewPullRequestUiState> = _state.asStateFlow()
 
     init {
@@ -79,7 +82,7 @@ class NewPullRequestViewModel @AssistedInject constructor(
                     val default = repos.observe(repo).first().details?.defaultBranch?.takeIf { it in result.value.branches }
                     val branches = listOfNotNull(default) + (result.value.branches - setOfNotNull(default))
                     _state.update { it.copy(branches = Loadable.Loaded(branches), base = it.base ?: default ?: branches.firstOrNull()) }
-                    (default ?: branches.firstOrNull())?.let(::loadTemplates)
+                    (_state.value.base ?: default ?: branches.firstOrNull())?.let(::loadTemplates)
                 }
             }
         }

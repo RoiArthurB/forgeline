@@ -7,6 +7,7 @@ import fr.arthurbrugiere.forgeline.core.model.DiscussionCategory
 import fr.arthurbrugiere.forgeline.core.model.DiscussionCommentPage
 import fr.arthurbrugiere.forgeline.core.model.DiscussionReactions
 import fr.arthurbrugiere.forgeline.core.model.DiscussionUpvotes
+import fr.arthurbrugiere.forgeline.core.model.FileEdit
 import fr.arthurbrugiere.forgeline.core.model.IssueQuery
 import fr.arthurbrugiere.forgeline.core.model.IssueState
 import fr.arthurbrugiere.forgeline.core.model.Reaction
@@ -22,11 +23,14 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.time.Instant
+import java.util.Base64
 
 class GitHubRepoApiTest {
     private val requests = java.util.concurrent.CopyOnWriteArrayList<HttpRequestData>()
@@ -912,5 +916,79 @@ class GitHubRepoApiTest {
 
         assertThat(result).isEqualTo(ForgeResult.Failure(ForgeError.Http(404, "Not Found")))
         assertThat(requests).hasSize(1)
+    }
+
+    @Test
+    fun an_edited_file_is_committed_over_its_current_version() = runTest {
+        val api = api {
+            when (it.method) {
+                HttpMethod.Get -> json("""{"type":"file","name":"README.md","path":"docs/README.md","sha":"abc123","size":5}""")
+                else -> json("""{"content":{},"commit":{}}""")
+            }
+        }
+
+        val result = api.commitFile("tok", paperclip, FileEdit("docs/README.md", "master", "héllo\n", "Fix the intro"))
+
+        assertThat(result).isEqualTo(ForgeResult.Success(Unit))
+        assertThat(requests.map { it.method to it.url.toString() }).containsExactly(
+            HttpMethod.Get to "https://api.github.com/repos/paperclipai/paperclip/contents/docs/README.md?ref=master",
+            HttpMethod.Put to "https://api.github.com/repos/paperclipai/paperclip/contents/docs/README.md",
+        ).inOrder()
+        val encoded = Base64.getEncoder().encodeToString("héllo\n".encodeToByteArray())
+        assertThat((requests.last().body as TextContent).text)
+            .isEqualTo("""{"message":"Fix the intro","content":"$encoded","sha":"abc123","branch":"master"}""")
+    }
+
+    @Test
+    fun an_edit_on_a_new_branch_starts_the_branch_where_the_file_was_read() = runTest {
+        val api = api {
+            when {
+                it.url.encodedPath.endsWith("/git/ref/heads/master") -> json("""{"ref":"refs/heads/master","object":{"sha":"base42","type":"commit"}}""")
+                it.url.encodedPath.endsWith("/git/refs") -> json("""{"ref":"refs/heads/edit-readme","object":{"sha":"base42"}}""", HttpStatusCode.Created)
+                it.method == HttpMethod.Get -> json("""{"type":"file","name":"README.md","path":"README.md","sha":"abc123","size":5}""")
+                else -> json("""{"content":{},"commit":{}}""")
+            }
+        }
+
+        val result = api.commitFile("tok", paperclip, FileEdit("README.md", "edit-readme", "new", "Fix", fromBranch = "master"))
+
+        assertThat(result).isEqualTo(ForgeResult.Success(Unit))
+        assertThat(requests.map { it.method to it.url.toString() }).containsExactly(
+            HttpMethod.Get to "https://api.github.com/repos/paperclipai/paperclip/git/ref/heads/master",
+            HttpMethod.Post to "https://api.github.com/repos/paperclipai/paperclip/git/refs",
+            HttpMethod.Get to "https://api.github.com/repos/paperclipai/paperclip/contents/README.md?ref=edit-readme",
+            HttpMethod.Put to "https://api.github.com/repos/paperclipai/paperclip/contents/README.md",
+        ).inOrder()
+        assertThat((requests[1].body as TextContent).text).isEqualTo("""{"ref":"refs/heads/edit-readme","sha":"base42"}""")
+        assertThat((requests.last().body as TextContent).text).contains(""""branch":"edit-readme"""")
+    }
+
+    @Test
+    fun a_branch_that_already_exists_stops_the_commit() = runTest {
+        val api = api {
+            when {
+                it.url.encodedPath.endsWith("/git/ref/heads/master") -> json("""{"ref":"refs/heads/master","object":{"sha":"base42"}}""")
+                else -> json("""{"message":"Reference already exists"}""", HttpStatusCode.UnprocessableEntity)
+            }
+        }
+
+        val result = api.commitFile("tok", paperclip, FileEdit("README.md", "taken", "new", "Fix", fromBranch = "master"))
+
+        assertThat(result).isInstanceOf(ForgeResult.Failure::class.java)
+        assertThat(requests.none { it.method == HttpMethod.Put }).isTrue()
+    }
+
+    @Test
+    fun a_file_changed_meanwhile_is_refused() = runTest {
+        val api = api {
+            when (it.method) {
+                HttpMethod.Get -> json("""{"type":"file","name":"README.md","path":"README.md","sha":"stale","size":5}""")
+                else -> json("""{"message":"README.md does not match stale"}""", HttpStatusCode.Conflict)
+            }
+        }
+
+        val result = api.commitFile("tok", paperclip, FileEdit("README.md", "master", "new", "Fix"))
+
+        assertThat((result as ForgeResult.Failure).error).isEqualTo(ForgeError.Http(409, "README.md does not match stale"))
     }
 }
