@@ -8,6 +8,7 @@ import fr.arthurbrugiere.forgeline.core.model.CheckState
 import fr.arthurbrugiere.forgeline.core.model.Commit
 import fr.arthurbrugiere.forgeline.core.model.CommitDetails
 import fr.arthurbrugiere.forgeline.core.model.CommitPage
+import fr.arthurbrugiere.forgeline.core.model.Comparison
 import fr.arthurbrugiere.forgeline.core.model.DeletedBranch
 import fr.arthurbrugiere.forgeline.core.model.IssueRef
 import fr.arthurbrugiere.forgeline.core.model.IssueTemplate
@@ -101,6 +102,8 @@ interface PullRequestApi {
     suspend fun history(token: String?, repo: RepoId, ref: String?, path: String?, page: Int = 1): ForgeResult<CommitPage>
 
     suspend fun commit(token: String?, repo: RepoId, sha: String): ForgeResult<CommitDetails>
+
+    suspend fun compare(token: String?, repo: RepoId, base: String, head: String): ForgeResult<Comparison> = ForgeResult.Failure(ForgeError.Unsupported)
 
     val supportsBlame: Boolean get() = false
 

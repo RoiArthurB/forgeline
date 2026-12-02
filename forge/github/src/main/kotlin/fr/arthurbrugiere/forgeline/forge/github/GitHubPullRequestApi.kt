@@ -17,6 +17,7 @@ import fr.arthurbrugiere.forgeline.core.model.Commit
 import fr.arthurbrugiere.forgeline.core.model.CommitAccount
 import fr.arthurbrugiere.forgeline.core.model.CommitDetails
 import fr.arthurbrugiere.forgeline.core.model.CommitPage
+import fr.arthurbrugiere.forgeline.core.model.Comparison
 import fr.arthurbrugiere.forgeline.core.model.DeletedBranch
 import fr.arthurbrugiere.forgeline.core.model.FileChange
 import fr.arthurbrugiere.forgeline.core.model.ForgeUser
@@ -443,6 +444,14 @@ class GitHubPullRequestApi(
             .map { details -> details.copy(commit = withCoAuthors(token, repo, listOf(details.commit)).single()) }
     }
 
+    override suspend fun compare(token: String?, repo: RepoId, base: String, head: String): ForgeResult<Comparison> = forgeCall {
+        repo(token, repo, "compare", *"$base...$head".split('/').toTypedArray()).toResult {
+            body<CompareJson>().let { compared ->
+                Comparison(compared.commits.map { it.toModel() }.reversed(), compared.files.map { it.toModel() }, compared.aheadBy, compared.behindBy)
+            }
+        }
+    }
+
     private suspend fun withCoAuthors(token: String?, repo: RepoId, commits: List<Commit>): List<Commit> {
         if (token == null) return commits
         val shas = commits.filter { it.coAuthors.isNotEmpty() && SHA.matches(it.sha) }.map { it.sha }.distinct().take(CO_AUTHORED_PER_REQUEST)
@@ -531,6 +540,14 @@ private data class PrGitPersonJson(val name: String? = null, val date: String? =
 
 @Serializable
 private data class PrGitCommitJson(val message: String = "", val author: PrGitPersonJson? = null, val committer: PrGitPersonJson? = null)
+
+@Serializable
+private data class CompareJson(
+    @SerialName("ahead_by") val aheadBy: Int = 0,
+    @SerialName("behind_by") val behindBy: Int = 0,
+    val commits: List<PrCommitJson> = emptyList(),
+    val files: List<PrFileJson> = emptyList(),
+)
 
 @Serializable
 private data class PrCommitJson(val sha: String, val commit: PrGitCommitJson, val author: PrAccountJson? = null, val files: List<PrFileJson> = emptyList()) {

@@ -143,6 +143,7 @@ fun ChangesScreen(
                     title = when (target) {
                         is ChangesTarget.Pull -> stringResource(R.string.changes_title)
                         is ChangesTarget.OfCommit -> state.commit?.title ?: target.sha.take(7)
+                        is ChangesTarget.Compared -> stringResource(R.string.changes_title)
                     },
                     onBack = onBack,
                     backDescription = stringResource(R.string.navigate_up),
@@ -150,6 +151,7 @@ fun ChangesScreen(
                         when (target) {
                             is ChangesTarget.Pull -> Text(target.ref.label(), style = Soft.type.secondary, color = Soft.colors.inkMuted)
                             is ChangesTarget.OfCommit -> state.commit?.let { CommitFacts(it, nowMillis) }
+                            is ChangesTarget.Compared -> Text("${target.base}...${target.head}", style = Soft.type.secondary, color = Soft.colors.inkMuted)
                         }
                     },
                 )

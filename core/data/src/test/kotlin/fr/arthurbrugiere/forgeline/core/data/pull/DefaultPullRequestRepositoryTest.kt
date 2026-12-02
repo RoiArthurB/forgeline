@@ -5,6 +5,7 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.CheckReport
 import fr.arthurbrugiere.forgeline.core.model.CheckState
+import fr.arthurbrugiere.forgeline.core.model.Comparison
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.ForgeUser
 import fr.arthurbrugiere.forgeline.core.model.IssueRef
@@ -16,6 +17,7 @@ import fr.arthurbrugiere.forgeline.core.testing.FakeAccountRepository
 import fr.arthurbrugiere.forgeline.core.testing.FakeForgeClients
 import fr.arthurbrugiere.forgeline.core.testing.FakePullRequestApi
 import fr.arthurbrugiere.forgeline.core.testing.changedFile
+import fr.arthurbrugiere.forgeline.core.testing.commit
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
@@ -88,5 +90,25 @@ class DefaultPullRequestRepositoryTest {
         repository.commit(tools, "abc")
 
         assertThat(gitHub.calls).containsExactly("history:octo/tools:main:a.kt:2", "history:octo/tools:::1", "blame:octo/tools:main:a.kt", "commit:octo/tools:abc").inOrder()
+    }
+
+    @Test
+    fun a_comparison_is_kept_for_the_screens_after_it_unless_asked_fresh() = runTest {
+        val compared = Comparison(listOf(commit("abc")), emptyList(), aheadBy = 1, behindBy = 0)
+        gitHub.comparisons["main" to "fix"] = compared
+
+        assertThat(repository.compare(tools, "main", "fix", fresh = true)).isEqualTo(ForgeResult.Success(compared))
+        assertThat(repository.compare(tools, "main", "fix")).isEqualTo(ForgeResult.Success(compared))
+        assertThat(repository.compare(tools, "main", "fix", fresh = true)).isEqualTo(ForgeResult.Success(compared))
+
+        assertThat(gitHub.calls.filter { it.startsWith("compare:") }).containsExactly("compare:octo/tools:main...fix", "compare:octo/tools:main...fix")
+    }
+
+    @Test
+    fun a_failed_comparison_is_not_kept() = runTest {
+        assertThat(repository.compare(tools, "main", "gone")).isInstanceOf(ForgeResult.Failure::class.java)
+        assertThat(repository.compare(tools, "main", "gone")).isInstanceOf(ForgeResult.Failure::class.java)
+
+        assertThat(gitHub.calls.filter { it.startsWith("compare:") }).hasSize(2)
     }
 }

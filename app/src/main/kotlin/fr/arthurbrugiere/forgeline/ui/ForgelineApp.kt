@@ -47,6 +47,8 @@ import fr.arthurbrugiere.forgeline.navigation.changesRoute
 import fr.arthurbrugiere.forgeline.navigation.checkRoute
 import fr.arthurbrugiere.forgeline.navigation.commitRoute
 import fr.arthurbrugiere.forgeline.navigation.commitsRoute
+import fr.arthurbrugiere.forgeline.navigation.compareRoute
+import fr.arthurbrugiere.forgeline.navigation.comparedChangesRoute
 import fr.arthurbrugiere.forgeline.navigation.historyRoute
 import fr.arthurbrugiere.forgeline.navigation.newIssueRoute
 import fr.arthurbrugiere.forgeline.navigation.releaseRoute
@@ -249,6 +251,14 @@ private fun ForgelineNavDisplay(
             ReleaseDestination(
                 key, onBack = navigator::goBack, onOpenRepo = openRepo, onOpenIssue = openIssue, onOpenUser = { openUser(key.repo.forge, it) },
                 onOpenRelease = { repo, tag -> navigator.navigate(repo.releaseRoute(tag)) },
+                onCompare = { repo, base, head -> navigator.navigate(repo.compareRoute(base, head)) },
+            )
+        }
+        entry<fr.arthurbrugiere.forgeline.navigation.CompareRoute> { key ->
+            fr.arthurbrugiere.forgeline.pull.CompareRoute(
+                key, onBack = navigator::goBack,
+                onOpenCommit = { sha -> navigator.navigate(key.repo.commitRoute(sha)) },
+                onOpenFiles = { repo, base, head -> navigator.navigate(repo.comparedChangesRoute(base, head)) },
             )
         }
         entry<RunKey> { key ->
@@ -320,6 +330,7 @@ private fun ForgelineNavDisplay(
                 onSignIn = signIn,
                 onSignInThen = signInThen,
                 onOpenHistory = { id, ref, path -> navigator.navigate(id.historyRoute(ref, path)) },
+                onOpenCompare = { id, base, head -> navigator.navigate(id.compareRoute(base, head)) },
                 onNewPullRequest = { id -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.NewPullRequestRoute(id.forge.host, id.owner, id.name)) },
                 onOpenSettings = { id -> navigator.navigate(id.settingsRoute()) },
                 onNewDiscussion = { id -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.NewDiscussionRoute(id.forge.host, id.owner, id.name)) },

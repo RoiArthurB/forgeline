@@ -44,6 +44,8 @@ sealed interface ChangesTarget {
     }
 
     data class OfCommit(override val repo: RepoId, val sha: String) : ChangesTarget
+
+    data class Compared(override val repo: RepoId, val base: String, val head: String) : ChangesTarget
 }
 
 data class FileDiff(val file: ChangedFile, val hunks: List<DiffHunk>) {
@@ -164,6 +166,10 @@ class ChangesViewModel @AssistedInject constructor(
                     is ForgeResult.Success -> _state.update {
                         it.copy(isLoading = false, files = result.value.files.map(::read), commit = result.value.commit, nextPage = null)
                     }
+                }
+                is ChangesTarget.Compared -> when (val result = repository.compare(target.repo, target.base, target.head)) {
+                    is ForgeResult.Failure -> _state.update { it.copy(isLoading = false, error = result.error) }
+                    is ForgeResult.Success -> _state.update { it.copy(isLoading = false, files = result.value.files.orEmpty().map(::read), nextPage = null) }
                 }
             }
         }

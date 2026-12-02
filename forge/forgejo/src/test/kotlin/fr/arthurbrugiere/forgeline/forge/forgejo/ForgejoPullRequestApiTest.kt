@@ -585,4 +585,21 @@ class ForgejoPullRequestApiTest {
         assertThat(api.files("tok", IssueRef(RepoId("ana", "big", ForgeInstance.Codeberg), 1, isPullRequest = true), 1))
             .isEqualTo(ForgeResult.Failure(ForgeError.Http(413, "Too large to read")))
     }
+
+    @Test
+    fun two_refs_compare_both_ways_and_list_no_files_the_api_has_no_diff_for() = runTest {
+        val api = with(codeberg) {
+            api { path ->
+                if (path.endsWith("/compare/v1.0...feature/retry")) json("""{"total_commits":2,"commits":$commitsJson}""") else json("""{"total_commits":3,"commits":[]}""")
+            }
+        }
+
+        val comparison = api.compare(null, repo, "v1.0", "feature/retry").value()
+
+        assertThat(comparison.commits.map { it.title }).containsExactly("Update unkai to v0.2.18", "Tidy").inOrder()
+        assertThat(comparison.aheadBy).isEqualTo(2)
+        assertThat(comparison.behindBy).isEqualTo(3)
+        assertThat(comparison.files).isNull()
+        assertThat(codeberg.requests.map { it.url.encodedPath }).containsExactly("$base/compare/v1.0...feature/retry", "$base/compare/feature/retry...v1.0")
+    }
 }

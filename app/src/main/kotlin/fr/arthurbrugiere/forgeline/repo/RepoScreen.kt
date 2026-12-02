@@ -3,6 +3,7 @@ package fr.arthurbrugiere.forgeline.repo
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -68,6 +69,7 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftStatusBarScrim
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTonalButton
 import fr.arthurbrugiere.forgeline.navigation.RepoRoute
 import fr.arthurbrugiere.forgeline.navigation.openForgeLink
+import fr.arthurbrugiere.forgeline.pull.comparesRefs
 import fr.arthurbrugiere.forgeline.session.SessionState
 import fr.arthurbrugiere.forgeline.session.signedInOn
 import fr.arthurbrugiere.forgeline.ui.IssueSummaryRow
@@ -99,6 +101,7 @@ fun RepoRoute(
     onSignIn: () -> Unit,
     onSignInThen: (ForgeInstance, then: () -> Unit) -> Unit = { _, _ -> onSignIn() },
     onOpenHistory: (RepoId, ref: String, path: String?) -> Unit = { _, _, _ -> },
+    onOpenCompare: (RepoId, base: String, head: String?) -> Unit = { _, _, _ -> },
     onNewPullRequest: (RepoId) -> Unit = {},
     onOpenSettings: (RepoId) -> Unit = {},
     onNewDiscussion: (RepoId) -> Unit = {},
@@ -172,6 +175,7 @@ fun RepoRoute(
         onNewDiscussion = { state.details?.let { onNewDiscussion(it.id) } },
         onOpenSettings = { state.details?.let { onOpenSettings(it.id) } },
         onOpenHistory = { state.details?.let { details -> onOpenHistory(details.id, state.browsedRef ?: details.defaultBranch, state.code.path.ifEmpty { null }) } },
+        onOpenCompare = { state.details?.let { details -> onOpenCompare(details.id, details.defaultBranch, state.browsedRef?.takeIf { it != details.defaultBranch }) } },
         onShowOpen = viewModel::showOpen,
         onSearch = viewModel::search,
         onOpenRelease = { tag -> state.details?.let { openRelease?.invoke(it.id, tag) } },
@@ -225,6 +229,7 @@ fun RepoScreen(
     onShowOpen: (Boolean) -> Unit = {},
     onSearch: (String) -> Unit = {},
     onOpenHistory: () -> Unit = {},
+    onOpenCompare: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onNewPullRequest: (() -> Unit)? = null,
     onToggleWatch: () -> Unit = {},
@@ -416,8 +421,9 @@ fun RepoScreen(
                         }
                         if (state.tab == RepoTab.CODE && !unpushed && state.hasHistory) {
                             item(key = "history") {
-                                Row(RowModifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
+                                Row(RowModifier.padding(horizontal = 20.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     SoftTonalButton(stringResource(R.string.history_open), onClick = onOpenHistory)
+                                    if (state.requested.forge.type.comparesRefs) SoftTonalButton(stringResource(R.string.compare_open), onClick = onOpenCompare)
                                 }
                             }
                         }

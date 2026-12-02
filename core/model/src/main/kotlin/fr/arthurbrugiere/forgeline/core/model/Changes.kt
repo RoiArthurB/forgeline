@@ -167,6 +167,8 @@ data class CommitDetails(val commit: Commit, val files: List<ChangedFile>)
 
 data class CommitPage(val commits: List<Commit>, val nextPage: Int?)
 
+data class Comparison(val commits: List<Commit>, val files: List<ChangedFile>?, val aheadBy: Int, val behindBy: Int?)
+
 data class BlameRange(val startLine: Int, val endLine: Int, val commit: Commit)
 
 enum class CheckState { PENDING, SUCCESS, FAILURE, SKIPPED }

@@ -923,4 +923,26 @@ class GitHubPullRequestApiTest {
         assertThat(result).isEqualTo(ForgeResult.Failure(ForgeError.Unsupported))
         assertThat(requests.map { it.method }).doesNotContain(HttpMethod.Put)
     }
+
+    @Test
+    fun two_refs_compare_with_how_far_apart_they_are_newest_commit_first() = runTest {
+        val compared = """{"status":"diverged","ahead_by":2,"behind_by":5,"total_commits":2,
+            "commits":[{"sha":"aaa111","commit":{"message":"First","author":{"name":"Ann","date":"2026-11-01T10:00:00Z"}}},
+                       {"sha":"bbb222","commit":{"message":"Second","author":{"name":"Ann","date":"2026-11-02T10:00:00Z"}}}],
+            "files":[{"filename":"src/a.kt","status":"modified","additions":1,"deletions":1,"patch":"@@ -1 +1 @@\n-a\n+b"}]}"""
+        val comparison = api { json(compared) }.compare(null, repo, "v1.0", "feature/retry").value()
+
+        assertThat(comparison.commits.map { it.title }).containsExactly("Second", "First").inOrder()
+        assertThat(comparison.files?.map { it.path }).containsExactly("src/a.kt")
+        assertThat(comparison.aheadBy).isEqualTo(2)
+        assertThat(comparison.behindBy).isEqualTo(5)
+        assertThat(requests.single().path).isEqualTo("/repos/octo/tools/compare/v1.0...feature/retry")
+    }
+
+    @Test
+    fun refs_that_do_not_exist_cannot_be_compared() = runTest {
+        val result = api { json("""{"message":"Not Found"}""", HttpStatusCode.NotFound) }.compare(null, repo, "main", "nope")
+
+        assertThat((result as ForgeResult.Failure).error).isEqualTo(ForgeError.Http(404, "Not Found"))
+    }
 }

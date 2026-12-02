@@ -1554,6 +1554,31 @@
         <item quantity="other">Show %d more checks</item>
     </plurals>
     <string name="history_open">History</string>
+    <string name="compare_open">Compare</string>
+    <string name="compare_title">Compare</string>
+    <string name="compare_base">Base</string>
+    <string name="compare_head">Compare with</string>
+    <string name="compare_pick">Pick a branch or tag</string>
+    <string name="compare_swap">Swap the two</string>
+    <string name="compare_pick_hint">Pick a branch or tag to compare with %1$s.</string>
+    <string name="compare_same">Pick two different branches or tags.</string>
+    <string name="compare_loading">Comparing</string>
+    <string name="compare_error_title">Couldn\'t compare</string>
+    <plurals name="compare_ahead">
+        <item quantity="one">%1$s is %2$d commit ahead of %3$s</item>
+        <item quantity="other">%1$s is %2$d commits ahead of %3$s</item>
+    </plurals>
+    <plurals name="compare_behind">
+        <item quantity="one">and %d commit behind it</item>
+        <item quantity="other">and %d commits behind it</item>
+    </plurals>
+    <string name="compare_even">%1$s has no commit that %2$s lacks.</string>
+    <plurals name="compare_files">
+        <item quantity="one">%d file changed</item>
+        <item quantity="other">%d files changed</item>
+    </plurals>
+    <string name="compare_files_on_forge">Files changed, on %1$s</string>
+    <string name="release_compare_previous">Changes since %1$s</string>
     <string name="blame_open">Blame</string>
     <string name="blame_title">Blame</string>
     <string name="blame_loading">Loading who changed what</string>

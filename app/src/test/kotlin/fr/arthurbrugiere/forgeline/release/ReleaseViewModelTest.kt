@@ -149,4 +149,36 @@ class ReleaseViewModelTest {
         viewModel.errorShown()
         assertThat(viewModel.state.value.error).isNull()
     }
+
+    @Test
+    fun a_release_offers_the_changes_since_the_one_before_it() = test {
+        repos.seenReleases["v2"] = listed
+        repos.releases = ForgeResult.Success(listOf(listed, listed.copy(tag = "v1", isLatest = false), listed.copy(tag = "v0", isLatest = false)))
+
+        val viewModel = ReleaseViewModel(repo, "v2", repos)
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.previousTag).isEqualTo("v1")
+    }
+
+    @Test
+    fun the_first_release_has_nothing_before_it() = test {
+        repos.seenReleases["v2"] = listed
+        repos.releases = ForgeResult.Success(listOf(listed))
+
+        val viewModel = ReleaseViewModel(repo, "v2", repos)
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.previousTag).isNull()
+    }
+
+    @Test
+    fun a_forge_that_cannot_compare_is_not_asked_for_the_release_before() = test {
+        val sourcehut = RepoId("~sircmpwn", "hare", fr.arthurbrugiere.forgeline.core.model.ForgeInstance.SourceHut)
+
+        ReleaseViewModel(sourcehut, "v2", repos)
+        advanceUntilIdle()
+
+        assertThat(repos.calls.filter { it.startsWith("releases:") }).isEmpty()
+    }
 }

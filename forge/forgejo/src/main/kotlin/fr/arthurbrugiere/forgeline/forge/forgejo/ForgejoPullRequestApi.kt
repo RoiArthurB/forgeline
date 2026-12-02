@@ -11,6 +11,7 @@ import fr.arthurbrugiere.forgeline.core.model.CheckState
 import fr.arthurbrugiere.forgeline.core.model.Commit
 import fr.arthurbrugiere.forgeline.core.model.CommitDetails
 import fr.arthurbrugiere.forgeline.core.model.CommitPage
+import fr.arthurbrugiere.forgeline.core.model.Comparison
 import fr.arthurbrugiere.forgeline.core.model.DeletedBranch
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.IssueRef
@@ -338,6 +339,18 @@ class ForgejoPullRequestApi(private val httpClient: HttpClient, private val forg
             if (commit.status != HttpStatusCode.OK) return@coroutineScope commit.failure()
             val details = commit.body<ApiCommit>().toModel()
             diff.await().map { CommitDetails(details, parseUnifiedDiff(it)) }
+        }
+    }
+
+    override suspend fun compare(token: String?, repo: RepoId, base: String, head: String): ForgeResult<Comparison> = forgeCall {
+        coroutineScope {
+            val behind = async { repo(token, repo, "compare", *"$head...$base".split('/').toTypedArray()) }
+            val ahead = repo(token, repo, "compare", *"$base...$head".split('/').toTypedArray())
+            if (ahead.status != HttpStatusCode.OK) return@coroutineScope ahead.failure()
+            val compared = ahead.body<Compare>()
+            val commits = compared.commits.orEmpty().map { it.toModel() }
+            val behindBy = behind.await().takeIf { it.status == HttpStatusCode.OK }?.body<Compare>()?.let { it.totalCommits?.toInt() ?: it.commits.orEmpty().size }
+            ForgeResult.Success(Comparison(commits, null, compared.totalCommits?.toInt() ?: commits.size, behindBy))
         }
     }
 

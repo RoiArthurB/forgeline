@@ -12,6 +12,7 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.Reaction
 import fr.arthurbrugiere.forgeline.core.model.Release
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.pull.comparesRefs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +27,7 @@ data class ReleaseUiState(
     val error: ForgeError? = null,
     val reactions: List<Reaction> = emptyList(),
     val reactionError: ForgeError? = null,
+    val previousTag: String? = null,
 )
 
 @HiltViewModel(assistedFactory = ReleaseViewModel.Factory::class)
@@ -47,6 +49,13 @@ class ReleaseViewModel @AssistedInject constructor(
         viewModelScope.launch {
             val offered = repos.releaseReactions(repo.forge)
             _state.update { it.copy(reactions = offered) }
+        }
+        if (repo.forge.type.comparesRefs) {
+            viewModelScope.launch {
+                val listed = (repos.releases(repo) as? ForgeResult.Success)?.value.orEmpty().map { it.tag }
+                val previous = listed.indexOf(tag).takeIf { it >= 0 }?.let { listed.getOrNull(it + 1) }
+                _state.update { it.copy(previousTag = previous) }
+            }
         }
     }
 
