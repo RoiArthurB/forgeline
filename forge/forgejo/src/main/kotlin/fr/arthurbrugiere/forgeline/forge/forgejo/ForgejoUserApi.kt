@@ -11,8 +11,8 @@ import fr.arthurbrugiere.forgeline.core.model.FirstIssueLabels
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.ForgeType
 import fr.arthurbrugiere.forgeline.core.model.IssueSearchResult
-import fr.arthurbrugiere.forgeline.core.model.PeoplePage
 import fr.arthurbrugiere.forgeline.core.model.NewRepo
+import fr.arthurbrugiere.forgeline.core.model.PeoplePage
 import fr.arthurbrugiere.forgeline.core.model.ProfileLink
 import fr.arthurbrugiere.forgeline.core.model.Relation
 import fr.arthurbrugiere.forgeline.core.model.RepoId

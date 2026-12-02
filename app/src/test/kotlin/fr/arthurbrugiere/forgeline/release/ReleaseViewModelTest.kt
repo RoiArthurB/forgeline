@@ -167,7 +167,7 @@ class ReleaseViewModelTest {
         repos.seenReleases["v2"] = listed
         repos.releases = ForgeResult.Success(listOf(listed, listed.copy(tag = "v1", isLatest = false), listed.copy(tag = "v0", isLatest = false)))
 
-        val viewModel = ReleaseViewModel(repo, "v2", repos)
+        val viewModel = ReleaseViewModel(repo, "v2", repos, conversations)
         advanceUntilIdle()
 
         assertThat(viewModel.state.value.previousTag).isEqualTo("v1")
@@ -178,7 +178,7 @@ class ReleaseViewModelTest {
         repos.seenReleases["v2"] = listed
         repos.releases = ForgeResult.Success(listOf(listed))
 
-        val viewModel = ReleaseViewModel(repo, "v2", repos)
+        val viewModel = ReleaseViewModel(repo, "v2", repos, conversations)
         advanceUntilIdle()
 
         assertThat(viewModel.state.value.previousTag).isNull()
@@ -188,7 +188,7 @@ class ReleaseViewModelTest {
     fun a_forge_that_cannot_compare_is_not_asked_for_the_release_before() = test {
         val sourcehut = RepoId("~sircmpwn", "hare", fr.arthurbrugiere.forgeline.core.model.ForgeInstance.SourceHut)
 
-        ReleaseViewModel(sourcehut, "v2", repos)
+        ReleaseViewModel(sourcehut, "v2", repos, conversations)
         advanceUntilIdle()
 
         assertThat(repos.calls.filter { it.startsWith("releases:") }).isEmpty()

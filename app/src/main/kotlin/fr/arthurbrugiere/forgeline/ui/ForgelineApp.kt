@@ -266,6 +266,7 @@ private fun ForgelineNavDisplay(
                 key, onBack = navigator::goBack, onOpenRepo = openRepo, onOpenIssue = openIssue, onOpenUser = { openUser(key.repo.forge, it) },
                 onOpenRelease = { repo, tag -> navigator.navigate(repo.releaseRoute(tag)) },
                 onCompare = { repo, base, head -> navigator.navigate(repo.compareRoute(base, head)) },
+                onEdit = { repo, tag -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.NewReleaseRoute(repo.forge.host, repo.owner, repo.name, "", editing = tag)) },
             )
         }
         entry<fr.arthurbrugiere.forgeline.navigation.CompareRoute> { key ->
@@ -273,7 +274,6 @@ private fun ForgelineNavDisplay(
                 key, onBack = navigator::goBack,
                 onOpenCommit = { sha -> navigator.navigate(key.repo.commitRoute(sha)) },
                 onOpenFiles = { repo, base, head -> navigator.navigate(repo.comparedChangesRoute(base, head)) },
-                onEdit = { repo, tag -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.NewReleaseRoute(repo.forge.host, repo.owner, repo.name, "", editing = tag)) },
             )
         }
         entry<RunKey> { key ->

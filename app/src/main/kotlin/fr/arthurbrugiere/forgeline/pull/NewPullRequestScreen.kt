@@ -42,8 +42,8 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
 import fr.arthurbrugiere.forgeline.issue.LocalMentionSource
 import fr.arthurbrugiere.forgeline.issue.MentionableTextField
 import fr.arthurbrugiere.forgeline.issue.Templates
-import fr.arthurbrugiere.forgeline.issue.rememberMentionSource
 import fr.arthurbrugiere.forgeline.issue.WritingAction
+import fr.arthurbrugiere.forgeline.issue.rememberMentionSource
 import fr.arthurbrugiere.forgeline.navigation.NewPullRequestRoute
 import fr.arthurbrugiere.forgeline.repo.Loadable
 import fr.arthurbrugiere.forgeline.ui.LocalBottomBarSpace
