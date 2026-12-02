@@ -5,7 +5,9 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.Relation
+import fr.arthurbrugiere.forgeline.core.model.NewRepo
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.core.model.RepoLicense
 import fr.arthurbrugiere.forgeline.core.model.SearchScope
 import fr.arthurbrugiere.forgeline.core.model.SearchSort
 import fr.arthurbrugiere.forgeline.core.model.WorkKind
@@ -445,5 +447,19 @@ class ForgejoUserApiTest {
         }
 
         assertThat(api.reachableRepos("tok")).isInstanceOf(ForgeResult.Failure::class.java)
+    }
+
+    @Test
+    fun a_new_repository_is_made_under_the_account_with_its_readme_and_license() = runTest {
+        val api = with(codeberg) { ForgejoStarApi(client { json("""{"name":"notes","owner":{"login":"me"}}""", HttpStatusCode.Created) }, ForgeInstance.Codeberg) }
+
+        val made = api.createRepo("t", ForgeInstance.Codeberg, NewRepo("notes", "Field notes", license = RepoLicense.GPL_3))
+
+        assertThat(made).isEqualTo(ForgeResult.Success(RepoId("me", "notes", ForgeInstance.Codeberg)))
+        val request = codeberg.requests.single()
+        assertThat(request.method).isEqualTo(HttpMethod.Post)
+        assertThat(request.url.encodedPath).isEqualTo("/api/v1/user/repos")
+        assertThat((request.body as io.ktor.http.content.TextContent).text)
+            .isEqualTo("""{"name":"notes","description":"Field notes","private":false,"auto_init":true,"readme":"Default","license":"GPL-3.0-or-later"}""")
     }
 }

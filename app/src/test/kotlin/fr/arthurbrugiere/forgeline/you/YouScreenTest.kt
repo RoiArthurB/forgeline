@@ -50,6 +50,31 @@ class YouScreenTest {
     }
 
     @Test
+    fun a_new_repository_is_started_from_the_repositories() {
+        val account = Account("id", ForgeInstance.GitHub, ForgeUser("octocat", "The Octocat", null))
+        var started = false
+        composeRule.setContent {
+            YouScreen(SessionState.SignedIn(account), onSignIn = {}, onOpenSettings = {}, onNewRepo = { started = true })
+        }
+
+        composeRule.onNodeWithText("New repository").performClick()
+
+        assertThat(started).isTrue()
+    }
+
+    @Test
+    fun forges_that_cannot_create_a_repository_offer_none() {
+        val tangled = SessionState.SignedIn(Account("id", ForgeInstance.Tangled, ForgeUser("me.bsky.social", null, null)))
+        val sourceHut = SessionState.SignedIn(Account("id", ForgeInstance.SourceHut, ForgeUser("me", null, null)))
+        val both = SessionState.SignedIn(tangled.account, listOf(tangled.account, Account("gh", ForgeInstance.GitHub, ForgeUser("me", null, null))))
+
+        assertThat(tangled.repoForges()).isEmpty()
+        assertThat(sourceHut.repoForges()).isEmpty()
+        assertThat(both.repoForges()).containsExactly(ForgeInstance.GitHub)
+        assertThat(SessionState.SignedOut.repoForges()).isEmpty()
+    }
+
+    @Test
     fun signed_out_invites_to_sign_in() {
         var signIn = false
         composeRule.setContent { YouScreen(SessionState.SignedOut, onSignIn = { signIn = true }, onOpenSettings = {}) }

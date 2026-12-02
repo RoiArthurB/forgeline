@@ -12,9 +12,11 @@ import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.ForgeType
 import fr.arthurbrugiere.forgeline.core.model.IssueSearchResult
 import fr.arthurbrugiere.forgeline.core.model.PeoplePage
+import fr.arthurbrugiere.forgeline.core.model.NewRepo
 import fr.arthurbrugiere.forgeline.core.model.ProfileLink
 import fr.arthurbrugiere.forgeline.core.model.Relation
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.core.model.RepoLicense
 import fr.arthurbrugiere.forgeline.core.model.RepoSummary
 import fr.arthurbrugiere.forgeline.core.model.SearchPage
 import fr.arthurbrugiere.forgeline.core.model.SearchScope
@@ -43,6 +45,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.time.Instant
 import java.time.ZoneId
 import fr.arthurbrugiere.forgeline.forge.forgejo.api.Label as ApiLabel
@@ -174,6 +177,27 @@ class ForgejoStarApi(private val httpClient: HttpClient, private val forge: Forg
     override suspend fun setWatching(token: String, repo: RepoId, watching: Boolean): ForgeResult<Unit> = forgeCall {
         httpClient.forgejoApi(forge, token, "repos", repo.owner, repo.name, "subscription", method = if (watching) HttpMethod.Put else HttpMethod.Delete)
             .toResult { }
+    }
+
+    override suspend fun createRepo(token: String, forge: ForgeInstance, repo: NewRepo): ForgeResult<RepoId> = forgeCall {
+        val payload = buildJsonObject {
+            put("name", repo.name)
+            if (repo.description.isNotBlank()) put("description", repo.description.trim())
+            put("private", repo.isPrivate)
+            put("auto_init", repo.withReadme || repo.license != null)
+            if (repo.withReadme || repo.license != null) put("readme", "Default")
+            repo.license?.let {
+                put(
+                    "license",
+                    when (it) {
+                        RepoLicense.MIT -> "MIT"
+                        RepoLicense.APACHE_2 -> "Apache-2.0"
+                        RepoLicense.GPL_3 -> "GPL-3.0-or-later"
+                    },
+                )
+            }
+        }
+        httpClient.forgejoApi(forge, token, "user", "repos", method = HttpMethod.Post, body = payload).toResult { body<Repository>().id(forge) }
     }
 
     override suspend fun fork(token: String, repo: RepoId): ForgeResult<RepoId> = forgeCall {

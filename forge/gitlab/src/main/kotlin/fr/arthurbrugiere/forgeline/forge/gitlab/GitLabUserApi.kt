@@ -9,6 +9,7 @@ import fr.arthurbrugiere.forgeline.core.model.Contributions
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.PeoplePage
 import fr.arthurbrugiere.forgeline.core.model.Relation
+import fr.arthurbrugiere.forgeline.core.model.NewRepo
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.RepoSummary
 import fr.arthurbrugiere.forgeline.core.model.UserProfile
@@ -217,6 +218,18 @@ class GitLabStarApi(
             repo.forge, token, "projects", repo.fullName, "notification_settings",
             method = HttpMethod.Put, body = buildJsonObject { put("level", named) },
         ).toResult { }
+    }
+
+    override suspend fun createRepo(token: String, forge: ForgeInstance, repo: NewRepo): ForgeResult<RepoId> = forgeCall {
+        val payload = buildJsonObject {
+            put("name", repo.name)
+            put("path", repo.name)
+            if (repo.description.isNotBlank()) put("description", repo.description.trim())
+            put("visibility", if (repo.isPrivate) "private" else "public")
+            put("initialize_with_readme", repo.withReadme)
+        }
+        httpClient.gitlabApi(forge, token, "projects", method = HttpMethod.Post, body = payload)
+            .toResult { body<GitLabProjectJson>().pathWithNamespace.let { path -> RepoId(path.substringBeforeLast('/'), path.substringAfterLast('/'), forge) } }
     }
 
     override suspend fun fork(token: String, repo: RepoId): ForgeResult<RepoId> = forgeCall {

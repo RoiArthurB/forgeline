@@ -5,6 +5,8 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.forge.RepoViewer
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
+import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
+import fr.arthurbrugiere.forgeline.core.model.NewRepo
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.WatchLevel
 import kotlinx.coroutines.CompletableDeferred
@@ -64,6 +66,16 @@ class FakeStarRepository : StarRepository {
         setFailure?.let { return ForgeResult.Failure(it) }
         levels[repo] = level
         return ForgeResult.Success(Unit)
+    }
+
+    val created = mutableListOf<Pair<ForgeInstance, NewRepo>>()
+    var createFailure: ForgeError? = null
+
+    override suspend fun createRepo(forge: ForgeInstance, repo: NewRepo): ForgeResult<RepoId> {
+        gate?.await()
+        createFailure?.let { return ForgeResult.Failure(it) }
+        created += forge to repo
+        return ForgeResult.Success(RepoId("me", repo.name, forge))
     }
 
     override suspend fun fork(repo: RepoId): ForgeResult<RepoId> {

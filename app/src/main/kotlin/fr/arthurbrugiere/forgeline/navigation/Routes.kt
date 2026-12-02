@@ -30,6 +30,9 @@ data class SettingsSectionRoute(val section: fr.arthurbrugiere.forgeline.setting
 data object CreditsRoute : NavKey
 
 @Serializable
+data object NewRepoRoute : NavKey
+
+@Serializable
 data class SignInRoute(val host: String? = null, val choice: String? = null) : NavKey {
     val forge: ForgeInstance? get() = host?.let(ForgeInstance::of)
 }

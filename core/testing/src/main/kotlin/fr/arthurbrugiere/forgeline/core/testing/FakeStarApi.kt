@@ -3,6 +3,8 @@ package fr.arthurbrugiere.forgeline.core.testing
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.forge.StarApi
+import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
+import fr.arthurbrugiere.forgeline.core.model.NewRepo
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 
 class FakeStarApi : StarApi {
@@ -38,6 +40,15 @@ class FakeStarApi : StarApi {
         failure?.let { return ForgeResult.Failure(it) }
         if (watching) watched += repo else watched -= repo
         return ForgeResult.Success(Unit)
+    }
+
+    val created = mutableListOf<NewRepo>()
+
+    override suspend fun createRepo(token: String, forge: ForgeInstance, repo: NewRepo): ForgeResult<RepoId> {
+        tokensSeen += token
+        failure?.let { return ForgeResult.Failure(it) }
+        created += repo
+        return ForgeResult.Success(RepoId("me", repo.name, forge))
     }
 
     override suspend fun fork(token: String, repo: RepoId): ForgeResult<RepoId> {

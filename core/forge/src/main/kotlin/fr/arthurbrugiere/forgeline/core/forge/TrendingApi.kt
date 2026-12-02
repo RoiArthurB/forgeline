@@ -1,6 +1,7 @@
 package fr.arthurbrugiere.forgeline.core.forge
 
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
+import fr.arthurbrugiere.forgeline.core.model.NewRepo
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.TrendingPeriod
 import fr.arthurbrugiere.forgeline.core.model.TrendingRepo
@@ -43,4 +44,6 @@ interface StarApi {
     }
 
     suspend fun fork(token: String, repo: RepoId): ForgeResult<RepoId> = ForgeResult.Failure(ForgeError.Unsupported)
+
+    suspend fun createRepo(token: String, forge: ForgeInstance, repo: NewRepo): ForgeResult<RepoId> = ForgeResult.Failure(ForgeError.Unsupported)
 }

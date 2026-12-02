@@ -4,8 +4,11 @@ import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.forge.RepoViewer
+import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
+import fr.arthurbrugiere.forgeline.core.model.NewRepo
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.WatchLevel
+import fr.arthurbrugiere.forgeline.core.model.RepoLicense
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
@@ -181,5 +184,36 @@ class GitHubStarApiTest {
         assertThat((requests[1].body as io.ktor.http.content.TextContent).text).isEqualTo("""{"subscribed":true}""")
         assertThat((requests[2].body as io.ktor.http.content.TextContent).text).isEqualTo("""{"ignored":true}""")
         assertThat(api.setWatchLevel("tok", paperclip, WatchLevel.MENTIONS)).isEqualTo(ForgeResult.Failure(ForgeError.Unsupported))
+    }
+
+    @Test
+    fun a_new_repository_is_made_under_the_account_with_its_readme_and_license() = runTest {
+        val api = api { respond("""{"name":"notes","full_name":"me/notes","owner":{"login":"me"}}""", HttpStatusCode.Created, headersOf(HttpHeaders.ContentType, "application/json")) }
+
+        val made = api.createRepo("tok", ForgeInstance.GitHub, NewRepo("notes", " Field notes ", isPrivate = true, withReadme = false, license = RepoLicense.MIT))
+
+        assertThat(made).isEqualTo(ForgeResult.Success(RepoId("me", "notes")))
+        assertThat(requests.single().method).isEqualTo(HttpMethod.Post)
+        assertThat(requests.single().url.encodedPath).isEqualTo("/user/repos")
+        assertThat((requests.single().body as io.ktor.http.content.TextContent).text)
+            .isEqualTo("""{"name":"notes","description":"Field notes","private":true,"auto_init":true,"license_template":"mit"}""")
+    }
+
+    @Test
+    fun a_bare_new_repository_has_no_first_commit() = runTest {
+        val api = api { respond("""{"name":"notes","owner":{"login":"me"}}""", HttpStatusCode.Created, headersOf(HttpHeaders.ContentType, "application/json")) }
+
+        api.createRepo("tok", ForgeInstance.GitHub, NewRepo("notes", withReadme = false))
+
+        assertThat((requests.single().body as io.ktor.http.content.TextContent).text).isEqualTo("""{"name":"notes","private":false,"auto_init":false}""")
+    }
+
+    @Test
+    fun a_name_already_taken_is_refused() = runTest {
+        val api = api { respond("""{"message":"Repository creation failed."}""", HttpStatusCode.UnprocessableEntity, headersOf(HttpHeaders.ContentType, "application/json")) }
+
+        val made = api.createRepo("tok", ForgeInstance.GitHub, NewRepo("notes"))
+
+        assertThat((made as ForgeResult.Failure).error).isEqualTo(ForgeError.Http(422, "Repository creation failed."))
     }
 }

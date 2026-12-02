@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.Relation
+import fr.arthurbrugiere.forgeline.core.model.NewRepo
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.WatchLevel
 import io.ktor.client.engine.mock.MockEngine
@@ -336,5 +337,18 @@ class GitLabUserApiTest {
         assertThat(viewer.watchLevel).isEqualTo(WatchLevel.IGNORING)
         assertThat(viewer.watching).isFalse()
         assertThat(requests.count { it.url.encodedPath.endsWith("/notification_settings") }).isEqualTo(1)
+    }
+
+    @Test
+    fun a_new_project_is_made_in_the_account_s_namespace() = runTest {
+        val api = starApi { json("""{"id":9,"name":"notes","path":"notes","path_with_namespace":"me/notes","web_url":"https://gitlab.com/me/notes"}""") }
+
+        val made = api.createRepo("token", ForgeInstance.GitLab, NewRepo("notes", "Field notes", isPrivate = true))
+
+        assertThat(made.value()).isEqualTo(RepoId("me", "notes", ForgeInstance.GitLab))
+        assertThat(requests.single().method).isEqualTo(HttpMethod.Post)
+        assertThat(requests.single().url.encodedPath).isEqualTo("/api/v4/projects")
+        assertThat((requests.single().body as io.ktor.http.content.TextContent).text)
+            .isEqualTo("""{"name":"notes","path":"notes","description":"Field notes","visibility":"private","initialize_with_readme":true}""")
     }
 }
