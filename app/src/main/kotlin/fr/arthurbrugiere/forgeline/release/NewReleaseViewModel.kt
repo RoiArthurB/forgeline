@@ -50,13 +50,13 @@ data class NewReleaseUiState(
 @HiltViewModel(assistedFactory = NewReleaseViewModel.Factory::class)
 class NewReleaseViewModel @AssistedInject constructor(
     @Assisted private val repo: RepoId,
-    @Assisted target: String,
-    @Assisted private val editing: String?,
+    @Assisted("target") target: String,
+    @Assisted("editing") private val editing: String?,
     private val repos: RepoRepository,
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
-        fun create(repo: RepoId, target: String, editing: String?): NewReleaseViewModel
+        fun create(repo: RepoId, @Assisted("target") target: String, @Assisted("editing") editing: String?): NewReleaseViewModel
     }
 
     private val _state = MutableStateFlow(NewReleaseUiState(repo, tag = editing.orEmpty(), target = target, editing = editing))
