@@ -93,6 +93,11 @@ class FakeRepoApi : RepoApi {
     override suspend fun createRelease(token: String, id: RepoId, draft: fr.arthurbrugiere.forgeline.core.model.ReleaseDraft) =
         answer("createRelease:${id.fullName}@${draft.tag}<-${draft.target}", token) { draft.tag }
 
+    override suspend fun updateRelease(token: String, id: RepoId, draft: fr.arthurbrugiere.forgeline.core.model.ReleaseDraft) =
+        answer("updateRelease:${id.fullName}@${draft.tag}:${draft.name}:${draft.isPrerelease}", token) { }
+
+    override suspend fun deleteRelease(token: String, id: RepoId, tag: String) = answer("deleteRelease:${id.fullName}@$tag", token) { }
+
     override suspend fun workflowRuns(token: String?, id: RepoId) = answer("runs:${id.fullName}", token) { runs }
 
     val discussionPages = mutableMapOf<String?, fr.arthurbrugiere.forgeline.core.model.DiscussionPage>()

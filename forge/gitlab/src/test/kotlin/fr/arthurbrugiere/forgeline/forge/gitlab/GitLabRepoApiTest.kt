@@ -302,4 +302,19 @@ class GitLabRepoApiTest {
 
         assertThat(result).isInstanceOf(ForgeResult.Failure::class.java)
     }
+
+    @Test
+    fun a_release_is_edited_and_deleted_by_its_tag() = runTest {
+        val api = api { request -> if (request.method == HttpMethod.Delete) json("{}") else json("""{"tag_name":"v1.2.0"}""") }
+
+        api.updateRelease("tok", repo, ReleaseDraft("v1.2.0", "", "Spring", "Fixed notes", isPrerelease = true)).value()
+        api.deleteRelease("tok", repo, "v1.2.0").value()
+
+        assertThat(requests.map { it.method }).containsExactly(HttpMethod.Put, HttpMethod.Delete).inOrder()
+        assertThat(requests.map { it.url.encodedPath }).containsExactly(
+            "/api/v4/projects/gitlab-org%2Fgitlab/releases/v1.2.0",
+            "/api/v4/projects/gitlab-org%2Fgitlab/releases/v1.2.0",
+        )
+        assertThat((requests[0].body as TextContent).text).isEqualTo("""{"name":"Spring","description":"Fixed notes"}""")
+    }
 }

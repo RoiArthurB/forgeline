@@ -155,6 +155,24 @@ class ForgejoRepoApi(private val httpClient: HttpClient, private val forge: Forg
             .toResult { body<ApiRelease>().tagName ?: draft.tag }
     }
 
+    override suspend fun updateRelease(token: String, id: RepoId, draft: ReleaseDraft): ForgeResult<Unit> = forgeCall {
+        val found = get(token, id, "releases", "tags", *draft.tag.split('/').filter { it.isNotEmpty() }.toTypedArray())
+        if (found.status.value !in 200..299) return@forgeCall found.failure()
+        val releaseId = found.body<ApiRelease>().id ?: return@forgeCall ForgeResult.Failure(ForgeError.Http(404, "Not Found"))
+        val payload = buildJsonObject {
+            put("name", draft.name.ifBlank { draft.tag })
+            put("body", draft.notes)
+            put("prerelease", draft.isPrerelease)
+        }
+        httpClient.forgejoApi(forge, token, "repos", id.owner, id.name, "releases", releaseId.toString(), method = HttpMethod.Patch, body = payload)
+            .toResult { }
+    }
+
+    override suspend fun deleteRelease(token: String, id: RepoId, tag: String): ForgeResult<Unit> = forgeCall {
+        httpClient.forgejoApi(forge, token, "repos", id.owner, id.name, "releases", "tags", *tag.split('/').filter { it.isNotEmpty() }.toTypedArray(), method = HttpMethod.Delete)
+            .toResult { }
+    }
+
     override suspend fun workflowRuns(token: String?, id: RepoId): ForgeResult<List<WorkflowRun>> = ForgejoActionsApi(httpClient, forge).runs(token, id)
 
     override fun rawBaseUrl(id: RepoId, ref: String): String = id.rawBaseUrl(ref)

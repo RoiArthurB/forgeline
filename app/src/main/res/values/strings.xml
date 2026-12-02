@@ -850,6 +850,15 @@
     <string name="new_release_error_expired">Your sign-in to %1$s no longer works. Sign in again, then publish: your release is kept.</string>
     <string name="new_release_error_offline">Not published: check your connection and try again. Your release is kept.</string>
     <string name="new_release_error">Not published. Your release is kept: try again.</string>
+    <string name="edit_release_title">Edit release</string>
+    <string name="edit_release_save">Save release</string>
+    <string name="edit_release_loading">Reading the release</string>
+    <string name="edit_release_load_failed">The release couldn\'t be read. Try again.</string>
+    <string name="edit_release_delete">Delete release</string>
+    <string name="edit_release_deleting">Deleting</string>
+    <string name="edit_release_delete_title">Delete the release %1$s?</string>
+    <string name="edit_release_delete_body">Its notes and the files attached to it are gone for good. The tag itself stays in the repository.</string>
+    <string name="release_edit">Edit release</string>
     <string name="new_issue_title">New issue</string>
     <string name="new_issue_templates">Start from a template</string>
     <string name="new_issue_templates_blank">Or write it from scratch below.</string>

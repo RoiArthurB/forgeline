@@ -40,7 +40,10 @@ import fr.arthurbrugiere.forgeline.core.ui.format.ForgeMark
 import fr.arthurbrugiere.forgeline.core.ui.soft.Soft
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftButton
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftCheckRow
+import fr.arthurbrugiere.forgeline.core.ui.soft.SoftConfirmSheet
+import fr.arthurbrugiere.forgeline.core.ui.soft.SoftDangerButton
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftHeader
+import fr.arthurbrugiere.forgeline.core.ui.soft.SoftLoadingRows
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftStatusBarScrim
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTextField
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
@@ -55,11 +58,20 @@ import fr.arthurbrugiere.forgeline.ui.sideSafeArea
 import fr.arthurbrugiere.forgeline.ui.staysAboveKeyboard
 
 @Composable
-fun NewReleaseRoute(route: NewReleaseRoute, session: SessionState, onBack: () -> Unit, onSignIn: () -> Unit, onPublished: (RepoId, String) -> Unit) {
+fun NewReleaseRoute(
+    route: NewReleaseRoute,
+    session: SessionState,
+    onBack: () -> Unit,
+    onSignIn: () -> Unit,
+    onPublished: (RepoId, String) -> Unit,
+    onSaved: () -> Unit,
+    onDeleted: () -> Unit,
+) {
     val repo = route.repo
-    val viewModel = hiltViewModel<NewReleaseViewModel, NewReleaseViewModel.Factory>(key = "new-release:${repo.key}") { it.create(repo, route.target) }
+    val viewModel = hiltViewModel<NewReleaseViewModel, NewReleaseViewModel.Factory>(key = "release-form:${repo.key}@${route.editing.orEmpty()}") { it.create(repo, route.target, route.editing) }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LaunchedEffect(state.published) { state.published?.let { onPublished(repo, it) } }
+    LaunchedEffect(state.published) { state.published?.let { if (state.isEditing) onSaved() else onPublished(repo, it) } }
+    LaunchedEffect(state.deleted) { if (state.deleted) onDeleted() }
     NewReleaseScreen(
         state = state,
         signedIn = session.signedInOn(repo.forge),
@@ -71,6 +83,8 @@ fun NewReleaseRoute(route: NewReleaseRoute, session: SessionState, onBack: () ->
         onSend = viewModel::send,
         onSignIn = onSignIn,
         onBack = onBack,
+        onDelete = viewModel::delete,
+        onRetryLoad = viewModel::readRelease,
     )
 }
 
@@ -87,6 +101,8 @@ fun NewReleaseScreen(
     onSignIn: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onDelete: () -> Unit = {},
+    onRetryLoad: () -> Unit = {},
 ) {
     val colors = Soft.colors
     val forge = state.repo.forge.displayName
@@ -96,7 +112,7 @@ fun NewReleaseScreen(
             Modifier.fillMaxSize().sideSafeArea().imePadding().verticalScroll(scroll),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            SoftHeader(title = stringResource(R.string.new_release_title), onBack = onBack, backDescription = stringResource(R.string.navigate_up)) {
+            SoftHeader(title = stringResource(if (state.isEditing) R.string.edit_release_title else R.string.new_release_title), onBack = onBack, backDescription = stringResource(R.string.navigate_up)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(state.repo.fullName, style = Soft.type.secondary, color = Soft.colors.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     ForgeMark(state.repo.forge, style = Soft.type.secondary, color = Soft.colors.inkMuted, size = 16.dp)
@@ -111,25 +127,36 @@ fun NewReleaseScreen(
                     SoftTonalButton(stringResource(R.string.sign_in), onSignIn)
                     return@Column
                 }
+                if (state.isLoading) {
+                    SoftLoadingRows(stringResource(R.string.edit_release_loading), rows = 3)
+                    return@Column
+                }
+                if (state.loadError != null) {
+                    Text(stringResource(R.string.edit_release_load_failed), style = Soft.type.secondary, color = colors.accent)
+                    SoftTonalButton(stringResource(R.string.retry), onRetryLoad)
+                    return@Column
+                }
                 SoftTextField(
                     value = state.tag,
                     onValueChange = onTagChange,
                     label = stringResource(R.string.new_release_tag),
                     placeholder = stringResource(R.string.new_release_tag_placeholder),
-                    readOnly = state.isSending,
+                    readOnly = state.isSending || state.isEditing,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Next),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                SoftTextField(
-                    value = state.target,
-                    onValueChange = onTargetChange,
-                    label = stringResource(R.string.new_release_target),
-                    placeholder = "",
-                    readOnly = state.isSending,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Next),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text(stringResource(R.string.new_release_target_hint), style = Soft.type.secondary, color = colors.inkMuted)
+                if (!state.isEditing) {
+                    SoftTextField(
+                        value = state.target,
+                        onValueChange = onTargetChange,
+                        label = stringResource(R.string.new_release_target),
+                        placeholder = "",
+                        readOnly = state.isSending,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Next),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(stringResource(R.string.new_release_target_hint), style = Soft.type.secondary, color = colors.inkMuted)
+                }
                 SoftTextField(
                     value = state.name,
                     onValueChange = onNameChange,
@@ -169,7 +196,31 @@ fun NewReleaseScreen(
                     }
                     Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (state.notes.isNotBlank()) PreviewToggle(showPreview) { previewing = !showPreview }
-                        SoftButton(stringResource(if (state.isSending) R.string.new_release_sending else R.string.new_release_send), onSend, enabled = state.canSend)
+                        val send = when {
+                            state.isSending -> R.string.new_release_sending
+                            state.isEditing -> R.string.edit_release_save
+                            else -> R.string.new_release_send
+                        }
+                        SoftButton(stringResource(send), onSend, enabled = state.canSend)
+                    }
+                    if (state.isEditing) {
+                        var confirming by rememberSaveable { mutableStateOf(false) }
+                        SoftDangerButton(stringResource(R.string.edit_release_delete), { confirming = true }, Modifier.align(Alignment.End), enabled = !state.isSending && !state.isDeleting)
+                        if (confirming) {
+                            SoftConfirmSheet(
+                                title = stringResource(R.string.edit_release_delete_title, state.tag),
+                                body = stringResource(R.string.edit_release_delete_body),
+                                confirm = stringResource(if (state.isDeleting) R.string.edit_release_deleting else R.string.edit_release_delete),
+                                cancel = stringResource(R.string.cancel),
+                                danger = true,
+                                confirmEnabled = !state.isDeleting,
+                                onConfirm = {
+                                    confirming = false
+                                    onDelete()
+                                },
+                                onDismiss = { confirming = false },
+                            )
+                        }
                     }
                 }
             }

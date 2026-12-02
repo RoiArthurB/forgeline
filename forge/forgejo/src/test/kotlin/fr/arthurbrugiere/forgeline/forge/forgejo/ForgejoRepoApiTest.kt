@@ -458,4 +458,21 @@ class ForgejoRepoApiTest {
 
         assertThat(result).isInstanceOf(ForgeResult.Failure::class.java)
     }
+
+    @Test
+    fun a_release_is_edited_by_its_number_found_from_its_tag_and_deleted_by_its_tag() = runTest {
+        val api = with(codeberg) {
+            ForgejoRepoApi(client { request -> if (request.method == HttpMethod.Delete) status(HttpStatusCode.NoContent) else json("""{"id":3,"tag_name":"v1.2.0"}""") }, ForgeInstance.Codeberg)
+        }
+
+        api.updateRelease("cb_token", forgejo, ReleaseDraft("v1.2.0", "", "Spring", "Fixed notes", isPrerelease = true)).value()
+        api.deleteRelease("cb_token", forgejo, "v1.2.0").value()
+
+        assertThat(codeberg.requests.map { "${it.method.value} ${it.url.encodedPath}" }).containsExactly(
+            "GET /api/v1/repos/forgejo/forgejo/releases/tags/v1.2.0",
+            "PATCH /api/v1/repos/forgejo/forgejo/releases/3",
+            "DELETE /api/v1/repos/forgejo/forgejo/releases/tags/v1.2.0",
+        ).inOrder()
+        assertThat((codeberg.requests[1].body as TextContent).text).isEqualTo("""{"name":"Spring","body":"Fixed notes","prerelease":true}""")
+    }
 }

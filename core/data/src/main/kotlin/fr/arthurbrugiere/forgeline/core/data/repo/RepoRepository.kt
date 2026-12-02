@@ -80,6 +80,10 @@ interface RepoRepository {
 
     suspend fun createRelease(id: RepoId, draft: ReleaseDraft): ForgeResult<String> = ForgeResult.Failure(ForgeError.Unsupported)
 
+    suspend fun updateRelease(id: RepoId, draft: ReleaseDraft): ForgeResult<Unit> = ForgeResult.Failure(ForgeError.Unsupported)
+
+    suspend fun deleteRelease(id: RepoId, tag: String): ForgeResult<Unit> = ForgeResult.Failure(ForgeError.Unsupported)
+
     val releasesChanged: Flow<RepoId> get() = emptyFlow()
 
     suspend fun workflowRuns(id: RepoId): ForgeResult<List<WorkflowRun>>
@@ -260,6 +264,26 @@ class DefaultRepoRepository @Inject constructor(
     override suspend fun createRelease(id: RepoId, draft: ReleaseDraft): ForgeResult<String> {
         val token = accounts.tokenOn(id.forge) ?: return ForgeResult.Failure(ForgeError.Unauthorized)
         return clients.repos(id.forge).createRelease(token, id, draft).also { if (it is ForgeResult.Success) releaseWrites.emit(id) }
+    }
+
+    override suspend fun updateRelease(id: RepoId, draft: ReleaseDraft): ForgeResult<Unit> {
+        val token = accounts.tokenOn(id.forge) ?: return ForgeResult.Failure(ForgeError.Unauthorized)
+        return clients.repos(id.forge).updateRelease(token, id, draft).also { result ->
+            if (result is ForgeResult.Success) {
+                seenReleases.computeIfPresent(id to draft.tag) { _, kept -> kept.copy(name = draft.name.ifBlank { null }, body = draft.notes.ifBlank { null }, isPrerelease = draft.isPrerelease) }
+                releaseWrites.emit(id)
+            }
+        }
+    }
+
+    override suspend fun deleteRelease(id: RepoId, tag: String): ForgeResult<Unit> {
+        val token = accounts.tokenOn(id.forge) ?: return ForgeResult.Failure(ForgeError.Unauthorized)
+        return clients.repos(id.forge).deleteRelease(token, id, tag).also { result ->
+            if (result is ForgeResult.Success) {
+                seenReleases.remove(id to tag)
+                releaseWrites.emit(id)
+            }
+        }
     }
 
     override suspend fun workflowRuns(id: RepoId) = clients.repos(id.forge).workflowRuns(accounts.tokenOn(id.forge), id)

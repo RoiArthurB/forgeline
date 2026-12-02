@@ -6,6 +6,8 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -41,6 +43,7 @@ class NewReleaseScreenTest {
                     onNameChange = { events += "name:$it" }, onNotesChange = { events += "notes:$it" },
                     onPrereleaseChange = { events += "prerelease:$it" },
                     onSend = { events += "send" }, onSignIn = { events += "sign-in" }, onBack = { events += "back" },
+                    onDelete = { events += "delete" }, onRetryLoad = { events += "retry" },
                 )
             }
         }
@@ -99,5 +102,45 @@ class NewReleaseScreenTest {
         composeRule.onNodeWithText("Sign in").performClick()
 
         assertThat(events).containsExactly("sign-in")
+    }
+
+    @Test
+    fun a_release_being_edited_keeps_its_tag_and_branch_and_is_saved() {
+        setContent(NewReleaseUiState(repo, tag = "v2", name = "Tools 2.0", editing = "v2"))
+
+        composeRule.onNodeWithText("Edit release").assertIsDisplayed()
+        composeRule.onNodeWithText("From branch").assertDoesNotExist()
+        composeRule.onNodeWithText("Save release").performScrollTo().assertIsEnabled().performClick()
+
+        assertThat(events).containsExactly("send")
+    }
+
+    @Test
+    fun a_release_being_edited_is_deleted_only_once_confirmed() {
+        setContent(NewReleaseUiState(repo, tag = "v2", editing = "v2"))
+
+        composeRule.onNodeWithText("Delete release").performScrollTo().performClick()
+        composeRule.onNodeWithText("Delete the release v2?").assertIsDisplayed()
+        assertThat(events).isEmpty()
+        composeRule.onAllNodesWithText("Delete release").onLast().performClick()
+
+        assertThat(events).containsExactly("delete")
+    }
+
+    @Test
+    fun a_release_that_couldn_t_be_read_is_asked_for_again() {
+        setContent(NewReleaseUiState(repo, tag = "v2", editing = "v2", loadError = ForgeError.Network))
+
+        composeRule.onNodeWithText("The release couldn't be read. Try again.").assertIsDisplayed()
+        composeRule.onNodeWithText("Retry").performClick()
+
+        assertThat(events).containsExactly("retry")
+    }
+
+    @Test
+    fun a_new_release_offers_no_deletion() {
+        setContent(fresh)
+
+        composeRule.onNodeWithText("Delete release").assertDoesNotExist()
     }
 }

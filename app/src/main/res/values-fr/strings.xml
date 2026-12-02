@@ -827,6 +827,15 @@
     <string name="new_release_error_expired">Votre connexion à %1$s ne fonctionne plus. Reconnectez-vous, puis publiez : votre version est conservée.</string>
     <string name="new_release_error_offline">Non publiée : vérifiez votre connexion et réessayez. Votre version est conservée.</string>
     <string name="new_release_error">Non publiée. Votre version est conservée : réessayez.</string>
+    <string name="edit_release_title">Modifier la version</string>
+    <string name="edit_release_save">Enregistrer la version</string>
+    <string name="edit_release_loading">Lecture de la version</string>
+    <string name="edit_release_load_failed">La version n’a pas pu être lue. Réessayez.</string>
+    <string name="edit_release_delete">Supprimer la version</string>
+    <string name="edit_release_deleting">Suppression</string>
+    <string name="edit_release_delete_title">Supprimer la version %1$s ?</string>
+    <string name="edit_release_delete_body">Ses notes et les fichiers qui y sont joints disparaissent définitivement. Le tag lui-même reste dans le dépôt.</string>
+    <string name="release_edit">Modifier la version</string>
     <string name="new_issue_title">Nouveau ticket</string>
     <string name="new_issue_templates">Partir d’un modèle</string>
     <string name="new_issue_templates_blank">Ou écrivez-le de zéro ci-dessous.</string>

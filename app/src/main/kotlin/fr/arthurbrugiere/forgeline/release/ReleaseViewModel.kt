@@ -6,11 +6,13 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import fr.arthurbrugiere.forgeline.core.data.issue.IssueRepository
 import fr.arthurbrugiere.forgeline.core.data.repo.RepoRepository
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.Reaction
 import fr.arthurbrugiere.forgeline.core.model.Release
+import fr.arthurbrugiere.forgeline.core.model.RepoAccess
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +28,7 @@ data class ReleaseUiState(
     val error: ForgeError? = null,
     val reactions: List<Reaction> = emptyList(),
     val reactionError: ForgeError? = null,
+    val canEdit: Boolean = false,
 )
 
 @HiltViewModel(assistedFactory = ReleaseViewModel.Factory::class)
@@ -33,6 +36,7 @@ class ReleaseViewModel @AssistedInject constructor(
     @Assisted private val repo: RepoId,
     @Assisted private val tag: String,
     private val repos: RepoRepository,
+    private val conversations: IssueRepository,
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -47,6 +51,15 @@ class ReleaseViewModel @AssistedInject constructor(
         viewModelScope.launch {
             val offered = repos.releaseReactions(repo.forge)
             _state.update { it.copy(reactions = offered) }
+        }
+        if (repo.forge.type.publishesReleases) {
+            viewModelScope.launch {
+                val writes = conversations.access(repo) >= RepoAccess.WRITE
+                _state.update { it.copy(canEdit = writes) }
+            }
+        }
+        viewModelScope.launch {
+            repos.releasesChanged.collect { changed -> if (changed == repo) refresh() }
         }
     }
 

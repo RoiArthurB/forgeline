@@ -219,6 +219,25 @@ class DefaultRepoRepositoryTest {
     }
 
     @Test
+    fun an_edited_release_is_kept_as_edited_and_a_deleted_one_forgotten() = runTest {
+        api.releases = listOf(release("v2"), release("v1"))
+        repository.releases(id)
+        assertThat(repository.updateRelease(id, fr.arthurbrugiere.forgeline.core.model.ReleaseDraft("v2", "", "Two", "New notes", isPrerelease = true)))
+            .isEqualTo(ForgeResult.Failure(ForgeError.Unauthorized))
+        accounts.signIn(ForgeInstance.GitHub, ForgeUser("me", null, null), "gh_token")
+
+        assertThat(repository.updateRelease(id, fr.arthurbrugiere.forgeline.core.model.ReleaseDraft("v2", "", "Two", "New notes", isPrerelease = true))).isEqualTo(ForgeResult.Success(Unit))
+        assertThat(repository.deleteRelease(id, "v1")).isEqualTo(ForgeResult.Success(Unit))
+
+        assertThat(api.calls).containsAtLeast("updateRelease:octo/repo@v2:Two:true", "deleteRelease:octo/repo@v1").inOrder()
+        val edited = repository.cachedRelease(id, "v2")
+        assertThat(edited?.name).isEqualTo("Two")
+        assertThat(edited?.body).isEqualTo("New notes")
+        assertThat(edited?.isPrerelease).isTrue()
+        assertThat(repository.cachedRelease(id, "v1")).isNull()
+    }
+
+    @Test
     fun a_reaction_given_to_a_release_is_kept_with_it_for_when_it_opens_again() = runTest {
         accounts.signIn(ForgeInstance.GitHub, ForgeUser("me", null, null), "gh_token")
         api.releases = listOf(release("v2"), release("v1"))

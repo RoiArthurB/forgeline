@@ -51,6 +51,10 @@ interface RepoApi {
 
     suspend fun createRelease(token: String, id: RepoId, draft: ReleaseDraft): ForgeResult<String> = ForgeResult.Failure(ForgeError.Unsupported)
 
+    suspend fun updateRelease(token: String, id: RepoId, draft: ReleaseDraft): ForgeResult<Unit> = ForgeResult.Failure(ForgeError.Unsupported)
+
+    suspend fun deleteRelease(token: String, id: RepoId, tag: String): ForgeResult<Unit> = ForgeResult.Failure(ForgeError.Unsupported)
+
     suspend fun toggleReleaseReaction(token: String, id: RepoId, tag: String, reaction: Reaction): ForgeResult<Map<Reaction, Int>> =
         ForgeResult.Failure(ForgeError.Unsupported)
 

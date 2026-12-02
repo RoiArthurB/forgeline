@@ -244,6 +244,7 @@ private fun ForgelineNavDisplay(
             ReleaseDestination(
                 key, onBack = navigator::goBack, onOpenRepo = openRepo, onOpenIssue = openIssue, onOpenUser = { openUser(key.repo.forge, it) },
                 onOpenRelease = { repo, tag -> navigator.navigate(repo.releaseRoute(tag)) },
+                onEdit = { repo, tag -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.NewReleaseRoute(repo.forge.host, repo.owner, repo.name, "", editing = tag)) },
             )
         }
         entry<RunKey> { key ->
@@ -310,6 +311,11 @@ private fun ForgelineNavDisplay(
             fr.arthurbrugiere.forgeline.release.NewReleaseRoute(
                 key, session, onBack = navigator::goBack, onSignIn = signIn,
                 onPublished = { repo, tag -> navigator.replaceCurrent(repo.releaseRoute(tag)) },
+                onSaved = navigator::goBack,
+                onDeleted = {
+                    navigator.goBack()
+                    navigator.goBack()
+                },
             )
         }
         entry<fr.arthurbrugiere.forgeline.navigation.NewDiscussionRoute> { key ->

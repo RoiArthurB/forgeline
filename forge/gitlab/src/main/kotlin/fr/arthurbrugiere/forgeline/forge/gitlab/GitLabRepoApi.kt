@@ -193,6 +193,20 @@ class GitLabRepoApi(
             .toResult { body<GitLabReleaseJson>().tagName }
     }
 
+    override suspend fun updateRelease(token: String, id: RepoId, draft: ReleaseDraft): ForgeResult<Unit> = forgeCall {
+        val payload = buildJsonObject {
+            put("name", draft.name.ifBlank { draft.tag })
+            put("description", draft.notes)
+        }
+        httpClient.gitlabApi(id.forge, token, "projects", id.fullName, "releases", draft.tag, method = HttpMethod.Put, body = payload)
+            .toResult { }
+    }
+
+    override suspend fun deleteRelease(token: String, id: RepoId, tag: String): ForgeResult<Unit> = forgeCall {
+        httpClient.gitlabApi(id.forge, token, "projects", id.fullName, "releases", tag, method = HttpMethod.Delete)
+            .toResult { }
+    }
+
     override suspend fun workflowRuns(token: String?, id: RepoId): ForgeResult<List<WorkflowRun>> = forgeCall {
         httpClient.gitlabApi(id.forge, token, "projects", id.fullName, "pipelines", query = mapOf("per_page" to "30"))
             .toResult { body<List<GitLabPipelineJson>>().map { it.toRun() } }

@@ -25,8 +25,8 @@ import fr.arthurbrugiere.forgeline.core.model.Label
 import fr.arthurbrugiere.forgeline.core.model.Reaction
 import fr.arthurbrugiere.forgeline.core.model.Readme
 import fr.arthurbrugiere.forgeline.core.model.Release
-import fr.arthurbrugiere.forgeline.core.model.ReleaseDraft
 import fr.arthurbrugiere.forgeline.core.model.ReleaseAsset
+import fr.arthurbrugiere.forgeline.core.model.ReleaseDraft
 import fr.arthurbrugiere.forgeline.core.model.RepoDetails
 import fr.arthurbrugiere.forgeline.core.model.RepoFile
 import fr.arthurbrugiere.forgeline.core.model.RepoFileType
@@ -349,6 +349,25 @@ class GitHubRepoApi(
         }
         httpClient.gitHubApi(apiBaseUrl, token, "repos", id.owner, id.name, "releases", method = HttpMethod.Post, body = payload)
             .toResult { body<ReleaseResponse>().tag }
+    }
+
+    override suspend fun updateRelease(token: String, id: RepoId, draft: ReleaseDraft): ForgeResult<Unit> = forgeCall {
+        val found = get(token, "repos", id.owner, id.name, "releases", "tags", *draft.tag.segments())
+        if (!found.status.isSuccess()) return@forgeCall found.failure()
+        val payload = buildJsonObject {
+            put("name", draft.name.ifBlank { draft.tag })
+            put("body", draft.notes)
+            put("prerelease", draft.isPrerelease)
+        }
+        httpClient.gitHubApi(apiBaseUrl, token, "repos", id.owner, id.name, "releases", found.body<ReleaseResponse>().id.toString(), method = HttpMethod.Patch, body = payload)
+            .toResult { }
+    }
+
+    override suspend fun deleteRelease(token: String, id: RepoId, tag: String): ForgeResult<Unit> = forgeCall {
+        val found = get(token, "repos", id.owner, id.name, "releases", "tags", *tag.segments())
+        if (!found.status.isSuccess()) return@forgeCall found.failure()
+        httpClient.gitHubApi(apiBaseUrl, token, "repos", id.owner, id.name, "releases", found.body<ReleaseResponse>().id.toString(), method = HttpMethod.Delete)
+            .toResult { }
     }
 
     override suspend fun workflowRuns(token: String?, id: RepoId): ForgeResult<List<WorkflowRun>> = forgeCall {

@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FolderZip
 import androidx.compose.material.icons.outlined.Sell
@@ -105,6 +106,7 @@ fun ReleaseRoute(
     onOpenIssue: (IssueRef) -> Unit,
     onOpenUser: (String) -> Unit,
     onOpenRelease: (RepoId, String) -> Unit,
+    onEdit: (RepoId, String) -> Unit = { _, _ -> },
 ) {
     val repo = route.repo
     val viewModel = hiltViewModel<ReleaseViewModel, ReleaseViewModel.Factory>(key = "release:${repo.key}@${route.tag}") { it.create(repo, route.tag) }
@@ -126,6 +128,7 @@ fun ReleaseRoute(
         onErrorShown = viewModel::errorShown,
         onReact = viewModel::react,
         onReactionErrorShown = viewModel::reactionErrorShown,
+        onEdit = if (state.canEdit) ({ onEdit(repo, route.tag) }) else null,
     )
 }
 
@@ -144,6 +147,7 @@ fun ReleaseScreen(
     modifier: Modifier = Modifier,
     onReact: (Reaction) -> Unit = {},
     onReactionErrorShown: () -> Unit = {},
+    onEdit: (() -> Unit)? = null,
     nowMillis: Long = rememberNow(state.release),
 ) {
     val colors = Soft.colors
@@ -188,6 +192,11 @@ fun ReleaseScreen(
                         onBack = onBack,
                         backDescription = stringResource(R.string.navigate_up),
                         actions = {
+                            if (onEdit != null) {
+                                SoftIconButton(onClick = onEdit) {
+                                    Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.release_edit), tint = Soft.colors.ink)
+                                }
+                            }
                             ShareLinkButton(webUrl, "${state.repo.fullName} ${state.tag}")
                             SoftIconButton(onClick = { onOpenInBrowser(webUrl) }) {
                                 Icon(

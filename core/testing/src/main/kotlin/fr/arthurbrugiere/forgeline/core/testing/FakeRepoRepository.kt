@@ -269,6 +269,18 @@ class FakeRepoRepository : RepoRepository {
         return releaseWriteFailure?.let { ForgeResult.Failure(it) } ?: ForgeResult.Success(draft.tag)
     }
 
+    override suspend fun updateRelease(id: RepoId, draft: fr.arthurbrugiere.forgeline.core.model.ReleaseDraft): ForgeResult<Unit> {
+        calls += "updateRelease:${id.fullName}:${draft.tag}:${draft.name}:${draft.notes}:${draft.isPrerelease}"
+        gate?.await()
+        return releaseWriteFailure?.let { ForgeResult.Failure(it) } ?: ForgeResult.Success(Unit)
+    }
+
+    override suspend fun deleteRelease(id: RepoId, tag: String): ForgeResult<Unit> {
+        calls += "deleteRelease:${id.fullName}:$tag"
+        gate?.await()
+        return releaseWriteFailure?.let { ForgeResult.Failure(it) } ?: ForgeResult.Success(Unit)
+    }
+
     override suspend fun workflowRuns(id: RepoId) = runs.also { calls += "runs:${id.fullName}" }
 
     override fun rawBaseUrl(id: RepoId, ref: String) = "https://raw.example/${id.fullName}/$ref/"

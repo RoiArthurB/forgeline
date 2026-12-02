@@ -903,4 +903,42 @@ class GitHubRepoApiTest {
         assertThat((result as ForgeResult.Failure).error).isInstanceOf(ForgeError.Http::class.java)
         assertThat((result.error as ForgeError.Http).status).isEqualTo(422)
     }
+
+    @Test
+    fun a_release_is_edited_by_its_number_found_from_its_tag() = runTest {
+        val api = api { request ->
+            if (request.method == HttpMethod.Get) json("""{"id":393306975,"tag_name":"v1.2.0"}""") else json("""{"id":393306975,"tag_name":"v1.2.0"}""")
+        }
+
+        api.updateRelease("tok", paperclip, ReleaseDraft("v1.2.0", "", "Spring", "Fixed notes", isPrerelease = false)).value()
+
+        assertThat(sent).containsExactly(
+            "GET /repos/paperclipai/paperclip/releases/tags/v1.2.0",
+            "PATCH /repos/paperclipai/paperclip/releases/393306975",
+        ).inOrder()
+        assertThat((requests[1].body as TextContent).text).isEqualTo("""{"name":"Spring","body":"Fixed notes","prerelease":false}""")
+    }
+
+    @Test
+    fun a_release_is_deleted_by_its_number_found_from_its_tag() = runTest {
+        val api = api { request ->
+            if (request.method == HttpMethod.Get) json("""{"id":393306975,"tag_name":"v1.2.0"}""") else respond("", HttpStatusCode.NoContent)
+        }
+
+        api.deleteRelease("tok", paperclip, "v1.2.0").value()
+
+        assertThat(sent).containsExactly(
+            "GET /repos/paperclipai/paperclip/releases/tags/v1.2.0",
+            "DELETE /repos/paperclipai/paperclip/releases/393306975",
+        ).inOrder()
+    }
+
+    @Test
+    fun a_release_that_isn_t_found_is_neither_edited_nor_deleted() = runTest {
+        val api = api { json("""{"message":"Not Found"}""", status = HttpStatusCode.NotFound) }
+
+        assertThat(api.updateRelease("tok", paperclip, ReleaseDraft("v9", ""))).isEqualTo(ForgeResult.Failure(ForgeError.Http(404, "Not Found")))
+        assertThat(api.deleteRelease("tok", paperclip, "v9")).isEqualTo(ForgeResult.Failure(ForgeError.Http(404, "Not Found")))
+        assertThat(sent.none { it.startsWith("PATCH") || it.startsWith("DELETE") }).isTrue()
+    }
 }
