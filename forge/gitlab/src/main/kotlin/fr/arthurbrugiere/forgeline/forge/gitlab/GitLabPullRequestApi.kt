@@ -11,6 +11,7 @@ import fr.arthurbrugiere.forgeline.core.model.CheckState
 import fr.arthurbrugiere.forgeline.core.model.Commit
 import fr.arthurbrugiere.forgeline.core.model.CommitDetails
 import fr.arthurbrugiere.forgeline.core.model.CommitPage
+import fr.arthurbrugiere.forgeline.core.model.Comparison
 import fr.arthurbrugiere.forgeline.core.model.DeletedBranch
 import fr.arthurbrugiere.forgeline.core.model.FileChange
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
@@ -293,6 +294,17 @@ class GitLabPullRequestApi(private val httpClient: HttpClient, private val forge
         }
     }
 
+    override suspend fun compare(token: String?, repo: RepoId, base: String, head: String): ForgeResult<Comparison> = forgeCall {
+        coroutineScope {
+            val behind = async { project(token, repo, "repository", "compare", query = mapOf("from" to head, "to" to base, "straight" to "false")) }
+            val ahead = project(token, repo, "repository", "compare", query = mapOf("from" to base, "to" to head, "straight" to "false"))
+            if (!ahead.status.isSuccess()) return@coroutineScope ahead.failure()
+            val compared = ahead.body<MrCompareJson>()
+            val behindBy = behind.await().takeIf { it.status.isSuccess() }?.body<MrCompareJson>()?.commits?.size
+            ForgeResult.Success(Comparison(compared.commits.map { it.toModel() }.reversed(), compared.diffs.map { it.toModel() }, compared.commits.size, behindBy))
+        }
+    }
+
     override val supportsBlame: Boolean = true
 
     override suspend fun blame(token: String?, repo: RepoId, ref: String, path: String): ForgeResult<List<BlameRange>> = forgeCall {
@@ -363,6 +375,9 @@ private data class MrCommitJson(
 ) {
     fun toModel() = Commit(id, message ?: title.orEmpty(), authorName, null, gitlabInstant(authoredDate ?: committedDate))
 }
+
+@Serializable
+private data class MrCompareJson(val commits: List<MrCommitJson> = emptyList(), val diffs: List<MrDiffJson> = emptyList())
 
 @Serializable
 private data class MrBlameJson(val commit: MrCommitJson, val lines: List<String> = emptyList())

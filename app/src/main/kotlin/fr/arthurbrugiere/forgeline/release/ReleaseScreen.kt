@@ -78,6 +78,7 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftSnackbarHost
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftStatusBarScrim
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTag
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
+import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTonalButton
 import fr.arthurbrugiere.forgeline.core.ui.soft.softPressable
 import fr.arthurbrugiere.forgeline.navigation.ReleaseRoute
 import fr.arthurbrugiere.forgeline.navigation.openForgeLink
@@ -105,6 +106,7 @@ fun ReleaseRoute(
     onOpenIssue: (IssueRef) -> Unit,
     onOpenUser: (String) -> Unit,
     onOpenRelease: (RepoId, String) -> Unit,
+    onCompare: (RepoId, String, String) -> Unit = { _, _, _ -> },
 ) {
     val repo = route.repo
     val viewModel = hiltViewModel<ReleaseViewModel, ReleaseViewModel.Factory>(key = "release:${repo.key}@${route.tag}") { it.create(repo, route.tag) }
@@ -126,6 +128,7 @@ fun ReleaseRoute(
         onErrorShown = viewModel::errorShown,
         onReact = viewModel::react,
         onReactionErrorShown = viewModel::reactionErrorShown,
+        onCompare = { previous -> onCompare(repo, previous, route.tag) },
     )
 }
 
@@ -144,6 +147,7 @@ fun ReleaseScreen(
     modifier: Modifier = Modifier,
     onReact: (Reaction) -> Unit = {},
     onReactionErrorShown: () -> Unit = {},
+    onCompare: (String) -> Unit = {},
     nowMillis: Long = rememberNow(state.release),
 ) {
     val colors = Soft.colors
@@ -215,6 +219,13 @@ fun ReleaseScreen(
                         item(key = "notes") {
                             val notes = release.body
                             if (notes == null) Message(stringResource(R.string.release_no_notes)) else Notes(notes, context, onLinkClick)
+                        }
+                        state.previousTag?.let { previous ->
+                            item(key = "compare") {
+                                Row(Section.padding(horizontal = 20.dp, vertical = 4.dp)) {
+                                    SoftTonalButton(stringResource(R.string.release_compare_previous, previous), onClick = { onCompare(previous) })
+                                }
+                            }
                         }
                         val reacts = state.reactions.isNotEmpty()
                         if (release.reactions.isNotEmpty() || reacts) {

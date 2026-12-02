@@ -1472,6 +1472,34 @@
         <item quantity="other">Afficher %d autres vérifications</item>
     </plurals>
     <string name="history_open">Historique</string>
+    <string name="compare_open">Comparer</string>
+    <string name="compare_title">Comparer</string>
+    <string name="compare_base">Base</string>
+    <string name="compare_head">Comparer avec</string>
+    <string name="compare_pick">Choisir une branche ou un tag</string>
+    <string name="compare_swap">Inverser les deux</string>
+    <string name="compare_pick_hint">Choisissez une branche ou un tag à comparer avec %1$s.</string>
+    <string name="compare_same">Choisissez deux branches ou tags différents.</string>
+    <string name="compare_loading">Comparaison en cours</string>
+    <string name="compare_error_title">Impossible de comparer</string>
+    <plurals name="compare_ahead">
+        <item quantity="one">%1$s a %2$d commit d’avance sur %3$s</item>
+        <item quantity="many">%1$s a %2$d commits d’avance sur %3$s</item>
+        <item quantity="other">%1$s a %2$d commits d’avance sur %3$s</item>
+    </plurals>
+    <plurals name="compare_behind">
+        <item quantity="one">et %d commit de retard</item>
+        <item quantity="many">et %d commits de retard</item>
+        <item quantity="other">et %d commits de retard</item>
+    </plurals>
+    <string name="compare_even">%1$s n’a aucun commit qui manque à %2$s.</string>
+    <plurals name="compare_files">
+        <item quantity="one">%d fichier modifié</item>
+        <item quantity="many">%d fichiers modifiés</item>
+        <item quantity="other">%d fichiers modifiés</item>
+    </plurals>
+    <string name="compare_files_on_forge">Fichiers modifiés, sur %1$s</string>
+    <string name="release_compare_previous">Changements depuis %1$s</string>
     <string name="blame_open">Blame</string>
     <string name="blame_title">Blame</string>
     <string name="blame_loading">Chargement de qui a modifié quoi</string>

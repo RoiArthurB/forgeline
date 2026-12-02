@@ -562,4 +562,29 @@ class GitLabPullRequestApiTest {
         assertThat(default.body).contains("## What does this MR do?\n\n%{first_multiline_commit}")
         assertThat(requests.map { it.url.encodedPath }).containsExactly("$base/templates/merge_requests", "$base/templates/merge_requests/Default").inOrder()
     }
+
+    @Test
+    fun two_refs_compare_both_ways_to_tell_how_far_apart_they_are() = runTest {
+        val ahead = """{"commits":[{"id":"aaa111","title":"First","message":"First","author_name":"Ann"},{"id":"bbb222","title":"Second","message":"Second","author_name":"Ann"}],
+            "diffs":[{"old_path":"a.go","new_path":"a.go","diff":"@@ -1 +1 @@\n-a\n+b\n"}]}"""
+        val behind = """{"commits":[{"id":"ccc333","title":"Elsewhere"}],"diffs":[]}"""
+        val api = GitLabPullRequestApi(gitlabHttpClient(MockEngine { request -> requests += request; if (request.url.parameters["from"] == "v1.0") json(ahead) else json(behind) }))
+
+        val comparison = api.compare(null, repo, "v1.0", "feature/retry").value()
+
+        assertThat(comparison.commits.map { it.title }).containsExactly("Second", "First").inOrder()
+        assertThat(comparison.files?.single()?.additions).isEqualTo(1)
+        assertThat(comparison.aheadBy).isEqualTo(2)
+        assertThat(comparison.behindBy).isEqualTo(1)
+        assertThat(requests.map { it.url.encodedPath }.distinct()).containsExactly("$base/repository/compare")
+        assertThat(requests.map { it.url.parameters["from"] to it.url.parameters["to"] }).containsExactly("v1.0" to "feature/retry", "feature/retry" to "v1.0")
+        assertThat(requests.map { it.url.parameters["straight"] }.distinct()).containsExactly("false")
+    }
+
+    @Test
+    fun refs_that_do_not_exist_cannot_be_compared() = runTest {
+        val result = api { json("""{"message":"404 Ref Not Found"}""", HttpStatusCode.NotFound) }.compare(null, repo, "main", "nope")
+
+        assertThat((result as ForgeResult.Failure).error).isInstanceOf(ForgeError.Http::class.java)
+    }
 }

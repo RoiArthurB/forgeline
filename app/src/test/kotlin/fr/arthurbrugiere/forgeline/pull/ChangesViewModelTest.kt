@@ -128,6 +128,19 @@ class ChangesViewModelTest {
     }
 
     @Test
+    fun the_changes_between_two_refs_are_the_comparison_s_files() = test {
+        signIn()
+        api.comparisons["v1.0" to "v1.1"] = fr.arthurbrugiere.forgeline.core.model.Comparison(listOf(commit("abc")), listOf(changedFile("a.kt"), changedFile("b.kt")), aheadBy = 1, behindBy = 0)
+
+        val viewModel = viewModel(ChangesTarget.Compared(tools, "v1.0", "v1.1"))
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.files!!.map { it.file.path }).containsExactly("a.kt", "b.kt").inOrder()
+        assertThat(viewModel.state.value.canReview).isFalse()
+        assertThat(viewModel.state.value.nextPage).isNull()
+    }
+
+    @Test
     fun reviewing_takes_an_account_on_the_pull_request_s_forge() = test {
         api.files = listOf(listOf(changedFile("a.kt")))
         val viewModel = viewModel()

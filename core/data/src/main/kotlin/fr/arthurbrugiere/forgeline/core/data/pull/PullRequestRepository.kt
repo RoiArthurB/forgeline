@@ -15,6 +15,7 @@ import fr.arthurbrugiere.forgeline.core.model.CheckState
 import fr.arthurbrugiere.forgeline.core.model.Commit
 import fr.arthurbrugiere.forgeline.core.model.CommitDetails
 import fr.arthurbrugiere.forgeline.core.model.CommitPage
+import fr.arthurbrugiere.forgeline.core.model.Comparison
 import fr.arthurbrugiere.forgeline.core.model.DeletedBranch
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.IssueRef
@@ -105,6 +106,8 @@ interface PullRequestRepository {
     suspend fun history(repo: RepoId, ref: String?, path: String?, page: Int = 1): ForgeResult<CommitPage>
 
     suspend fun commit(repo: RepoId, sha: String): ForgeResult<CommitDetails>
+
+    suspend fun compare(repo: RepoId, base: String, head: String, fresh: Boolean = false): ForgeResult<Comparison>
 
     fun supportsBlame(forge: ForgeInstance): Boolean
 
@@ -206,7 +209,21 @@ class DefaultPullRequestRepository @Inject constructor(
 
     override suspend fun commit(repo: RepoId, sha: String) = read(repo.forge) { commit(it, repo, sha) }
 
+    private val comparisons = object : LinkedHashMap<Triple<RepoId, String, String>, Comparison>(KEPT_COMPARISONS, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Triple<RepoId, String, String>, Comparison>?) = size > KEPT_COMPARISONS
+    }
+
+    override suspend fun compare(repo: RepoId, base: String, head: String, fresh: Boolean): ForgeResult<Comparison> {
+        val key = Triple(repo, base, head)
+        if (!fresh) synchronized(comparisons) { comparisons[key] }?.let { return ForgeResult.Success(it) }
+        return read(repo.forge) { compare(it, repo, base, head) }.also { result ->
+            if (result is ForgeResult.Success) synchronized(comparisons) { comparisons[key] = result.value }
+        }
+    }
+
     override fun supportsBlame(forge: ForgeInstance) = clients.pulls(forge).supportsBlame
 
     override suspend fun blame(repo: RepoId, ref: String, path: String) = read(repo.forge) { blame(it, repo, ref, path) }
 }
+
+private const val KEPT_COMPARISONS = 8

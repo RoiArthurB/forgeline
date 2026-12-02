@@ -217,6 +217,14 @@ class FakePullRequestApi(
             CommitPage(history.getOrElse(page - 1) { emptyList() }, (page + 1).takeIf { it <= history.size })
         }
 
+    val comparisons = mutableMapOf<Pair<String, String>, fr.arthurbrugiere.forgeline.core.model.Comparison>()
+
+    override suspend fun compare(token: String?, repo: RepoId, base: String, head: String): ForgeResult<fr.arthurbrugiere.forgeline.core.model.Comparison> {
+        calls += "compare:${repo.fullName}:$base...$head"
+        failure?.let { return ForgeResult.Failure(it) }
+        return comparisons[base to head]?.let { ForgeResult.Success(it) } ?: ForgeResult.Failure(ForgeError.Http(404, "Not Found"))
+    }
+
     override suspend fun commit(token: String?, repo: RepoId, sha: String): ForgeResult<CommitDetails> {
         calls += "commit:${repo.fullName}:$sha"
         failure?.let { return ForgeResult.Failure(it) }

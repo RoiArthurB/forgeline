@@ -119,15 +119,22 @@ data class ChangesRoute(
     val number: Int? = null,
     val sha: String? = null,
     val path: String? = null,
+    val base: String? = null,
+    val head: String? = null,
 ) : NavKey {
     val repo: RepoId get() = RepoId(owner, name, ForgeInstance.of(host))
 
     val target: fr.arthurbrugiere.forgeline.pull.ChangesTarget
-        get() = if (number != null) {
-            fr.arthurbrugiere.forgeline.pull.ChangesTarget.Pull(IssueRef(repo, number, isPullRequest = true))
-        } else {
-            fr.arthurbrugiere.forgeline.pull.ChangesTarget.OfCommit(repo, sha.orEmpty())
+        get() = when {
+            number != null -> fr.arthurbrugiere.forgeline.pull.ChangesTarget.Pull(IssueRef(repo, number, isPullRequest = true))
+            base != null && head != null -> fr.arthurbrugiere.forgeline.pull.ChangesTarget.Compared(repo, base, head)
+            else -> fr.arthurbrugiere.forgeline.pull.ChangesTarget.OfCommit(repo, sha.orEmpty())
         }
+}
+
+@Serializable
+data class CompareRoute(val host: String, val owner: String, val name: String, val base: String? = null, val head: String? = null) : NavKey {
+    val repo: RepoId get() = RepoId(owner, name, ForgeInstance.of(host))
 }
 
 @Serializable
@@ -220,6 +227,10 @@ fun IssueRef.changesRoute(path: String? = null) = ChangesRoute(repo.forge.host, 
 fun IssueRef.commitsRoute() = CommitsRoute(repo.forge.host, repo.owner, repo.name, number = number)
 
 fun RepoId.commitRoute(sha: String) = ChangesRoute(forge.host, owner, name, sha = sha)
+
+fun RepoId.comparedChangesRoute(base: String, head: String) = ChangesRoute(forge.host, owner, name, base = base, head = head)
+
+fun RepoId.compareRoute(base: String? = null, head: String? = null) = CompareRoute(forge.host, owner, name, base, head)
 
 fun RepoId.historyRoute(ref: String?, path: String? = null) = CommitsRoute(forge.host, owner, name, ref = ref, path = path)
 
