@@ -477,10 +477,10 @@ class GitHubLiveContractTest {
     fun a_job_log_is_read_in_parts_and_its_steps_found_from_their_times() = runBlocking {
         assumeTrue("neither GITHUB_READ_TOKEN nor LIVE_TEST_PAT set", runToken.isNotBlank())
         val forgeline = RepoId("RoiArthurB", "forgeline")
-        val run = (GitHubRepoApi(client).workflowRuns(runToken, forgeline) as ForgeResult.Success).value
-            .first { it.status == RunStatus.COMPLETED && it.workflowName == "CI" }
         val actions = GitHubActionsApi(client)
-        val job = (actions.jobs(runToken, forgeline, run.id) as ForgeResult.Success).value.first { it.steps.size > 3 }
+        val job = GitHubRepoApi(client).workflowRuns(runToken, forgeline).read("runs")
+            .filter { it.workflowName == "CI" && it.conclusion == RunConclusion.SUCCESS }
+            .firstNotNullOf { run -> actions.jobs(runToken, forgeline, run.id).read("jobs of ${run.id}").firstOrNull { it.steps.size > 3 } }
 
         val opened = actions.openJobLog(runToken, forgeline, job.id)
         assertWithMessage("%s", "open: $opened").that(opened).isInstanceOf(ForgeResult.Success::class.java)
@@ -554,9 +554,9 @@ class GitHubLiveContractTest {
         val users = GitHubUserApi(client)
         val cli = RepoId("cli", "cli")
         assertThat(users.repoPeople(null, cli, fr.arthurbrugiere.forgeline.core.model.Relation.STARGAZERS, 1)).isEqualTo(ForgeResult.Failure(fr.arthurbrugiere.forgeline.core.forge.ForgeError.Unauthorized))
-        assumeTrue("neither GITHUB_READ_TOKEN nor LIVE_TEST_PAT set", runToken.isNotBlank())
+        assumeTrue("LIVE_TEST_PAT not set", pat.isNotBlank())
 
-        val stargazers = users.repoPeople(runToken, cli, fr.arthurbrugiere.forgeline.core.model.Relation.STARGAZERS, 1).read("stargazers")
+        val stargazers = users.repoPeople(pat, cli, fr.arthurbrugiere.forgeline.core.model.Relation.STARGAZERS, 1).read("stargazers")
         assertWithMessage("%s", "stargazers: $stargazers").that(stargazers.people.size).isAtLeast(10)
         assertThat(stargazers.nextPage).isEqualTo(2)
     }

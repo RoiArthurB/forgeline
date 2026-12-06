@@ -42,6 +42,7 @@ turbine = "1.2.1"
 truth = "1.4.5"
 robolectric = "4.18.1"
 roborazzi = "1.79.0"
+testRetry = "1.6.6"
 
 [libraries]
 apollo-api = { module = "com.apollographql.apollo:apollo-api", version.ref = "apollo" }
@@ -135,6 +136,7 @@ roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
 baselineprofile = { id = "androidx.baselineprofile", version.ref = "baselineprofile" }
 room = { id = "androidx.room", version.ref = "room" }
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
+test-retry = { id = "org.gradle.test-retry", version.ref = "testRetry" }
 ozone = { id = "sh.christian.ozone.generator", version.ref = "ozone" }
 openapi-generator = { id = "org.openapi.generator", version.ref = "openapi-generator" }
 apollo = { id = "com.apollographql.apollo", version.ref = "apollo" }

@@ -3,6 +3,7 @@ import groovy.json.JsonSlurper
 import org.openapitools.generator.gradle.plugin.tasks.GenerateTask
 
 plugins {
+    alias(libs.plugins.test.retry)
     alias(libs.plugins.forgeline.jvm.library)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.openapi.generator)
@@ -86,6 +87,7 @@ testing {
                     environment("CODEBERG_LIVE_WRITES", providers.environmentVariable("CODEBERG_LIVE_WRITES").getOrElse(""))
                     outputs.upToDateWhen { false }
                     testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+                    extensions.configure<org.gradle.testretry.TestRetryTaskExtension> { maxRetries.set(2) }
                 }
             }
         }
