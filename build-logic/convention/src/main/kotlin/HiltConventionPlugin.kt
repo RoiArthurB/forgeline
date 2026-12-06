@@ -10,5 +10,14 @@ class HiltConventionPlugin : Plugin<Project> {
             add("implementation", libs.lib("hilt-android"))
             add("ksp", libs.lib("hilt-compiler"))
         }
+        val kotlinVersion = libs.findVersion("kotlin").get().requiredVersion
+        configurations.configureEach {
+            resolutionStrategy.eachDependency {
+                if (requested.group == "org.jetbrains.kotlin" && requested.name == "kotlin-metadata-jvm") {
+                    useVersion(kotlinVersion)
+                    because("Dagger reads Kotlin metadata and must understand the compiler's metadata version")
+                }
+            }
+        }
     }
 }
