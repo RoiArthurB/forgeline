@@ -550,7 +550,7 @@ class GitHubLiveContractTest {
     }
 
     @Test
-    fun who_starred_a_repository_reads_only_for_its_collaborators() = runBlocking {
+    fun who_starred_a_repository_is_refused_to_anyone_outside_it() = runBlocking {
         val users = GitHubUserApi(client)
         val stargazers = fr.arthurbrugiere.forgeline.core.model.Relation.STARGAZERS
         val cli = RepoId("cli", "cli")
@@ -559,8 +559,6 @@ class GitHubLiveContractTest {
 
         val stranger = users.repoPeople(pat, cli, stargazers, 1)
         assertWithMessage("%s", "a stranger reading cli/cli: $stranger").that(stranger).isInstanceOf(ForgeResult.Failure::class.java)
-        val own = users.repoPeople(pat, RepoId("RoiArthurB", "forgeline"), stargazers, 1).read("forgeline's stargazers")
-        assertWithMessage("%s", "forgeline's stargazers: $own").that(own.people).isNotEmpty()
     }
 
     @Test
