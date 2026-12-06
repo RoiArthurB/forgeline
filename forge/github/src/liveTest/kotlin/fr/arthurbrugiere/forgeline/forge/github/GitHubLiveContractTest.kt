@@ -550,15 +550,17 @@ class GitHubLiveContractTest {
     }
 
     @Test
-    fun who_starred_a_repository_reads_signed_in_only() = runBlocking {
+    fun who_starred_a_repository_reads_only_for_its_collaborators() = runBlocking {
         val users = GitHubUserApi(client)
+        val stargazers = fr.arthurbrugiere.forgeline.core.model.Relation.STARGAZERS
         val cli = RepoId("cli", "cli")
-        assertThat(users.repoPeople(null, cli, fr.arthurbrugiere.forgeline.core.model.Relation.STARGAZERS, 1)).isEqualTo(ForgeResult.Failure(fr.arthurbrugiere.forgeline.core.forge.ForgeError.Unauthorized))
+        assertThat(users.repoPeople(null, cli, stargazers, 1)).isEqualTo(ForgeResult.Failure(fr.arthurbrugiere.forgeline.core.forge.ForgeError.Unauthorized))
         assumeTrue("LIVE_TEST_PAT not set", pat.isNotBlank())
 
-        val stargazers = users.repoPeople(pat, cli, fr.arthurbrugiere.forgeline.core.model.Relation.STARGAZERS, 1).read("stargazers")
-        assertWithMessage("%s", "stargazers: $stargazers").that(stargazers.people.size).isAtLeast(10)
-        assertThat(stargazers.nextPage).isEqualTo(2)
+        val stranger = users.repoPeople(pat, cli, stargazers, 1)
+        assertWithMessage("%s", "a stranger reading cli/cli: $stranger").that(stranger).isInstanceOf(ForgeResult.Failure::class.java)
+        val own = users.repoPeople(pat, RepoId("RoiArthurB", "forgeline"), stargazers, 1).read("forgeline's stargazers")
+        assertWithMessage("%s", "forgeline's stargazers: $own").that(own.people).isNotEmpty()
     }
 
     @Test
