@@ -46,6 +46,7 @@ testing {
                     environment("GITHUB_READ_TOKEN", providers.environmentVariable("GITHUB_READ_TOKEN").getOrElse(""))
                     environment("GITHUB_LIVE_WRITES", providers.environmentVariable("GITHUB_LIVE_WRITES").getOrElse(""))
                     outputs.upToDateWhen { false }
+                    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
                 }
             }
         }

@@ -32,6 +32,7 @@ testing {
                     environment("GITLAB_LIVE_TOKEN", providers.environmentVariable("GITLAB_LIVE_TOKEN").getOrElse(""))
                     environment("GITLAB_LIVE_WRITES", providers.environmentVariable("GITLAB_LIVE_WRITES").getOrElse(""))
                     outputs.upToDateWhen { false }
+                    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
                 }
             }
         }

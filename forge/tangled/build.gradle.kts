@@ -172,7 +172,10 @@ testing {
                 implementation(libs.kotlinx.coroutines.core)
             }
             targets.all {
-                testTask.configure { outputs.upToDateWhen { false } }
+                testTask.configure {
+                    outputs.upToDateWhen { false }
+                    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+                }
             }
         }
     }
