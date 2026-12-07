@@ -17,6 +17,8 @@ import fr.arthurbrugiere.forgeline.core.model.RepoRights
 import fr.arthurbrugiere.forgeline.core.model.WorkflowRun
 
 class FakeRepoApi : RepoApi {
+    override var conversationFilters: Set<fr.arthurbrugiere.forgeline.core.model.ConversationFilter> = emptySet()
+
     val details = mutableMapOf<RepoId, RepoDetails>()
     val readmes = mutableMapOf<RepoId, Readme?>()
     val directories = mutableMapOf<Pair<RepoId, String>, List<RepoFile>>()

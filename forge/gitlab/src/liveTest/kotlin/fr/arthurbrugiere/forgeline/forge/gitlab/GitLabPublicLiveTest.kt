@@ -105,4 +105,27 @@ class GitLabPublicLiveTest {
         assertWithMessage("commits").that(comparison.commits).isNotEmpty()
         assertWithMessage("files").that(comparison.files.orEmpty()).isNotEmpty()
     }
+
+    @Test
+    fun issues_and_pull_requests_still_filter_by_label_author_and_assignee() = runBlocking<Unit> {
+        val api = GitLabRepoApi(http)
+        val labelled = api.issues(token.ifBlank { null }, runner, IssueQuery()).value().first { it.labels.isNotEmpty() && it.author != null }
+        val label = labelled.labels.first().name
+        val byLabel = api.issues(token.ifBlank { null }, runner, IssueQuery(label = label)).value()
+        assertWithMessage("%s", "issues labelled $label: $byLabel").that(byLabel).isNotEmpty()
+        assertWithMessage("%s", "labels of $byLabel").that(byLabel.all { issue -> issue.labels.any { it.name.equals(label, ignoreCase = true) } }).isTrue()
+
+        val author = labelled.author!!.login
+        val byAuthor = api.issues(token.ifBlank { null }, runner, IssueQuery(open = labelled.state == fr.arthurbrugiere.forgeline.core.model.IssueState.OPEN, author = author)).value()
+        assertWithMessage("%s", "issues by $author: $byAuthor").that(byAuthor.map { it.number }).contains(labelled.number)
+        assertWithMessage("%s", "authors of $byAuthor").that(byAuthor.all { it.author?.login.equals(author, ignoreCase = true) }).isTrue()
+
+        val assigned = api.issues(token.ifBlank { null }, runner, IssueQuery(assignee = author))
+        assertWithMessage("%s", "issues assigned to $author: $assigned").that(assigned).isInstanceOf(ForgeResult.Success::class.java)
+
+        val pull = api.pullRequests(token.ifBlank { null }, runner, IssueQuery(open = false)).value().first { it.author != null }
+        val pulls = api.pullRequests(token.ifBlank { null }, runner, IssueQuery(open = false, author = pull.author!!.login)).value()
+        assertWithMessage("%s", "pull requests by ${pull.author}: $pulls").that(pulls).isNotEmpty()
+        assertWithMessage("%s", "pull request authors").that(pulls.all { it.isPullRequest && it.author?.login.equals(pull.author!!.login, ignoreCase = true) }).isTrue()
+    }
 }

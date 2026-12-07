@@ -115,6 +115,38 @@ class RunScreenTest {
     }
 
     @Test
+    fun a_run_waiting_for_approval_can_be_approved_where_the_forge_allows_it() {
+        setContent(failedRun.copy(run = workflowRun(7, conclusion = RunConclusion.ACTION_REQUIRED), jobs = emptyList(), canApprove = true))
+
+        composeRule.onNodeWithText("Re-run failed jobs").assertDoesNotExist()
+        composeRule.onNodeWithText("Approve and run").performClick()
+
+        assertThat(events).containsExactly("perform:APPROVE")
+    }
+
+    @Test
+    fun a_run_waiting_for_approval_offers_no_approval_where_the_forge_can_t() {
+        setContent(failedRun.copy(run = workflowRun(7, conclusion = RunConclusion.ACTION_REQUIRED), jobs = emptyList(), canApprove = false))
+
+        composeRule.onNodeWithText("Approve and run").assertDoesNotExist()
+    }
+
+    @Test
+    fun signed_out_a_waiting_run_offers_no_approval() {
+        setContent(failedRun.copy(run = workflowRun(7, conclusion = RunConclusion.ACTION_REQUIRED), jobs = emptyList(), canApprove = true), signedIn = false)
+
+        composeRule.onNodeWithText("Approve and run").assertDoesNotExist()
+    }
+
+    @Test
+    fun an_approved_run_says_it_starts() {
+        setContent(failedRun.copy(run = workflowRun(7, conclusion = RunConclusion.ACTION_REQUIRED), result = RunActionResult(RunAction.APPROVE, null), canApprove = true))
+
+        composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasText("Approved: the run starts")).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithText("Approved: the run starts").assertIsDisplayed()
+    }
+
+    @Test
     fun a_refusal_explains_itself() {
         setContent(failedRun.copy(result = RunActionResult(RunAction.RERUN_ALL, ForgeError.Http(403, "Must have admin rights"))))
 

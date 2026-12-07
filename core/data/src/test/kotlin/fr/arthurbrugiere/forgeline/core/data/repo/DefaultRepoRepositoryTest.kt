@@ -9,6 +9,7 @@ import fr.arthurbrugiere.forgeline.core.data.trending.RefreshResult
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.forge.RepoApi
+import fr.arthurbrugiere.forgeline.core.model.ConversationFilter
 import fr.arthurbrugiere.forgeline.core.model.FileEdit
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.ForgeUser
@@ -20,6 +21,7 @@ import fr.arthurbrugiere.forgeline.core.model.RepoRights
 import fr.arthurbrugiere.forgeline.core.testing.FakeAccountRepository
 import fr.arthurbrugiere.forgeline.core.testing.FakeForgeClients
 import fr.arthurbrugiere.forgeline.core.testing.FakeIssueApi
+import fr.arthurbrugiere.forgeline.core.testing.FakePullRequestApi
 import fr.arthurbrugiere.forgeline.core.testing.FakeRepoApi
 import fr.arthurbrugiere.forgeline.core.testing.Rendezvous
 import fr.arthurbrugiere.forgeline.core.testing.issueSummary
@@ -559,5 +561,45 @@ class DefaultRepoRepositoryTest {
 
         assertThat(DefaultIssueRepository(clients, accounts, database.conversationDao(), clock, rights).access(id)).isEqualTo(RepoAccess.WRITE)
         assertThat(issueApi.calls).containsExactly("access:octo/repo")
+    }
+
+    @Test
+    fun the_filters_offered_are_the_forge_s_own() {
+        api.conversationFilters = ConversationFilter.entries.toSet()
+        val clients = FakeForgeClients(repos = api).apply { put(ForgeInstance.SourceHut, FakeForgeClients(repos = FakeRepoApi())) }
+        val repository = DefaultRepoRepository(database.repoDao(), clients, accounts, clock)
+
+        assertThat(repository.conversationFilters(ForgeInstance.GitHub)).containsExactlyElementsIn(ConversationFilter.entries)
+        assertThat(repository.conversationFilters(ForgeInstance.SourceHut)).isEmpty()
+    }
+
+    @Test
+    fun a_filtered_list_is_asked_with_its_filters_and_remembered_apart_from_the_whole_list() = runTest {
+        api.issues = listOf(issueSummary(1, "Bug"))
+        repository.issues(id)
+        api.issues = listOf(issueSummary(2, "Crash"))
+
+        val filtered = IssueQuery(label = "bug", author = "octocat", assignee = "hubot")
+        assertThat(repository.issues(id, filtered)).isEqualTo(ForgeResult.Success(listOf(issueSummary(2, "Crash"))))
+        repository.pullRequests(id, IssueQuery(author = "octocat"))
+
+        assertThat(api.calls).containsAtLeast("issues:octo/repo label:bug author:octocat assignee:hubot", "pulls:octo/repo author:octocat").inOrder()
+        assertThat(repository.rememberedIssues(id)).containsExactly(issueSummary(1, "Bug"))
+        assertThat(repository.rememberedIssues(id, filtered)).containsExactly(issueSummary(2, "Crash"))
+        assertThat(repository.rememberedIssues(id, IssueQuery(label = "bug"))).isNull()
+        assertThat(repository.rememberedPullRequests(id)).isNull()
+    }
+
+    @Test
+    fun a_forge_whose_history_has_no_paths_keeps_history_at_the_root_only() {
+        val clients = FakeForgeClients(repos = api).apply {
+            put(ForgeInstance.SourceHut, FakeForgeClients(repos = FakeRepoApi(), pulls = FakePullRequestApi(historiesPaths = false)))
+        }
+        val repository = DefaultRepoRepository(database.repoDao(), clients, accounts, clock)
+
+        assertThat(repository.hasHistory(ForgeInstance.GitHub)).isTrue()
+        assertThat(repository.hasPathHistory(ForgeInstance.GitHub)).isTrue()
+        assertThat(repository.hasHistory(ForgeInstance.SourceHut)).isTrue()
+        assertThat(repository.hasPathHistory(ForgeInstance.SourceHut)).isFalse()
     }
 }

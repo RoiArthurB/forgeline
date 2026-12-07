@@ -59,6 +59,44 @@ class DefaultActionsRepositoryTest {
     }
 
     @Test
+    fun a_waiting_run_is_approved_only_signed_in() = runTest {
+        val approving = FakeActionsApi(approvesRuns = true)
+        val repository = DefaultActionsRepository(FakeForgeClients(actions = approving), accounts)
+
+        assertThat(repository.approve(repo, 7)).isEqualTo(ForgeResult.Failure(ForgeError.Unauthorized))
+        assertThat(approving.calls).isEmpty()
+
+        accounts.signIn(ForgeInstance.GitHub, ForgeUser("octocat", null, null), "ghp_token")
+
+        assertThat(repository.approve(repo, 7)).isEqualTo(ForgeResult.Success(Unit))
+        assertThat(approving.calls).containsExactly("approve:octo/repo:7")
+    }
+
+    @Test
+    fun a_refused_approval_is_passed_on() = runTest {
+        val approving = FakeActionsApi(approvesRuns = true).apply { writeFailure = ForgeError.Http(403, "Must have admin rights to Repository.") }
+        accounts.signIn(ForgeInstance.GitHub, ForgeUser("octocat", null, null), "ghp_token")
+
+        val result = DefaultActionsRepository(FakeForgeClients(actions = approving), accounts).approve(repo, 7)
+
+        assertThat(result).isEqualTo(ForgeResult.Failure(ForgeError.Http(403, "Must have admin rights to Repository.")))
+    }
+
+    @Test
+    fun only_a_forge_that_approves_runs_is_said_to() {
+        val codeberg = RepoId("forgejo", "forgejo", ForgeInstance.Codeberg)
+        val clients = FakeForgeClients(actions = FakeActionsApi(approvesRuns = true)).apply {
+            put(ForgeInstance.Codeberg, FakeForgeClients(actions = FakeActionsApi()))
+            put(ForgeInstance.GitLab, FakeForgeClients(actions = null))
+        }
+        val repository = DefaultActionsRepository(clients, accounts)
+
+        assertThat(repository.approvesRuns(repo)).isTrue()
+        assertThat(repository.approvesRuns(codeberg)).isFalse()
+        assertThat(repository.approvesRuns(RepoId("gitlab-org", "gitlab", ForgeInstance.GitLab))).isFalse()
+    }
+
+    @Test
     fun a_forge_without_actions_says_so() = runTest {
         val repository = DefaultActionsRepository(FakeForgeClients().apply { put(ForgeInstance.Codeberg, FakeForgeClients(actions = null)) }, accounts)
 

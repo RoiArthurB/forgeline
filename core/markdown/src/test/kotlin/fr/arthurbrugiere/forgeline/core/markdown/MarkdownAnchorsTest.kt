@@ -1,5 +1,6 @@
 package fr.arthurbrugiere.forgeline.core.markdown
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
@@ -64,6 +65,55 @@ class MarkdownAnchorsTest {
 
         assertThat(clicked).isEmpty()
         assertThat(scrolled).isGreaterThan(0)
+    }
+
+    @Test
+    fun a_section_link_written_as_github_writes_it_in_html_still_scrolls() = assertScrolls("#user-content-install")
+
+    @Test
+    fun a_section_link_in_capitals_still_scrolls() = assertScrolls("#Install")
+
+    @Test
+    fun a_section_link_with_encoded_letters_still_scrolls() = assertScrolls("#d%C3%A9marrage-rapide")
+
+    @Test
+    fun a_link_to_a_section_the_document_lacks_goes_to_the_app() {
+        val clicked = mutableListOf<String>()
+        render("[Go](#nowhere)\n\n## Install\n", clicked)
+
+        composeRule.onNodeWithText("Go", substring = true).performClick()
+        composeRule.waitForIdle()
+
+        assertThat(clicked).containsExactly("#nowhere")
+    }
+
+    private fun assertScrolls(link: String) {
+        val clicked = mutableListOf<String>()
+        val filler = (1..60).joinToString("\n\n") { "Paragraph $it" }
+        val scroll = render("[Go]($link)\n\n$filler\n\n## Install\n\nRun it.\n\n## Démarrage rapide\n\nLancez-le.", clicked)
+
+        composeRule.onNodeWithText("Go", substring = true).performClick()
+        composeRule.waitForIdle()
+
+        assertThat(clicked).isEmpty()
+        assertThat(scroll.value).isGreaterThan(0)
+    }
+
+    private fun render(markdown: String, clicked: MutableList<String>): ScrollState {
+        val state = parseForgeMarkdown(markdown)
+        val scroll = ScrollState(0)
+        composeRule.setContent {
+            ForgelineTheme {
+                val scroller = rememberMarkdownScroller(scroll)
+                Column(Modifier.fillMaxSize().markdownViewport(scroller).verticalScroll(scroll)) {
+                    CompositionLocalProvider(LocalMarkdownScroller provides scroller) {
+                        ForgelineMarkdown(state, onLinkClick = { clicked += it })
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        return scroll
     }
 
     @Test

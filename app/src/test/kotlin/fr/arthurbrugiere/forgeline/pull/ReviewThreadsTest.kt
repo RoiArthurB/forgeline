@@ -222,6 +222,28 @@ class ReviewThreadsTest {
     }
 
     @Test
+    fun a_thread_reply_names_people_when_at_is_typed() {
+        val source = fr.arthurbrugiere.forgeline.issue.MentionSource(listOf(ForgeUser("hubot", "Hu Bot", null))) {}
+        composeRule.setContent {
+            ForgelineTheme {
+                androidx.compose.runtime.CompositionLocalProvider(fr.arthurbrugiere.forgeline.issue.LocalMentionSource provides source) {
+                    ReviewThreads(
+                        listOf(open), PullRequestUiState(resolvesThreads = true), actions, true, ReadmeContext("https://raw.example/", "https://blob.example/"), at.toEpochMilli(),
+                        onOpenUser = {}, onLinkClick = {}, canCommit = false, branch = "fix/retry",
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Reply").performClick()
+        composeRule.onNode(hasSetTextAction()).performTextInput("Agreed, @hu")
+        composeRule.onNodeWithContentDescription("@hubot, Hu Bot").performClick()
+        composeRule.onNodeWithContentDescription("Send reply").performClick()
+
+        assertThat(events).containsExactly("reply:T1:Agreed, @hubot ")
+    }
+
+    @Test
     fun a_thread_is_resolved_and_a_resolved_one_reopened() {
         setContent(listOf(open, resolved))
 

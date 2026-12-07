@@ -5,6 +5,7 @@ import com.google.common.truth.Truth.assertWithMessage
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
+import fr.arthurbrugiere.forgeline.core.model.IssueQuery
 import fr.arthurbrugiere.forgeline.core.model.IssueRef
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.TimelineItem
@@ -232,5 +233,28 @@ class ForgejoClientLiveTest {
 
         assertThat(comparison.aheadBy).isGreaterThan(0)
         assertThat(comparison.commits).hasSize(comparison.aheadBy)
+    }
+
+    @Test
+    fun issues_and_pull_requests_still_filter_by_label_author_and_assignee() = runBlocking<Unit> {
+        val api = ForgejoRepoApi(http, ForgeInstance.Codeberg)
+        val labelled = api.issues(codebergToken, forgejo, IssueQuery()).value().first { it.labels.isNotEmpty() && it.author != null }
+        val label = labelled.labels.first().name
+        val byLabel = api.issues(codebergToken, forgejo, IssueQuery(label = label)).value()
+        assertWithMessage("%s", "issues labelled $label: $byLabel").that(byLabel).isNotEmpty()
+        assertWithMessage("%s", "labels of $byLabel").that(byLabel.all { issue -> issue.labels.any { it.name.equals(label, ignoreCase = true) } }).isTrue()
+
+        val author = labelled.author!!.login
+        val byAuthor = api.issues(codebergToken, forgejo, IssueQuery(open = labelled.state == fr.arthurbrugiere.forgeline.core.model.IssueState.OPEN, author = author)).value()
+        assertWithMessage("%s", "issues by $author: $byAuthor").that(byAuthor.map { it.number }).contains(labelled.number)
+        assertWithMessage("%s", "authors of $byAuthor").that(byAuthor.all { it.author?.login.equals(author, ignoreCase = true) }).isTrue()
+
+        val assigned = api.issues(codebergToken, forgejo, IssueQuery(assignee = author))
+        assertWithMessage("%s", "issues assigned to $author: $assigned").that(assigned).isInstanceOf(ForgeResult.Success::class.java)
+
+        val pull = api.pullRequests(codebergToken, forgejo, IssueQuery(open = false)).value().first { it.author != null }
+        val pulls = api.pullRequests(codebergToken, forgejo, IssueQuery(open = false, author = pull.author!!.login)).value()
+        assertWithMessage("%s", "pull requests by ${pull.author}: $pulls").that(pulls).isNotEmpty()
+        assertWithMessage("%s", "pull request authors").that(pulls.all { it.isPullRequest && it.author?.login.equals(pull.author!!.login, ignoreCase = true) }).isTrue()
     }
 }
