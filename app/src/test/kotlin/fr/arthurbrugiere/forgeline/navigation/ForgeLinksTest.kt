@@ -224,7 +224,7 @@ class ForgeLinksTest {
         assertThat(ForgeLinks.routeFor("https://git.sr.ht/~sircmpwn/scdoc/tree/master/item/src/main.c"))
             .isEqualTo(FileRoute("git.sr.ht", "~sircmpwn", "scdoc", path = "src/main.c", ref = "master"))
         assertThat(ForgeLinks.routeFor("https://git.sr.ht/~sircmpwn/scdoc/refs/1.11.3")).isEqualTo(ReleaseRoute("git.sr.ht", "~sircmpwn", "scdoc", "1.11.3"))
-        assertThat(ForgeLinks.routeFor("https://git.sr.ht/~sircmpwn/scdoc/log")).isNull()
+        assertThat(ForgeLinks.routeFor("https://git.sr.ht/~sircmpwn/scdoc/blame/master/README")).isNull()
         assertThat(ForgeLinks.routeFor("https://git.sr.ht/projects")).isNull()
         assertThat(ForgeLinks.forgeOf("git.sr.ht")).isEqualTo(ForgeInstance.SourceHut)
     }
