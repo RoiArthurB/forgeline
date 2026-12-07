@@ -157,7 +157,7 @@ internal fun RepoHeader(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val openPeople = LocalOpenRepoPeople.current
             val starsText = stringResource(R.string.trending_stars, compactCount(details.stars))
-            if (openPeople != null && details.stars > 0 && details.id.forge.type.listsStargazers && (signedIn || details.id.forge.type.listsStargazersSignedOut)) {
+            if (openPeople != null && details.stars > 0 && details.id.forge.type.listsStargazers) {
                 LinkStat(Icons.Outlined.StarBorder, starsText, stringResource(R.string.repo_stargazers_open), tall, giveBack) { openPeople(details.id, Relation.STARGAZERS) }
             } else {
                 Stat(starsText)
