@@ -30,6 +30,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -47,6 +48,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.arthurbrugiere.forgeline.R
 import fr.arthurbrugiere.forgeline.actions.WorkflowDispatchSheet
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
+import fr.arthurbrugiere.forgeline.core.markdown.LocalMarkdownScroller
+import fr.arthurbrugiere.forgeline.core.markdown.markdownViewport
+import fr.arthurbrugiere.forgeline.core.markdown.rememberMarkdownScroller
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.ForgeType
 import fr.arthurbrugiere.forgeline.core.model.IssueRef
@@ -324,6 +328,7 @@ fun RepoScreen(
 
     val id = details?.id ?: state.requested
     val listState = rememberLazyListState()
+    val scroller = rememberMarkdownScroller(listState)
     var pickingRef by rememberSaveable { mutableStateOf(false) }
     Box(modifier.fillMaxSize().background(colors.ground)) {
         val pullState = rememberPullToRefreshState()
@@ -346,7 +351,7 @@ fun RepoScreen(
                 state = listState,
                 horizontalAlignment = Alignment.CenterHorizontally,
                 contentPadding = PaddingValues(bottom = listBottomPadding()),
-                modifier = Modifier.fillMaxSize().sideSafeArea(),
+                modifier = Modifier.fillMaxSize().markdownViewport(scroller).sideSafeArea(),
             ) {
                 item(key = "header") {
                     SoftHeader(
@@ -448,7 +453,7 @@ fun RepoScreen(
                                     if (readme == null || state.readmeContext == null) {
                                         Message(stringResource(R.string.repo_no_readme))
                                     } else {
-                                        ReadmeBody(readme.markdown, state.readmeContext, onLinkClick)
+                                        CompositionLocalProvider(LocalMarkdownScroller provides scroller) { ReadmeBody(readme.markdown, state.readmeContext, onLinkClick) }
                                     }
                                 }
                             }

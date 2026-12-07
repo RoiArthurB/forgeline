@@ -31,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -53,7 +54,10 @@ import fr.arthurbrugiere.forgeline.R
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.markdown.CodeHighlighter
 import fr.arthurbrugiere.forgeline.core.markdown.ForgelineMarkdown
+import fr.arthurbrugiere.forgeline.core.markdown.LocalMarkdownScroller
 import fr.arthurbrugiere.forgeline.core.markdown.currentCodeColors
+import fr.arthurbrugiere.forgeline.core.markdown.markdownViewport
+import fr.arthurbrugiere.forgeline.core.markdown.rememberMarkdownScroller
 import fr.arthurbrugiere.forgeline.core.markdown.rememberReadmeState
 import fr.arthurbrugiere.forgeline.core.model.IssueRef
 import fr.arthurbrugiere.forgeline.core.model.RepoId
@@ -239,11 +243,15 @@ private fun MarkdownFile(text: String, state: FileUiState, onLinkClick: (String)
     if (parsed == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = colors.accent, trackColor = colors.surface) }
     } else {
+        val scroll = rememberScrollState()
+        val scroller = rememberMarkdownScroller(scroll)
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = listBottomPadding()),
+            Modifier.fillMaxSize().markdownViewport(scroller).verticalScroll(scroll).padding(bottom = listBottomPadding()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            ForgelineMarkdown(parsed, onLinkClick, Modifier.widthIn(max = SoftTokens.MaxReadingWidth).padding(horizontal = 20.dp, vertical = 16.dp), selectable = true)
+            CompositionLocalProvider(LocalMarkdownScroller provides scroller) {
+                ForgelineMarkdown(parsed, onLinkClick, Modifier.widthIn(max = SoftTokens.MaxReadingWidth).padding(horizontal = 20.dp, vertical = 16.dp), selectable = true)
+            }
         }
     }
 }
