@@ -183,6 +183,12 @@ class GitHubActionsApi(
         call(token, id, "actions", "runs", runId.toString(), "cancel", method = HttpMethod.Post).toResult { }
     }
 
+    override val approvesRuns: Boolean get() = true
+
+    override suspend fun approve(token: String, id: RepoId, runId: Long): ForgeResult<Unit> = forgeCall {
+        call(token, id, "actions", "runs", runId.toString(), "approve", method = HttpMethod.Post).toResult { }
+    }
+
     private suspend fun call(
         token: String?,
         id: RepoId,

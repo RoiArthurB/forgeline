@@ -442,6 +442,8 @@
     <string name="run_asking_forge">Demande à %1$s…</string>
     <string name="run_rerun_requested">Relance demandée</string>
     <string name="run_cancel_requested">Annulation demandée</string>
+    <string name="run_approve">Approuver et lancer</string>
+    <string name="run_approved">Approuvée : l’exécution démarre</string>
     <string name="run_action_no_access">%1$s a refusé : il vous faut un accès en écriture à ce dépôt.</string>
     <string name="run_jobs_unlisted_title">Les tâches ne sont pas listées ici</string>
     <string name="run_jobs_unlisted_body">Le Forgejo de ce serveur ne liste pas encore les tâches d’une exécution par son API. Elles sont sur la page de l’exécution.</string>

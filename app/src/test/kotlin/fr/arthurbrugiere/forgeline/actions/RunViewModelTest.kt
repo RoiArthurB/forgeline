@@ -218,6 +218,32 @@ class RunViewModelTest {
     }
 
     @Test
+    fun a_run_waiting_for_approval_is_approved_then_reloaded() = test {
+        val approving = FakeActionsApi(approvesRuns = true)
+        approving.runs[7] = workflowRun(7, conclusion = RunConclusion.ACTION_REQUIRED)
+        approving.jobs[7] = emptyList()
+        signIn()
+        val viewModel = RunViewModel(repo, 7, DefaultActionsRepository(FakeForgeClients(actions = approving), accounts), settings)
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.canApprove).isTrue()
+
+        viewModel.perform(RunAction.APPROVE)
+        runCurrent()
+        assertThat(viewModel.state.value.result).isEqualTo(RunActionResult(RunAction.APPROVE))
+        approving.runs[7] = workflowRun(7, status = RunStatus.QUEUED, conclusion = null)
+        advanceTimeBy(RunViewModel.SETTLE_MILLIS + 1)
+        runCurrent()
+
+        assertThat(approving.calls).contains("approve:octo/repo:7")
+        assertThat(viewModel.state.value.run?.status).isEqualTo(RunStatus.QUEUED)
+    }
+
+    @Test
+    fun a_forge_that_cant_approve_offers_no_approval() = test {
+        assertThat(viewModel().state.value.canApprove).isFalse()
+    }
+
+    @Test
     fun a_forge_without_rerun_says_so() = test {
         val codeberg = RepoId("forgejo", "website", ForgeInstance.Codeberg)
         val clients = FakeForgeClients().also { it.put(ForgeInstance.Codeberg, FakeForgeClients(actions = FakeActionsApi(supportsRerun = false))) }

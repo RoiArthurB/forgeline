@@ -220,7 +220,7 @@ fun RunScreen(
                         },
                     ) {
                         if (run != null) {
-                            RunHeader(run, state.pending, signedIn, nowMillis, onPerform, onOpenUser, canRerun = state.canRerun, canCancel = state.canCancel, forgeName = state.repo.forge.displayName)
+                            RunHeader(run, state.pending, signedIn, nowMillis, onPerform, onOpenUser, canRerun = state.canRerun, canCancel = state.canCancel, canApprove = state.canApprove, forgeName = state.repo.forge.displayName)
                         } else {
                             Text(state.repo.fullName, style = Soft.type.title, color = Soft.colors.ink)
                         }
@@ -287,6 +287,7 @@ private fun RunHeader(
     onOpenUser: (String) -> Unit,
     canRerun: Boolean = true,
     canCancel: Boolean = true,
+    canApprove: Boolean = false,
     forgeName: String = "GitHub",
 ) {
     val colors = Soft.colors
@@ -314,12 +315,12 @@ private fun RunHeader(
             color = colors.inkMuted,
             modifier = run.actor?.let { actor -> Modifier.softPressable { onOpenUser(actor.login) } } ?: Modifier,
         )
-        if (signedIn) RunActions(run, pending, onPerform, canRerun, canCancel, forgeName)
+        if (signedIn) RunActions(run, pending, onPerform, canRerun, canCancel, canApprove, forgeName)
     }
 }
 
 @Composable
-private fun RunActions(run: WorkflowRun, pending: RunAction?, onPerform: (RunAction) -> Unit, canRerun: Boolean, canCancel: Boolean, forgeName: String) {
+private fun RunActions(run: WorkflowRun, pending: RunAction?, onPerform: (RunAction) -> Unit, canRerun: Boolean, canCancel: Boolean, canApprove: Boolean, forgeName: String) {
     val colors = Soft.colors
     if (pending != null) {
         Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -331,6 +332,7 @@ private fun RunActions(run: WorkflowRun, pending: RunAction?, onPerform: (RunAct
     }
     FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when {
+            run.conclusion == RunConclusion.ACTION_REQUIRED && canApprove -> SoftButton(stringResource(R.string.run_approve), onClick = { onPerform(RunAction.APPROVE) })
             run.status != RunStatus.COMPLETED -> if (canCancel) SoftTonalButton(stringResource(R.string.run_cancel), onClick = { onPerform(RunAction.CANCEL) })
             !canRerun -> Unit
             run.conclusion.failed || run.conclusion == RunConclusion.CANCELLED -> {
@@ -411,6 +413,7 @@ private fun actionResultText(result: RunActionResult, forgeName: String): String
         error is ForgeError.Http && (error.status == 403 || error.status == 404) -> stringResource(R.string.run_action_no_access, forgeName)
         error != null -> stringResource(error.message)
         result.action == RunAction.CANCEL -> stringResource(R.string.run_cancel_requested)
+        result.action == RunAction.APPROVE -> stringResource(R.string.run_approved)
         else -> stringResource(R.string.run_rerun_requested)
     }
 }
