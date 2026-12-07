@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.ConversationAction
+import fr.arthurbrugiere.forgeline.core.model.ConversationFilter
 import fr.arthurbrugiere.forgeline.core.model.FileEdit
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.IssueQuery
@@ -316,6 +317,22 @@ class ForgejoRepoApiTest {
         api.issues(null, forgejo, IssueQuery(text = " webhook "))
         assertThat(asked.parameters["state"]).isEqualTo("open")
         assertThat(asked.parameters["q"]).isEqualTo("webhook")
+    }
+
+    @Test
+    fun issues_and_pull_requests_are_filtered_by_label_author_and_assignee() = runTest {
+        val api = with(codeberg) { api { json(fixture("issues.json")) } }
+        assertThat(api.conversationFilters).containsExactlyElementsIn(ConversationFilter.entries)
+
+        api.issues(null, forgejo, IssueQuery(label = "Kind/Bug", author = "octocat", assignee = "hubot"))
+        assertThat(asked.parameters["labels"]).isEqualTo("Kind/Bug")
+        assertThat(asked.parameters["created_by"]).isEqualTo("octocat")
+        assertThat(asked.parameters["assigned_by"]).isEqualTo("hubot")
+
+        api.pullRequests(null, forgejo, IssueQuery(assignee = "hubot"))
+        assertThat(asked.parameters["type"]).isEqualTo("pulls")
+        assertThat(asked.parameters["assigned_by"]).isEqualTo("hubot")
+        assertThat(asked.parameters["labels"]).isNull()
     }
 
     @Test

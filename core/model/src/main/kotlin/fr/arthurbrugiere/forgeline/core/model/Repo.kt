@@ -103,12 +103,34 @@ data class Label(val name: String, val color: String?)
 
 enum class IssueState { OPEN, CLOSED, MERGED }
 
+enum class ConversationFilter { LABEL, AUTHOR, ASSIGNEE }
+
 data class IssueQuery(
     val open: Boolean = true,
     val text: String = "",
     val page: Int = 1,
+    val label: String? = null,
+    val author: String? = null,
+    val assignee: String? = null,
 ) {
-    val isDefault: Boolean get() = open && text.isBlank() && page == 1
+    val isDefault: Boolean get() = open && text.isBlank() && page == 1 && !isFiltered
+
+    val isFiltered: Boolean get() = label != null || author != null || assignee != null
+
+    fun filtered(filter: ConversationFilter): String? = when (filter) {
+        ConversationFilter.LABEL -> label
+        ConversationFilter.AUTHOR -> author
+        ConversationFilter.ASSIGNEE -> assignee
+    }
+
+    fun filteredBy(filter: ConversationFilter, value: String?): IssueQuery {
+        val kept = value?.trim()?.removePrefix("@")?.takeIf { it.isNotEmpty() }
+        return when (filter) {
+            ConversationFilter.LABEL -> copy(label = kept)
+            ConversationFilter.AUTHOR -> copy(author = kept)
+            ConversationFilter.ASSIGNEE -> copy(assignee = kept)
+        }
+    }
 
     companion object {
         const val PAGE_SIZE = 30

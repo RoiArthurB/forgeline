@@ -113,6 +113,7 @@ class RepoScreenTest {
                 onOpenSettings = { events += "settings" },
                 onShowOpen = { events += "open:$it" },
                 onSearch = { events += "search:$it" },
+                onFilter = { filter, value -> events += "filter:$filter=$value" },
                 onOpenRelease = { events += "release:$it" },
                 onOpenUser = { events += "user:$it" },
                 onLinkClick = { events += "link:$it" },
@@ -301,6 +302,38 @@ class RepoScreenTest {
         composeRule.onNodeWithText("Issues").performClick()
 
         assertThat(events).containsExactly("tab:ISSUES")
+    }
+
+    @Test
+    fun a_forge_that_filters_offers_label_author_and_assignee_and_a_set_one_is_cleared_in_a_tap() {
+        val filters = fr.arthurbrugiere.forgeline.core.model.ConversationFilter.entries.toSet()
+        setContent(loaded.copy(tab = RepoTab.ISSUES, issues = Loadable.Loaded(emptyList()), filters = filters, issueQuery = IssueQuery(label = "bug")))
+
+        composeRule.onNodeWithText("Label: bug").assertIsDisplayed()
+        composeRule.onNodeWithText("Author").assertIsDisplayed()
+        composeRule.onNodeWithText("Assignee").assertIsDisplayed()
+        composeRule.onNodeWithText("Nothing matches these filters.").assertExists()
+        composeRule.onNodeWithContentDescription("Clear the Label filter").performClick()
+
+        assertThat(events).containsExactly("filter:LABEL=null")
+    }
+
+    @Test
+    fun picking_yourself_as_author_filters_by_your_login() {
+        val filters = fr.arthurbrugiere.forgeline.core.model.ConversationFilter.entries.toSet()
+        setContent(loaded.copy(tab = RepoTab.ISSUES, issues = Loadable.Loaded(emptyList()), filters = filters, viewerLogin = "octocat"))
+
+        composeRule.onNodeWithText("Author").performClick()
+        composeRule.onNodeWithText("You (octocat)").performClick()
+
+        assertThat(events).containsExactly("filter:AUTHOR=octocat")
+    }
+
+    @Test
+    fun a_forge_that_cant_filter_offers_no_filters() {
+        setContent(loaded.copy(tab = RepoTab.ISSUES, issues = Loadable.Loaded(emptyList())))
+
+        composeRule.onNodeWithText("Label").assertDoesNotExist()
     }
 
     @Test

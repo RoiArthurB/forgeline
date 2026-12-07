@@ -318,6 +318,10 @@ class FakeRepoRepository : RepoRepository {
 
     override fun hasHistory(forge: ForgeInstance) = history
 
+    var filters: Set<fr.arthurbrugiere.forgeline.core.model.ConversationFilter> = emptySet()
+
+    override fun conversationFilters(forge: ForgeInstance) = filters
+
     var pathHistory: Boolean? = null
 
     override fun hasPathHistory(forge: ForgeInstance) = pathHistory ?: history

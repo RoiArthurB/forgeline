@@ -7,6 +7,7 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.forge.RepoApi
 import fr.arthurbrugiere.forgeline.core.forge.VersionOrder
 import fr.arthurbrugiere.forgeline.core.forge.map
+import fr.arthurbrugiere.forgeline.core.model.ConversationFilter
 import fr.arthurbrugiere.forgeline.core.model.Discussion
 import fr.arthurbrugiere.forgeline.core.model.DiscussionCategory
 import fr.arthurbrugiere.forgeline.core.model.DiscussionComment
@@ -207,19 +208,24 @@ class GitHubRepoApi(
     }
 
     override suspend fun pullRequests(token: String?, id: RepoId, query: IssueQuery): ForgeResult<List<IssueSummary>> = forgeCall {
-        if (query.text.isNotBlank()) return@forgeCall search(token, id, query, isPullRequest = true)
+        if (query.text.isNotBlank() || query.isFiltered) return@forgeCall search(token, id, query, isPullRequest = true)
         get(token, "repos", id.owner, id.name, "pulls", query = mapOf("state" to if (query.open) "open" else "closed", "per_page" to "${IssueQuery.PAGE_SIZE}", "page" to "${query.page}"))
             .toResult { body<List<IssueResponse>>().map { it.toModel(isPullRequest = true) } }
     }
 
     private suspend fun search(token: String?, id: RepoId, query: IssueQuery, isPullRequest: Boolean): ForgeResult<List<IssueSummary>> {
         val words = query.text.trim()
-        val q = listOf("repo:${id.fullName}", if (isPullRequest) "is:pr" else "is:issue", if (query.open) "is:open" else "is:closed", words)
+        val filters = listOfNotNull(query.label?.let { "label:${quoted(it)}" }, query.author?.let { "author:$it" }, query.assignee?.let { "assignee:$it" })
+        val q = (listOf("repo:${id.fullName}", if (isPullRequest) "is:pr" else "is:issue", if (query.open) "is:open" else "is:closed") + filters + words)
             .filter { it.isNotEmpty() }.joinToString(" ")
         val order = if (words.isEmpty()) mapOf("sort" to "created", "order" to "desc") else emptyMap()
         return get(token, "search", "issues", query = mapOf("q" to q) + order + mapOf("per_page" to "${IssueQuery.PAGE_SIZE}", "page" to "${query.page}"))
             .toResult { body<SearchResponse>().items.map { it.toModel(isPullRequest) } }
     }
+
+    override val conversationFilters: Set<ConversationFilter> get() = ConversationFilter.entries.toSet()
+
+    private fun quoted(label: String) = if (label.any { it.isWhitespace() || it == ':' }) "\"${label.replace("\"", "")}\"" else label
 
     override suspend fun pinnedIssues(token: String?, id: RepoId): ForgeResult<List<IssueSummary>> {
         if (token == null) return ForgeResult.Success(emptyList())

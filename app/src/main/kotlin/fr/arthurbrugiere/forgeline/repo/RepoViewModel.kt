@@ -16,6 +16,7 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.forge.RepoViewer
 import fr.arthurbrugiere.forgeline.core.markdown.ReadmeContext
+import fr.arthurbrugiere.forgeline.core.model.ConversationFilter
 import fr.arthurbrugiere.forgeline.core.model.DiscussionSummary
 import fr.arthurbrugiere.forgeline.core.model.GitRefs
 import fr.arthurbrugiere.forgeline.core.model.IssueQuery
@@ -87,6 +88,9 @@ data class RepoUiState(
     val pulls: Loadable<List<IssueSummary>> = Loadable.Idle,
     val issueQuery: IssueQuery = IssueQuery(),
     val pullQuery: IssueQuery = IssueQuery(),
+    val filters: Set<ConversationFilter> = emptySet(),
+    val viewerLogin: String? = null,
+    val labelNames: List<String>? = null,
     val issuePaging: ListPaging = ListPaging(),
     val pullPaging: ListPaging = ListPaging(),
     val pinned: List<IssueSummary> = emptyList(),
@@ -133,7 +137,7 @@ class RepoViewModel @AssistedInject constructor(
     }
 
     private val snapshot = repos.observe(requested)
-    private val local = MutableStateFlow(RepoUiState(requested, hasHistory = repos.hasHistory(requested.forge), hasPathHistory = repos.hasPathHistory(requested.forge), watchLevels = stars.watchLevels(requested.forge)))
+    private val local = MutableStateFlow(RepoUiState(requested, hasHistory = repos.hasHistory(requested.forge), hasPathHistory = repos.hasPathHistory(requested.forge), filters = repos.conversationFilters(requested.forge), watchLevels = stars.watchLevels(requested.forge)))
 
     val state: StateFlow<RepoUiState> = combine(snapshot, local) { snapshot, local ->
         val details = snapshot.details
@@ -156,9 +160,11 @@ class RepoViewModel @AssistedInject constructor(
             firstRefresh.complete(Unit)
         }
         viewModelScope.launch {
-            combine(canonicalIds(), accounts.accounts, accounts.activeAccount, accounts.acting) { id, all, active, acting -> id to actingOn(id.forge, all, active, acting)?.id }
+            combine(canonicalIds(), accounts.accounts, accounts.activeAccount, accounts.acting) { id, all, active, acting -> id to actingOn(id.forge, all, active, acting) }
                 .distinctUntilChanged()
-                .collect { (id, account) ->
+                .collect { (id, acting) ->
+                    val account = acting?.id
+                    local.update { it.copy(viewerLogin = acting?.user?.login) }
                     if (lookedUpFor != null && account != lookedUpFor) writtenStar = null
                     lookedUpFor = account
                     viewModelScope.launch {
@@ -218,6 +224,24 @@ class RepoViewModel @AssistedInject constructor(
     }
 
     private val searching = mutableMapOf<RepoTab, Job>()
+
+    fun filter(filter: ConversationFilter, value: String?) {
+        val tab = local.value.tab
+        val current = query(tab) ?: return
+        val next = current.filteredBy(filter, value)
+        if (next == current) return
+        setQuery(tab) { next }
+        searching[tab]?.cancel()
+        loadTab(tab)
+    }
+
+    fun loadLabelNames() {
+        if (local.value.labelNames != null) return
+        viewModelScope.launch {
+            val names = (conversations.labels(canonicalId()) as? ForgeResult.Success)?.value?.map { it.name }.orEmpty()
+            local.update { it.copy(labelNames = names) }
+        }
+    }
 
     private fun query(tab: RepoTab): IssueQuery? = when (tab) {
         RepoTab.ISSUES -> local.value.issueQuery

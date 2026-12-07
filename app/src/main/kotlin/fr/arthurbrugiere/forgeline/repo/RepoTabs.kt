@@ -67,6 +67,7 @@ import fr.arthurbrugiere.forgeline.ui.relative
 
 internal fun IssueQuery.emptyMessage(noneOpen: Int, noneClosed: Int): Int = when {
     text.isNotBlank() -> R.string.repo_no_match
+    isFiltered -> R.string.repo_no_match_filters
     open -> noneOpen
     else -> noneClosed
 }
@@ -79,6 +80,7 @@ internal fun ListControls(
     onSearch: (String) -> Unit,
     onNewIssue: (() -> Unit)?,
     newLabel: String = stringResource(R.string.new_issue_title),
+    filterChoices: FilterChoices = FilterChoices(),
 ) {
     val colors = Soft.colors
     Column(RowModifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -107,6 +109,7 @@ internal fun ListControls(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             modifier = Modifier.fillMaxWidth(),
         )
+        FilterChips(query, filterChoices)
     }
 }
 

@@ -3,6 +3,7 @@ package fr.arthurbrugiere.forgeline.forge.github
 import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
+import fr.arthurbrugiere.forgeline.core.model.ConversationFilter
 import fr.arthurbrugiere.forgeline.core.model.DiscussionCategory
 import fr.arthurbrugiere.forgeline.core.model.DiscussionCommentPage
 import fr.arthurbrugiere.forgeline.core.model.DiscussionReactions
@@ -408,6 +409,19 @@ class GitHubRepoApiTest {
         assertThat(q).isEqualTo("repo:paperclipai/paperclip is:issue is:open heartbeat recovery")
         assertThat(requests.last().url.parameters["sort"]).isNull()
         assertThat(requests.last().url.parameters["per_page"]).isEqualTo("30")
+    }
+
+    @Test
+    fun issues_and_pull_requests_are_filtered_by_label_author_and_assignee_through_search() = runTest {
+        val api = api { json(fixture("search_issues.json")) }
+        assertThat(api.conversationFilters).containsExactlyElementsIn(ConversationFilter.entries)
+
+        api.issues(null, paperclip, IssueQuery(label = "good first issue", author = "octocat", assignee = "hubot"))
+        assertThat(q).isEqualTo("repo:paperclipai/paperclip is:issue is:open label:\"good first issue\" author:octocat assignee:hubot")
+
+        api.pullRequests(null, paperclip, IssueQuery(open = false, label = "bug"))
+        assertThat(requests.last().url.encodedPath).isEqualTo("/search/issues")
+        assertThat(q).isEqualTo("repo:paperclipai/paperclip is:pr is:closed label:bug")
     }
 
     @Test

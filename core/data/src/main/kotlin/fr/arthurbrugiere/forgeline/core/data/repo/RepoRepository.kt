@@ -7,6 +7,7 @@ import fr.arthurbrugiere.forgeline.core.data.trending.RefreshResult
 import fr.arthurbrugiere.forgeline.core.forge.ForgeClients
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
+import fr.arthurbrugiere.forgeline.core.model.ConversationFilter
 import fr.arthurbrugiere.forgeline.core.model.Discussion
 import fr.arthurbrugiere.forgeline.core.model.DiscussionCategory
 import fr.arthurbrugiere.forgeline.core.model.DiscussionCommentPage
@@ -152,6 +153,8 @@ interface RepoRepository {
 
     fun hasHistory(forge: ForgeInstance): Boolean = true
 
+    fun conversationFilters(forge: ForgeInstance): Set<ConversationFilter> = emptySet()
+
     fun hasPathHistory(forge: ForgeInstance): Boolean = hasHistory(forge)
 
     fun hasSettings(forge: ForgeInstance): Boolean = true
@@ -217,7 +220,7 @@ class DefaultRepoRepository @Inject constructor(
 
     private suspend fun token(id: RepoId): String? = accounts.tokenOn(id.forge).also { if (it == null) lastToken.remove(id.forge) else lastToken[id.forge] = it }
 
-    private val IssueQuery.key get() = "$open|${text.trim()}|$page"
+    private val IssueQuery.key get() = "$open|${text.trim()}|$page" + if (isFiltered) "|${label.orEmpty()}|${author.orEmpty()}|${assignee.orEmpty()}" else ""
 
     override suspend fun contents(id: RepoId, path: String, ref: String) =
         clients.repos(id.forge).contents(token(id), id, path, ref).remember(listKeyNow(id, "contents|$ref|$path"))
@@ -397,6 +400,8 @@ class DefaultRepoRepository @Inject constructor(
     override fun blobBaseUrl(id: RepoId, ref: String) = clients.repos(id.forge).blobBaseUrl(id, ref)
 
     override fun hasHistory(forge: ForgeInstance) = clients.pulls(forge).supportsHistory
+
+    override fun conversationFilters(forge: ForgeInstance) = clients.repos(forge).conversationFilters
 
     override fun hasPathHistory(forge: ForgeInstance) = clients.pulls(forge).historiesPaths
 

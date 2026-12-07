@@ -42,6 +42,8 @@ interface RepoApi {
 
     suspend fun pullRequests(token: String?, id: RepoId, query: IssueQuery = IssueQuery()): ForgeResult<List<IssueSummary>>
 
+    val conversationFilters: Set<fr.arthurbrugiere.forgeline.core.model.ConversationFilter> get() = emptySet()
+
     suspend fun pinnedIssues(token: String?, id: RepoId): ForgeResult<List<IssueSummary>> = ForgeResult.Success(emptyList())
 
     suspend fun releases(token: String?, id: RepoId): ForgeResult<List<Release>>
