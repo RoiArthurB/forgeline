@@ -318,5 +318,9 @@ class FakeRepoRepository : RepoRepository {
 
     override fun hasHistory(forge: ForgeInstance) = history
 
+    var pathHistory: Boolean? = null
+
+    override fun hasPathHistory(forge: ForgeInstance) = pathHistory ?: history
+
     override fun hasSettings(forge: ForgeInstance) = settings
 }

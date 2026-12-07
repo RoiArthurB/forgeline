@@ -422,7 +422,7 @@ fun RepoScreen(
                                 })
                             }
                         }
-                        if (state.tab == RepoTab.CODE && !unpushed && state.hasHistory) {
+                        if (state.tab == RepoTab.CODE && !unpushed && state.hasHistory && (state.code.path.isEmpty() || state.hasPathHistory)) {
                             item(key = "history") {
                                 Row(RowModifier.padding(horizontal = 20.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     SoftTonalButton(stringResource(R.string.history_open), onClick = onOpenHistory)

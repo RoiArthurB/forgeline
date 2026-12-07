@@ -48,6 +48,21 @@ class SourceHutLiveTest {
     }
 
     @Test
+    fun a_repository_s_history_and_a_commit_s_files_read() = runBlocking<Unit> {
+        val api = SourceHutPullRequestApi(http)
+
+        val first = api.history(token, scdoc, null, null, page = 1).value()
+        assertThat(first.commits).isNotEmpty()
+        assertThat(first.commits.first().date).isNotNull()
+        assertThat(first.nextPage).isEqualTo(2)
+        val second = api.history(token, scdoc, null, null, page = 2).value()
+        assertThat(second.commits).isNotEmpty()
+        assertThat(second.commits.map { it.sha }).containsNoneIn(first.commits.map { it.sha })
+        val withFiles = first.commits.first { api.commit(token, scdoc, it.sha).value().files.isNotEmpty() }
+        assertThat(api.commit(token, scdoc, withFiles.sha).value().commit.sha).isEqualTo(withFiles.sha)
+    }
+
+    @Test
     fun a_repository_s_tracker_its_tickets_and_their_events_read() = runBlocking<Unit> {
         val issues = SourceHutIssueApi(http)
         val repos = SourceHutRepoApi(http, tickets = issues)

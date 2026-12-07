@@ -152,6 +152,8 @@ interface RepoRepository {
 
     fun hasHistory(forge: ForgeInstance): Boolean = true
 
+    fun hasPathHistory(forge: ForgeInstance): Boolean = hasHistory(forge)
+
     fun hasSettings(forge: ForgeInstance): Boolean = true
 }
 
@@ -395,6 +397,8 @@ class DefaultRepoRepository @Inject constructor(
     override fun blobBaseUrl(id: RepoId, ref: String) = clients.repos(id.forge).blobBaseUrl(id, ref)
 
     override fun hasHistory(forge: ForgeInstance) = clients.pulls(forge).supportsHistory
+
+    override fun hasPathHistory(forge: ForgeInstance) = clients.pulls(forge).historiesPaths
 
     override fun hasSettings(forge: ForgeInstance) = clients.repoSettings(forge).isSupported
 

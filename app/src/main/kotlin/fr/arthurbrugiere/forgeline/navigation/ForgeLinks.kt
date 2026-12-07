@@ -192,6 +192,8 @@ object ForgeLinks {
             }
             "refs" -> segments.drop(3).takeIf { it.isNotEmpty() && it[0] != "download" }?.joinToString("/")?.let { ReleaseRoute(forge.host, owner, name, it) }
                 ?: RepoRoute(forge.host, owner, name)
+            "commit" -> segments.getOrNull(3)?.takeIf(::isSha)?.let { ChangesRoute(forge.host, owner, name, sha = it) } ?: RepoRoute(forge.host, owner, name)
+            "log" -> CommitsRoute(forge.host, owner, name, ref = segments.getOrNull(3)?.takeIf { segments.size == 4 })
             else -> null
         }
     }

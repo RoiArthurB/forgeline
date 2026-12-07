@@ -109,6 +109,8 @@ interface PullRequestApi {
 
     val supportsHistory: Boolean get() = true
 
+    val historiesPaths: Boolean get() = supportsHistory
+
     suspend fun blame(token: String?, repo: RepoId, ref: String, path: String): ForgeResult<List<BlameRange>> =
         ForgeResult.Failure(ForgeError.Unsupported)
 }
