@@ -104,6 +104,7 @@ data class RepoUiState(
     val canAdminister: Boolean = false,
     val canPublishReleases: Boolean = false,
     val hasHistory: Boolean = true,
+    val hasPathHistory: Boolean = true,
     val workflowStarted: Boolean = false,
     val languages: List<RepoLanguage> = emptyList(),
 ) {
@@ -136,7 +137,7 @@ class RepoViewModel @AssistedInject constructor(
     }
 
     private val snapshot = repos.observe(requested)
-    private val local = MutableStateFlow(RepoUiState(requested, hasHistory = repos.hasHistory(requested.forge), filters = repos.conversationFilters(requested.forge), watchLevels = stars.watchLevels(requested.forge)))
+    private val local = MutableStateFlow(RepoUiState(requested, hasHistory = repos.hasHistory(requested.forge), hasPathHistory = repos.hasPathHistory(requested.forge), filters = repos.conversationFilters(requested.forge), watchLevels = stars.watchLevels(requested.forge)))
 
     val state: StateFlow<RepoUiState> = combine(snapshot, local) { snapshot, local ->
         val details = snapshot.details

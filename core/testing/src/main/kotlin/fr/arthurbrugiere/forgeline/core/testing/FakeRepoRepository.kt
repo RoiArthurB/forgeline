@@ -322,5 +322,9 @@ class FakeRepoRepository : RepoRepository {
 
     override fun conversationFilters(forge: ForgeInstance) = filters
 
+    var pathHistory: Boolean? = null
+
+    override fun hasPathHistory(forge: ForgeInstance) = pathHistory ?: history
+
     override fun hasSettings(forge: ForgeInstance) = settings
 }

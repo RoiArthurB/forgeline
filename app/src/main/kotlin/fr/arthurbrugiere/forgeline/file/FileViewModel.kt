@@ -64,7 +64,7 @@ class FileViewModel @AssistedInject constructor(
             target = target,
             webUrl = repos.blobBaseUrl(target.id, target.ref) + target.path,
             canBlame = pulls.supportsBlame(target.id.forge),
-            hasHistory = repos.hasHistory(target.id.forge),
+            hasHistory = repos.hasPathHistory(target.id.forge),
             readmeContext = ReadmeContext(
                 rawBaseUrl = repos.rawBaseUrl(target.id, target.ref),
                 blobBaseUrl = repos.blobBaseUrl(target.id, target.ref),

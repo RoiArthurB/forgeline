@@ -121,6 +121,19 @@ class RepoViewModelTest {
 
         assertThat(viewModel.state.value.canAdminister).isFalse()
         assertThat(viewModel.state.value.hasHistory).isFalse()
+        assertThat(viewModel.state.value.hasPathHistory).isFalse()
+    }
+
+    @Test
+    fun a_forge_whose_history_takes_no_path_says_so() = test {
+        cache()
+        repos.pathHistory = false
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.hasHistory).isTrue()
+        assertThat(viewModel.state.value.hasPathHistory).isFalse()
     }
 
     @Test

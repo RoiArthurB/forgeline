@@ -29,7 +29,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class RunAction { RERUN_FAILED, RERUN_ALL, CANCEL }
+enum class RunAction { RERUN_FAILED, RERUN_ALL, CANCEL, APPROVE }
 
 data class RunActionResult(val action: RunAction, val error: ForgeError? = null)
 
@@ -44,6 +44,7 @@ data class RunUiState(
     val result: RunActionResult? = null,
     val canRerun: Boolean = true,
     val canCancel: Boolean = true,
+    val canApprove: Boolean = false,
     val jobsUnlisted: Boolean = false,
     val artifacts: List<RunArtifact>? = null,
     val reports: List<RunReport> = emptyList(),
@@ -63,7 +64,7 @@ class RunViewModel @AssistedInject constructor(
         fun create(repo: RepoId, runId: Long): RunViewModel
     }
 
-    private val _state = MutableStateFlow(RunUiState(repo, runId, canRerun = actions.supportsRerun(repo), canCancel = actions.supportsCancel(repo)))
+    private val _state = MutableStateFlow(RunUiState(repo, runId, canRerun = actions.supportsRerun(repo), canCancel = actions.supportsCancel(repo), canApprove = actions.approvesRuns(repo)))
     val state: StateFlow<RunUiState> = _state.asStateFlow()
 
     init {
@@ -82,6 +83,7 @@ class RunViewModel @AssistedInject constructor(
                 RunAction.RERUN_FAILED -> actions.rerun(repo, runId, failedJobsOnly = true)
                 RunAction.RERUN_ALL -> actions.rerun(repo, runId, failedJobsOnly = false)
                 RunAction.CANCEL -> actions.cancel(repo, runId)
+                RunAction.APPROVE -> actions.approve(repo, runId)
             }
             _state.update { it.copy(pending = null, result = RunActionResult(action, (result as? ForgeResult.Failure)?.error)) }
             if (result is ForgeResult.Success) {

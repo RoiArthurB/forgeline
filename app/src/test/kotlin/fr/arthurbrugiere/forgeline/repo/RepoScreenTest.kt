@@ -586,6 +586,18 @@ class RepoScreenTest {
     }
 
     @Test
+    fun a_forge_whose_history_takes_no_path_offers_it_at_the_root_only() {
+        setContent(loaded.copy(tab = RepoTab.CODE, code = CodeState("src", Loadable.Loaded(emptyList())), hasPathHistory = false))
+        composeRule.onNodeWithText("History").assertDoesNotExist()
+    }
+
+    @Test
+    fun a_forge_whose_history_takes_no_path_offers_it_for_the_whole_repository() {
+        setContent(loaded.copy(tab = RepoTab.CODE, code = CodeState("", Loadable.Loaded(emptyList())), hasPathHistory = false))
+        composeRule.onNodeWithText("History").assertIsDisplayed()
+    }
+
+    @Test
     fun the_code_tab_leads_to_the_history_of_what_it_shows() {
         setContent(loaded.copy(tab = RepoTab.CODE, code = CodeState("src", Loadable.Loaded(emptyList()))))
 

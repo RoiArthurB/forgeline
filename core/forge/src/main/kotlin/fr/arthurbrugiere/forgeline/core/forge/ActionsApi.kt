@@ -15,6 +15,8 @@ interface ActionsApi {
 
     val supportsCancel: Boolean get() = true
 
+    val approvesRuns: Boolean get() = false
+
     suspend fun run(token: String?, id: RepoId, runId: Long): ForgeResult<WorkflowRun>
 
     suspend fun jobs(token: String?, id: RepoId, runId: Long): ForgeResult<List<RunJob>>
@@ -41,4 +43,6 @@ interface ActionsApi {
     suspend fun rerun(token: String, id: RepoId, runId: Long, failedJobsOnly: Boolean): ForgeResult<Unit>
 
     suspend fun cancel(token: String, id: RepoId, runId: Long): ForgeResult<Unit>
+
+    suspend fun approve(token: String, id: RepoId, runId: Long): ForgeResult<Unit> = ForgeResult.Failure(ForgeError.Unsupported)
 }

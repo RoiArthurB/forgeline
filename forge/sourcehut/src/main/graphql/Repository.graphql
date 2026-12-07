@@ -132,3 +132,36 @@ query Blob($owner: String!, $name: String!, $rev: String!, $path: String!) {
     }
   }
 }
+
+query Log($owner: String!, $name: String!, $from: String, $cursor: Cursor) {
+  user(username: $owner) {
+    repository(name: $name) {
+      log(from: $from, cursor: $cursor) {
+        results {
+          ...LoggedCommit
+        }
+        cursor
+      }
+    }
+  }
+}
+
+query CommitDiff($owner: String!, $name: String!, $rev: String!) {
+  user(username: $owner) {
+    repository(name: $name) {
+      revparse_single(revspec: $rev) {
+        ...LoggedCommit
+        diff
+      }
+    }
+  }
+}
+
+fragment LoggedCommit on Commit {
+  id
+  message
+  author {
+    name
+    time
+  }
+}

@@ -155,6 +155,8 @@ interface RepoRepository {
 
     fun conversationFilters(forge: ForgeInstance): Set<ConversationFilter> = emptySet()
 
+    fun hasPathHistory(forge: ForgeInstance): Boolean = hasHistory(forge)
+
     fun hasSettings(forge: ForgeInstance): Boolean = true
 }
 
@@ -400,6 +402,8 @@ class DefaultRepoRepository @Inject constructor(
     override fun hasHistory(forge: ForgeInstance) = clients.pulls(forge).supportsHistory
 
     override fun conversationFilters(forge: ForgeInstance) = clients.repos(forge).conversationFilters
+
+    override fun hasPathHistory(forge: ForgeInstance) = clients.pulls(forge).historiesPaths
 
     override fun hasSettings(forge: ForgeInstance) = clients.repoSettings(forge).isSupported
 

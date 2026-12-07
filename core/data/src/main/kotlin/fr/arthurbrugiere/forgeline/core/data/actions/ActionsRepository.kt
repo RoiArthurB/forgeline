@@ -40,6 +40,10 @@ interface ActionsRepository {
     fun supportsRerun(id: RepoId): Boolean
 
     fun supportsCancel(id: RepoId): Boolean = true
+
+    suspend fun approve(id: RepoId, runId: Long): ForgeResult<Unit> = ForgeResult.Failure(ForgeError.Unsupported)
+
+    fun approvesRuns(id: RepoId): Boolean = false
 }
 
 class DefaultActionsRepository @Inject constructor(
@@ -66,6 +70,10 @@ class DefaultActionsRepository @Inject constructor(
     override suspend fun rerun(id: RepoId, runId: Long, failedJobsOnly: Boolean) = signedIn(id) { api, token -> api.rerun(token, id, runId, failedJobsOnly) }
 
     override suspend fun cancel(id: RepoId, runId: Long) = signedIn(id) { api, token -> api.cancel(token, id, runId) }
+
+    override suspend fun approve(id: RepoId, runId: Long) = signedIn(id) { api, token -> api.approve(token, id, runId) }
+
+    override fun approvesRuns(id: RepoId): Boolean = clients.actions(id.forge)?.approvesRuns == true
 
     override fun supportsRerun(id: RepoId): Boolean = clients.actions(id.forge)?.supportsRerun == true
 

@@ -270,6 +270,15 @@ class GitHubActionsApiTest {
     }
 
     @Test
+    fun a_run_waiting_for_approval_is_approved() = runTest {
+        val api = api { respond("", HttpStatusCode.Created) }
+
+        assertThat(api.approvesRuns).isTrue()
+        assertThat(api.approve("token", paperclip, 7)).isEqualTo(ForgeResult.Success(Unit))
+        assertThat(requests.map { it.method to it.url.encodedPath }).containsExactly(HttpMethod.Post to "/repos/paperclipai/paperclip/actions/runs/7/approve")
+    }
+
+    @Test
     fun without_write_access_a_rerun_is_refused() = runTest {
         val result = api { json("""{"message":"Must have admin rights to Repository."}""", HttpStatusCode.Forbidden) }
             .rerun("token", paperclip, 7, failedJobsOnly = false)

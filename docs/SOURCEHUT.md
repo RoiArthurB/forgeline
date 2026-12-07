@@ -11,6 +11,7 @@ Browser sign-in isn't offered: SourceHut's OAuth 2.0 clients are registered with
 ## What works
 
 - **Repositories:** description, README, files and folders, any file (from its content address beyond 128 KiB), branches and tags.
+- **History:** a repository's commits from any branch or tag (`repository.log`, paged by its cursor), each opening on the files it changed, read from its unified diff (`Commit.diff`). git.sr.ht's log takes no path, so a folder or a file has no History button. `git.sr.ht/~name/repo/log[/<ref>]` and `/commit/<sha>` links open in the app.
 - **Releases:** SourceHut's are its tags, as its refs page shows them: an annotated tag's message, and the files attached to it (signatures, tarballs). The source archive is git.sr.ht's `/archive/<tag>.tar.gz`.
 - **People:** a profile's bio, location, website and repositories, private ones too for the token's owner.
 - **One's profile:** bio, pronouns, location, website and email, changed on meta.sr.ht (`updateUser`, a third Apollo service, `src/main/meta-graphql`). It wants a token with meta.sr.ht's `PROFILE` scope written to; a new email takes effect once confirmed from the email SourceHut sends. A picture is sent as an `Upload` in a GraphQL multipart request, and taken away by clearing it.

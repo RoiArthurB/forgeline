@@ -14,7 +14,6 @@ import fr.arthurbrugiere.forgeline.core.model.ForgeUser
 import fr.arthurbrugiere.forgeline.forge.common.UnsupportedFeedApi
 import fr.arthurbrugiere.forgeline.forge.common.UnsupportedIssueApi
 import fr.arthurbrugiere.forgeline.forge.common.UnsupportedNotificationsApi
-import fr.arthurbrugiere.forgeline.forge.common.UnsupportedPullRequestApi
 import fr.arthurbrugiere.forgeline.forge.common.UnsupportedRepoSettingsApi
 import fr.arthurbrugiere.forgeline.forge.common.UnsupportedSearchApi
 import fr.arthurbrugiere.forgeline.forge.common.UnsupportedStarApi
@@ -27,7 +26,7 @@ class SourceHutApis(http: HttpClient) : ForgeApis {
     override val repos = SourceHutRepoApi(http, tickets = issues)
     override val users = SourceHutUserApi(http)
     override val auth: ForgeAuthApi = SourceHutAuthApi(http)
-    override val pulls = UnsupportedPullRequestApi()
+    override val pulls = SourceHutPullRequestApi(http)
     override val repoSettings = UnsupportedRepoSettingsApi()
     override val ownerSettings = SourceHutOwnerSettingsApi(http)
     override val stars = UnsupportedStarApi()
