@@ -1,4 +1,5 @@
 plugins {
+    alias(libs.plugins.test.retry)
     alias(libs.plugins.forgeline.jvm.library)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.apollo)
@@ -56,6 +57,8 @@ testing {
                 testTask.configure {
                     environment("SOURCEHUT_LIVE_TOKEN", providers.environmentVariable("SOURCEHUT_LIVE_TOKEN").getOrElse(""))
                     outputs.upToDateWhen { false }
+                    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+                    extensions.configure<org.gradle.testretry.TestRetryTaskExtension> { maxRetries.set(2) }
                 }
             }
         }
