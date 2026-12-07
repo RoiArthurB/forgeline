@@ -23,7 +23,7 @@ import fr.arthurbrugiere.forgeline.core.model.ReleasePreview
 import fr.arthurbrugiere.forgeline.core.model.ReleaseRef
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.RepoPreview
-import fr.arthurbrugiere.forgeline.core.model.firstImage
+import fr.arthurbrugiere.forgeline.core.model.previewImage
 import fr.arthurbrugiere.forgeline.core.model.releaseSummary
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -175,7 +175,7 @@ class DefaultFeedPreviewRepository @Inject constructor(
                     ReleasePreview(
                         summary = releaseSummary(release.body),
                         previousTag = if (at < 0) null else tags.drop(at + 1).firstOrNull { !it.isPrerelease }?.tag,
-                        imageUrl = firstImage(release.body),
+                        imageUrl = previewImage(release.body),
                         logoUrl = repo.await()?.ownerAvatarUrl,
                         reactions = release.reactions.filterValues { it > 0 },
                     ),

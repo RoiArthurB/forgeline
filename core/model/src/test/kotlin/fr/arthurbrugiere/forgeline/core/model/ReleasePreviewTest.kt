@@ -141,18 +141,18 @@ class ReleasePreviewTest {
 
     @Test
     fun the_first_picture_in_the_notes_is_found_in_markdown_or_html() {
-        assertThat(firstImage("Look:\n\n![The new map](https://example.org/map.png \"Map\")\n\n![second](https://example.org/2.png)"))
+        assertThat(previewImage("Look:\n\n![The new map](https://example.org/map.png \"Map\")\n\n![second](https://example.org/2.png)"))
             .isEqualTo("https://example.org/map.png")
-        assertThat(firstImage("<p align=\"center\"><img width=\"600\" src=\"https://example.org/hero.webp\"></p>\n![x](https://example.org/later.png)"))
+        assertThat(previewImage("<p align=\"center\"><img width=\"600\" src=\"https://example.org/hero.webp\"></p>\n![x](https://example.org/later.png)"))
             .isEqualTo("https://example.org/hero.webp")
-        assertThat(firstImage("![logo](./docs/logo.png)")).isNull()
-        assertThat(firstImage(null)).isNull()
+        assertThat(previewImage("![logo](./docs/logo.png)")).isNull()
+        assertThat(previewImage(null)).isNull()
     }
 
     @Test
     fun a_badge_is_not_the_notes_picture() {
         assertThat(
-            firstImage(
+            previewImage(
                 "[![CI](https://img.shields.io/badge/ci-passing-green)](https://ci.example.org) " +
                     "![build](https://github.com/acme/rocket/actions/workflows/ci.yml/badge.svg) " +
                     "![npm](https://badge.fury.io/js/rocket.svg) ![size](https://badgen.net/bundlephobia/min/rocket) " +
@@ -160,7 +160,49 @@ class ReleasePreviewTest {
                     "![The new map](https://example.org/map.png)",
             ),
         ).isEqualTo("https://example.org/map.png")
-        assertThat(firstImage("![CI](https://img.shields.io/badge/ci-passing-green)")).isNull()
+        assertThat(previewImage("![CI](https://img.shields.io/badge/ci-passing-green)")).isNull()
+    }
+
+    @Test
+    fun a_donation_table_of_small_logos_and_qr_codes_has_no_picture() {
+        val qr = "<img src=\"https://github.com/user-attachments/assets/da3a864d-d1c7-42cc-8a86-6fcaf26663ec\" alt=\"QR image\"/>"
+        val notes = "## Thanks\n\n- [![@Endika](https://avatars.githubusercontent.com/u/568585?s=64&v=4)](https://github.com/Endika)\n\n" +
+            "| Service | Remark | QR Code | Link/Wallet |\n|---|---|---|---|\n" +
+            "| <img src=\"https://cdn.simpleicons.org/patreon/dark/white\" alt=\"Patreon\" width=\"14\"/> **Patreon** | Monthly | " +
+            "[$qr](https://github.com/user-attachments/assets/a88a90a5) | https://patreon.com/mmxdev |\n" +
+            "| <img src=\"https://gist.githubusercontent.com/m-xim/255a/raw/cloudtips_icon.svg\" alt=\"Cloudtips\" width=\"14\"/> **CloudTips** | Once | " +
+            "[$qr](https://github.com/user-attachments/assets/5de31d6a) | https://pay.cloudtips.ru/p/7b3e9d65 |"
+
+        assertThat(previewImage(notes)).isNull()
+    }
+
+    @Test
+    fun a_picture_declared_small_is_skipped_for_the_next_large_one() {
+        assertThat(
+            previewImage(
+                "<img src=\"https://example.org/mark.png\" width=\"48\" height=\"48\">\n" +
+                    "<img src='https://example.org/thumb.png' height=100>\n" +
+                    "<img src=\"https://example.org/wide.png\" width=\"100%\">",
+            ),
+        ).isEqualTo("https://example.org/wide.png")
+    }
+
+    @Test
+    fun a_logo_icon_or_sponsor_picture_is_not_the_notes_picture() {
+        assertThat(
+            previewImage(
+                "![Project logo](https://example.org/a.png) ![app icon](https://example.org/b.png) " +
+                    "![Support me on Ko-fi](https://example.org/c.png) ![Sponsors](https://example.org/d.png)\n\n" +
+                    "![Dark mode settings](https://example.org/dark.png)",
+            ),
+        ).isEqualTo("https://example.org/dark.png")
+    }
+
+    @Test
+    fun a_picture_used_twice_is_decoration() {
+        assertThat(
+            previewImage("![](https://example.org/divider.png)\n## A\n![](https://example.org/divider.png)\n![](https://example.org/shot.png)"),
+        ).isEqualTo("https://example.org/shot.png")
     }
 
     @Test

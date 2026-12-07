@@ -149,23 +149,53 @@ private val versionCore = Regex("""(\d+(?:\.\d+)*)""")
 private fun versionNumbers(tag: String): List<Long>? =
     versionCore.find(tag)?.value?.split('.')?.take(3)?.map { it.toLongOrNull() ?: return null }
 
-private val markdownImage = Regex("""!\[[^\]]*]\((https://[^)\s]+)[^)]*\)""")
-private val htmlImage = Regex("""<img[^>]*\ssrc=["'](https://[^"']+)["']""", RegexOption.IGNORE_CASE)
+private val markdownImage = Regex("""!\[([^\]]*)]\((https://[^)\s]+)[^)]*\)""")
+private val htmlImage = Regex("""<img\b[^>]*>""", RegexOption.IGNORE_CASE)
 
 private val badgeHosts = setOf("img.shields.io", "badgen.net", "badge.fury.io")
+private val iconHosts = setOf("cdn.simpleicons.org", "simpleicons.org", "avatars.githubusercontent.com", "img.buymeacoffee.com", "storage.ko-fi.com")
+private val decorativeAlt = Regex(
+    """\b(logo|icon|badge|avatar|qr|sponsors?|donate|donations?|patreon|ko-?fi|paypal|liberapay|open ?collective|boosty|buy ?me ?a ?coffee)\b""",
+    RegexOption.IGNORE_CASE,
+)
+private const val SMALLEST_PREVIEW_SIDE = 160
 
-private fun isBadge(url: String): Boolean {
-    val host = url.removePrefix("https://").substringBefore('/').substringBefore(':').lowercase()
-    val path = url.substringBefore('?').substringBefore('#').lowercase()
-    return host in badgeHosts || path.endsWith("/badge.svg") || "/badges/" in path
+private class NotesImage(val at: Int, val url: String, val alt: String, val width: Int?, val height: Int?)
+
+private fun htmlAttribute(tag: String, name: String): String? =
+    Regex("""\s$name\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))""", RegexOption.IGNORE_CASE).find(tag)
+        ?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }
+
+private fun pixels(value: String?): Int? =
+    value?.trim()?.takeUnless { it.endsWith("%") }?.let { Regex("""^\d+""").find(it)?.value?.toIntOrNull() }
+
+private fun notesImages(markdown: String): List<NotesImage> {
+    val fromMarkdown = markdownImage.findAll(markdown).map { NotesImage(it.range.first, it.groupValues[2], it.groupValues[1], null, null) }
+    val fromHtml = htmlImage.findAll(markdown).mapNotNull { match ->
+        val tag = match.value
+        htmlAttribute(tag, "src")?.takeIf { it.startsWith("https://") }?.let { src ->
+            NotesImage(match.range.first, src, htmlAttribute(tag, "alt").orEmpty(), pixels(htmlAttribute(tag, "width")), pixels(htmlAttribute(tag, "height")))
+        }
+    }
+    return (fromMarkdown + fromHtml).sortedBy { it.at }.toList()
 }
 
-fun firstImage(markdown: String?): String? {
+private fun host(url: String): String = url.removePrefix("https://").substringBefore('/').substringBefore(':').lowercase()
+
+private fun isBadge(url: String): Boolean {
+    val path = url.substringBefore('?').substringBefore('#').lowercase()
+    return host(url) in badgeHosts || path.endsWith("/badge.svg") || "/badges/" in path
+}
+
+private fun NotesImage.isDecoration(repeated: Set<String>): Boolean =
+    isBadge(url) || host(url) in iconHosts || url in repeated || decorativeAlt.containsMatchIn(alt) ||
+        listOfNotNull(width, height).any { it < SMALLEST_PREVIEW_SIDE }
+
+fun previewImage(markdown: String?): String? {
     if (markdown == null) return null
-    return (markdownImage.findAll(markdown) + htmlImage.findAll(markdown))
-        .sortedBy { it.range.first }
-        .map { it.groupValues[1] }
-        .firstOrNull { !isBadge(it) }
+    val images = notesImages(markdown)
+    val repeated = images.groupingBy { it.url }.eachCount().filterValues { it > 1 }.keys
+    return images.firstOrNull { !it.isDecoration(repeated) }?.url
 }
 
 fun releaseSummary(markdown: String?, maxLength: Int = 280): String? {
