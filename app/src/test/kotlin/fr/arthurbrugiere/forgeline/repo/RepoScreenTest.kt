@@ -1075,23 +1075,23 @@ class RepoScreenTest {
     }
 
     @Test
-    fun the_star_count_opens_who_starred_and_contributors_open_on_github() {
+    fun on_github_the_star_count_stays_a_plain_count_and_contributors_open() {
         setContent(loaded, openPeople = { repo, relation -> events += "people:${repo.fullName}:$relation" })
-
-        composeRule.onNodeWithText("85.9k stars").performClick()
-        composeRule.onNodeWithText("Contributors").performClick()
-
-        assertThat(events).containsExactly("people:octo/repo:STARGAZERS", "people:octo/repo:CONTRIBUTORS").inOrder()
-    }
-
-    @Test
-    fun signed_out_on_github_the_star_count_does_not_open_who_starred_but_contributors_still_open() {
-        setContent(loaded, signedIn = false, openPeople = { repo, relation -> events += "people:${repo.fullName}:$relation" })
 
         composeRule.onNodeWithText("85.9k stars").assertHasNoClickAction()
         composeRule.onNodeWithText("Contributors").performClick()
 
         assertThat(events).containsExactly("people:octo/repo:CONTRIBUTORS")
+    }
+
+    @Test
+    fun on_gitlab_the_star_count_opens_who_starred_even_signed_out() {
+        val gitlab = RepoId("group", "tool", fr.arthurbrugiere.forgeline.core.model.ForgeInstance.GitLab)
+        setContent(loaded.copy(requested = gitlab, details = loaded.details!!.copy(id = gitlab)), signedIn = false, openPeople = { repo, relation -> events += "people:${repo.fullName}:$relation" })
+
+        composeRule.onNodeWithText("85.9k stars").performClick()
+
+        assertThat(events).containsExactly("people:group/tool:STARGAZERS")
     }
 
     @Test
@@ -1103,7 +1103,7 @@ class RepoScreenTest {
             ) { RepoScreenUnderTest(loaded, signedIn = true) }
         }
 
-        composeRule.onNodeWithText("85.9k stars").assertHasClickAction()
+        composeRule.onNodeWithText("85.9k stars").assertHasNoClickAction()
         composeRule.onNodeWithText("3 forks").assertHasClickAction()
         composeRule.onNodeWithText("Contributors").assertHasClickAction()
         composeRule.onNodeWithText("MIT").assertHasNoClickAction()
