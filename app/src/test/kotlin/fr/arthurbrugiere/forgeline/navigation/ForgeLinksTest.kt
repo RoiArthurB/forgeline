@@ -202,6 +202,14 @@ class ForgeLinksTest {
     }
 
     @Test
+    fun git_sr_ht_commits_and_logs_open_in_app() {
+        assertThat(ForgeLinks.routeFor("https://git.sr.ht/~sircmpwn/scdoc/commit/0528966f48f0a4f6d0c1b4c3b2a8f9e4d5c6b7a8"))
+            .isEqualTo(ChangesRoute("git.sr.ht", "~sircmpwn", "scdoc", sha = "0528966f48f0a4f6d0c1b4c3b2a8f9e4d5c6b7a8"))
+        assertThat(ForgeLinks.routeFor("https://git.sr.ht/~sircmpwn/scdoc/log")).isEqualTo(CommitsRoute("git.sr.ht", "~sircmpwn", "scdoc"))
+        assertThat(ForgeLinks.routeFor("https://git.sr.ht/~sircmpwn/scdoc/log/devel")).isEqualTo(CommitsRoute("git.sr.ht", "~sircmpwn", "scdoc", ref = "devel"))
+    }
+
+    @Test
     fun todo_sr_ht_tickets_open_as_their_repository_s_in_app() {
         assertThat(ForgeLinks.routeFor("https://todo.sr.ht/~sircmpwn/scdoc/21")).isEqualTo(IssueRoute("git.sr.ht", "~sircmpwn", "scdoc", 21, isPullRequest = false))
         assertThat(ForgeLinks.routeFor("https://todo.sr.ht/~sircmpwn/scdoc")).isEqualTo(RepoRoute("git.sr.ht", "~sircmpwn", "scdoc"))
@@ -216,7 +224,7 @@ class ForgeLinksTest {
         assertThat(ForgeLinks.routeFor("https://git.sr.ht/~sircmpwn/scdoc/tree/master/item/src/main.c"))
             .isEqualTo(FileRoute("git.sr.ht", "~sircmpwn", "scdoc", path = "src/main.c", ref = "master"))
         assertThat(ForgeLinks.routeFor("https://git.sr.ht/~sircmpwn/scdoc/refs/1.11.3")).isEqualTo(ReleaseRoute("git.sr.ht", "~sircmpwn", "scdoc", "1.11.3"))
-        assertThat(ForgeLinks.routeFor("https://git.sr.ht/~sircmpwn/scdoc/log")).isNull()
+        assertThat(ForgeLinks.routeFor("https://git.sr.ht/~sircmpwn/scdoc/blame/master/README")).isNull()
         assertThat(ForgeLinks.routeFor("https://git.sr.ht/projects")).isNull()
         assertThat(ForgeLinks.forgeOf("git.sr.ht")).isEqualTo(ForgeInstance.SourceHut)
     }
