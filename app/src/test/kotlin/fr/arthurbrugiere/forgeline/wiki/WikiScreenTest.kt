@@ -74,7 +74,7 @@ class WikiScreenTest {
     @Test
     fun a_page_s_link_to_one_of_its_sections_scrolls_there_instead_of_leaving() {
         setContent(loaded.copy(page = home.copy(body = "[Read the fixes](#troubleshooting)\n\n" + (1..60).joinToString("\n\n") { "Paragraph $it" } + "\n\n## Troubleshooting\n\nRestart it.")))
-        composeRule.waitUntil(5_000) { composeRule.onAllNodes(androidx.compose.ui.test.hasText("Paragraph 1", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitUntil(5_000) { composeRule.onAllNodes(androidx.compose.ui.test.hasText("Troubleshooting")).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithText("Troubleshooting").assertIsNotDisplayed()
         composeRule.onNodeWithText("Read the fixes", substring = true).performClick()
         composeRule.waitForIdle()
