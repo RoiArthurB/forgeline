@@ -318,5 +318,9 @@ class FakeRepoRepository : RepoRepository {
 
     override fun hasHistory(forge: ForgeInstance) = history
 
+    var filters: Set<fr.arthurbrugiere.forgeline.core.model.ConversationFilter> = emptySet()
+
+    override fun conversationFilters(forge: ForgeInstance) = filters
+
     override fun hasSettings(forge: ForgeInstance) = settings
 }

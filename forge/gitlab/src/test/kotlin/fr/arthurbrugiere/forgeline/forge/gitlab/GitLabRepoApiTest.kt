@@ -3,6 +3,7 @@ package fr.arthurbrugiere.forgeline.forge.gitlab
 import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
+import fr.arthurbrugiere.forgeline.core.model.ConversationFilter
 import fr.arthurbrugiere.forgeline.core.model.FileEdit
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.IssueQuery
@@ -228,6 +229,22 @@ class GitLabRepoApiTest {
         assertThat(prs[0].title).isEqualTo("Draft: Add GitLab support")
         assertThat(prs[0].isPullRequest).isTrue()
         assertThat(prs[0].isDraft).isTrue()
+    }
+
+    @Test
+    fun issues_and_merge_requests_are_filtered_by_label_author_and_assignee() = runTest {
+        val api = api { json("[]") }
+        assertThat(api.conversationFilters).containsExactlyElementsIn(ConversationFilter.entries)
+
+        api.issues(null, repo, IssueQuery(label = "type::bug", author = "octocat", assignee = "hubot"))
+        assertThat(requests.last().url.parameters["labels"]).isEqualTo("type::bug")
+        assertThat(requests.last().url.parameters["author_username"]).isEqualTo("octocat")
+        assertThat(requests.last().url.parameters["assignee_username"]).isEqualTo("hubot")
+
+        requests.clear()
+        api.pullRequests(null, repo, IssueQuery(open = false, author = "octocat"))
+        assertThat(requests.map { it.url.parameters["author_username"] }).containsExactly("octocat", "octocat")
+        assertThat(requests.map { it.url.parameters["labels"] }).containsExactly(null, null)
     }
 
     @Test

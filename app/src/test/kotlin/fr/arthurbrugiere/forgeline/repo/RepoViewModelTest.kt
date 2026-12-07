@@ -7,6 +7,7 @@ import fr.arthurbrugiere.forgeline.core.data.trending.RefreshResult
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.markdown.ReadmeContext
+import fr.arthurbrugiere.forgeline.core.model.ConversationFilter
 import fr.arthurbrugiere.forgeline.core.model.DiscussionPage
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.ForgeUser
@@ -515,6 +516,51 @@ class RepoViewModelTest {
 
         assertThat(viewModel.state.value.issues).isEqualTo(Loadable.Loaded(listOf(issueSummary(1, "Bug"))))
         assertThat(issueCalls).containsExactly("issues:octo/repo", "issues:octo/repo closed", "issues:octo/repo").inOrder()
+    }
+
+    @Test
+    fun a_filter_lists_what_it_keeps_and_is_cleared_back_to_every_issue() = test {
+        repos.filters = ConversationFilter.entries.toSet()
+        repos.answers[IssueQuery(label = "bug", author = "octocat")] = ForgeResult.Success(listOf(issueSummary(4, "Crash")))
+        val viewModel = onIssues()
+        assertThat(viewModel.state.value.filters).containsExactlyElementsIn(ConversationFilter.entries)
+
+        viewModel.filter(ConversationFilter.LABEL, " bug ")
+        viewModel.filter(ConversationFilter.AUTHOR, "@octocat")
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.issueQuery).isEqualTo(IssueQuery(label = "bug", author = "octocat"))
+        assertThat(viewModel.state.value.issues).isEqualTo(Loadable.Loaded(listOf(issueSummary(4, "Crash"))))
+
+        viewModel.filter(ConversationFilter.LABEL, null)
+        viewModel.filter(ConversationFilter.AUTHOR, "")
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.issueQuery).isEqualTo(IssueQuery())
+        assertThat(issueCalls.last()).isEqualTo("issues:octo/repo")
+        assertThat(issueCalls).contains("issues:octo/repo label:bug author:octocat")
+    }
+
+    @Test
+    fun a_filtered_list_shows_no_pinned_issues() = test {
+        val viewModel = onIssues()
+
+        viewModel.filter(ConversationFilter.ASSIGNEE, "hubot")
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.issueQuery.isDefault).isFalse()
+        assertThat(viewModel.state.value.issueQuery.isFiltered).isTrue()
+    }
+
+    @Test
+    fun the_repository_s_labels_are_offered_once_signed_in() = test {
+        accounts.signIn(fr.arthurbrugiere.forgeline.core.model.ForgeInstance.GitHub, fr.arthurbrugiere.forgeline.core.model.ForgeUser("octocat", null, null), "tok")
+        val viewModel = onIssues()
+
+        viewModel.loadLabelNames()
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.labelNames).containsExactly("bug", "enhancement", "question").inOrder()
+        assertThat(viewModel.state.value.viewerLogin).isEqualTo("octocat")
     }
 
     @Test

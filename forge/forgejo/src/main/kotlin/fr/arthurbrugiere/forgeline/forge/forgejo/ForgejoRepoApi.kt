@@ -5,6 +5,7 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.forge.RepoApi
 import fr.arthurbrugiere.forgeline.core.forge.VersionOrder
 import fr.arthurbrugiere.forgeline.core.forge.map
+import fr.arthurbrugiere.forgeline.core.model.ConversationFilter
 import fr.arthurbrugiere.forgeline.core.model.FileEdit
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.GitRefs
@@ -131,9 +132,12 @@ class ForgejoRepoApi(private val httpClient: HttpClient, private val forge: Forg
 
     private suspend fun list(token: String?, id: RepoId, type: String, query: IssueQuery): ForgeResult<List<IssueSummary>> {
         val words = query.text.trim()
-        val parameters = mapOf("state" to query.state, "type" to type, "limit" to "${IssueQuery.PAGE_SIZE}", "page" to "${query.page}") + if (words.isEmpty()) emptyMap() else mapOf("q" to words)
+        val filters = listOfNotNull(query.label?.let { "labels" to it }, query.author?.let { "created_by" to it }, query.assignee?.let { "assigned_by" to it }).toMap()
+        val parameters = mapOf("state" to query.state, "type" to type, "limit" to "${IssueQuery.PAGE_SIZE}", "page" to "${query.page}") + filters + if (words.isEmpty()) emptyMap() else mapOf("q" to words)
         return get(token, id, "issues", query = parameters).toResult { body<List<Issue>>().map { it.toSummary() } }
     }
+
+    override val conversationFilters: Set<ConversationFilter> get() = ConversationFilter.entries.toSet()
 
     private val IssueQuery.state get() = if (open) "open" else "closed"
 

@@ -5,6 +5,7 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.forge.RepoApi
 import fr.arthurbrugiere.forgeline.core.forge.VersionOrder
 import fr.arthurbrugiere.forgeline.core.forge.map
+import fr.arthurbrugiere.forgeline.core.model.ConversationFilter
 import fr.arthurbrugiere.forgeline.core.model.FileEdit
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.GitRefs
@@ -153,6 +154,7 @@ class GitLabRepoApi(
             "page" to "${query.page}",
         )
         if (query.text.isNotBlank()) params["search"] = query.text
+        params += query.gitLabFilters()
 
         httpClient.gitlabApi(id.forge, token, "projects", id.fullName, "issues", query = params)
             .toResult { body<List<GitLabIssueJson>>().map { it.toSummary(id) } }
@@ -165,6 +167,7 @@ class GitLabRepoApi(
                 async {
                     val params = mutableMapOf("state" to state, "order_by" to "created_at", "sort" to "desc", "per_page" to "${IssueQuery.PAGE_SIZE}", "page" to "${query.page}")
                     if (query.text.isNotBlank()) params["search"] = query.text
+                    params += query.gitLabFilters()
                     httpClient.gitlabApi(id.forge, token, "projects", id.fullName, "merge_requests", query = params)
                 }
             }.map { it.await() }
@@ -172,6 +175,11 @@ class GitLabRepoApi(
         answers.firstOrNull { it.status != HttpStatusCode.OK }?.let { return@forgeCall it.failure() }
         ForgeResult.Success(answers.flatMap { it.body<List<GitLabMergeRequestJson>>() }.map { it.toSummary(id) }.sortedByDescending { it.createdAt })
     }
+
+    override val conversationFilters: Set<ConversationFilter> get() = ConversationFilter.entries.toSet()
+
+    private fun IssueQuery.gitLabFilters(): Map<String, String> =
+        listOfNotNull(label?.let { "labels" to it }, author?.let { "author_username" to it }, assignee?.let { "assignee_username" to it }).toMap()
 
     override suspend fun pinnedIssues(token: String?, id: RepoId): ForgeResult<List<IssueSummary>> =
         ForgeResult.Success(emptyList())

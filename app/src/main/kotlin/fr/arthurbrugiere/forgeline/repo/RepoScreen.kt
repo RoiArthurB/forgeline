@@ -47,6 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.arthurbrugiere.forgeline.R
 import fr.arthurbrugiere.forgeline.actions.WorkflowDispatchSheet
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
+import fr.arthurbrugiere.forgeline.core.model.ConversationFilter
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.ForgeType
 import fr.arthurbrugiere.forgeline.core.model.IssueRef
@@ -180,6 +181,8 @@ fun RepoRoute(
         onOpenCompare = { state.details?.let { details -> onOpenCompare(details.id, details.defaultBranch, state.browsedRef?.takeIf { it != details.defaultBranch }) } },
         onShowOpen = viewModel::showOpen,
         onSearch = viewModel::search,
+        onFilter = viewModel::filter,
+        onLoadLabels = viewModel::loadLabelNames,
         onOpenRelease = { tag -> state.details?.let { openRelease?.invoke(it.id, tag) } },
         onOpenRun = { runId -> state.details?.let { onOpenRun(it.id, runId) } },
         onOpenUser = onOpenUser,
@@ -230,6 +233,8 @@ fun RepoScreen(
     onOpenRelease: (String) -> Unit = {},
     onShowOpen: (Boolean) -> Unit = {},
     onSearch: (String) -> Unit = {},
+    onFilter: (ConversationFilter, String?) -> Unit = { _, _ -> },
+    onLoadLabels: () -> Unit = {},
     onOpenHistory: () -> Unit = {},
     onOpenCompare: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
@@ -324,6 +329,7 @@ fun RepoScreen(
 
     val id = details?.id ?: state.requested
     val listState = rememberLazyListState()
+    val filterChoices = FilterChoices(state.filters, state.viewerLogin, state.labelNames, onFilter, onLoadLabels)
     var pickingRef by rememberSaveable { mutableStateOf(false) }
     Box(modifier.fillMaxSize().background(colors.ground)) {
         val pullState = rememberPullToRefreshState()
@@ -458,6 +464,7 @@ fun RepoScreen(
                                     ListControls(
                                         state.issueQuery, stringResource(R.string.repo_search_issues), onShowOpen, onSearch,
                                         onNewIssue = onNewIssue.takeIf { details.takesIssues },
+                                        filterChoices = filterChoices,
                                     )
                                 }
                                 if (state.issueQuery.isDefault && state.pinned.isNotEmpty() && state.issues is Loadable.Loaded) {
@@ -475,6 +482,7 @@ fun RepoScreen(
                                     ListControls(
                                         state.pullQuery, stringResource(R.string.repo_search_pulls), onShowOpen, onSearch,
                                         onNewIssue = onNewPullRequest, newLabel = stringResource(R.string.new_pull_title),
+                                        filterChoices = filterChoices,
                                     )
                                 }
                                 loadable(state.pulls, state.pullQuery.emptyMessage(R.string.repo_no_pulls, R.string.repo_no_closed_pulls), onRetryTab) { pulls ->
