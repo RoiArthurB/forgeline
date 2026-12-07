@@ -6,6 +6,7 @@ import fr.arthurbrugiere.forgeline.core.forge.ActionsLogParser
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.forge.JobLogLocator
 import fr.arthurbrugiere.forgeline.core.forge.JobLogSteps
+import fr.arthurbrugiere.forgeline.core.model.IssueQuery
 import fr.arthurbrugiere.forgeline.core.model.IssueState
 import fr.arthurbrugiere.forgeline.core.model.LogFormat
 import fr.arthurbrugiere.forgeline.core.model.RepoId
@@ -590,5 +591,28 @@ class GitHubLiveContractTest {
         val level = GitHubStarApi(client).watchLevel(pat, RepoId("cli", "cli"))
 
         assertWithMessage("%s", "watch level: $level").that(level).isInstanceOf(ForgeResult.Success::class.java)
+    }
+
+    @Test
+    fun issues_and_pull_requests_still_filter_by_label_author_and_assignee() = runBlocking<Unit> {
+        val api = GitHubRepoApi(client)
+        val labelled = api.issues(publicToken, RepoId("cli", "cli"), IssueQuery()).read("issues").first { it.labels.isNotEmpty() && it.author != null }
+        val label = labelled.labels.first().name
+        val byLabel = api.issues(publicToken, RepoId("cli", "cli"), IssueQuery(label = label)).read("issues")
+        assertWithMessage("%s", "issues labelled $label: $byLabel").that(byLabel).isNotEmpty()
+        assertWithMessage("%s", "labels of $byLabel").that(byLabel.all { issue -> issue.labels.any { it.name.equals(label, ignoreCase = true) } }).isTrue()
+
+        val author = labelled.author!!.login
+        val byAuthor = api.issues(publicToken, RepoId("cli", "cli"), IssueQuery(open = labelled.state == fr.arthurbrugiere.forgeline.core.model.IssueState.OPEN, author = author)).read("issues")
+        assertWithMessage("%s", "issues by $author: $byAuthor").that(byAuthor.map { it.number }).contains(labelled.number)
+        assertWithMessage("%s", "authors of $byAuthor").that(byAuthor.all { it.author?.login.equals(author, ignoreCase = true) }).isTrue()
+
+        val assigned = api.issues(publicToken, RepoId("cli", "cli"), IssueQuery(assignee = author))
+        assertWithMessage("%s", "issues assigned to $author: $assigned").that(assigned).isInstanceOf(ForgeResult.Success::class.java)
+
+        val pull = api.pullRequests(publicToken, RepoId("cli", "cli"), IssueQuery(open = false)).read("issues").first { it.author != null }
+        val pulls = api.pullRequests(publicToken, RepoId("cli", "cli"), IssueQuery(open = false, author = pull.author!!.login)).read("issues")
+        assertWithMessage("%s", "pull requests by ${pull.author}: $pulls").that(pulls).isNotEmpty()
+        assertWithMessage("%s", "pull request authors").that(pulls.all { it.isPullRequest && it.author?.login.equals(pull.author!!.login, ignoreCase = true) }).isTrue()
     }
 }

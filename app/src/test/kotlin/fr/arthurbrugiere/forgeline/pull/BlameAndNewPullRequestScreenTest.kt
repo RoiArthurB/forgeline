@@ -10,6 +10,7 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isNotSelected
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -115,6 +116,28 @@ class BlameAndNewPullRequestScreenTest {
                 onPickPicture = { events += "pick" },
             )
         }
+    }
+
+    @Test
+    fun a_new_pull_request_names_the_repository_s_people_when_at_is_typed() {
+        var asked = 0
+        val source = fr.arthurbrugiere.forgeline.issue.MentionSource(listOf(fr.arthurbrugiere.forgeline.core.model.ForgeUser("maintainer", "Mae Tainer", null))) { asked++ }
+        composeRule.setContent {
+            ForgelineTheme {
+                androidx.compose.runtime.CompositionLocalProvider(fr.arthurbrugiere.forgeline.issue.LocalMentionSource provides source) {
+                    NewPullRequestScreen(
+                        NewPullRequestUiState(tools, branches, base = "main", head = "fix/slow-uploads", title = "Faster uploads", body = "Fixes it, cc @mai"),
+                        onBack = {}, onRetry = {}, onBaseChange = {}, onHeadChange = {}, onTitleChange = {},
+                        onBodyChange = { events += "body:$it" }, onDraftChange = {}, onSend = {}, onUseTemplate = {}, onPickPicture = {},
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("@maintainer, Mae Tainer").performScrollTo().performClick()
+
+        assertThat(asked).isEqualTo(1)
+        assertThat(events).contains("body:Fixes it, cc @maintainer ")
     }
 
     private val branches = Loadable.Loaded(listOf("main", "fix/slow-uploads", "release"))

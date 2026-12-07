@@ -8,6 +8,7 @@ import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.ForgeUser
 import fr.arthurbrugiere.forgeline.core.model.NewRepo
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.core.model.WatchLevel
 import fr.arthurbrugiere.forgeline.core.testing.FakeAccountRepository
 import fr.arthurbrugiere.forgeline.core.testing.FakeForgeClients
 import fr.arthurbrugiere.forgeline.core.testing.FakeStarApi
@@ -119,5 +120,49 @@ class DefaultStarRepositoryTest {
         assertThat(repository.createRepo(ForgeInstance.GitHub, repo)).isEqualTo(ForgeResult.Success(RepoId("me", "notes", ForgeInstance.GitHub)))
         assertThat(api.created).containsExactly(repo)
         assertThat(api.tokensSeen).containsExactly("ghp_token")
+    }
+
+    @Test
+    fun the_watch_levels_offered_are_the_forge_s_own() {
+        val levelled = FakeStarApi(listOf(WatchLevel.WATCHING, WatchLevel.PARTICIPATING, WatchLevel.IGNORING))
+        val clients = FakeForgeClients(stars = levelled).apply { put(ForgeInstance.Codeberg, FakeForgeClients(stars = FakeStarApi())) }
+        val repository = DefaultStarRepository(accounts, clients)
+
+        assertThat(repository.watchLevels(ForgeInstance.GitHub)).containsExactly(WatchLevel.WATCHING, WatchLevel.PARTICIPATING, WatchLevel.IGNORING).inOrder()
+        assertThat(repository.watchLevels(ForgeInstance.Codeberg)).isEmpty()
+    }
+
+    @Test
+    fun signed_out_no_watch_level_is_set_and_nothing_is_called() = runTest {
+        val levelled = FakeStarApi(listOf(WatchLevel.WATCHING, WatchLevel.IGNORING))
+        val repository = DefaultStarRepository(accounts, FakeForgeClients(stars = levelled))
+
+        assertThat(repository.setWatchLevel(repo, WatchLevel.IGNORING)).isEqualTo(ForgeResult.Failure(ForgeError.Unauthorized))
+        assertThat(levelled.levels).isEmpty()
+        assertThat(levelled.tokensSeen).isEmpty()
+    }
+
+    @Test
+    fun a_watch_level_is_set_with_the_account_s_token_and_read_back_on_the_page() = runTest {
+        val levelled = FakeStarApi(listOf(WatchLevel.WATCHING, WatchLevel.PARTICIPATING, WatchLevel.IGNORING))
+        val repository = DefaultStarRepository(accounts, FakeForgeClients(stars = levelled))
+        signIn()
+
+        assertThat(repository.setWatchLevel(repo, WatchLevel.IGNORING)).isEqualTo(ForgeResult.Success(Unit))
+        assertThat(repository.viewer(repo)).isEqualTo(RepoViewer(starred = false, watching = false, watchLevel = WatchLevel.IGNORING))
+
+        assertThat(repository.setWatchLevel(repo, WatchLevel.WATCHING)).isEqualTo(ForgeResult.Success(Unit))
+        assertThat(repository.viewer(repo)).isEqualTo(RepoViewer(starred = false, watching = true, watchLevel = WatchLevel.WATCHING))
+        assertThat(levelled.tokensSeen.distinct()).containsExactly("ghp_token")
+    }
+
+    @Test
+    fun a_failed_watch_level_change_is_passed_on() = runTest {
+        val levelled = FakeStarApi(listOf(WatchLevel.WATCHING)).apply { failure = ForgeError.Http(403, "Forbidden") }
+        signIn()
+
+        val result = DefaultStarRepository(accounts, FakeForgeClients(stars = levelled)).setWatchLevel(repo, WatchLevel.WATCHING)
+
+        assertThat(result).isEqualTo(ForgeResult.Failure(ForgeError.Http(403, "Forbidden")))
     }
 }

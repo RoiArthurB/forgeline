@@ -32,6 +32,7 @@ import java.time.Instant
 class FakePullRequestApi(
     override val verdicts: Set<ReviewVerdict> = ReviewVerdict.entries.toSet(),
     override val supportsBlame: Boolean = true,
+    override val historiesPaths: Boolean = true,
 ) : PullRequestApi {
     val calls: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
 

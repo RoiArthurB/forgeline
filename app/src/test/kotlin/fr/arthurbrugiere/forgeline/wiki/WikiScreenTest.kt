@@ -5,6 +5,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
@@ -68,6 +69,18 @@ class WikiScreenTest {
         composeRule.waitUntil(5_000) { shown("Welcome to the wiki.") }
         composeRule.onNodeWithText("Wiki of octo/repo").performClick()
         assertThat(events).containsExactly("repo:octo/repo")
+    }
+
+    @Test
+    fun a_page_s_link_to_one_of_its_sections_scrolls_there_instead_of_leaving() {
+        setContent(loaded.copy(page = home.copy(body = "[Read the fixes](#troubleshooting)\n\n" + (1..60).joinToString("\n\n") { "Paragraph $it" } + "\n\n## Troubleshooting\n\nRestart it.")))
+        composeRule.waitUntil(5_000) { composeRule.onAllNodes(androidx.compose.ui.test.hasText("Paragraph 1", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithText("Troubleshooting").assertIsNotDisplayed()
+        composeRule.onNodeWithText("Read the fixes", substring = true).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Troubleshooting").assertIsDisplayed()
+        assertThat(events.filter { it.startsWith("link:") }).isEmpty()
     }
 
     @Test

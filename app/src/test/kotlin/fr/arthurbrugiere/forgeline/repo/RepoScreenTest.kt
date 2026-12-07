@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -249,6 +250,18 @@ class RepoScreenTest {
         composeRule.onNodeWithText("guide", substring = true).performClick()
 
         assertThat(events).contains("link:https://blob.example/octo/repo/main/docs/GUIDE.md")
+    }
+
+    @Test
+    fun a_readme_link_to_one_of_its_sections_scrolls_there_instead_of_leaving() {
+        setContent(loaded.copy(readme = Readme("README.md", "[Read the fixes](#troubleshooting)\n\n" + (1..60).joinToString("\n\n") { "Paragraph $it" } + "\n\n## Troubleshooting\n\nRestart it.")))
+        composeRule.waitUntil(5_000) { composeRule.onAllNodes(androidx.compose.ui.test.hasText("Paragraph 1", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithText("Troubleshooting").assertIsNotDisplayed()
+        composeRule.onNodeWithText("Read the fixes", substring = true).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Troubleshooting").assertIsDisplayed()
+        assertThat(events.filter { it.startsWith("link:") }).isEmpty()
     }
 
     private val empty get() = loaded.copy(details = loaded.details!!.copy(isEmpty = true), readme = null)

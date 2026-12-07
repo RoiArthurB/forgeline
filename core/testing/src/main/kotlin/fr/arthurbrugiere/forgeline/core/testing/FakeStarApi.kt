@@ -6,8 +6,9 @@ import fr.arthurbrugiere.forgeline.core.forge.StarApi
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.NewRepo
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.core.model.WatchLevel
 
-class FakeStarApi : StarApi {
+class FakeStarApi(override val watchLevels: List<WatchLevel> = emptyList()) : StarApi {
     val starred = mutableSetOf<RepoId>()
     val tokensSeen = mutableListOf<String>()
     var failure: ForgeError? = null
@@ -39,6 +40,23 @@ class FakeStarApi : StarApi {
         tokensSeen += token
         failure?.let { return ForgeResult.Failure(it) }
         if (watching) watched += repo else watched -= repo
+        return ForgeResult.Success(Unit)
+    }
+
+    val levels = mutableMapOf<RepoId, WatchLevel>()
+
+    override suspend fun watchLevel(token: String, repo: RepoId): ForgeResult<WatchLevel> {
+        tokensSeen += token
+        failure?.let { return ForgeResult.Failure(it) }
+        if (watchLevels.isEmpty()) return ForgeResult.Failure(ForgeError.Unsupported)
+        return ForgeResult.Success(levels[repo] ?: WatchLevel.DEFAULT)
+    }
+
+    override suspend fun setWatchLevel(token: String, repo: RepoId, level: WatchLevel): ForgeResult<Unit> {
+        tokensSeen += token
+        failure?.let { return ForgeResult.Failure(it) }
+        if (level !in watchLevels) return ForgeResult.Failure(ForgeError.Unsupported)
+        levels[repo] = level
         return ForgeResult.Success(Unit)
     }
 

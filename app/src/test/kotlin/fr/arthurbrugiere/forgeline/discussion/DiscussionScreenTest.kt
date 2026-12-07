@@ -62,12 +62,17 @@ class DiscussionScreenTest {
 
     private var suggestionsShown = fr.arthurbrugiere.forgeline.issue.ReferenceOffer()
 
+    private var mentions = fr.arthurbrugiere.forgeline.issue.MentionSource(emptyList()) {}
+
     private fun setContent(state: DiscussionUiState, signedIn: Boolean = true, roomy: Boolean = false) = setContent(mutableStateOf(state), signedIn, roomy)
 
     private fun setContent(state: androidx.compose.runtime.State<DiscussionUiState>, signedIn: Boolean = true, roomy: Boolean = false) {
         composeRule.setContent {
             ForgelineTheme {
-                androidx.compose.runtime.CompositionLocalProvider(fr.arthurbrugiere.forgeline.ui.LocalUserSettings provides fr.arthurbrugiere.forgeline.core.model.UserSettings(roomyTargets = roomy)) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    fr.arthurbrugiere.forgeline.ui.LocalUserSettings provides fr.arthurbrugiere.forgeline.core.model.UserSettings(roomyTargets = roomy),
+                    fr.arthurbrugiere.forgeline.issue.LocalMentionSource provides mentions,
+                ) {
                     DiscussionScreen(
                         state = state.value, signedIn = signedIn,
                         onBack = { events += "back" }, onRefresh = { events += "refresh" }, onOpenRepo = { events += "repo:${it.fullName}" },
@@ -536,6 +541,35 @@ class DiscussionScreenTest {
     }
 
     private val commentable = loaded.copy(discussion = read.copy(id = "D1"))
+
+    @Test
+    fun a_comment_names_people_when_at_is_typed() {
+        var asked = 0
+        mentions = fr.arthurbrugiere.forgeline.issue.MentionSource(listOf(fr.arthurbrugiere.forgeline.core.model.ForgeUser("carol", "Carol Danvers", null))) { asked++ }
+        setContent(commentable)
+
+        reach("Comment on this discussion")
+        composeRule.onNodeWithText("Comment on this discussion").performTextInput("cc @ca")
+        composeRule.onNodeWithContentDescription("@carol, Carol Danvers").performClick()
+        composeRule.onNodeWithContentDescription("Send comment").performClick()
+
+        assertThat(asked).isEqualTo(1)
+        assertThat(events).contains("send:discussion:cc @carol ")
+    }
+
+    @Test
+    fun a_reply_names_people_too() {
+        mentions = fr.arthurbrugiere.forgeline.issue.MentionSource(listOf(fr.arthurbrugiere.forgeline.core.model.ForgeUser("bob", null, null))) {}
+        setContent(writable)
+
+        reach("Same question here.")
+        composeRule.onAllNodesWithText("Reply")[1].performClick()
+        composeRule.onNodeWithText("Reply to carol").performTextInput("ask @b")
+        composeRule.onNodeWithContentDescription("@bob").performClick()
+        composeRule.onNodeWithContentDescription("Send reply").performClick()
+
+        assertThat(events).containsExactly("send:c2:ask @bob ")
+    }
 
     @Test
     fun a_reference_typed_in_the_comment_lists_what_it_may_mean_and_picking_one_writes_its_number() {
