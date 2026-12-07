@@ -47,7 +47,7 @@ internal class HeadingAnchors {
     val placed = HashMap<String, LayoutCoordinates>()
 
     fun find(link: String): LayoutCoordinates? {
-        val wanted = runCatching { URLDecoder.decode(link.removePrefix("#"), Charsets.UTF_8) }.getOrDefault(link.removePrefix("#")).lowercase()
+        val wanted = runCatching { URLDecoder.decode(link.removePrefix("#"), "UTF-8") }.getOrDefault(link.removePrefix("#")).lowercase()
         return placed[wanted] ?: placed[wanted.removePrefix(USER_CONTENT)]
     }
 
