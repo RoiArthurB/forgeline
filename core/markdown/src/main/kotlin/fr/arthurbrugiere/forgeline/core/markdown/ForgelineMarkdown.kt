@@ -26,6 +26,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalUriHandler
@@ -48,6 +49,7 @@ import com.mikepenz.markdown.compose.components.markdownComponents
 import com.mikepenz.markdown.compose.elements.MarkdownCodeBackground
 import com.mikepenz.markdown.compose.elements.MarkdownCodeBlock
 import com.mikepenz.markdown.compose.elements.MarkdownCodeFence
+import com.mikepenz.markdown.compose.elements.MarkdownHeader
 import com.mikepenz.markdown.compose.elements.MarkdownImage
 import com.mikepenz.markdown.compose.elements.MarkdownInlineImage
 import com.mikepenz.markdown.compose.elements.material.MarkdownBasicText
@@ -63,7 +65,9 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftIconButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.intellij.markdown.IElementType
 import org.intellij.markdown.MarkdownElementTypes
+import org.intellij.markdown.MarkdownTokenTypes
 import org.intellij.markdown.ast.ASTNode
 
 val LocalOpenPicture = compositionLocalOf<((url: String, description: String?) -> Unit)?> { null }
@@ -132,12 +136,22 @@ fun ForgelineMarkdown(
     modifier: Modifier = Modifier,
     selectable: Boolean = false,
 ) {
-    val uriHandler = remember(onLinkClick) {
+    val anchors = remember(state) { HeadingAnchors() }
+    val scroller = LocalMarkdownScroller.current
+    val scope = rememberCoroutineScope()
+    val uriHandler = remember(onLinkClick, anchors, scroller, scope) {
         object : UriHandler {
-            override fun openUri(uri: String) = onLinkClick(uri)
+            override fun openUri(uri: String) {
+                val heading = if (uri.startsWith("#") && scroller != null) anchors.find(uri) else null
+                if (heading == null) onLinkClick(uri) else scope.launch { scroller?.bringToTop(heading) }
+            }
         }
     }
-    CompositionLocalProvider(LocalUriHandler provides uriHandler, LocalMarkdownSource provides (state as? State.Success)?.content) {
+    CompositionLocalProvider(
+        LocalUriHandler provides uriHandler,
+        LocalMarkdownSource provides (state as? State.Success)?.content,
+        LocalHeadingAnchors provides anchors.takeIf { scroller != null },
+    ) {
         if (selectable) SelectionContainer { Rendered(state, modifier) } else Rendered(state, modifier)
     }
 }
@@ -172,10 +186,27 @@ private fun Rendered(state: State, modifier: Modifier) {
         components = markdownComponents(
             codeBlock = { MarkdownCodeBlock(it.content, it.node, it.typography.code) { code, language, style -> HighlightedCode(code, language, style) } },
             codeFence = { MarkdownCodeFence(it.content, it.node, it.typography.code) { code, language, style -> HighlightedCode(code, language, style) } },
+            heading1 = { AnchoredHeading(it, it.typography.h1) },
+            heading2 = { AnchoredHeading(it, it.typography.h2) },
+            heading3 = { AnchoredHeading(it, it.typography.h3) },
+            heading4 = { AnchoredHeading(it, it.typography.h4) },
+            heading5 = { AnchoredHeading(it, it.typography.h5) },
+            heading6 = { AnchoredHeading(it, it.typography.h6) },
+            setextHeading1 = { AnchoredHeading(it, it.typography.h1, MarkdownTokenTypes.SETEXT_CONTENT) },
+            setextHeading2 = { AnchoredHeading(it, it.typography.h2, MarkdownTokenTypes.SETEXT_CONTENT) },
             image = { BlockPicture(it) },
             inlineImage = { InlinePicture(it) },
         ),
     )
+}
+
+@Composable
+private fun AnchoredHeading(model: MarkdownComponentModel, style: TextStyle, contentType: IElementType = MarkdownTokenTypes.ATX_CONTENT) {
+    val anchors = LocalHeadingAnchors.current
+    val slug = if (anchors == null) null else remember(model.node, model.content) { HeadingSlugs.slugOf(model.content, model.node) }
+    Box(if (anchors != null && slug != null) Modifier.onPlaced { anchors.placed[slug] = it } else Modifier) {
+        MarkdownHeader(model.content, model.node, style, contentChildType = contentType)
+    }
 }
 
 @Composable

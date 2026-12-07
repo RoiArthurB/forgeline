@@ -27,6 +27,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,7 +45,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.arthurbrugiere.forgeline.R
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
+import fr.arthurbrugiere.forgeline.core.markdown.LocalMarkdownScroller
 import fr.arthurbrugiere.forgeline.core.markdown.ReadmeContext
+import fr.arthurbrugiere.forgeline.core.markdown.markdownViewport
+import fr.arthurbrugiere.forgeline.core.markdown.rememberMarkdownScroller
 import fr.arthurbrugiere.forgeline.core.model.IssueRef
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.wikiBaseUrl
@@ -130,6 +134,7 @@ fun WikiScreen(
     SayOnce(stringResource(R.string.trending_refresh_failed).takeIf { state.error != null && page != null }, snackbar, onErrorShown)
     var allPages by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    val scroller = rememberMarkdownScroller(listState)
     Box(modifier.fillMaxSize().background(colors.ground)) {
         val pullState = rememberPullToRefreshState()
         PullToRefreshBox(
@@ -151,7 +156,7 @@ fun WikiScreen(
                 state = listState,
                 horizontalAlignment = Alignment.CenterHorizontally,
                 contentPadding = PaddingValues(bottom = listBottomPadding()),
-                modifier = Modifier.fillMaxSize().sideSafeArea(),
+                modifier = Modifier.fillMaxSize().markdownViewport(scroller).sideSafeArea(),
             ) {
                 item(key = "header") {
                     val title = page?.title ?: wikiTitleOf(state.key)
@@ -188,7 +193,7 @@ fun WikiScreen(
                     page == null -> item(key = "loading") { SoftLoadingRows(stringResource(R.string.issue_loading), rows = 3) }
                     else -> item(key = "body") {
                         Column(Modifier.widthIn(max = SoftTokens.MaxMeasure).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp)) {
-                            Markdown(page.body.ifBlank { stringResource(R.string.wiki_empty) }, context, openLink)
+                            CompositionLocalProvider(LocalMarkdownScroller provides scroller) { Markdown(page.body.ifBlank { stringResource(R.string.wiki_empty) }, context, openLink) }
                         }
                     }
                 }
