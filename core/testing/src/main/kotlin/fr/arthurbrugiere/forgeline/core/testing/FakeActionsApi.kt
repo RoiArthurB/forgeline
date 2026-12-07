@@ -18,6 +18,7 @@ import java.io.OutputStream
 class FakeActionsApi(
     override val supportsRerun: Boolean = true,
     override val supportsCancel: Boolean = true,
+    override val approvesRuns: Boolean = false,
     override val logFormat: LogFormat = LogFormat.GITHUB,
 ) : ActionsApi {
     val runs = mutableMapOf<Long, WorkflowRun>()
@@ -101,6 +102,8 @@ class FakeActionsApi(
         write("rerun:${id.fullName}:$runId" + if (failedJobsOnly) ":failed" else "")
 
     override suspend fun cancel(token: String, id: RepoId, runId: Long) = write("cancel:${id.fullName}:$runId")
+
+    override suspend fun approve(token: String, id: RepoId, runId: Long) = write("approve:${id.fullName}:$runId")
 }
 
 fun workflowRun(
