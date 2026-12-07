@@ -105,6 +105,18 @@ class GitHubFeedDetailsTest {
     }
 
     @Test
+    fun a_project_s_own_image_stands_in_when_the_notes_only_show_logos() = runTest {
+        val custom = answer.replace("\"usesCustomOpenGraphImage\":false", "\"usesCustomOpenGraphImage\":true")
+            .replace(
+                "![Unfolding](https://zed.dev/img/unfold.png)",
+                "| <img src=\\\"https://cdn.simpleicons.org/patreon/dark/white\\\" alt=\\\"Patreon\\\" width=\\\"14\\\"/> **Patreon** |",
+            )
+        val details = (api(body = custom).details("tok", listOf(zed)) as ForgeResult.Success).value
+
+        assertThat((details[zed] as FeedDetail.Release).preview.imageUrl).isEqualTo("https://opengraph.githubassets.com/1/zed-industries/zed")
+    }
+
+    @Test
     fun what_each_row_asks_travels_as_variables_never_inside_the_query() = runTest {
         val quoted = FeedDetailKey.Release(ReleaseRef(RepoId("acme", "rocket"), "v1\") { evil }"))
         api().details("tok", listOf(quoted, pull))

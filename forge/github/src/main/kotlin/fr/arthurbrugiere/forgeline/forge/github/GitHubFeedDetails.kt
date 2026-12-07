@@ -9,7 +9,7 @@ import fr.arthurbrugiere.forgeline.core.model.Reaction
 import fr.arthurbrugiere.forgeline.core.model.ReleasePreview
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.RepoPreview
-import fr.arthurbrugiere.forgeline.core.model.firstImage
+import fr.arthurbrugiere.forgeline.core.model.previewImage
 import fr.arthurbrugiere.forgeline.core.model.releaseSummary
 import fr.arthurbrugiere.forgeline.forge.common.ForgeJson
 import fr.arthurbrugiere.forgeline.forge.common.forgeCall
@@ -97,7 +97,7 @@ private fun FeedDetailKey.detail(json: DetailsRepoJson): FeedDetail? = when (thi
             ReleasePreview(
                 summary = releaseSummary(release.description),
                 previousTag = previous,
-                imageUrl = firstImage(release.description) ?: json.openGraphImageUrl?.takeIf { json.usesCustomOpenGraphImage },
+                imageUrl = previewImage(release.description) ?: json.openGraphImageUrl?.takeIf { json.usesCustomOpenGraphImage },
                 logoUrl = json.owner?.avatarUrl,
                 reactions = release.reactionGroups.reactions(),
             ),
