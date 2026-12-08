@@ -58,6 +58,7 @@ data class UserSettings(
     val feedPictures: Boolean = true,
     val feedLoadInterval: InboxCheckInterval = InboxCheckInterval.HOUR_1,
     val feedHideSettled: Boolean = true,
+    val feedHidden: Set<FeedSource> = emptySet(),
     val openFailedStep: Boolean = false,
     val showRunReports: Boolean = true,
     val textSize: TextSize = TextSize.PHONE,

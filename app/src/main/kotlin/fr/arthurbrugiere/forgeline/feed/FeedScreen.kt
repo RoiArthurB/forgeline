@@ -17,11 +17,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DynamicFeed
+import androidx.compose.material.icons.outlined.FolderOff
+import androidx.compose.material.icons.outlined.PersonOff
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -30,6 +35,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -44,6 +50,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.arthurbrugiere.forgeline.R
 import fr.arthurbrugiere.forgeline.core.model.FeedAction
+import fr.arthurbrugiere.forgeline.core.model.FeedSource
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.IssueRef
 import fr.arthurbrugiere.forgeline.core.model.RepoId
@@ -53,6 +60,7 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftIconButton
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftLoadingRows
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftNotice
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftSectionTitle
+import fr.arthurbrugiere.forgeline.core.ui.soft.SoftSheet
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftSnackbarHost
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftStatusBarScrim
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
@@ -61,6 +69,7 @@ import fr.arthurbrugiere.forgeline.ui.LeftOffMark
 import fr.arthurbrugiere.forgeline.ui.LocalOpenSearch
 import fr.arthurbrugiere.forgeline.ui.LocalUserSettings
 import fr.arthurbrugiere.forgeline.ui.ReportReading
+import fr.arthurbrugiere.forgeline.ui.handleOf
 import fr.arthurbrugiere.forgeline.ui.label
 import fr.arthurbrugiere.forgeline.ui.listBottomPadding
 import fr.arthurbrugiere.forgeline.ui.message
@@ -68,6 +77,7 @@ import fr.arthurbrugiere.forgeline.ui.openInCustomTab
 import fr.arthurbrugiere.forgeline.ui.overBottomBarOrKeyboard
 import fr.arthurbrugiere.forgeline.ui.rememberNow
 import fr.arthurbrugiere.forgeline.ui.sideSafeArea
+import fr.arthurbrugiere.forgeline.you.NavigationRow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import java.time.Instant
 import java.time.ZoneId
@@ -113,6 +123,8 @@ fun FeedRoute(
         onVisible = viewModel::onVisible,
         onReadThrough = viewModel::readThrough,
         onBrowseTrending = onBrowseTrending,
+        onHide = viewModel::hide,
+        onShowAgain = viewModel::showAgain,
     )
 }
 
@@ -149,6 +161,8 @@ fun FeedScreen(
     onVisible: (List<FeedItem>) -> Unit = {},
     onReadThrough: (FeedItem) -> Unit = {},
     onBrowseTrending: () -> Unit = {},
+    onHide: (FeedSource) -> Unit = {},
+    onShowAgain: (FeedSource) -> Unit = {},
     nowMillis: Long = rememberNow(state.items),
     zone: ZoneId = ZoneId.systemDefault(),
 ) = CompositionLocalProvider(LocalShowForge provides state.showForge) {
@@ -161,6 +175,24 @@ fun FeedScreen(
         if (state.error != null && hasItems) {
             snackbar.showSnackbar(refreshFailed)
             onErrorShown()
+        }
+    }
+
+    var choosing by remember { mutableStateOf<FeedItem?>(null) }
+    var hiddenNow by remember { mutableStateOf<FeedSource?>(null) }
+    val hiddenText = hiddenNow?.let { hiddenMessage(it) }
+    val undo = stringResource(R.string.inbox_undo)
+    LaunchedEffect(hiddenNow) {
+        val source = hiddenNow ?: return@LaunchedEffect
+        val result = snackbar.showSnackbar(hiddenText.orEmpty(), actionLabel = undo, duration = SnackbarDuration.Short)
+        if (result == SnackbarResult.ActionPerformed) onShowAgain(source)
+        hiddenNow = null
+    }
+    choosing?.let { item ->
+        HideSheet(item, onDismiss = { choosing = null }) { source ->
+            choosing = null
+            onHide(source)
+            hiddenNow = source
         }
     }
 
@@ -241,6 +273,7 @@ fun FeedScreen(
                                         release = item.release?.let { state.previews.releases[it] },
                                         conversation = item.conversation?.let { state.previews.conversations[it] },
                                         nowMillis, onOpenRepo, onOpenIssue, onOpenUser, onOpenUrl,
+                                        onLongClick = { choosing = item },
                                     )
                                 }
                             }
@@ -259,6 +292,25 @@ fun FeedScreen(
         val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
         SoftStatusBarScrim(scrolled)
         SoftSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).overBottomBarOrKeyboard())
+    }
+}
+
+@Composable
+private fun hiddenMessage(source: FeedSource): String = when (source) {
+    is FeedSource.Repo -> stringResource(R.string.feed_hidden_repo, source.repo.fullName)
+    is FeedSource.Person -> stringResource(R.string.feed_hidden_person, handleOf(source.login))
+}
+
+@Composable
+private fun HideSheet(item: FeedItem, onDismiss: () -> Unit, onHide: (FeedSource) -> Unit) {
+    SoftSheet(stringResource(R.string.feed_hide), onDismiss) {
+        Text(stringResource(R.string.feed_hide_body), style = Soft.type.secondary, color = Soft.colors.inkMuted)
+        Column {
+            NavigationRow(Icons.Outlined.FolderOff, stringResource(R.string.feed_hide_repo, item.repo.fullName), { onHide(FeedSource.Repo(item.repo)) })
+            item.actors.forEach { actor ->
+                NavigationRow(Icons.Outlined.PersonOff, stringResource(R.string.feed_hide_person, handleOf(actor.login)), { onHide(FeedSource.Person(item.repo.forge, actor.login)) })
+            }
+        }
     }
 }
 

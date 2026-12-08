@@ -116,6 +116,10 @@ class DataStoreUserSettingsRepositoryTest {
         otherSitesPictures = false,
         feedPictures = false,
         feedHideSettled = false,
+        feedHidden = setOf(
+            fr.arthurbrugiere.forgeline.core.model.FeedSource.Repo(fr.arthurbrugiere.forgeline.core.model.RepoId("me", "dotfiles", fr.arthurbrugiere.forgeline.core.model.ForgeInstance.Codeberg)),
+            fr.arthurbrugiere.forgeline.core.model.FeedSource.Person(fr.arthurbrugiere.forgeline.core.model.ForgeInstance.GitHub, "dependabot[bot]"),
+        ),
         feedLoadInterval = InboxCheckInterval.HOUR_3,
         openFailedStep = true,
         showRunReports = false,
@@ -155,6 +159,7 @@ class DataStoreUserSettingsRepositoryTest {
         assertThat(changed.otherSitesPictures).isNotEqualTo(defaults.otherSitesPictures)
         assertThat(changed.feedPictures).isNotEqualTo(defaults.feedPictures)
         assertThat(changed.feedHideSettled).isNotEqualTo(defaults.feedHideSettled)
+        assertThat(changed.feedHidden).isNotEqualTo(defaults.feedHidden)
         assertThat(changed.feedLoadInterval).isNotEqualTo(defaults.feedLoadInterval)
         assertThat(changed.openFailedStep).isNotEqualTo(defaults.openFailedStep)
         assertThat(changed.showRunReports).isNotEqualTo(defaults.showRunReports)

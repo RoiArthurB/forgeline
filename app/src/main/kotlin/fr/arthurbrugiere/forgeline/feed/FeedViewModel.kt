@@ -11,7 +11,9 @@ import fr.arthurbrugiere.forgeline.core.data.feed.FeedSnapshot
 import fr.arthurbrugiere.forgeline.core.data.settings.UserSettingsRepository
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
+import fr.arthurbrugiere.forgeline.core.model.FeedKind
 import fr.arthurbrugiere.forgeline.core.model.FeedPreviews
+import fr.arthurbrugiere.forgeline.core.model.FeedSource
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -43,7 +45,7 @@ data class FeedUiState(
 class FeedViewModel @Inject constructor(
     private val feed: FeedRepository,
     private val previews: FeedPreviewRepository,
-    settings: UserSettingsRepository,
+    private val settings: UserSettingsRepository,
     accounts: AccountRepository,
     @param:Computation private val computation: CoroutineDispatcher,
 ) : ViewModel() {
@@ -55,8 +57,10 @@ class FeedViewModel @Inject constructor(
 
     private data class Rows(val snapshot: FeedSnapshot, val items: List<FeedItem>)
 
-    private val rows = combine(feed.observe(), settings.settings.map { it.feedKinds to it.feedHideSettled }.distinctUntilChanged()) { snapshot, (kinds, hideSettled) ->
-        Rows(snapshot, feedItems(snapshot.events, kinds, hideSettled))
+    private data class Shown(val kinds: Set<FeedKind>, val hideSettled: Boolean, val hidden: Set<FeedSource>)
+
+    private val rows = combine(feed.observe(), settings.settings.map { Shown(it.feedKinds, it.feedHideSettled, it.feedHidden) }.distinctUntilChanged()) { snapshot, shown ->
+        Rows(snapshot, feedItems(snapshot.events, shown.kinds, shown.hideSettled, shown.hidden))
     }.flowOn(computation)
 
     val state: StateFlow<FeedUiState> = combine(
@@ -113,6 +117,14 @@ class FeedViewModel @Inject constructor(
         val keys = items.flatMap { it.details }.toSet()
         if (keys.isEmpty()) return
         viewModelScope.launch { previews.ensure(keys) }
+    }
+
+    fun hide(source: FeedSource) {
+        viewModelScope.launch { settings.update { it.copy(feedHidden = it.feedHidden + source) } }
+    }
+
+    fun showAgain(source: FeedSource) {
+        viewModelScope.launch { settings.update { it.copy(feedHidden = it.feedHidden - source) } }
     }
 
     fun errorShown() {

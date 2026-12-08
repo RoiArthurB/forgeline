@@ -114,6 +114,7 @@ internal fun FeedRow(
     onOpenUser: (ForgeInstance, String) -> Unit,
     onOpenUrl: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val colors = Soft.colors
     val actor = item.actors.first()
@@ -124,7 +125,9 @@ internal fun FeedRow(
     Row(
         modifier
             .fillMaxWidth()
-            .softPressable { item.open(onOpenRepo, onOpenIssue, onOpenUser, onOpenUrl, openRelease, openDiscussion) }
+            .softPressable(onLongClick = onLongClick, onLongClickLabel = onLongClick?.let { stringResource(R.string.feed_hide) }) {
+                item.open(onOpenRepo, onOpenIssue, onOpenUser, onOpenUrl, openRelease, openDiscussion)
+            }
             .rowHairline(start = 60.dp)
             .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 13.dp),
         verticalAlignment = Alignment.Top,

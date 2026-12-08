@@ -4,12 +4,14 @@ import fr.arthurbrugiere.forgeline.core.forge.FeedDetailKey
 import fr.arthurbrugiere.forgeline.core.model.FeedAction
 import fr.arthurbrugiere.forgeline.core.model.FeedEvent
 import fr.arthurbrugiere.forgeline.core.model.FeedKind
+import fr.arthurbrugiere.forgeline.core.model.FeedSource
 import fr.arthurbrugiere.forgeline.core.model.ForgeUser
 import fr.arthurbrugiere.forgeline.core.model.IssueAction
 import fr.arthurbrugiere.forgeline.core.model.IssueRef
 import fr.arthurbrugiere.forgeline.core.model.PullRequestAction
 import fr.arthurbrugiere.forgeline.core.model.ReleaseRef
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.core.model.isHiddenBy
 import java.time.Instant
 
 data class FeedItem(
@@ -20,8 +22,8 @@ data class FeedItem(
     val createdAt: Instant,
 )
 
-fun feedItems(events: List<FeedEvent>, shown: Set<FeedKind>, hideSettled: Boolean = false): List<FeedItem> {
-    val visible = events.filter { it.action.kind in shown }
+fun feedItems(events: List<FeedEvent>, shown: Set<FeedKind>, hideSettled: Boolean = false, hidden: Set<FeedSource> = emptySet()): List<FeedItem> {
+    val visible = events.filter { it.action.kind in shown && !it.isHiddenBy(hidden) }
     val settledAt = if (!hideSettled) emptyMap() else buildMap<Conversation, Instant> {
         visible.forEach { event -> event.settles()?.let { merge(it, event.createdAt, ::maxOf) } }
     }

@@ -158,6 +158,12 @@
     <string name="feed_day_yesterday">Yesterday</string>
     <string name="feed_day_week">This week</string>
     <string name="feed_day_earlier">Earlier</string>
+    <string name="feed_hide">Hide from your Feed</string>
+    <string name="feed_hide_body">Only this phone stops showing it: nothing changes on the forge, and Settings › Feed shows it again.</string>
+    <string name="feed_hide_repo">Activity on %1$s</string>
+    <string name="feed_hide_person">Activity from %1$s</string>
+    <string name="feed_hidden_repo">Activity on %1$s is hidden.</string>
+    <string name="feed_hidden_person">Activity from %1$s is hidden.</string>
     <string name="feed_member_added">%1$s added %3$s to %2$s</string>
     <string name="feed_member_joined">%1$s joined %2$s as a collaborator</string>
     <string name="you_limited_title">Private repositories are out of reach</string>
@@ -1171,6 +1177,9 @@
     <string name="settings_feed_hide_settled_summary">A pull request or issue since merged or closed no longer also shows as opened</string>
     <string name="settings_feed_kinds">Feed activity</string>
     <string name="settings_feed_kinds_summary">Showing %1$d of %2$d</string>
+    <string name="settings_feed_hidden">Hidden from your Feed</string>
+    <string name="settings_feed_hidden_none">Nothing yet. A long press on a row of the Feed hides a repository or a person.</string>
+    <string name="settings_feed_hidden_summary">%1$d hidden. Untick one to see its activity again.</string>
     <string name="feed_kind_stars">Stars</string>
     <string name="feed_kind_forks">Forks</string>
     <string name="feed_kind_new_repos">New repositories</string>

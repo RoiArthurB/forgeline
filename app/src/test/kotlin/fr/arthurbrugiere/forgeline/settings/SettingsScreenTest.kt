@@ -23,6 +23,7 @@ import fr.arthurbrugiere.forgeline.PHONE
 import fr.arthurbrugiere.forgeline.core.model.Account
 import fr.arthurbrugiere.forgeline.core.model.CodeTheme
 import fr.arthurbrugiere.forgeline.core.model.FeedKind
+import fr.arthurbrugiere.forgeline.core.model.FeedSource
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.ForgeType
 import fr.arthurbrugiere.forgeline.core.model.ForgeUser
@@ -271,6 +272,30 @@ class SettingsScreenTest {
         composeRule.onNodeWithText("Pushes").performClick()
 
         assertThat(feedChanges).containsExactly(FeedKind.STARS to false, FeedKind.PUSHES to true).inOrder()
+    }
+
+    @Test
+    fun what_is_hidden_from_the_feed_shows_again_from_its_list() {
+        val dotfiles = FeedSource.Repo(fr.arthurbrugiere.forgeline.core.model.RepoId("ada", "dotfiles", ForgeInstance.Codeberg))
+        val bot = FeedSource.Person(ForgeInstance.GitHub, "renovate")
+        setContent(UserSettings(feedHidden = setOf(bot, dotfiles)), section = SettingsSection.FEED)
+
+        composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(hasText("Hidden from your Feed"))
+        composeRule.onNodeWithText("2 hidden. Untick one to see its activity again.").performClick()
+        composeRule.onNodeWithText("Activity on ada/dotfiles").assertIsOn()
+        composeRule.onNodeWithText("Codeberg").assertIsDisplayed()
+        composeRule.onNodeWithText("Activity from @renovate").assertIsOn()
+        composeRule.onNodeWithText("Activity on ada/dotfiles").performClick()
+
+        assertThat(changed!!.feedHidden).containsExactly(bot)
+    }
+
+    @Test
+    fun with_nothing_hidden_the_feed_settings_say_how_to_hide() {
+        setContent(section = SettingsSection.FEED)
+
+        composeRule.onNode(hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performScrollToNode(hasText("Hidden from your Feed"))
+        composeRule.onNodeWithText("A long press on a row of the Feed", substring = true).assertIsDisplayed()
     }
 
     @Test

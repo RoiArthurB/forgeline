@@ -162,6 +162,12 @@
     <string name="feed_day_yesterday">Hier</string>
     <string name="feed_day_week">Cette semaine</string>
     <string name="feed_day_earlier">Plus tôt</string>
+    <string name="feed_hide">Masquer de votre fil</string>
+    <string name="feed_hide_body">Seul ce téléphone cesse de l’afficher : rien ne change sur la forge, et Réglages › Fil le montre à nouveau.</string>
+    <string name="feed_hide_repo">L’activité sur %1$s</string>
+    <string name="feed_hide_person">L’activité de %1$s</string>
+    <string name="feed_hidden_repo">L’activité sur %1$s est masquée.</string>
+    <string name="feed_hidden_person">L’activité de %1$s est masquée.</string>
     <string name="feed_member_added">%1$s a ajouté %3$s à %2$s</string>
     <string name="feed_member_joined">%1$s a rejoint %2$s comme collaborateur</string>
     <string name="you_limited_title">Les dépôts privés sont hors de portée</string>
@@ -1152,6 +1158,9 @@
     <string name="settings_feed_hide_settled_summary">Une pull request ou un ticket fusionné ou fermé depuis n’apparaît plus aussi comme ouvert</string>
     <string name="settings_feed_kinds">Activité du fil</string>
     <string name="settings_feed_kinds_summary">%1$d affichés sur %2$d</string>
+    <string name="settings_feed_hidden">Masqués de votre fil</string>
+    <string name="settings_feed_hidden_none">Rien pour l’instant. Un appui long sur une ligne du fil masque un dépôt ou une personne.</string>
+    <string name="settings_feed_hidden_summary">%1$d masqués. Décochez-en un pour revoir son activité.</string>
     <string name="feed_kind_stars">Étoiles</string>
     <string name="feed_kind_forks">Forks</string>
     <string name="feed_kind_new_repos">Nouveaux dépôts</string>

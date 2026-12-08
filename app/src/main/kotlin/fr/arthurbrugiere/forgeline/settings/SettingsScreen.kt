@@ -57,6 +57,7 @@ import fr.arthurbrugiere.forgeline.R
 import fr.arthurbrugiere.forgeline.core.model.Account
 import fr.arthurbrugiere.forgeline.core.model.CodeTheme
 import fr.arthurbrugiere.forgeline.core.model.FeedKind
+import fr.arthurbrugiere.forgeline.core.model.FeedSource
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.ForgeType
 import fr.arthurbrugiere.forgeline.core.model.HeaderStyle
@@ -487,6 +488,7 @@ fun SettingsScreen(
                     )
                 }
                 item { FeedKindsItem(settings.feedKinds, onFeedKindChange) }
+                item { FeedHiddenItem(settings.feedHidden) { source, hidden -> onChange { it.copy(feedHidden = if (hidden) it.feedHidden + source else it.feedHidden - source) } } }
             }
             if (section == SettingsSection.TRENDING) {
                 val forges = (session as? SessionState.SignedIn)?.accounts.orEmpty().map { it.forge }.distinct().filter(canMeasure)
@@ -730,6 +732,30 @@ private fun FeedKindsItem(shown: Set<FeedKind>, onChange: (FeedKind, Boolean) ->
         SoftSheet(stringResource(R.string.settings_feed_kinds), onDismiss = { choosing = false }) {
             Column {
                 FeedKind.entries.forEach { kind -> SoftCheckRow(stringResource(kind.label), kind in shown, { onChange(kind, it) }) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeedHiddenItem(hidden: Set<FeedSource>, onChange: (FeedSource, Boolean) -> Unit) {
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    SettingRow(
+        stringResource(R.string.settings_feed_hidden),
+        if (hidden.isEmpty()) stringResource(R.string.settings_feed_hidden_none) else stringResource(R.string.settings_feed_hidden_summary, hidden.size),
+        onClick = { if (hidden.isNotEmpty()) choosing = true },
+    )
+    if (choosing) {
+        val listed = remember { hidden.sortedWith(compareBy({ it is FeedSource.Person }, { it.key.lowercase() })) }
+        SoftSheet(stringResource(R.string.settings_feed_hidden), onDismiss = { choosing = false }) {
+            Column {
+                listed.forEach { source ->
+                    val (title, forge) = when (source) {
+                        is FeedSource.Repo -> stringResource(R.string.feed_hide_repo, source.repo.fullName) to source.repo.forge
+                        is FeedSource.Person -> stringResource(R.string.feed_hide_person, fr.arthurbrugiere.forgeline.ui.handleOf(source.login)) to source.forge
+                    }
+                    SoftCheckRow(title, source in hidden, { onChange(source, it) }, summary = forge.displayName)
+                }
             }
         }
     }
