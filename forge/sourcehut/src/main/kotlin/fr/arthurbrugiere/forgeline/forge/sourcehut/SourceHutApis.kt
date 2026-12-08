@@ -1,6 +1,5 @@
 package fr.arthurbrugiere.forgeline.forge.sourcehut
 
-import fr.arthurbrugiere.forgeline.core.forge.ActionsApi
 import fr.arthurbrugiere.forgeline.core.forge.DeviceCode
 import fr.arthurbrugiere.forgeline.core.forge.DeviceTokenPoll
 import fr.arthurbrugiere.forgeline.core.forge.ForgeApis
@@ -23,7 +22,8 @@ import io.ktor.client.HttpClient
 
 class SourceHutApis(http: HttpClient) : ForgeApis {
     override val issues = SourceHutIssueApi(http)
-    override val repos = SourceHutRepoApi(http, tickets = issues)
+    override val actions = SourceHutActionsApi(http)
+    override val repos = SourceHutRepoApi(http, tickets = issues, builds = actions)
     override val users = SourceHutUserApi(http)
     override val auth: ForgeAuthApi = SourceHutAuthApi(http)
     override val pulls = SourceHutPullRequestApi(http)
@@ -33,7 +33,6 @@ class SourceHutApis(http: HttpClient) : ForgeApis {
     override val search = UnsupportedSearchApi()
     override val feed = UnsupportedFeedApi()
     override val notifications = UnsupportedNotificationsApi()
-    override val actions: ActionsApi? = null
     override val trending: TrendingApi? = null
     override val trendingMeter: TrendingMeter? = null
 }

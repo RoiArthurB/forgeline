@@ -40,6 +40,7 @@ class SourceHutRepoApi(
     private val httpClient: HttpClient,
     private val forge: ForgeInstance = ForgeInstance.SourceHut,
     private val tickets: SourceHutIssueApi = SourceHutIssueApi(httpClient, forge),
+    private val builds: SourceHutActionsApi = SourceHutActionsApi(httpClient),
 ) : RepoApi {
     override suspend fun repo(token: String?, id: RepoId): ForgeResult<RepoDetails> = forgeCall { coroutineScope { details(token, id) } }
 
@@ -66,7 +67,7 @@ class SourceHutRepoApi(
                         isFork = false,
                         isArchived = false,
                         pushedAt = instant(repo.updated),
-                        hasActions = false,
+                        hasActions = true,
                         hasIssues = hasTickets,
                         isEmpty = repo.HEAD == null,
                         listsConversations = hasTickets,
@@ -167,7 +168,7 @@ class SourceHutRepoApi(
 
     override suspend fun pullRequests(token: String?, id: RepoId, query: IssueQuery): ForgeResult<List<IssueSummary>> = ForgeResult.Failure(ForgeError.Unsupported)
 
-    override suspend fun workflowRuns(token: String?, id: RepoId): ForgeResult<List<WorkflowRun>> = ForgeResult.Failure(ForgeError.Unsupported)
+    override suspend fun workflowRuns(token: String?, id: RepoId): ForgeResult<List<WorkflowRun>> = builds.runs(token, id)
 
     override fun rawBaseUrl(id: RepoId, ref: String): String = id.rawBaseUrl(ref)
 

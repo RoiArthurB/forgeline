@@ -34,7 +34,7 @@ class SourceHutRepoApiTest {
         assertThat(repo.listsConversations).isFalse()
         assertThat(repo.listsPullRequests).isFalse()
         assertThat(repo.listsReleases).isTrue()
-        assertThat(repo.hasActions).isFalse()
+        assertThat(repo.hasActions).isTrue()
         val git = fake.requests.single { it.host == "git.sr.ht" }
         assertThat(git.string("owner")).isEqualTo("sircmpwn")
         assertThat(git.string("name")).isEqualTo("scdoc")
