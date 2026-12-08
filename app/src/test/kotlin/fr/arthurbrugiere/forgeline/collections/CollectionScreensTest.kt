@@ -1,6 +1,8 @@
 package fr.arthurbrugiere.forgeline.collections
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -48,6 +50,8 @@ class CollectionScreensTest {
         )
     }
 
+    private val list = hasScrollAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)
+
     private fun setCollection(state: CollectionUiState) = composeRule.setContent {
         CollectionScreen(
             state,
@@ -87,10 +91,11 @@ class CollectionScreensTest {
     fun collections_save_to_a_file_and_come_back_from_one() {
         setCollections(CollectionsUiState(listOf(RepoCollection("c1", "Matrix tools", 4)), importable = listOf(github)))
 
-        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Save to a file"))
+        composeRule.onNode(list).performScrollToNode(hasText("Keep them safe"))
         composeRule.onNodeWithText("Keep them safe").assertIsDisplayed()
+        composeRule.onNode(list).performScrollToNode(hasText("Save to a file"))
         composeRule.onNodeWithText("Save to a file").performClick()
-        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Bring back from a file"))
+        composeRule.onNode(list).performScrollToNode(hasText("Bring back from a file"))
         composeRule.onNodeWithText("Bring back from a file").performClick()
 
         assertThat(events).containsExactly("export", "restore-file").inOrder()
