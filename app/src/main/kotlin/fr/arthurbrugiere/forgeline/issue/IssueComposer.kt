@@ -128,6 +128,12 @@ internal fun Composer(
             Text(stringResource(R.string.issue_comment_locked), style = Soft.type.body, color = colors.inkMuted)
             return@Column
         }
+        if (state.repliesByEmail) {
+            Text(stringResource(R.string.issue_replies_by_email), style = Soft.type.body, color = colors.inkMuted)
+            StateToggle(state, onToggleOpen)
+            StateError(state, forge)
+            return@Column
+        }
         if (isEditing) {
             Text(stringResource(R.string.issue_comment_editing), style = Soft.type.secondary, color = colors.inkMuted, modifier = Modifier.semantics { heading() })
         }
@@ -175,7 +181,6 @@ internal fun Composer(
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val issue = state.issue
             if (state.canAttach) {
                 WritingAction(
                     Icons.Outlined.Image,
@@ -193,22 +198,7 @@ internal fun Composer(
             if (state.draft.isNotBlank()) PreviewToggle(showPreview) { previewing = !showPreview }
             if (isEditing) SoftTonalButton(stringResource(R.string.cancel), onCancelEdit, enabled = !state.isCommenting)
             if (!isEditing) decisions()
-            if (!isEditing && state.canChangeState && issue != null && issue.state != IssueState.MERGED) {
-                val isOpen = issue.state == IssueState.OPEN
-                val isPullRequest = issue.pullRequest != null
-                SoftTonalButton(
-                    stringResource(
-                        when {
-                            state.isChangingState -> if (isOpen) R.string.issue_closing else R.string.issue_reopening
-                            state.draft.isNotBlank() -> if (isOpen) R.string.issue_close_with_comment else R.string.issue_reopen_with_comment
-                            isOpen -> if (isPullRequest) R.string.issue_close_pull else R.string.issue_close
-                            else -> if (isPullRequest) R.string.issue_reopen_pull else R.string.issue_reopen
-                        },
-                    ),
-                    onToggleOpen,
-                    enabled = !state.isChangingState && !state.isCommenting,
-                )
-            }
+            if (!isEditing) StateToggle(state, onToggleOpen)
             if (isEditing) {
                 SoftButton(
                     stringResource(if (state.isCommenting) R.string.issue_comment_saving else R.string.issue_comment_save),
@@ -224,18 +214,7 @@ internal fun Composer(
                 )
             }
         }
-        state.stateError?.let { error ->
-            Text(
-                when {
-                    error == ForgeError.Unauthorized -> stringResource(R.string.issue_state_error_expired, forge)
-                    error is ForgeError.Http && (error.status == 403 || error.status == 404) -> stringResource(R.string.issue_state_error_refused)
-                    error == ForgeError.Network -> stringResource(R.string.issue_state_error_offline)
-                    else -> stringResource(R.string.issue_state_error)
-                },
-                style = Soft.type.secondary,
-                color = colors.accent,
-            )
-        }
+        StateError(state, forge)
         val subscribed = state.subscribed
         if (subscribed != null && !isEditing) Subscription(subscribed, state.isSubscribing, state.subscriptionError, onToggleSubscribed)
     }
@@ -447,4 +426,39 @@ internal fun SavedRepliesSheet(replies: Loadable<List<SavedReply>>, forge: Strin
             }
         }
     }
+}
+
+@Composable
+private fun StateToggle(state: IssueUiState, onToggleOpen: () -> Unit) {
+    val issue = state.issue ?: return
+    if (!state.canChangeState || issue.state == IssueState.MERGED) return
+    val isOpen = issue.state == IssueState.OPEN
+    val isPullRequest = issue.pullRequest != null
+    SoftTonalButton(
+        stringResource(
+            when {
+                state.isChangingState -> if (isOpen) R.string.issue_closing else R.string.issue_reopening
+                state.draft.isNotBlank() && !state.repliesByEmail -> if (isOpen) R.string.issue_close_with_comment else R.string.issue_reopen_with_comment
+                isOpen -> if (isPullRequest) R.string.issue_close_pull else R.string.issue_close
+                else -> if (isPullRequest) R.string.issue_reopen_pull else R.string.issue_reopen
+            },
+        ),
+        onToggleOpen,
+        enabled = !state.isChangingState && !state.isCommenting,
+    )
+}
+
+@Composable
+private fun StateError(state: IssueUiState, forge: String) {
+    val error = state.stateError ?: return
+    Text(
+        when {
+            error == ForgeError.Unauthorized -> stringResource(R.string.issue_state_error_expired, forge)
+            error is ForgeError.Http && (error.status == 403 || error.status == 404) -> stringResource(R.string.issue_state_error_refused)
+            error == ForgeError.Network -> stringResource(R.string.issue_state_error_offline)
+            else -> stringResource(R.string.issue_state_error)
+        },
+        style = Soft.type.secondary,
+        color = Soft.colors.accent,
+    )
 }

@@ -492,7 +492,7 @@ fun RepoScreen(
                                 item(key = "pulls-find") {
                                     ListControls(
                                         state.pullQuery, stringResource(R.string.repo_search_pulls), onShowOpen, onSearch,
-                                        onNewIssue = onNewPullRequest, newLabel = stringResource(R.string.new_pull_title),
+                                        onNewIssue = onNewPullRequest.takeIf { state.requested.forge.type.opensPullRequests }, newLabel = stringResource(R.string.new_pull_title),
                                         filterChoices = filterChoices,
                                     )
                                 }

@@ -1,0 +1,146 @@
+fragment PatchsetFields on Patchset {
+  id
+  created
+  updated
+  subject
+  version
+  prefix
+  status
+  submitter {
+    canonicalName
+  }
+  thread {
+    replies
+  }
+}
+
+fragment PatchEmail on Email {
+  id
+  subject
+  received
+  date
+  sender {
+    canonicalName
+  }
+  body
+  patch {
+    index
+    count
+    subject
+  }
+}
+
+fragment ThreadEmail on Email {
+  id
+  received
+  sender {
+    canonicalName
+  }
+  body
+}
+
+query FindList($owner: String!, $devel: String!, $dev: String!, $plain: String!) {
+  user(username: $owner) {
+    devel: list(name: $devel) {
+      id
+      name
+    }
+    dev: list(name: $dev) {
+      id
+      name
+    }
+    plain: list(name: $plain) {
+      id
+      name
+    }
+  }
+}
+
+query ListPatchsets($owner: String!, $name: String!, $cursor: Cursor) {
+  user(username: $owner) {
+    list(name: $name) {
+      patches(cursor: $cursor) {
+        results {
+          ...PatchsetFields
+        }
+        cursor
+      }
+    }
+  }
+}
+
+query Patchset($id: Int!) {
+  patchset(id: $id) {
+    ...PatchsetFields
+    list {
+      name
+      owner {
+        canonicalName
+      }
+    }
+    coverLetter {
+      id
+      body
+    }
+    supersededBy {
+      id
+    }
+    tools {
+      id
+      icon
+      details
+    }
+    patches {
+      results {
+        ...PatchEmail
+      }
+      cursor
+    }
+  }
+}
+
+query PatchsetThread($id: Int!, $cursor: Cursor) {
+  patchset(id: $id) {
+    list {
+      name
+      owner {
+        canonicalName
+      }
+    }
+    coverLetter {
+      id
+    }
+    patches {
+      results {
+        id
+      }
+    }
+    thread {
+      root {
+        ...ThreadEmail
+      }
+      descendants(cursor: $cursor) {
+        results {
+          ...ThreadEmail
+        }
+        cursor
+      }
+    }
+  }
+}
+
+mutation UpdatePatchset($id: Int!, $status: PatchsetStatus!) {
+  updatePatchset(id: $id, status: $status) {
+    id
+    status
+  }
+}
+
+query PatchEmailById($id: Int!) {
+  email(id: $id) {
+    ...PatchEmail
+    patchset {
+      id
+    }
+  }
+}

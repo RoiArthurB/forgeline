@@ -82,6 +82,7 @@ data class IssueUiState(
     val deleteError: ForgeError? = null,
     val editsComments: Boolean = true,
     val reacts: Boolean = true,
+    val repliesByEmail: Boolean = false,
     val reactionError: ForgeError? = null,
     val attachments: AttachmentRule = AttachmentRule.NOBODY,
     val isAttaching: Boolean = false,
@@ -177,6 +178,7 @@ class IssueViewModel @AssistedInject constructor(
             IssueUiState(
                 ref, cached?.issue, cached?.firstPage?.items.orEmpty(), cached?.firstPage?.nextPage, cached?.firstPage?.lastPage, draft = draft,
                 editsComments = repository.editsComments(ref.repo.forge), reacts = repository.reacts(ref.repo.forge),
+                repliesByEmail = repository.repliesByEmail(ref),
             )
         },
     )

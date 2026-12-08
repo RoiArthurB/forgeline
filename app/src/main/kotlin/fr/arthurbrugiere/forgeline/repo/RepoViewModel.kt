@@ -116,7 +116,7 @@ data class RepoUiState(
         get() = RepoTab.entries.filter {
             when (it) {
                 RepoTab.ACTIONS -> details?.hasActions != false
-                RepoTab.ISSUES -> details?.listsConversations != false
+                RepoTab.ISSUES -> details?.listsConversations != false && !(details?.hasIssues == false && details.id.forge.type.hidesIssuesWhenOff)
                 RepoTab.PULLS -> details?.listsConversations != false && details?.listsPullRequests != false
                 RepoTab.RELEASES -> details?.listsReleases != false
                 RepoTab.DISCUSSIONS -> details?.hasDiscussions == true

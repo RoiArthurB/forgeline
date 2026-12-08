@@ -20,7 +20,7 @@ class NetworkSecurityConfigTest {
         ).map { it.host } + listOf(
             "api.github.com", "raw.githubusercontent.com", "avatars.githubusercontent.com",
             "api.tangled.org", "bsky.social", "morel.us-east.host.bsky.network", "public.api.bsky.app", "plc.directory",
-            "todo.sr.ht", "meta.sr.ht", "builds.sr.ht",
+            "todo.sr.ht", "meta.sr.ht", "builds.sr.ht", "lists.sr.ht",
         )
         for (host in hosts) {
             assertWithMessage("authorities trusted for $host").that(anchorsFor(host)).containsExactly("system")

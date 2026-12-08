@@ -357,6 +357,10 @@ class FakeIssueApi : IssueApi {
 
     override var reacts: Boolean = true
 
+    val repliedByEmail = mutableSetOf<IssueRef>()
+
+    override fun repliesByEmail(ref: IssueRef): Boolean = ref in repliedByEmail
+
     override suspend fun setCommentHidden(token: String, ref: IssueRef, comment: TimelineItem.Comment, reason: HideReason?) =
         manage(token, "hide ${ref.label} comment ${comment.id}: $reason") {
             pages.replaceAll { key, page ->

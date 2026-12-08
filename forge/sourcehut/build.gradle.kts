@@ -41,6 +41,15 @@ apollo {
         mapScalarToKotlinString("Binary")
         mapScalarToKotlinString("File")
     }
+    service("listssrht") {
+        srcDir("src/main/lists-graphql")
+        packageName.set("fr.arthurbrugiere.forgeline.forge.sourcehut.lists")
+        mapScalarToKotlinString("Time")
+        mapScalarToKotlinString("Cursor")
+        mapScalarToKotlinString("URL")
+        mapScalarToKotlinString("Upload")
+        mapScalarToKotlinString("ConfirmationToken")
+    }
     service("metasrht") {
         srcDir("src/main/meta-graphql")
         packageName.set("fr.arthurbrugiere.forgeline.forge.sourcehut.meta")

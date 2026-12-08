@@ -77,6 +77,46 @@ class SourceHutLiveTest {
         assertThat(issues.access(token, scdoc)).isInstanceOf(fr.arthurbrugiere.forgeline.core.forge.ForgeResult.Success::class.java)
     }
 
+    private fun <T> ForgeResult<T>.orSkip(scope: String): T {
+        val error = (this as? ForgeResult.Failure)?.error
+        assumeTrue("token lacks $scope", error != fr.arthurbrugiere.forgeline.core.forge.ForgeError.Unauthorized && (error as? fr.arthurbrugiere.forgeline.core.forge.ForgeError.Http)?.status != 403)
+        return value()
+    }
+
+    @Test
+    fun a_repository_s_patchsets_their_replies_and_patches_read() = runBlocking<Unit> {
+        val hare = RepoId("~sircmpwn", "hare", ForgeInstance.SourceHut)
+        val patchsets = SourceHutPatchsets(http)
+        assertThat(patchsets.mailingList(token, hare).orSkip("lists.sr.ht")).isNotNull()
+        val issues = SourceHutIssueApi(http, patchsets = patchsets)
+        val repos = SourceHutRepoApi(http, tickets = issues, patchsets = patchsets)
+        val pulls = SourceHutPullRequestApi(http, patchsets)
+
+        val closed = repos.pullRequests(token, hare, fr.arthurbrugiere.forgeline.core.model.IssueQuery(open = false)).value()
+        assertThat(closed).isNotEmpty()
+        val ref = fr.arthurbrugiere.forgeline.core.model.IssueRef(hare, closed.first().number, isPullRequest = true)
+        val details = issues.issue(token, ref).value()
+        assertThat(details.title).isEqualTo(closed.first().title)
+        assertThat(details.pullRequest?.commits).isAtLeast(1)
+        assertThat(issues.timeline(token, ref, 1)).isInstanceOf(ForgeResult.Success::class.java)
+        val commits = pulls.commits(token, ref).value()
+        assertThat(pulls.commit(token, hare, commits.first().sha).value().commit.title).isEqualTo(commits.first().title)
+        assertThat(pulls.files(token, ref, 1).value().files).isNotEmpty()
+    }
+
+    @Test
+    fun a_repository_s_builds_and_a_build_s_log_read() = runBlocking<Unit> {
+        val builds = SourceHutActionsApi(http)
+
+        val runs = builds.runs(token, scdoc).orSkip("builds.sr.ht")
+        assertThat(runs).isNotEmpty()
+        val job = builds.jobs(token, scdoc, runs.first().id).value().single()
+        assertThat(job.steps.first().name).isEqualTo("Set up job")
+        val log = java.io.ByteArrayOutputStream()
+        builds.downloadJobLog(token, scdoc, job.id, log).value()
+        assertThat(log.toString()).startsWith("⭐ Run Set up job")
+    }
+
     @Test
     fun a_person_and_their_repositories_read() = runBlocking<Unit> {
         val users = SourceHutUserApi(http)

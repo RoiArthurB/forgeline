@@ -205,7 +205,7 @@
     <string name="sign_in_or">ou</string>
     <string name="sign_in_token_title">Utiliser un jeton d’accès personnel</string>
     <string name="sign_in_token_body">Créez un jeton classique avec les portées notifications, read:user, user:follow et repo, plus delete_repo pour supprimer des dépôts depuis Forgeline et project pour déplacer les tickets dans les projets, puis collez-le ici.</string>
-    <string name="sign_in_token_body_sourcehut">Générez un jeton d’accès personnel sur meta.sr.ht (accès en lecture à git.sr.ht, en lecture et écriture à todo.sr.ht pour les tickets, et à builds.sr.ht pour les builds), puis collez-le ici. SourceHut n’a pas de connexion par le navigateur pour les applications, et ne montre rien sans jeton.</string>
+    <string name="sign_in_token_body_sourcehut">Générez un jeton d’accès personnel sur meta.sr.ht (accès en lecture à git.sr.ht, en lecture et écriture à todo.sr.ht pour les tickets, à lists.sr.ht pour les patchs et à builds.sr.ht pour les builds), puis collez-le ici. SourceHut n’a pas de connexion par le navigateur pour les applications, et ne montre rien sans jeton.</string>
     <string name="sign_in_token_body_gitlab">Créez un jeton d’accès personnel avec les portées api et read_user, puis collez-le ici.</string>
     <string name="sign_in_token_body_forgejo">Créez un jeton d’accès qui atteint tous vos dépôts (publics, privés et limités), avec un accès en lecture et en écriture aux notifications, aux dépôts, aux tickets et à votre utilisateur, puis collez-le ici.</string>
     <string name="sign_in_create_token">Créer un jeton sur %1$s</string>
@@ -680,6 +680,7 @@
     <string name="edit_issue_error_expired">Votre connexion à %1$s ne fonctionne plus. Reconnectez-vous, puis enregistrez : vos modifications sont conservées.</string>
     <string name="edit_issue_error_offline">Non enregistré : vérifiez votre connexion et enregistrez de nouveau. Vos modifications sont conservées.</string>
     <string name="edit_issue_error">Non enregistré. Vos modifications sont conservées : réessayez.</string>
+    <string name="issue_replies_by_email">On répond à une série de patchs par email, sur sa liste de diffusion, depuis votre application de messagerie ou le site.</string>
     <string name="issue_comment_locked">Cette conversation est verrouillée. Seuls les collaborateurs du dépôt peuvent commenter.</string>
     <string name="issue_locked_event">%1$s a verrouillé ceci et l’a réservé aux collaborateurs %2$s</string>
     <string name="issue_unlocked_event">%1$s a déverrouillé ceci %2$s</string>

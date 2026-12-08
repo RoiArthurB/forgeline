@@ -62,6 +62,15 @@ class IssueViewModelTest {
     }
 
     @Test
+    fun a_conversation_answered_by_email_says_so() {
+        assertThat(IssueViewModel(ref, repository, SavedStateHandle(), drafts).state.value.repliesByEmail).isFalse()
+
+        api.repliedByEmail += ref
+
+        assertThat(IssueViewModel(ref, repository, SavedStateHandle(), drafts).state.value.repliesByEmail).isTrue()
+    }
+
+    @Test
     fun loads_the_issue_and_its_conversation() = test {
         api.issues[ref] = issueDetails(ref)
         api.pages[ref to 1] = TimelinePage(listOf(comment(1, "First")), nextPage = 2)
