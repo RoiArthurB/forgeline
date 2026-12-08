@@ -249,9 +249,9 @@ private fun ForgelineNavDisplay(
             fr.arthurbrugiere.forgeline.pull.BlameRoute(key, onBack = navigator::goBack, onOpenCommit = { sha -> navigator.navigate(key.repo.commitRoute(sha)) }, onSignIn = signIn, onOpenRepo = openRepo)
         }
         entry<fr.arthurbrugiere.forgeline.navigation.NewPullRequestRoute> { key ->
-            fr.arthurbrugiere.forgeline.pull.NewPullRequestRoute(key, onBack = navigator::goBack, onCreated = { navigator.replaceCurrent(it.route()) })
+            fr.arthurbrugiere.forgeline.pull.NewPullRequestRoute(key, session, onBack = navigator::goBack, onCreated = { navigator.replaceCurrent(it.route()) })
         }
-        entry<fr.arthurbrugiere.forgeline.navigation.ChangesRoute> { key -> fr.arthurbrugiere.forgeline.pull.ChangesRoute(key, onBack = navigator::goBack) }
+        entry<fr.arthurbrugiere.forgeline.navigation.ChangesRoute> { key -> fr.arthurbrugiere.forgeline.pull.ChangesRoute(key, session, onBack = navigator::goBack) }
         entry<fr.arthurbrugiere.forgeline.navigation.CommitsRoute> { key ->
             fr.arthurbrugiere.forgeline.pull.CommitsRoute(key, onBack = navigator::goBack, onOpenCommit = { sha -> navigator.navigate(key.repo.commitRoute(sha)) }, onOpenRepo = openRepo)
         }

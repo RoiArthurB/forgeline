@@ -152,6 +152,12 @@ internal fun rememberMentionSource(typing: MentionTyping, conversation: List<For
 }
 
 @Composable
+internal fun rememberMentionSource(typing: MentionTyping, session: SessionState, forge: ForgeInstance, conversation: List<ForgeUser> = emptyList()): MentionSource {
+    val mine = remember(session, forge) { session.loginsOn(forge) }
+    return rememberMentionSource(typing, conversation, mine)
+}
+
+@Composable
 internal fun MentionPicker(field: TextFieldState, conversation: List<ForgeUser> = emptyList()) {
     val source = LocalMentionSource.current
     val people = remember(conversation, source.people) { mentionCandidates(conversation, source.people, emptySet()) }
