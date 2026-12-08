@@ -30,6 +30,10 @@ internal class FakeSourceHut(
             if (request.url.encodedPath.startsWith("/query/blob/")) {
                 return@MockEngine respond(blobs[request.url.toString()] ?: "", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/octet-stream"))
             }
+            if (request.method == io.ktor.http.HttpMethod.Get) {
+                val text = blobs[request.url.toString()]
+                return@MockEngine respond(text.orEmpty(), if (text == null) HttpStatusCode.NotFound else HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "text/plain"))
+            }
             val body = Json.parseToJsonElement(request.body.toByteArray().decodeToString()).jsonObject
             val asked = Request(body["query"]!!.jsonPrimitive.content, body["variables"]?.jsonObject ?: JsonObject(emptyMap()), request.url.host)
             requests += asked

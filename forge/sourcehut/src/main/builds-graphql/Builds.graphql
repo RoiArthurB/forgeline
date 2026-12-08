@@ -1,0 +1,57 @@
+fragment BuildJob on Job {
+  id
+  created
+  updated
+  status
+  note
+  tags
+  image
+  owner {
+    canonicalName
+  }
+  tasks {
+    id
+    created
+    updated
+    name
+    status
+  }
+}
+
+query OwnerJobs($owner: String!, $cursor: Cursor) {
+  userByName(username: $owner) {
+    jobs(cursor: $cursor) {
+      results {
+        ...BuildJob
+      }
+      cursor
+    }
+  }
+}
+
+query Job($id: Int!) {
+  job(id: $id) {
+    ...BuildJob
+  }
+}
+
+query JobLogs($id: Int!) {
+  job(id: $id) {
+    log {
+      fullURL
+    }
+    tasks {
+      name
+      status
+      log {
+        fullURL
+      }
+    }
+  }
+}
+
+mutation CancelJob($id: Int!) {
+  cancel(jobId: $id) {
+    id
+  }
+}
