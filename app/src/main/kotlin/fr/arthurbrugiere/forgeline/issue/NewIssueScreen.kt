@@ -90,8 +90,7 @@ fun NewIssueRoute(route: NewIssueRoute, session: SessionState, onBack: () -> Uni
     LaunchedEffect(state.created) { state.created?.let { if (editing == null) onCreated(it) else onBack() } }
     val suggestions by viewModel.references.offer.collectAsStateWithLifecycle()
     val pickPicture = rememberPicturePicker(viewModel::attach)
-    val mine = remember(session, repo.forge) { session.loginsOn(repo.forge) }
-    CompositionLocalProvider(LocalMentionSource provides rememberMentionSource(viewModel.mentions, emptyList(), mine)) {
+    CompositionLocalProvider(LocalMentionSource provides rememberMentionSource(viewModel.mentions, session, repo.forge)) {
         NewIssueScreen(
             state = state,
             suggestions = suggestions,

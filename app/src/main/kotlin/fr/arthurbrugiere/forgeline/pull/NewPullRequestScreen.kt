@@ -46,6 +46,7 @@ import fr.arthurbrugiere.forgeline.issue.WritingAction
 import fr.arthurbrugiere.forgeline.issue.rememberMentionSource
 import fr.arthurbrugiere.forgeline.navigation.NewPullRequestRoute
 import fr.arthurbrugiere.forgeline.repo.Loadable
+import fr.arthurbrugiere.forgeline.session.SessionState
 import fr.arthurbrugiere.forgeline.ui.LocalBottomBarSpace
 import fr.arthurbrugiere.forgeline.ui.message
 import fr.arthurbrugiere.forgeline.ui.pictureErrorText
@@ -53,12 +54,12 @@ import fr.arthurbrugiere.forgeline.ui.rememberPicturePicker
 import fr.arthurbrugiere.forgeline.ui.sideSafeArea
 
 @Composable
-fun NewPullRequestRoute(route: NewPullRequestRoute, onBack: () -> Unit, onCreated: (IssueRef) -> Unit) {
+fun NewPullRequestRoute(route: NewPullRequestRoute, session: SessionState, onBack: () -> Unit, onCreated: (IssueRef) -> Unit) {
     val viewModel = hiltViewModel<NewPullRequestViewModel, NewPullRequestViewModel.Factory>(key = "new-pull-${route.repo.key}:${route.head.orEmpty()}") { it.create(route.repo, route.head, route.base, route.title) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.created) { state.created?.let(onCreated) }
     val pickPicture = rememberPicturePicker(viewModel::attach)
-    CompositionLocalProvider(LocalMentionSource provides rememberMentionSource(viewModel.mentions, emptyList(), emptySet())) {
+    CompositionLocalProvider(LocalMentionSource provides rememberMentionSource(viewModel.mentions, session, route.repo.forge)) {
         NewPullRequestScreen(
             state,
             onBack = onBack,

@@ -48,6 +48,7 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
 import fr.arthurbrugiere.forgeline.issue.LocalMentionSource
 import fr.arthurbrugiere.forgeline.issue.rememberMentionSource
 import fr.arthurbrugiere.forgeline.navigation.ChangesRoute
+import fr.arthurbrugiere.forgeline.session.SessionState
 import fr.arthurbrugiere.forgeline.ui.LocalBottomBarSpace
 import fr.arthurbrugiere.forgeline.ui.SayOnce
 import fr.arthurbrugiere.forgeline.ui.message
@@ -56,11 +57,11 @@ import fr.arthurbrugiere.forgeline.ui.rememberNow
 import fr.arthurbrugiere.forgeline.ui.sideSafeArea
 
 @Composable
-fun ChangesRoute(route: ChangesRoute, onBack: () -> Unit) {
+fun ChangesRoute(route: ChangesRoute, session: SessionState, onBack: () -> Unit) {
     val target = route.target
     val viewModel = hiltViewModel<ChangesViewModel, ChangesViewModel.Factory>(key = "changes-$route") { it.create(target) }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    CompositionLocalProvider(LocalMentionSource provides rememberMentionSource(viewModel.mentions, emptyList(), emptySet())) {
+    CompositionLocalProvider(LocalMentionSource provides rememberMentionSource(viewModel.mentions, session, route.repo.forge)) {
         ChangesScreen(
             state = state,
             openAt = route.path,
