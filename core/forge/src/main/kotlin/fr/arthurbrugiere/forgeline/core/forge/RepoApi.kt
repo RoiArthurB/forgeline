@@ -50,6 +50,8 @@ interface RepoApi {
 
     suspend fun languages(token: String?, id: RepoId): ForgeResult<List<RepoLanguage>> = ForgeResult.Success(emptyList())
 
+    suspend fun fundingLinks(token: String?, id: RepoId): ForgeResult<List<fr.arthurbrugiere.forgeline.core.model.FundingLink>> = ForgeResult.Failure(ForgeError.Unsupported)
+
     suspend fun forks(token: String?, id: RepoId, page: Int): ForgeResult<fr.arthurbrugiere.forgeline.core.model.RepoPage> = ForgeResult.Failure(ForgeError.Unsupported)
 
     suspend fun release(token: String?, id: RepoId, tag: String): ForgeResult<Release>

@@ -25,6 +25,7 @@ import fr.arthurbrugiere.forgeline.forge.common.everyPage
 import fr.arthurbrugiere.forgeline.forge.common.forgeCall
 import fr.arthurbrugiere.forgeline.forge.common.orNull
 import fr.arthurbrugiere.forgeline.forge.github.graphql.ContributionsQuery
+import fr.arthurbrugiere.forgeline.forge.github.graphql.SponsorableQuery
 import fr.arthurbrugiere.forgeline.forge.github.graphql.StarListItemsQuery
 import fr.arthurbrugiere.forgeline.forge.github.graphql.StarListsQuery
 import fr.arthurbrugiere.forgeline.forge.github.graphql.fragment.ListItems
@@ -99,9 +100,16 @@ class GitHubUserApi(
                         .takeIf { it.status == HttpStatusCode.OK }?.body<List<SocialAccountJson>>()
                 }.orEmpty()
             }
+            val sponsorable = async {
+                if (token == null) {
+                    false
+                } else {
+                    orNull { (httpClient.gitHubOperation(apiBaseUrl, token, SponsorableQuery(login)) as? ForgeResult.Success)?.value?.repositoryOwner?.sponsorable() } == true
+                }
+            }
             httpClient.gitHubApi(apiBaseUrl, token, "users", login).toResult {
                 val profile = body<ProfileJson>()
-                profile.toModel().copy(links = profile.links(social.await()))
+                profile.toModel().copy(links = profile.links(social.await()), sponsorsUrl = "https://github.com/sponsors/${profile.login}".takeIf { sponsorable.await() })
             }
         }
     }
@@ -331,3 +339,5 @@ internal fun emojiOfImage(image: String): String? {
     val plain = points.all { it in 0x1F1E6..0x1F1FF } || points.any { it == 0x20E3 || it in 0x1F3FB..0x1F3FF } || points.size == 1
     return points.joinToString(if (plain) "" else "\u200D") { String(Character.toChars(it)) }
 }
+
+private fun SponsorableQuery.RepositoryOwner.sponsorable(): Boolean = onUser?.hasSponsorsListing ?: onOrganization?.hasSponsorsListing ?: false

@@ -168,6 +168,22 @@ class UserScreenTest {
     }
 
     @Test
+    fun someone_with_a_sponsors_listing_can_be_sponsored_from_their_profile() {
+        setContent(linked.copy(profile = linked.profile!!.copy(sponsorsUrl = "https://github.com/sponsors/octocat")))
+
+        composeRule.onNodeWithText("Sponsor on GitHub").performClick()
+
+        assertThat(events).contains("url:https://github.com/sponsors/octocat")
+    }
+
+    @Test
+    fun without_a_listing_there_is_nothing_to_sponsor() {
+        setContent(linked)
+
+        composeRule.onNodeWithText("Sponsor on GitHub").assertDoesNotExist()
+    }
+
+    @Test
     @org.robolectric.annotation.Config(qualifiers = "fr-$PHONE")
     fun an_email_and_a_website_are_named_in_the_reader_s_language() {
         val withSite = linked.copy(profile = linked.profile!!.copy(links = linked.profile!!.links + fr.arthurbrugiere.forgeline.core.model.ProfileLink.of("https://blog.example.org")!!))

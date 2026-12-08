@@ -18,6 +18,7 @@ import fr.arthurbrugiere.forgeline.core.forge.RepoViewer
 import fr.arthurbrugiere.forgeline.core.markdown.ReadmeContext
 import fr.arthurbrugiere.forgeline.core.model.ConversationFilter
 import fr.arthurbrugiere.forgeline.core.model.DiscussionSummary
+import fr.arthurbrugiere.forgeline.core.model.FundingLink
 import fr.arthurbrugiere.forgeline.core.model.GitRefs
 import fr.arthurbrugiere.forgeline.core.model.IssueQuery
 import fr.arthurbrugiere.forgeline.core.model.IssueSummary
@@ -107,6 +108,7 @@ data class RepoUiState(
     val hasPathHistory: Boolean = true,
     val workflowStarted: Boolean = false,
     val languages: List<RepoLanguage> = emptyList(),
+    val funding: List<FundingLink> = emptyList(),
 ) {
     val tabs: List<RepoTab>
         get() = RepoTab.entries.filter {
@@ -169,6 +171,12 @@ class RepoViewModel @AssistedInject constructor(
                     lookedUpFor = account
                     viewModelScope.launch {
                         (repos.languages(id) as? ForgeResult.Success)?.value?.let { languages -> local.update { it.copy(languages = languages) } }
+                    }
+                    viewModelScope.launch {
+                        firstRefresh.await()
+                        val branch = snapshot.first().details?.defaultBranch ?: return@launch
+                        val funding = repos.funding(id, branch)
+                        local.update { it.copy(funding = funding) }
                     }
                     viewModelScope.launch {
                         val viewer = if (account == null) RepoViewer(starred = null, watching = null) else stars.viewer(id)

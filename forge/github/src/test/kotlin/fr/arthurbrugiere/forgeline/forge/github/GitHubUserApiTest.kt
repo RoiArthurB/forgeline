@@ -140,6 +140,36 @@ class GitHubUserApiTest {
     }
 
     @Test
+    fun a_person_or_organisation_with_a_sponsors_listing_can_be_sponsored() = runTest {
+        fun api(listed: String) = api { request ->
+            when (request.url.encodedPath) {
+                "/graphql" -> json(listed)
+                "/users/octocat/social_accounts" -> json("[]")
+                else -> json(fixture("user.json"))
+            }
+        }
+
+        val person = api("""{"data":{"repositoryOwner":{"__typename":"User","hasSponsorsListing":true}}}""").user("tok", "octocat").value()
+        val org = api("""{"data":{"repositoryOwner":{"__typename":"Organization","hasSponsorsListing":true}}}""").user("tok", "octocat").value()
+        val unlisted = api("""{"data":{"repositoryOwner":{"__typename":"User","hasSponsorsListing":false}}}""").user("tok", "octocat").value()
+        val broken = api("""{"message":"Bad credentials"}""").user("tok", "octocat").value()
+
+        assertThat(person.sponsorsUrl).isEqualTo("https://github.com/sponsors/octocat")
+        assertThat(org.sponsorsUrl).isEqualTo("https://github.com/sponsors/octocat")
+        assertThat(unlisted.sponsorsUrl).isNull()
+        assertThat(broken.sponsorsUrl).isNull()
+        assertThat(broken.login).isEqualTo("octocat")
+    }
+
+    @Test
+    fun signed_out_nobody_is_asked_about_sponsors() = runTest {
+        val user = api { json(fixture("user.json")) }.user(null, "octocat").value()
+
+        assertThat(user.sponsorsUrl).isNull()
+        assertThat(requests.map { it.url.encodedPath }).doesNotContain("/graphql")
+    }
+
+    @Test
     fun recognizes_organizations() = runTest {
         assertThat(api { json(fixture("org.json")) }.user(null, "github").value().isOrganization).isTrue()
     }

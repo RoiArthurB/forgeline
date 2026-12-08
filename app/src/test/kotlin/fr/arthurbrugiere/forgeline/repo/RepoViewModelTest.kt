@@ -78,6 +78,19 @@ class RepoViewModelTest {
     }
 
     @Test
+    fun how_to_support_the_repository_is_read_at_its_default_branch() = test {
+        cache()
+        val liberapay = fr.arthurbrugiere.forgeline.core.model.FundingLink(fr.arthurbrugiere.forgeline.core.model.FundingPlatform.LIBERAPAY, "https://liberapay.com/octo")
+        repos.funding = listOf(liberapay)
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.funding).containsExactly(liberapay)
+        assertThat(repos.fundingAsked).containsExactly("octo/repo@master")
+    }
+
+    @Test
     fun only_who_administers_the_repository_is_offered_its_settings() = test {
         cache()
         issueApi.access[requested] = fr.arthurbrugiere.forgeline.core.model.RepoAccess.WRITE

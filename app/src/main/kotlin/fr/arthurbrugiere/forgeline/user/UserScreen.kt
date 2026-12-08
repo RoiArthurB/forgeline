@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Business
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.MailOutline
@@ -321,8 +322,11 @@ private fun Header(
         profile.company?.let { Detail(Icons.Outlined.Business, it) }
         profile.location?.let { Detail(Icons.Outlined.LocationOn, it) }
         val roomy = LocalUserSettings.current.roomyTargets
-        if (profile.website != null || profile.links.isNotEmpty()) {
+        if (profile.website != null || profile.links.isNotEmpty() || profile.sponsorsUrl != null) {
             Column(verticalArrangement = Arrangement.spacedBy(if (roomy) 0.dp else 10.dp)) {
+                profile.sponsorsUrl?.let { url ->
+                    Detail(Icons.Outlined.FavoriteBorder, stringResource(R.string.user_sponsor), Modifier.linkRow(roomy) { onOpenUrl(url) }, link = true)
+                }
                 profile.website?.let { site ->
                     val url = if (site.startsWith("http")) site else "https://$site"
                     Detail(Icons.Outlined.Link, site.removePrefix("https://").removePrefix("http://"), Modifier.linkRow(roomy) { onOpenUrl(url) }, link = true)

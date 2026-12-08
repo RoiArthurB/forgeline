@@ -2,6 +2,7 @@ package fr.arthurbrugiere.forgeline.repo
 
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
@@ -230,6 +231,28 @@ class RepoScreenTest {
         composeRule.onNodeWithText("85.9k stars").assertIsDisplayed()
         composeRule.onNodeWithText("MIT").assertIsDisplayed()
         composeRule.onNodeWithText("kotlin").assertIsDisplayed()
+    }
+
+    @Test
+    fun a_repository_that_can_be_supported_says_where_and_opens_it_in_the_browser() {
+        val funding = listOf(
+            fr.arthurbrugiere.forgeline.core.model.FundingLink(fr.arthurbrugiere.forgeline.core.model.FundingPlatform.GITHUB, "https://github.com/sponsors/octo"),
+            fr.arthurbrugiere.forgeline.core.model.FundingLink(fr.arthurbrugiere.forgeline.core.model.FundingPlatform.CUSTOM, "https://example.org/give"),
+        )
+        setContent(loaded.copy(funding = funding))
+
+        composeRule.onNodeWithText("Support").assertIsDisplayed()
+        composeRule.onNodeWithText("example.org/give").assertIsDisplayed()
+        composeRule.onNode(hasClickLabel("Support on GitHub Sponsors")).performClick()
+
+        assertThat(events).contains("browser:https://github.com/sponsors/octo")
+    }
+
+    @Test
+    fun a_repository_with_nothing_to_support_shows_no_support_row() {
+        setContent(loaded)
+
+        composeRule.onNodeWithText("Support").assertDoesNotExist()
     }
 
     @Test
@@ -1166,4 +1189,8 @@ class RepoScreenTest {
         composeRule.onNodeWithText("Contributors").assertHasClickAction()
         composeRule.onNodeWithText("MIT").assertHasNoClickAction()
     }
+}
+
+private fun hasClickLabel(label: String) = androidx.compose.ui.test.SemanticsMatcher("click label $label") {
+    it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.label == label
 }

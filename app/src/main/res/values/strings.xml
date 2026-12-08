@@ -405,6 +405,8 @@
     <string name="repo_fork">Fork</string>
     <string name="repo_forked_from">Forked from %1$s</string>
     <string name="repo_mirror_of">Mirror of %1$s</string>
+    <string name="repo_support">Support</string>
+    <string name="repo_support_open">Support on %1$s</string>
     <string name="repo_no_readme">This repository has no README.</string>
     <string name="repo_unpushed_title">Nothing pushed yet</string>
     <string name="repo_unpushed_body">No commit has been pushed to this repository, so it has no files or README yet.</string>
@@ -1062,6 +1064,7 @@
         <item quantity="other">%1$d of %2$d in %3$s</item>
     </plurals>
     <string name="user_organization">Organization</string>
+    <string name="user_sponsor">Sponsor on GitHub</string>
 
     <string name="no_browser">No browser available to open this page</string>
     <string name="search">Search</string>

@@ -280,3 +280,12 @@ mutation UnmarkDiscussionAnswer($id: ID!) {
     clientMutationId
   }
 }
+
+query Funding($owner: String!, $name: String!) {
+  repository(owner: $owner, name: $name) {
+    fundingLinks {
+      platform
+      url
+    }
+  }
+}
