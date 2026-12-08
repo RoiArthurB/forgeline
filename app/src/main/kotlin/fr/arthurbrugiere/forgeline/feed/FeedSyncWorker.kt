@@ -48,7 +48,7 @@ class FeedSyncWorker(
         val result = feed.refresh(force = false)
         if (result is ForgeResult.Failure) return if (result.error is ForgeError.Network) Result.retry() else Result.success()
         val chosen = settings.settings.first()
-        val first = feedItems(feed.observe().first().events, chosen.feedKinds, chosen.feedHideSettled).take(ROWS_AHEAD)
+        val first = feedItems(feed.observe().first().events, chosen.feedKinds, chosen.feedHideSettled, chosen.feedHidden).take(ROWS_AHEAD)
         val keys = first.flatMapTo(mutableSetOf()) { it.details }
         if (keys.isNotEmpty()) previews.ensure(keys)
         return Result.success()

@@ -18,6 +18,7 @@ import fr.arthurbrugiere.forgeline.core.testing.FakeUserSettingsRepository
 import fr.arthurbrugiere.forgeline.core.testing.MainDispatcherRule
 import fr.arthurbrugiere.forgeline.core.testing.feedEvent
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -73,6 +74,32 @@ class FeedViewModelTest {
         settings.update { it.copy(feedHideSettled = false) }
         advanceUntilIdle()
         assertThat(viewModel.state.value.items.map { it.key }).containsExactly("2", "1").inOrder()
+    }
+
+    @Test
+    fun hiding_a_repository_or_a_person_is_kept_in_settings_and_shows_again() = test {
+        feed.set(
+            feedEvent("3", actor = "alice", repo = "ada/dotfiles", createdAt = "2026-09-27T09:00:00Z"),
+            feedEvent("2", actor = "bot", repo = "octo/tools", createdAt = "2026-09-27T08:00:00Z"),
+            feedEvent("1", actor = "carol", repo = "octo/web", createdAt = "2026-09-27T07:00:00Z"),
+        )
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        val dotfiles = fr.arthurbrugiere.forgeline.core.model.FeedSource.Repo(fr.arthurbrugiere.forgeline.core.model.RepoId("ada", "dotfiles"))
+        val bot = fr.arthurbrugiere.forgeline.core.model.FeedSource.Person(fr.arthurbrugiere.forgeline.core.model.ForgeInstance.GitHub, "bot")
+
+        viewModel.hide(dotfiles)
+        viewModel.hide(bot)
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.items.map { it.key }).containsExactly("1")
+        assertThat(settings.settings.first().feedHidden).containsExactly(dotfiles, bot)
+
+        viewModel.showAgain(dotfiles)
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.items.map { it.key }).containsExactly("3", "1").inOrder()
+        assertThat(settings.settings.first().feedHidden).containsExactly(bot)
     }
 
     @Test

@@ -1,6 +1,7 @@
 package fr.arthurbrugiere.forgeline.feed
 
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -10,10 +11,13 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.PHONE
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
@@ -76,12 +80,43 @@ class FeedScreenTest {
                         onOpenUser = { _, login -> events += "user:$login" },
                         onOpenUrl = { events += "url:$it" },
                         onErrorShown = {},
+                        onHide = { events += "hide:${it.key}" },
+                        onShowAgain = { events += "show:${it.key}" },
                         nowMillis = Instant.parse("2026-09-27T10:00:00Z").toEpochMilli(),
                         zone = java.time.ZoneOffset.UTC,
                     )
                 }
             }
         }
+    }
+
+    private val hidesOnLongPress = SemanticsMatcher("long press hides") { it.config.getOrNull(SemanticsActions.OnLongClick)?.label == "Hide from your Feed" }
+
+    @Test
+    fun a_long_press_hides_the_repository_and_the_snackbar_takes_it_back() {
+        setContent(state(feedEvent("3", actor = "alice", repo = "ada/dotfiles")))
+
+        composeRule.onAllNodes(hidesOnLongPress).onFirst().performSemanticsAction(SemanticsActions.OnLongClick)
+        composeRule.onNodeWithText("Only this phone stops showing it", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Activity on ada/dotfiles").performClick()
+
+        assertThat(events).containsExactly("hide:repo:github.com/ada/dotfiles")
+        composeRule.onNodeWithText("Activity on ada/dotfiles is hidden.").assertExists()
+        composeRule.onNodeWithText("Undo").performClick()
+        assertThat(events).containsExactly("hide:repo:github.com/ada/dotfiles", "show:repo:github.com/ada/dotfiles").inOrder()
+    }
+
+    @Test
+    fun a_long_press_offers_each_person_who_did_it() {
+        setContent(state(feedEvent("2", actor = "alice", repo = "octo/tools"), feedEvent("1", actor = "bot", repo = "octo/tools", createdAt = "2026-09-27T08:00:00Z")))
+
+        composeRule.onAllNodes(hidesOnLongPress).onFirst().performSemanticsAction(SemanticsActions.OnLongClick)
+        composeRule.onNodeWithText("Activity from @alice").assertIsDisplayed()
+        composeRule.onNodeWithText("Activity from @bot").performClick()
+
+        assertThat(events).containsExactly("hide:person:github.com/bot")
+        composeRule.onNodeWithText("Activity from @bot is hidden.").assertExists()
+        assertThat(composeRule.onAllNodesWithText("Activity from @alice").fetchSemanticsNodes()).isEmpty()
     }
 
     @Test

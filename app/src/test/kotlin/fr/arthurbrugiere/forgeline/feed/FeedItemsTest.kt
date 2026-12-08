@@ -4,6 +4,8 @@ import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.core.forge.FeedDetailKey
 import fr.arthurbrugiere.forgeline.core.model.FeedAction
 import fr.arthurbrugiere.forgeline.core.model.FeedKind
+import fr.arthurbrugiere.forgeline.core.model.FeedSource
+import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.IssueAction
 import fr.arthurbrugiere.forgeline.core.model.IssueRef
 import fr.arthurbrugiere.forgeline.core.model.PullRequestAction
@@ -153,5 +155,23 @@ class FeedItemsTest {
 
         assertThat(feedItems(events, FeedKind.defaults - FeedKind.PRS_CLOSED, hideSettled = true).map { it.key }).containsExactly("1")
         assertThat(feedItems(events, FeedKind.defaults, hideSettled = false).map { it.key }).containsExactly("2", "1").inOrder()
+    }
+
+    @Test
+    fun a_hidden_repository_or_person_leaves_the_feed_without_moving_the_rest() {
+        val events = listOf(
+            feedEvent("5", actor = "alice", repo = "ada/dotfiles", createdAt = "2026-09-27T09:00:00Z"),
+            feedEvent("4", actor = "renovate", repo = "octo/tools", action = closed, createdAt = "2026-09-27T08:30:00Z"),
+            feedEvent("3", actor = "bob", repo = "octo/tools", createdAt = "2026-09-27T08:00:00Z"),
+            feedEvent("2", actor = "Renovate", repo = "acme/rocket", createdAt = "2026-09-27T07:00:00Z"),
+            feedEvent("1", actor = "carol", repo = "acme/rocket", createdAt = "2026-09-27T06:00:00Z"),
+        )
+        val hidden = setOf(FeedSource.Repo(RepoId("ada", "dotfiles")), FeedSource.Person(ForgeInstance.GitHub, "renovate"))
+
+        val items = feedItems(events, FeedKind.defaults, hidden = hidden)
+
+        assertThat(items.map { it.key }).containsExactly("3", "1").inOrder()
+        assertThat(items.last().actors.map { it.login }).containsExactly("carol")
+        assertThat(feedItems(events, FeedKind.defaults, hidden = setOf(FeedSource.Person(ForgeInstance.Codeberg, "renovate"))).map { it.key }).containsExactly("5", "4", "3", "2").inOrder()
     }
 }

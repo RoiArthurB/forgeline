@@ -10,6 +10,7 @@ import fr.arthurbrugiere.forgeline.core.data.di.SettingsDataStore
 import fr.arthurbrugiere.forgeline.core.data.search.RECENT_SEARCHES
 import fr.arthurbrugiere.forgeline.core.data.search.REMEMBER_SEARCHES
 import fr.arthurbrugiere.forgeline.core.model.FeedKind
+import fr.arthurbrugiere.forgeline.core.model.FeedSource
 import fr.arthurbrugiere.forgeline.core.model.Hint
 import fr.arthurbrugiere.forgeline.core.model.InboxCheckInterval
 import fr.arthurbrugiere.forgeline.core.model.NotificationButton
@@ -52,6 +53,7 @@ class DataStoreUserSettingsRepository @Inject constructor(
             otherSitesPictures = prefs[OTHER_SITES_PICTURES] ?: defaults.otherSitesPictures,
             feedPictures = prefs[FEED_PICTURES] ?: defaults.feedPictures,
             feedHideSettled = prefs[FEED_HIDE_SETTLED] ?: defaults.feedHideSettled,
+            feedHidden = prefs[FEED_HIDDEN_SOURCES].orEmpty().mapNotNullTo(mutableSetOf()) { FeedSource.fromKey(it) },
             feedLoadInterval = choice(FEED_LOAD, defaults.feedLoadInterval),
             openFailedStep = prefs[OPEN_FAILED_STEP] ?: defaults.openFailedStep,
             showRunReports = prefs[SHOW_RUN_REPORTS] ?: defaults.showRunReports,
@@ -106,6 +108,7 @@ class DataStoreUserSettingsRepository @Inject constructor(
             prefs[OTHER_SITES_PICTURES] = wanted.otherSitesPictures
             prefs[FEED_PICTURES] = wanted.feedPictures
             prefs[FEED_HIDE_SETTLED] = wanted.feedHideSettled
+            prefs[FEED_HIDDEN_SOURCES] = wanted.feedHidden.mapTo(mutableSetOf()) { it.key }
             prefs[FEED_LOAD] = wanted.feedLoadInterval.name
             prefs[OPEN_FAILED_STEP] = wanted.openFailedStep
             prefs[SHOW_RUN_REPORTS] = wanted.showRunReports
@@ -158,6 +161,7 @@ class DataStoreUserSettingsRepository @Inject constructor(
         val INBOX_CHECK = stringPreferencesKey("inbox_check_interval")
         val FEED_SHOWN = stringSetPreferencesKey("feed_kinds_shown")
         val FEED_HIDDEN = stringSetPreferencesKey("feed_kinds_hidden")
+        val FEED_HIDDEN_SOURCES = stringSetPreferencesKey("feed_hidden_sources")
         val START_TAB = stringPreferencesKey("start_tab")
         val TRENDING_PERIOD = stringPreferencesKey("trending_period")
         val SWIPE_RIGHT = stringPreferencesKey("inbox_swipe_right")
