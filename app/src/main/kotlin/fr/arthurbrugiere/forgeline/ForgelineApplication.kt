@@ -8,6 +8,7 @@ import coil3.SingletonImageLoader
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import fr.arthurbrugiere.forgeline.core.data.account.AccountDataCleaner
+import fr.arthurbrugiere.forgeline.core.data.collections.CollectionsBackup
 import fr.arthurbrugiere.forgeline.core.data.di.BackgroundScope
 import fr.arthurbrugiere.forgeline.core.model.KnownForges
 import fr.arthurbrugiere.forgeline.di.PictureAccess
@@ -57,6 +58,9 @@ class ForgelineApplication : Application(), Configuration.Provider, SingletonIma
     @Inject
     lateinit var accountDataCleaner: Lazy<AccountDataCleaner>
 
+    @Inject
+    lateinit var collectionsBackup: CollectionsBackup
+
     override fun onCreate() {
         super.onCreate()
         forgeHosts.load()
@@ -66,5 +70,6 @@ class ForgelineApplication : Application(), Configuration.Provider, SingletonIma
         feedSyncScheduler.start(background)
         background.launch { inboxWidget.refresh() }
         background.launch { accountDataCleaner.get().sweep() }
+        collectionsBackup.start(background)
     }
 }

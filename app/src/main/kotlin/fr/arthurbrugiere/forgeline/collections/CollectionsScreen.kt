@@ -1,5 +1,7 @@
 package fr.arthurbrugiere.forgeline.collections
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +19,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.outlined.SaveAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -30,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -56,11 +61,29 @@ import fr.arthurbrugiere.forgeline.ui.message
 import fr.arthurbrugiere.forgeline.ui.overBottomBarOrKeyboard
 import fr.arthurbrugiere.forgeline.ui.sideSafeArea
 import fr.arthurbrugiere.forgeline.you.NavigationRow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.IOException
 
 @Composable
 fun CollectionsRoute(onBack: () -> Unit, onOpenCollection: (String) -> Unit, viewModel: CollectionsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) { viewModel.created.collect(onOpenCollection) }
+    val resolver = LocalContext.current.contentResolver
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            viewModel.exportTo { text ->
+                withContext(Dispatchers.IO) { resolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) } ?: throw IOException("No output for $uri") }
+            }
+        }
+    }
+    val restorer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            viewModel.restoreFrom {
+                withContext(Dispatchers.IO) { resolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } ?: throw IOException("No input for $uri") }
+            }
+        }
+    }
     CollectionsScreen(
         state = state,
         onBack = onBack,
@@ -68,6 +91,8 @@ fun CollectionsRoute(onBack: () -> Unit, onOpenCollection: (String) -> Unit, vie
         onCreate = viewModel::create,
         onImport = viewModel::import,
         onImportShown = viewModel::importShown,
+        onExport = { exporter.launch(COLLECTIONS_FILE_NAME) },
+        onRestore = { restorer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
     )
 }
 
@@ -79,14 +104,21 @@ fun CollectionsScreen(
     onCreate: (String) -> Unit,
     onImport: (Account) -> Unit,
     onImportShown: () -> Unit,
+    onExport: () -> Unit,
+    onRestore: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = Soft.colors
     val snackbar = remember { SnackbarHostState() }
     val importedText = state.imported?.let { importedMessage(it) }
     val failedText = state.importFailed?.let { stringResource(R.string.collections_import_failed, stringResource(it.message)) }
-    LaunchedEffect(importedText, failedText) {
-        val text = importedText ?: failedText ?: return@LaunchedEffect
+    val exportedText = state.exported?.let { pluralStringResource(R.plurals.collections_exported, it, it) }
+    val restoredText = state.restored?.let { restoredMessage(it) }
+    val fileFailedText = state.fileFailed?.let {
+        stringResource(if (it == CollectionsFileFailure.WRITE) R.string.collections_export_failed else R.string.collections_restore_failed)
+    }
+    LaunchedEffect(importedText, failedText, exportedText, restoredText, fileFailedText) {
+        val text = importedText ?: failedText ?: exportedText ?: restoredText ?: fileFailedText ?: return@LaunchedEffect
         snackbar.showSnackbar(text)
         onImportShown()
     }
@@ -134,6 +166,13 @@ fun CollectionsScreen(
                     )
                 }
             }
+            item(key = "file-title") { SoftSectionTitle(stringResource(R.string.collections_file_title)) }
+            item(key = "export") {
+                NavigationRow(Icons.Outlined.SaveAlt, stringResource(R.string.collections_export), onExport, summary = stringResource(R.string.collections_export_summary))
+            }
+            item(key = "restore") {
+                NavigationRow(Icons.Outlined.Restore, stringResource(R.string.collections_restore), onRestore, summary = stringResource(R.string.collections_restore_summary))
+            }
         }
         val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
         SoftStatusBarScrim(scrolled)
@@ -147,6 +186,15 @@ private fun importedMessage(report: ImportReport): String = when {
     else -> pluralStringResource(R.plurals.collections_imported_lists, report.lists, report.lists) + " " +
         pluralStringResource(R.plurals.collections_imported_repos, report.added, report.added)
 }
+
+@Composable
+private fun restoredMessage(report: ImportReport): String = when {
+    report.lists == 0 -> stringResource(R.string.collections_restore_failed)
+    else -> pluralStringResource(R.plurals.collections_restored_lists, report.lists, report.lists) + " " +
+        pluralStringResource(R.plurals.collections_imported_repos, report.added, report.added)
+}
+
+const val COLLECTIONS_FILE_NAME = "forgeline-collections.json"
 
 @Composable
 private fun NewCollectionField(onCreate: (String) -> Unit) {

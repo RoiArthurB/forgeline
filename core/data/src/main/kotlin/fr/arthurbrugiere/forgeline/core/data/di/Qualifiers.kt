@@ -25,3 +25,7 @@ annotation class JobLogCache
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class DiskIo
+
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class CollectionsBackupFile

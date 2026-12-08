@@ -44,4 +44,14 @@ class FakeCollectionsRepository : CollectionsRepository {
         imports += account
         return importAnswer
     }
+
+    val restored = mutableListOf<String>()
+    var restoreAnswer: ImportReport? = ImportReport(0, 0)
+
+    override suspend fun export(): String = held.value.values.joinToString("\n") { held -> "${held.name}: ${held.repos.joinToString { it.id.key }}" }
+
+    override suspend fun restore(text: String): ImportReport? {
+        restored += text
+        return restoreAnswer
+    }
 }

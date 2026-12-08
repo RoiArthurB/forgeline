@@ -89,6 +89,18 @@ interface CollectionDao {
     @Query("SELECT host || '/' || owner || '/' || name FROM collection_repos WHERE collectionId = :id")
     suspend fun repoKeys(id: String): List<String>
 
+    @Query("SELECT * FROM collections ORDER BY createdAtMillis")
+    suspend fun collections(): List<CollectionEntity>
+
+    @Query("SELECT * FROM collection_repos ORDER BY addedAtMillis DESC, owner, name")
+    suspend fun allRepos(): List<CollectionRepoEntity>
+
+    @Query("SELECT COUNT(*) FROM collections")
+    suspend fun count(): Int
+
+    @Query("SELECT * FROM collections WHERE name = :name COLLATE NOCASE ORDER BY createdAtMillis LIMIT 1")
+    suspend fun named(name: String): CollectionEntity?
+
     @Upsert
     suspend fun upsert(collection: CollectionEntity)
 
@@ -137,6 +149,10 @@ interface CollectionsRepository {
     fun importableAccounts(accounts: List<Account>): List<Account> = accounts.filter { it.forge.type == ForgeType.GITHUB }
 
     suspend fun import(account: Account): ForgeResult<ImportReport>
+
+    suspend fun export(): String
+
+    suspend fun restore(text: String): ImportReport?
 }
 
 @Singleton
@@ -184,4 +200,36 @@ class DefaultCollectionsRepository @Inject constructor(
         }
         return ForgeResult.Success(ImportReport(lists.size, added))
     }
+
+    override suspend fun export(): String {
+        val repos = dao.allRepos().groupBy { it.collectionId }
+        return CollectionsFiles.write(
+            dao.collections().map { collection ->
+                SavedCollection(collection.name, collection.importedFrom, collection.createdAtMillis, repos[collection.id].orEmpty().map { it.saved() })
+            },
+        )
+    }
+
+    override suspend fun restore(text: String): ImportReport? {
+        val file = CollectionsFiles.read(text) ?: return null
+        val now = clock.millis()
+        var lists = 0
+        var added = 0
+        file.collections.forEachIndexed { index, saved ->
+            val name = saved.name.trim()
+            if (name.isEmpty()) return@forEachIndexed
+            val existing = saved.importedFrom?.let { dao.imported(it) } ?: dao.named(name)
+            val collection = existing ?: CollectionEntity(UUID.randomUUID().toString(), name, saved.createdAtMillis.takeIf { it > 0 } ?: (now + index), saved.importedFrom).also { dao.upsert(it) }
+            added += dao.addMissing(collection.id, saved.repositories.mapIndexedNotNull { at, repo -> repo.entity(collection.id, now - at) })
+            lists++
+        }
+        return ImportReport(lists, added)
+    }
+}
+
+private fun CollectionRepoEntity.saved() = SavedRepo(forgeType, host, owner, name, description, language, stars, ownerAvatarUrl, addedAtMillis)
+
+private fun SavedRepo.entity(collectionId: String, fallbackAddedAt: Long): CollectionRepoEntity? {
+    if (ForgeType.entries.none { it.name == forge } || host.isBlank() || owner.isBlank() || name.isBlank()) return null
+    return CollectionRepoEntity(collectionId, forge, host, owner, name, description, language, stars, ownerAvatarUrl, addedAtMillis.takeIf { it > 0 } ?: fallbackAddedAt)
 }

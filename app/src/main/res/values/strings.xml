@@ -1078,6 +1078,13 @@
     <string name="collections_import_summary">As %1$s. Importing again adds what the lists gained, and leaves your changes here alone.</string>
     <string name="collections_imported_none">You have no list there yet.</string>
     <string name="collections_import_failed">The lists didn\'t come: %1$s</string>
+    <string name="collections_file_title">Keep them safe</string>
+    <string name="collections_export">Save to a file</string>
+    <string name="collections_export_summary">Every collection in one small file, to keep or take to another phone. Android\'s own backup carries them too.</string>
+    <string name="collections_restore">Bring back from a file</string>
+    <string name="collections_restore_summary">Adds what the file holds to your collections, and removes nothing.</string>
+    <string name="collections_export_failed">The file couldn\'t be written.</string>
+    <string name="collections_restore_failed">That isn\'t a Forgeline collections file.</string>
     <string name="collection_edit">Edit the collection</string>
     <string name="collection_done">Done</string>
     <string name="collection_name">Name</string>
@@ -1281,6 +1288,14 @@
     <plurals name="collections_imported_repos">
         <item quantity="one">%1$d repository added.</item>
         <item quantity="other">%1$d repositories added.</item>
+    </plurals>
+    <plurals name="collections_exported">
+        <item quantity="one">%1$d collection saved.</item>
+        <item quantity="other">%1$d collections saved.</item>
+    </plurals>
+    <plurals name="collections_restored_lists">
+        <item quantity="one">%1$d collection brought back,</item>
+        <item quantity="other">%1$d collections brought back,</item>
     </plurals>
     <plurals name="topic_repositories">
         <item quantity="one">%1$s repository</item>

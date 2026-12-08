@@ -1059,6 +1059,13 @@
     <string name="collections_import_summary">En tant que %1$s. Importer à nouveau ajoute ce que les listes ont gagné, sans toucher à vos changements ici.</string>
     <string name="collections_imported_none">Vous n’avez encore aucune liste là-bas.</string>
     <string name="collections_import_failed">Les listes ne sont pas venues : %1$s</string>
+    <string name="collections_file_title">Les garder</string>
+    <string name="collections_export">Enregistrer dans un fichier</string>
+    <string name="collections_export_summary">Toutes les collections dans un petit fichier, à garder ou à emporter sur un autre téléphone. La sauvegarde d’Android les emporte aussi.</string>
+    <string name="collections_restore">Reprendre depuis un fichier</string>
+    <string name="collections_restore_summary">Ajoute ce que contient le fichier à vos collections, sans rien retirer.</string>
+    <string name="collections_export_failed">Le fichier n’a pas pu être écrit.</string>
+    <string name="collections_restore_failed">Ce n’est pas un fichier de collections Forgeline.</string>
     <string name="collection_edit">Modifier la collection</string>
     <string name="collection_done">Terminé</string>
     <string name="collection_name">Nom</string>
@@ -1268,6 +1275,16 @@
         <item quantity="one">%1$d dépôt ajouté.</item>
         <item quantity="many">%1$d dépôts ajoutés.</item>
         <item quantity="other">%1$d dépôts ajoutés.</item>
+    </plurals>
+    <plurals name="collections_exported">
+        <item quantity="one">%1$d collection enregistrée.</item>
+        <item quantity="many">%1$d collections enregistrées.</item>
+        <item quantity="other">%1$d collections enregistrées.</item>
+    </plurals>
+    <plurals name="collections_restored_lists">
+        <item quantity="one">%1$d collection reprise,</item>
+        <item quantity="many">%1$d collections reprises,</item>
+        <item quantity="other">%1$d collections reprises,</item>
     </plurals>
     <plurals name="topic_repositories">
         <item quantity="one">%1$s dépôt</item>
