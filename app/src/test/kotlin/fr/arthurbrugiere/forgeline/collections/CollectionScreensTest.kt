@@ -1,12 +1,16 @@
 package fr.arthurbrugiere.forgeline.collections
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.PHONE
@@ -39,6 +43,8 @@ class CollectionScreensTest {
             onCreate = { events += "create:$it" },
             onImport = { events += "import:${it.user.login}" },
             onImportShown = { events += "import-shown" },
+            onExport = { events += "export" },
+            onRestore = { events += "restore-file" },
         )
     }
 
@@ -75,6 +81,37 @@ class CollectionScreensTest {
         composeRule.onNodeWithText("Import your GitHub lists").performClick()
 
         assertThat(events).contains("import:me")
+    }
+
+    @Test
+    fun collections_save_to_a_file_and_come_back_from_one() {
+        setCollections(CollectionsUiState(listOf(RepoCollection("c1", "Matrix tools", 4)), importable = listOf(github)))
+
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Save to a file"))
+        composeRule.onNodeWithText("Keep them safe").assertIsDisplayed()
+        composeRule.onNodeWithText("Save to a file").performClick()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Bring back from a file"))
+        composeRule.onNodeWithText("Bring back from a file").performClick()
+
+        assertThat(events).containsExactly("export", "restore-file").inOrder()
+    }
+
+    @Test
+    fun what_a_file_did_is_said() {
+        val shown = mutableStateOf(CollectionsUiState(emptyList(), exported = 3))
+        composeRule.setContent {
+            CollectionsScreen(shown.value, onBack = {}, onOpenCollection = {}, onCreate = {}, onImport = {}, onImportShown = { events += "shown" }, onExport = {}, onRestore = {})
+        }
+        composeRule.onNodeWithText("3 collections saved.").assertExists()
+
+        shown.value = CollectionsUiState(emptyList(), restored = fr.arthurbrugiere.forgeline.core.data.collections.ImportReport(2, 7))
+        composeRule.onNodeWithText("2 collections brought back, 7 repositories added.").assertExists()
+
+        shown.value = CollectionsUiState(emptyList(), fileFailed = CollectionsFileFailure.READ)
+        composeRule.onNodeWithText("That isn't a Forgeline collections file.").assertExists()
+
+        shown.value = CollectionsUiState(emptyList(), fileFailed = CollectionsFileFailure.WRITE)
+        composeRule.onNodeWithText("The file couldn't be written.").assertExists()
     }
 
     @Test

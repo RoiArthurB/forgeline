@@ -21,9 +21,11 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.IOException
 import javax.inject.Inject
 
 data class CollectionsUiState(
@@ -32,7 +34,12 @@ data class CollectionsUiState(
     val importing: String? = null,
     val imported: ImportReport? = null,
     val importFailed: ForgeError? = null,
+    val exported: Int? = null,
+    val restored: ImportReport? = null,
+    val fileFailed: CollectionsFileFailure? = null,
 )
+
+enum class CollectionsFileFailure { WRITE, READ }
 
 @HiltViewModel
 class CollectionsViewModel @Inject constructor(
@@ -65,7 +72,37 @@ class CollectionsViewModel @Inject constructor(
         }
     }
 
-    fun importShown() = progress.update { it.copy(imported = null, importFailed = null) }
+    fun exportTo(write: suspend (String) -> Unit) {
+        viewModelScope.launch {
+            val text = repository.export()
+            val count = repository.observeAll().first().size
+            val written = try {
+                write(text)
+                true
+            } catch (_: IOException) {
+                false
+            } catch (_: SecurityException) {
+                false
+            }
+            progress.update { if (written) it.copy(exported = count) else it.copy(fileFailed = CollectionsFileFailure.WRITE) }
+        }
+    }
+
+    fun restoreFrom(read: suspend () -> String) {
+        viewModelScope.launch {
+            val text = try {
+                read()
+            } catch (_: IOException) {
+                null
+            } catch (_: SecurityException) {
+                null
+            }
+            val report = text?.let { repository.restore(it) }
+            progress.update { if (report != null) it.copy(restored = report) else it.copy(fileFailed = CollectionsFileFailure.READ) }
+        }
+    }
+
+    fun importShown() = progress.update { it.copy(imported = null, importFailed = null, exported = null, restored = null, fileFailed = null) }
 }
 
 data class CollectionUiState(

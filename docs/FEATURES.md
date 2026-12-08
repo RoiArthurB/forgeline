@@ -39,7 +39,7 @@ Everything the app can do, and where forges differ. For a gentler tour, start wi
 
 - **Search:** repositories, issues and pull requests/merge requests, and people, with each forge's query syntax. Your own repositories come first, found on the phone as you type. GitHub, Codeberg and gitlab.com are searched signed out too; Codeberg answers repository searches only to someone signed in to it, which the page says, offering to sign in. There is no code search, by design. Your last 8 searches wait under the empty field, one tap from running again; they stay on the phone, go one by one or all at once, and a Settings switch stops keeping them.
 - **Forks:** a repository's fork count opens its forks, the most starred first (GitHub and GitLab; Forgejo and Gitea as they list them), to find one still kept alive.
-- **Collections:** lists of repositories from any forge, kept on the phone: a repository goes in one from the bookmark on its page, and your GitHub lists can be imported (importing again adds what they gained). They open from the You tab.
+- **Collections:** lists of repositories from any forge, kept on the phone: a repository goes in one from the bookmark on its page, and your GitHub lists can be imported (importing again adds what they gained). They open from the You tab. Android's own backup and a move to a new phone carry them over, and they save to a small JSON file you keep, to bring back on any phone (what the file holds is added, nothing is removed).
 - **Share and copy:** every repository, conversation, release, discussion, file and profile has a share button; a long press copies its link.
 - **On the home screen:** a widget lists what is unread in your Inbox, each line one tap from its conversation.
 

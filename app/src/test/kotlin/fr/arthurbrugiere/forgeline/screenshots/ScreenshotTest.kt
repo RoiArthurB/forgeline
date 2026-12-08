@@ -1579,7 +1579,7 @@ class ScreenshotTest {
                 ),
                 importable = listOf(fr.arthurbrugiere.forgeline.core.model.Account("github:github.com:octocat", fr.arthurbrugiere.forgeline.core.model.ForgeInstance.GitHub, ForgeUser("octocat", null, null))),
             ),
-            onBack = {}, onOpenCollection = {}, onCreate = {}, onImport = {}, onImportShown = {},
+            onBack = {}, onOpenCollection = {}, onCreate = {}, onImport = {}, onImportShown = {}, onExport = {}, onRestore = {},
         )
     }
 

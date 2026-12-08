@@ -2,8 +2,10 @@
 <data-extraction-rules>
     <cloud-backup>
         <include domain="file" path="datastore/user_settings.preferences_pb" />
+        <include domain="file" path="backup/collections.json" />
     </cloud-backup>
     <device-transfer>
         <include domain="file" path="datastore/user_settings.preferences_pb" />
+        <include domain="file" path="backup/collections.json" />
     </device-transfer>
 </data-extraction-rules>

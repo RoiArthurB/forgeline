@@ -212,6 +212,10 @@ abstract class DataModule {
         private val LogFailures = CoroutineExceptionHandler { _, error -> Log.w("Forgeline", "Background work failed", error) }
 
         @Provides
+        @CollectionsBackupFile
+        fun provideCollectionsBackupFile(@ApplicationContext context: Context): java.io.File = java.io.File(context.filesDir, "backup/collections.json")
+
+        @Provides
         @JobLogCache
         fun provideJobLogCache(@ApplicationContext context: Context): java.io.File = java.io.File(context.cacheDir, "job-logs")
 

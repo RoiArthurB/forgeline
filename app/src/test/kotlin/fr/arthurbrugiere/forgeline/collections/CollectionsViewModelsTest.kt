@@ -66,6 +66,53 @@ class CollectionsViewModelsTest {
     }
 
     @Test
+    fun collections_save_to_the_file_picked_and_say_how_many() = runTest(main.testDispatcher) {
+        val id = repository.create("Tools")
+        repository.add(id, repoSummary("a/one"))
+        repository.create("Reading")
+        val viewModel = CollectionsViewModel(repository, accounts).also { it.state.launchIn(backgroundScope) }
+        val written = mutableListOf<String>()
+
+        viewModel.exportTo { written += it }
+        advanceUntilIdle()
+
+        assertThat(written).containsExactly("Tools: github.com/a/one\nReading: ")
+        assertThat(viewModel.state.value.exported).isEqualTo(2)
+
+        viewModel.importShown()
+        viewModel.exportTo { throw java.io.IOException("full") }
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.exported).isNull()
+        assertThat(viewModel.state.value.fileFailed).isEqualTo(CollectionsFileFailure.WRITE)
+    }
+
+    @Test
+    fun a_file_brings_collections_back_or_says_it_is_not_one() = runTest(main.testDispatcher) {
+        val viewModel = CollectionsViewModel(repository, accounts).also { it.state.launchIn(backgroundScope) }
+        repository.restoreAnswer = ImportReport(lists = 2, added = 9)
+
+        viewModel.restoreFrom { "the file" }
+        advanceUntilIdle()
+
+        assertThat(repository.restored).containsExactly("the file")
+        assertThat(viewModel.state.value.restored).isEqualTo(ImportReport(2, 9))
+
+        viewModel.importShown()
+        repository.restoreAnswer = null
+        viewModel.restoreFrom { "not json" }
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.restored).isNull()
+        assertThat(viewModel.state.value.fileFailed).isEqualTo(CollectionsFileFailure.READ)
+
+        viewModel.importShown()
+        viewModel.restoreFrom { throw SecurityException("revoked") }
+        advanceUntilIdle()
+        assertThat(repository.restored).hasSize(2)
+        assertThat(viewModel.state.value.fileFailed).isEqualTo(CollectionsFileFailure.READ)
+    }
+
+    @Test
     fun one_collection_renames_takes_out_puts_back_and_deletes() = runTest(main.testDispatcher) {
         val id = repository.create("Tools")
         repository.add(id, repoSummary("a/one"))
