@@ -76,6 +76,8 @@ interface RepoRepository {
 
     suspend fun languages(id: RepoId): ForgeResult<List<RepoLanguage>>
 
+    suspend fun funding(id: RepoId, ref: String): List<fr.arthurbrugiere.forgeline.core.model.FundingLink> = emptyList()
+
     suspend fun forks(id: RepoId, page: Int): ForgeResult<fr.arthurbrugiere.forgeline.core.model.RepoPage> = ForgeResult.Failure(fr.arthurbrugiere.forgeline.core.forge.ForgeError.Unsupported)
 
     fun cachedRelease(id: RepoId, tag: String): Release?
@@ -255,6 +257,18 @@ class DefaultRepoRepository @Inject constructor(
     private val seenReleases = ConcurrentHashMap<Pair<RepoId, String>, Release>()
 
     override suspend fun languages(id: RepoId) = clients.repos(id.forge).languages(token(id), id)
+
+    override suspend fun funding(id: RepoId, ref: String): List<fr.arthurbrugiere.forgeline.core.model.FundingLink> {
+        val api = clients.repos(id.forge)
+        val token = token(id)
+        (api.fundingLinks(token, id) as? ForgeResult.Success)?.let { return it.value }
+        for (path in fr.arthurbrugiere.forgeline.core.model.FundingFile.paths) {
+            val text = (api.fileText(token, id, path, ref) as? ForgeResult.Success)?.value ?: continue
+            val links = fr.arthurbrugiere.forgeline.core.model.FundingFile.parse(text)
+            if (links.isNotEmpty()) return links
+        }
+        return emptyList()
+    }
 
     override suspend fun forks(id: RepoId, page: Int) = clients.repos(id.forge).forks(token(id), id, page)
 

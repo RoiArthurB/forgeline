@@ -389,7 +389,7 @@ fun RepoScreen(
                         },
                     ) {
                         if (details != null) {
-                            RepoHeader(details, state.starred, signedIn, onToggleStar, onLinkClick, onOpenUser, state.watching, onToggleWatch, watchLevel, { choosingWatch = true }, state.isForking, onFork = { forking = true }, onOpenWiki = { openWiki?.invoke(details.id, null) ?: onOpenInBrowser(details.id.wikiUrl) }, languages = state.languages, onOpenRepo = onOpenRepo)
+                            RepoHeader(details, state.starred, signedIn, onToggleStar, onLinkClick, onOpenUser, state.watching, onToggleWatch, watchLevel, { choosingWatch = true }, state.isForking, onFork = { forking = true }, onOpenWiki = { openWiki?.invoke(details.id, null) ?: onOpenInBrowser(details.id.wikiUrl) }, languages = state.languages, onOpenRepo = onOpenRepo, funding = state.funding, onSupport = onOpenInBrowser)
                         } else {
                             Text(id.name, style = Soft.type.title, color = Soft.colors.ink)
                         }

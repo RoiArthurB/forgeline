@@ -19,6 +19,8 @@ import fr.arthurbrugiere.forgeline.core.model.DiscussionUpvotes
 import fr.arthurbrugiere.forgeline.core.model.FileEdit
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.ForgeUser
+import fr.arthurbrugiere.forgeline.core.model.FundingLink
+import fr.arthurbrugiere.forgeline.core.model.FundingPlatform
 import fr.arthurbrugiere.forgeline.core.model.GitRefs
 import fr.arthurbrugiere.forgeline.core.model.IssueQuery
 import fr.arthurbrugiere.forgeline.core.model.IssueState
@@ -57,6 +59,7 @@ import fr.arthurbrugiere.forgeline.forge.github.graphql.DiscussionCommentsQuery
 import fr.arthurbrugiere.forgeline.forge.github.graphql.DiscussionQuery
 import fr.arthurbrugiere.forgeline.forge.github.graphql.DiscussionRepliesQuery
 import fr.arthurbrugiere.forgeline.forge.github.graphql.DiscussionsQuery
+import fr.arthurbrugiere.forgeline.forge.github.graphql.FundingQuery
 import fr.arthurbrugiere.forgeline.forge.github.graphql.MarkDiscussionAnswerMutation
 import fr.arthurbrugiere.forgeline.forge.github.graphql.PinnedQuery
 import fr.arthurbrugiere.forgeline.forge.github.graphql.RemoveReactionMutation
@@ -226,6 +229,18 @@ class GitHubRepoApi(
     override val conversationFilters: Set<ConversationFilter> get() = ConversationFilter.entries.toSet()
 
     private fun quoted(label: String) = if (label.any { it.isWhitespace() || it == ':' }) "\"${label.replace("\"", "")}\"" else label
+
+    override suspend fun fundingLinks(token: String?, id: RepoId): ForgeResult<List<FundingLink>> {
+        if (token == null) return ForgeResult.Failure(ForgeError.Unauthorized)
+        return forgeCall {
+            httpClient.gitHubOperation(apiBaseUrl, token, FundingQuery(id.owner, id.name)).map { data ->
+                data.repository?.fundingLinks.orEmpty().mapNotNull { link ->
+                    val url = link.url.takeIf { it.startsWith("https://") || it.startsWith("http://") } ?: return@mapNotNull null
+                    FundingLink(FundingPlatform.entries.firstOrNull { it.name == link.platform.rawValue } ?: FundingPlatform.CUSTOM, url)
+                }
+            }
+        }
+    }
 
     override suspend fun pinnedIssues(token: String?, id: RepoId): ForgeResult<List<IssueSummary>> {
         if (token == null) return ForgeResult.Success(emptyList())

@@ -62,3 +62,15 @@ query StarListItems($id: ID!, $after: String) {
     }
   }
 }
+
+query Sponsorable($login: String!) {
+  repositoryOwner(login: $login) {
+    __typename
+    ... on User {
+      hasSponsorsListing
+    }
+    ... on Organization {
+      hasSponsorsListing
+    }
+  }
+}

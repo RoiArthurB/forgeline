@@ -29,6 +29,7 @@ import androidx.compose.material.icons.automirrored.outlined.CallSplit
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.StarBorder
@@ -59,6 +60,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.arthurbrugiere.forgeline.R
+import fr.arthurbrugiere.forgeline.core.model.FundingLink
 import fr.arthurbrugiere.forgeline.core.model.Relation
 import fr.arthurbrugiere.forgeline.core.model.RepoDetails
 import fr.arthurbrugiere.forgeline.core.model.RepoId
@@ -93,6 +95,8 @@ internal fun RepoHeader(
     onOpenWiki: () -> Unit = {},
     languages: List<RepoLanguage> = emptyList(),
     onOpenRepo: (RepoId) -> Unit = {},
+    funding: List<FundingLink> = emptyList(),
+    onSupport: (String) -> Unit = {},
 ) {
     val colors = Soft.colors
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -129,6 +133,27 @@ internal fun RepoHeader(
             ) {
                 Icon(Icons.Outlined.Link, contentDescription = null, modifier = Modifier.size(18.dp), tint = colors.accent)
                 Text(url.removePrefix("https://").removePrefix("http://").trimEnd('/'), style = Soft.type.secondary, color = colors.accent)
+            }
+        }
+        if (funding.isNotEmpty()) {
+            Row(
+                Modifier.bleed(sides = HeaderInset, top = giveBack, bottom = giveBack).horizontalScroll(rememberScrollState()).padding(horizontal = HeaderInset),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(Icons.Outlined.FavoriteBorder, contentDescription = null, modifier = Modifier.size(18.dp), tint = colors.accent)
+                Text(stringResource(R.string.repo_support), style = Soft.type.secondary, color = colors.inkMuted, modifier = Modifier.padding(end = 2.dp))
+                funding.forEach { link ->
+                    Box(
+                        Modifier
+                            .heightIn(min = tall)
+                            .clip(SoftTokens.TagCorner)
+                            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.repo_support_open, link.label)) { onSupport(link.url) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        SoftTag(link.label, background = colors.accentSoft, content = colors.accent)
+                    }
+                }
             }
         }
         if (details.topics.isNotEmpty()) {

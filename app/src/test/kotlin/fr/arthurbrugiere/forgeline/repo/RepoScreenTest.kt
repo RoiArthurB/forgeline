@@ -233,6 +233,28 @@ class RepoScreenTest {
     }
 
     @Test
+    fun a_repository_that_can_be_supported_says_where_and_opens_it_in_the_browser() {
+        val funding = listOf(
+            fr.arthurbrugiere.forgeline.core.model.FundingLink(fr.arthurbrugiere.forgeline.core.model.FundingPlatform.GITHUB, "https://github.com/sponsors/octo"),
+            fr.arthurbrugiere.forgeline.core.model.FundingLink(fr.arthurbrugiere.forgeline.core.model.FundingPlatform.CUSTOM, "https://example.org/give"),
+        )
+        setContent(loaded.copy(funding = funding))
+
+        composeRule.onNodeWithText("Support").assertIsDisplayed()
+        composeRule.onNodeWithText("example.org/give").assertIsDisplayed()
+        composeRule.onNode(hasClickLabel("Support on GitHub Sponsors")).performClick()
+
+        assertThat(events).contains("browser:https://github.com/sponsors/octo")
+    }
+
+    @Test
+    fun a_repository_with_nothing_to_support_shows_no_support_row() {
+        setContent(loaded)
+
+        composeRule.onNodeWithText("Support").assertDoesNotExist()
+    }
+
+    @Test
     fun the_language_bar_names_the_main_languages_and_the_rest_as_other() {
         val languages = listOf("TypeScript" to 0.6, "Dart" to 0.2, "Svelte" to 0.1, "Python" to 0.05, "Ruby" to 0.03, "HCL" to 0.02)
             .map { (name, share) -> fr.arthurbrugiere.forgeline.core.model.RepoLanguage(name, share) }
@@ -1166,4 +1188,8 @@ class RepoScreenTest {
         composeRule.onNodeWithText("Contributors").assertHasClickAction()
         composeRule.onNodeWithText("MIT").assertHasNoClickAction()
     }
+}
+
+private fun hasClickLabel(label: String) = androidx.compose.ui.test.SemanticsMatcher("click label $label") {
+    it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.label == label
 }

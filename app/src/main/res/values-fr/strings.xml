@@ -383,6 +383,8 @@
     <string name="repo_fork">Fork</string>
     <string name="repo_forked_from">Fork de %1$s</string>
     <string name="repo_mirror_of">Miroir de %1$s</string>
+    <string name="repo_support">Soutenir</string>
+    <string name="repo_support_open">Soutenir sur %1$s</string>
     <string name="repo_no_readme">Ce dépôt n’a pas de README.</string>
     <string name="repo_unpushed_title">Rien de poussé pour l’instant</string>
     <string name="repo_unpushed_body">Aucun commit n’a encore été poussé dans ce dépôt : il n’a ni fichiers ni README.</string>
@@ -1035,6 +1037,7 @@
         <item quantity="other">%1$d sur %2$d chez %3$s</item>
     </plurals>
     <string name="user_organization">Organisation</string>
+    <string name="user_sponsor">Sponsoriser sur GitHub</string>
     <string name="no_browser">Aucun navigateur disponible pour ouvrir cette page</string>
     <string name="search">Rechercher</string>
     <string name="search_hint">Rechercher sur %1$s</string>

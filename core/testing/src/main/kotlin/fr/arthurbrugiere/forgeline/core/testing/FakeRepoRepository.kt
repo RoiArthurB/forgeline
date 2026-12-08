@@ -248,6 +248,14 @@ class FakeRepoRepository : RepoRepository {
 
     override suspend fun languages(id: RepoId) = languages
 
+    var funding: List<fr.arthurbrugiere.forgeline.core.model.FundingLink> = emptyList()
+    val fundingAsked = mutableListOf<String>()
+
+    override suspend fun funding(id: RepoId, ref: String): List<fr.arthurbrugiere.forgeline.core.model.FundingLink> {
+        fundingAsked += "${id.fullName}@$ref"
+        return funding
+    }
+
     var forkPages: List<List<fr.arthurbrugiere.forgeline.core.model.RepoSummary>>? = null
     var forksFailure: fr.arthurbrugiere.forgeline.core.forge.ForgeError? = null
     val forksAsked = mutableListOf<Int>()

@@ -602,4 +602,33 @@ class DefaultRepoRepositoryTest {
         assertThat(repository.hasHistory(ForgeInstance.SourceHut)).isTrue()
         assertThat(repository.hasPathHistory(ForgeInstance.SourceHut)).isFalse()
     }
+
+    @Test
+    fun funding_comes_from_the_forge_when_it_says_so() = runTest {
+        val sponsor = fr.arthurbrugiere.forgeline.core.model.FundingLink(fr.arthurbrugiere.forgeline.core.model.FundingPlatform.GITHUB, "https://github.com/sponsors/octo")
+        api.fundingLinks = ForgeResult.Success(listOf(sponsor))
+        api.files[id to ".github/FUNDING.yml"] = "liberapay: octo"
+
+        assertThat(repository.funding(id, "main")).containsExactly(sponsor)
+        assertThat(api.calls.filter { it.startsWith("file:") }).isEmpty()
+    }
+
+    @Test
+    fun otherwise_funding_is_read_from_the_first_funding_file_that_names_someone() = runTest {
+        api.files[id to ".github/FUNDING.yml"] = "# nothing yet"
+        api.files[id to "FUNDING.yml"] = "liberapay: octo\ncustom: https://example.org/give"
+        api.files[id to "docs/FUNDING.yml"] = "patreon: never-read"
+
+        val links = repository.funding(id, "trunk")
+
+        assertThat(links.map { it.url }).containsExactly("https://liberapay.com/octo", "https://example.org/give").inOrder()
+        assertThat(api.calls.filter { it.startsWith("file:") }).containsExactly("file:octo/repo:.github/FUNDING.yml@trunk", "file:octo/repo:FUNDING.yml@trunk").inOrder()
+    }
+
+    @Test
+    fun no_funding_file_means_no_links() = runTest {
+        assertThat(repository.funding(id, "main")).isEmpty()
+        api.failure = fr.arthurbrugiere.forgeline.core.forge.ForgeError.Http(404, "missing")
+        assertThat(repository.funding(id, "main")).isEmpty()
+    }
 }

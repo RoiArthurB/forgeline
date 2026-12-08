@@ -60,6 +60,10 @@ class FakeRepoApi : RepoApi {
     override suspend fun contents(token: String?, id: RepoId, path: String, ref: String): ForgeResult<List<RepoFile>> =
         answer("contents:${id.fullName}:$path@$ref", token) { directories[id to path] ?: emptyList() }
 
+    var fundingLinks: ForgeResult<List<fr.arthurbrugiere.forgeline.core.model.FundingLink>> = ForgeResult.Failure(fr.arthurbrugiere.forgeline.core.forge.ForgeError.Unsupported)
+
+    override suspend fun fundingLinks(token: String?, id: RepoId) = fundingLinks
+
     override suspend fun fileText(token: String?, id: RepoId, path: String, ref: String): ForgeResult<String> =
         answer("file:${id.fullName}:$path@$ref", token) { files[id to path] ?: "" }
 

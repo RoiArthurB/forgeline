@@ -303,6 +303,7 @@ data class UserProfile(
     val createdAt: Instant?,
     val links: List<ProfileLink> = emptyList(),
     val publicGists: Int = 0,
+    val sponsorsUrl: String? = null,
 )
 
 data class RepoSummary(

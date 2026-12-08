@@ -9,6 +9,8 @@ import fr.arthurbrugiere.forgeline.core.model.DiscussionCommentPage
 import fr.arthurbrugiere.forgeline.core.model.DiscussionReactions
 import fr.arthurbrugiere.forgeline.core.model.DiscussionUpvotes
 import fr.arthurbrugiere.forgeline.core.model.FileEdit
+import fr.arthurbrugiere.forgeline.core.model.FundingLink
+import fr.arthurbrugiere.forgeline.core.model.FundingPlatform
 import fr.arthurbrugiere.forgeline.core.model.IssueQuery
 import fr.arthurbrugiere.forgeline.core.model.IssueState
 import fr.arthurbrugiere.forgeline.core.model.Reaction
@@ -473,6 +475,29 @@ class GitHubRepoApiTest {
     fun a_repository_that_pins_nothing_answers_none() = runTest {
         assertThat(api { json("""{"data":{"repository":{"pinnedIssues":{"nodes":[]}}}}""") }.pinnedIssues("tok", paperclip).value()).isEmpty()
         assertThat(api { json("""{"data":{"repository":null},"errors":[{"type":"NOT_FOUND","message":"no"}]}""") }.pinnedIssues("tok", paperclip).value()).isEmpty()
+    }
+
+    @Test
+    fun funding_links_come_from_graphql_with_the_owner_s_defaults() = runTest {
+        val answer = """{"data":{"repository":{"fundingLinks":[{"platform":"GITHUB","url":"https://github.com/sponsors/octocat"},""" +
+            """{"platform":"LIBERAPAY","url":"https://liberapay.com/octo"},{"platform":"CUSTOM","url":"https://example.org/give"},""" +
+            """{"platform":"SOMETHING_NEW","url":"https://new.example.org/octo"},{"platform":"CUSTOM","url":"javascript:alert(1)"}]}}}"""
+
+        val links = api { json(answer) }.fundingLinks("tok", paperclip).value()
+
+        assertThat(links).containsExactly(
+            FundingLink(FundingPlatform.GITHUB, "https://github.com/sponsors/octocat"),
+            FundingLink(FundingPlatform.LIBERAPAY, "https://liberapay.com/octo"),
+            FundingLink(FundingPlatform.CUSTOM, "https://example.org/give"),
+            FundingLink(FundingPlatform.CUSTOM, "https://new.example.org/octo"),
+        ).inOrder()
+        assertThat((requests.single().body as io.ktor.http.content.TextContent).text).contains("fundingLinks")
+    }
+
+    @Test
+    fun signed_out_funding_is_left_to_the_files() = runTest {
+        assertThat(api { error("no request expected") }.fundingLinks(null, paperclip)).isEqualTo(ForgeResult.Failure(ForgeError.Unauthorized))
+        assertThat(requests).isEmpty()
     }
 
     @Test

@@ -370,6 +370,20 @@ class GitHubLiveContractTest {
     }
 
     @Test
+    fun a_repository_s_funding_links_and_a_sponsors_listing_still_read() = runBlocking {
+        org.junit.Assume.assumeTrue("needs LIVE_TEST_PAT", pat.isNotBlank())
+        val funding = GitHubRepoApi(client).fundingLinks(pat, RepoId("vuejs", "core"))
+        assertWithMessage("%s", "funding: $funding").that(funding).isInstanceOf(ForgeResult.Success::class.java)
+        val links = (funding as ForgeResult.Success).value
+        assertThat(links.map { it.platform }).contains(fr.arthurbrugiere.forgeline.core.model.FundingPlatform.GITHUB)
+        assertThat(links.all { it.url.startsWith("https://") }).isTrue()
+
+        val profile = GitHubUserApi(client).user(pat, "sindresorhus")
+        assertWithMessage("%s", "profile: $profile").that(profile).isInstanceOf(ForgeResult.Success::class.java)
+        assertThat((profile as ForgeResult.Success).value.sponsorsUrl).isEqualTo("https://github.com/sponsors/sindresorhus")
+    }
+
+    @Test
     fun first_issues_of_several_repositories_come_from_one_search() = runBlocking {
         val repos = listOf(RepoId("home-assistant", "core"), RepoId("godotengine", "godot"), RepoId("rust-lang", "rust"))
         val found = GitHubSearchApi(client).firstIssues(publicToken, repos)
