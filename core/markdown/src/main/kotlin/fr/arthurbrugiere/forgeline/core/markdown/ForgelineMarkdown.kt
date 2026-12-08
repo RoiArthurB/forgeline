@@ -5,7 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -13,19 +16,25 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
@@ -33,6 +42,8 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -69,6 +80,7 @@ import org.intellij.markdown.IElementType
 import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.MarkdownTokenTypes
 import org.intellij.markdown.ast.ASTNode
+import org.intellij.markdown.ast.getTextInNode
 
 val LocalOpenPicture = compositionLocalOf<((url: String, description: String?) -> Unit)?> { null }
 
@@ -79,6 +91,12 @@ val LocalOpenPictureLabel = compositionLocalOf<String?> { null }
 val LocalCopyCodeLabel = compositionLocalOf<String?> { null }
 
 const val MARKDOWN_COPY_CODE_TAG = "markdown-copy-code"
+
+const val MARKDOWN_DETAILS_TAG = "markdown-details"
+
+data class DetailsLabels(val untitled: String, val expanded: String, val collapsed: String)
+
+val LocalDetailsLabels = staticCompositionLocalOf { DetailsLabels("Details", "Expanded", "Collapsed") }
 
 const val MARKDOWN_PICTURE_TAG = "markdown-picture"
 
@@ -185,7 +203,14 @@ private fun Rendered(state: State, modifier: Modifier) {
         imageTransformer = ForgelineImageTransformer,
         components = markdownComponents(
             codeBlock = { MarkdownCodeBlock(it.content, it.node, it.typography.code) { code, language, style -> HighlightedCode(code, language, style) } },
-            codeFence = { MarkdownCodeFence(it.content, it.node, it.typography.code) { code, language, style -> HighlightedCode(code, language, style) } },
+            codeFence = { model ->
+                val details = remember(model.node, model.content) { model.node.foldedDetails(model.content) }
+                if (details != null) {
+                    Details(details)
+                } else {
+                    MarkdownCodeFence(model.content, model.node, model.typography.code) { code, language, style -> HighlightedCode(code, language, style) }
+                }
+            },
             heading1 = { AnchoredHeading(it, it.typography.h1) },
             heading2 = { AnchoredHeading(it, it.typography.h2) },
             heading3 = { AnchoredHeading(it, it.typography.h3) },
@@ -198,6 +223,49 @@ private fun Rendered(state: State, modifier: Modifier) {
             inlineImage = { InlinePicture(it) },
         ),
     )
+}
+
+private fun ASTNode.foldedDetails(content: String): FoldedDetails? {
+    val language = children.firstOrNull { it.type == MarkdownTokenTypes.FENCE_LANG }?.getTextInNode(content)?.toString() ?: return null
+    val lines = getTextInNode(content).toString().split('\n').drop(1)
+    val closed = lines.lastOrNull()?.trim()?.let { it.length >= 3 && it.all { char -> char == '`' } } == true
+    return ReadmePreprocessor.unfold((if (closed) lines.dropLast(1) else lines).joinToString("\n"), language)
+}
+
+@Composable
+private fun Details(details: FoldedDetails) {
+    val labels = LocalDetailsLabels.current
+    var expanded by rememberSaveable(details) { mutableStateOf(details.open) }
+    val soft = Soft.colors
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).testTag(MARKDOWN_DETAILS_TAG)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable(role = Role.Button) { expanded = !expanded }
+                .semantics { stateDescription = if (expanded) labels.expanded else labels.collapsed },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = null,
+                tint = soft.inkMuted,
+                modifier = Modifier.rotate(if (expanded) 90f else 0f),
+            )
+            Text(
+                details.summary.ifBlank { labels.untitled },
+                style = MaterialTheme.typography.titleSmall,
+                color = soft.ink,
+                modifier = Modifier.padding(start = 4.dp),
+            )
+        }
+        if (expanded && details.body.isNotBlank()) {
+            val state = remember(details.body) { parseForgeMarkdown(details.body) }
+            CompositionLocalProvider(LocalMarkdownSource provides details.body) {
+                Rendered(state, Modifier.fillMaxWidth().padding(start = 28.dp))
+            }
+        }
+    }
 }
 
 @Composable

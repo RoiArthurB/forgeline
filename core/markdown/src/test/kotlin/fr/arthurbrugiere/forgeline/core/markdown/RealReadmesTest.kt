@@ -38,10 +38,17 @@ class RealReadmesTest {
     }
 
     @Test
+    fun folded_details_keep_their_summary() {
+        val prose = prepared("NVIDIA_Model-Optimizer").second
+
+        assertWithMessage("folded news").that(prose).contains("```$DETAILS_LANGUAGE\nPrevious News\n- [2024/10/23]")
+    }
+
+    @Test
     fun code_blocks_are_byte_identical() {
         for (name in names) {
             val (input, output) = prepared(name)
-            assertWithMessage(name).that(fencedBlock.findAll(output).map { it.value }.toList())
+            assertWithMessage(name).that(fencedBlock.findAll(output).map { it.value }.filterNot { DETAILS_LANGUAGE in it.substringBefore('\n') }.toList())
                 .isEqualTo(fencedBlock.findAll(input).map { it.value }.toList())
         }
     }

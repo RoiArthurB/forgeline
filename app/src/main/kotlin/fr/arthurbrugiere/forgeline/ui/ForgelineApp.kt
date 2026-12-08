@@ -21,7 +21,9 @@ import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import fr.arthurbrugiere.forgeline.R
+import fr.arthurbrugiere.forgeline.core.markdown.DetailsLabels
 import fr.arthurbrugiere.forgeline.core.markdown.LocalCopyCodeLabel
+import fr.arthurbrugiere.forgeline.core.markdown.LocalDetailsLabels
 import fr.arthurbrugiere.forgeline.core.markdown.LocalOpenPicture
 import fr.arthurbrugiere.forgeline.core.markdown.LocalOpenPictureLabel
 import fr.arthurbrugiere.forgeline.core.model.Account
@@ -152,6 +154,7 @@ fun ForgelineApp(
             LocalOpenPicture provides { url, description -> navigator.navigate(PictureRoute(url, description)) },
             LocalOpenPictureLabel provides stringResource(R.string.picture_view),
             LocalCopyCodeLabel provides stringResource(R.string.markdown_copy_code),
+            LocalDetailsLabels provides DetailsLabels(stringResource(R.string.markdown_details), stringResource(R.string.markdown_details_expanded), stringResource(R.string.markdown_details_collapsed)),
         ) {
             ForgelineNavDisplay(navigator, session, onSignOut, onActAs, touredTrending)
         }

@@ -83,10 +83,54 @@ class ReadmePreprocessorTest {
     }
 
     @Test
-    fun details_are_shown_expanded_with_their_summary() {
-        val html = "<details>\n<summary>Advanced</summary>\n\nHidden text.\n</details>"
+    fun details_become_a_folded_block_with_their_summary_and_body() {
+        val html = "Intro\n\n<details>\n<summary>Advanced <b>setup</b></summary>\n\nHidden <i>text</i>.\n</details>\n\nAfter"
 
-        assertThat(prepare(html).trim()).isEqualTo("**Advanced**\n\nHidden text.")
+        assertThat(prepare(html)).isEqualTo("Intro\n\n\n\n```$DETAILS_LANGUAGE\nAdvanced setup\nHidden *text*.\n```\n\n\n\nAfter")
+    }
+
+    @Test
+    fun an_open_attribute_starts_the_block_unfolded() {
+        val folded = prepare("<details open><summary>Shown</summary>Body</details>")
+        val closed = prepare("<details close><summary>Hidden</summary>Body</details>")
+
+        assertThat(folded).contains("```$OPEN_DETAILS_LANGUAGE\nShown\nBody\n```")
+        assertThat(closed).contains("```$DETAILS_LANGUAGE\nHidden\nBody\n```")
+    }
+
+    @Test
+    fun a_folded_block_keeps_its_code_and_nested_blocks_and_fences_around_them() {
+        val html = "<details>\n<summary>Logs</summary>\n\n```\nE/crash <br> here\n```\n\n<details><summary>More</summary>Deep</details>\n</details>"
+
+        val prepared = prepare(html)
+
+        assertThat(prepared).startsWith("\n\n````$DETAILS_LANGUAGE\nLogs\n```\nE/crash <br> here\n```")
+        assertThat(prepared).contains("```$DETAILS_LANGUAGE\nMore\nDeep\n```")
+        assertThat(prepared.trim()).endsWith("````")
+        val outer = ReadmePreprocessor.unfold(prepared.trim().removePrefix("````$DETAILS_LANGUAGE\n").removeSuffix("\n````"), DETAILS_LANGUAGE)!!
+        assertThat(outer.summary).isEqualTo("Logs")
+        assertThat(outer.body).contains("```\nE/crash <br> here\n```")
+        assertThat(outer.open).isFalse()
+    }
+
+    @Test
+    fun a_summary_left_out_or_a_block_never_closed_still_reads() {
+        assertThat(prepare("<details>Just a body</details>")).contains("```$DETAILS_LANGUAGE\n\nJust a body\n```")
+        assertThat(prepare("<details><summary>Open forever</summary>Body").trim()).isEqualTo("**Open forever**Body")
+    }
+
+    @Test
+    fun a_details_tag_in_code_is_left_as_written() {
+        val markdown = "Write `<details>` like this:\n\n```html\n<details><summary>x</summary></details>\n```\n"
+
+        assertThat(prepare(markdown)).isEqualTo(markdown)
+    }
+
+    @Test
+    fun only_the_two_folded_languages_unfold() {
+        assertThat(ReadmePreprocessor.unfold("Title\nBody", "kotlin")).isNull()
+        assertThat(ReadmePreprocessor.unfold("Title\nBody", null)).isNull()
+        assertThat(ReadmePreprocessor.unfold("Title\nBody\nmore", OPEN_DETAILS_LANGUAGE)).isEqualTo(FoldedDetails("Title", "Body\nmore", open = true))
     }
 
     @Test
