@@ -21,12 +21,13 @@ import fr.arthurbrugiere.forgeline.forge.sourcehut.graphql.MeQuery
 import io.ktor.client.HttpClient
 
 class SourceHutApis(http: HttpClient) : ForgeApis {
-    override val issues = SourceHutIssueApi(http)
+    private val patchsets = SourceHutPatchsets(http)
+    override val issues = SourceHutIssueApi(http, patchsets = patchsets)
     override val actions = SourceHutActionsApi(http)
-    override val repos = SourceHutRepoApi(http, tickets = issues, builds = actions)
+    override val repos = SourceHutRepoApi(http, tickets = issues, builds = actions, patchsets = patchsets)
     override val users = SourceHutUserApi(http)
     override val auth: ForgeAuthApi = SourceHutAuthApi(http)
-    override val pulls = SourceHutPullRequestApi(http)
+    override val pulls = SourceHutPullRequestApi(http, patchsets)
     override val repoSettings = UnsupportedRepoSettingsApi()
     override val ownerSettings = SourceHutOwnerSettingsApi(http)
     override val stars = UnsupportedStarApi()

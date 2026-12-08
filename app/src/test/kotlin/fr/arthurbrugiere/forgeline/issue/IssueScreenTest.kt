@@ -562,6 +562,30 @@ class IssueScreenTest {
         reach(hasText("This conversation is locked.", substring = true))
     }
 
+    private val patchset = opened.copy(
+        issue = issueDetails(ref, "Add a man page").copy(pullRequest = PullRequestInfo(false, false, "", "", 12, 3, 2, 1)),
+        repliesByEmail = true,
+    )
+
+    @Test
+    fun a_patchset_says_replies_go_by_email_and_takes_no_comment() {
+        setContent(patchset)
+
+        reach(hasText("Replies to a patchset are sent by email", substring = true))
+        composeRule.onNode(hasSetTextAction()).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Comment").assertDoesNotExist()
+    }
+
+    @Test
+    fun whoever_may_change_a_patchset_s_status_still_closes_it() {
+        setContent(patchset.copy(canChangeState = true))
+
+        reach(hasText("Close pull request"))
+        composeRule.onNodeWithText("Close pull request").performClick()
+
+        assertThat(events).containsExactly("toggle")
+    }
+
     @Test
     fun who_it_is_assigned_to_and_its_milestone_show_under_the_title() {
         val triaged = issueDetails(ref, "Crash on start").copy(

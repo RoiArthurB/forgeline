@@ -74,6 +74,8 @@ interface IssueApi {
 
     val issueOnly: Set<ConversationAction> get() = emptySet()
 
+    fun repliesByEmail(ref: IssueRef): Boolean = false
+
     suspend fun labels(token: String, repo: RepoId): ForgeResult<List<Label>> = unsupported
 
     suspend fun createLabel(token: String, repo: RepoId, name: String, color: String): ForgeResult<Label> = unsupported

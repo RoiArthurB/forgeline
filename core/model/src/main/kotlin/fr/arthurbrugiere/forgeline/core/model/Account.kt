@@ -11,7 +11,11 @@ enum class ForgeType {
 
     SOURCEHUT;
 
-    val numbersMergeRequestsApart: Boolean get() = this == GITLAB
+    val numbersMergeRequestsApart: Boolean get() = this == GITLAB || this == SOURCEHUT
+
+    val hidesIssuesWhenOff: Boolean get() = this == SOURCEHUT
+
+    val opensPullRequests: Boolean get() = this != SOURCEHUT
 
     val speaksForgejo: Boolean get() = this == FORGEJO || this == GITEA
 

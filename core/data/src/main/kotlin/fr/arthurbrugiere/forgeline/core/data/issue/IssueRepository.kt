@@ -106,6 +106,8 @@ interface IssueRepository {
 
     fun reacts(forge: ForgeInstance): Boolean = true
 
+    fun repliesByEmail(ref: IssueRef): Boolean = false
+
     suspend fun savedReplies(forge: ForgeInstance): ForgeResult<List<SavedReply>>
 
     suspend fun issueTypes(repo: RepoId): ForgeResult<List<IssueType>>
@@ -398,6 +400,8 @@ class DefaultIssueRepository @Inject constructor(
     override fun editsComments(forge: ForgeInstance) = clients.issues(forge).editsComments
 
     override fun reacts(forge: ForgeInstance) = clients.issues(forge).reacts
+
+    override fun repliesByEmail(ref: IssueRef) = clients.issues(ref.repo.forge).repliesByEmail(ref)
 
     override suspend fun savedReplies(forge: ForgeInstance) = signedIn(forge) { savedReplies(it) }
 

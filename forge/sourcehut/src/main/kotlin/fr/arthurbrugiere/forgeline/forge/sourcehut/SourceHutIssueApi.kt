@@ -52,10 +52,17 @@ internal const val TODO_SRHT_QUERY = "https://todo.sr.ht/query"
 class SourceHutIssueApi(
     private val httpClient: HttpClient,
     private val forge: ForgeInstance = ForgeInstance.SourceHut,
+    private val patchsets: SourceHutPatchsets = SourceHutPatchsets(httpClient),
 ) : IssueApi {
     override val actions: Set<ConversationAction> = setOf(
         ConversationAction.LABELS, ConversationAction.ASSIGNEES, ConversationAction.CLOSE_REASON, ConversationAction.DELETE,
     )
+
+    override val issueOnly: Set<ConversationAction> get() = actions
+
+    override fun repliesByEmail(ref: IssueRef): Boolean = ref.isPullRequest == true
+
+    private val IssueRef.isPatchset: Boolean get() = isPullRequest == true
 
     private suspend fun <D : com.apollographql.apollo.api.Operation.Data> todo(token: String?, operation: com.apollographql.apollo.api.Operation<D>) =
         httpClient.srht(token, operation, TODO_SRHT_QUERY)
@@ -98,6 +105,7 @@ class SourceHutIssueApi(
     }
 
     override suspend fun issue(token: String?, ref: IssueRef): ForgeResult<IssueDetails> = forgeCall {
+        if (ref.isPatchset) return@forgeCall patchsets.details(token, ref)
         todo(token, TicketQuery(ref.repo.owner.username, ref.repo.name, ref.number)).then { data ->
             val ticket = data.user?.tracker?.ticket ?: return@then notFound("ticket ${ref.repo.fullName}#${ref.number}")
             ForgeResult.Success(ticket.ticketFields.toDetails(ref))
@@ -105,6 +113,7 @@ class SourceHutIssueApi(
     }
 
     override suspend fun timeline(token: String?, ref: IssueRef, page: Int): ForgeResult<TimelinePage> = forgeCall {
+        if (ref.isPatchset) return@forgeCall patchsets.timeline(token, ref, page)
         if (page > 1) return@forgeCall ForgeResult.Success(TimelinePage(emptyList(), null))
         val events = mutableListOf<EventFields>()
         var cursor: String? = null
@@ -120,6 +129,7 @@ class SourceHutIssueApi(
     }
 
     override suspend fun comment(token: String, ref: IssueRef, body: String): ForgeResult<TimelineItem.Comment> = forgeCall {
+        if (ref.isPatchset) return@forgeCall ForgeResult.Failure(ForgeError.Unsupported)
         withTracker(token, ref.repo) { tracker ->
             todo(token, SubmitCommentMutation(tracker.id, ref.number, body)).then { data ->
                 val comment = data.submitComment.eventFields.toItems(ref.repo).filterIsInstance<TimelineItem.Comment>().firstOrNull()
@@ -129,6 +139,7 @@ class SourceHutIssueApi(
     }
 
     override suspend fun edit(token: String, ref: IssueRef, title: String, body: String): ForgeResult<Unit> = forgeCall {
+        if (ref.isPatchset) return@forgeCall ForgeResult.Failure(ForgeError.Unsupported)
         withTracker(token, ref.repo) { tracker -> todo(token, UpdateTicketMutation(tracker.id, ref.number, title, Optional.present(body.ifBlank { null }))).map { } }
     }
 
@@ -141,6 +152,7 @@ class SourceHutIssueApi(
     }
 
     override suspend fun setOpen(token: String, ref: IssueRef, open: Boolean, reason: CloseReason?): ForgeResult<Unit> = forgeCall {
+        if (ref.isPatchset) return@forgeCall patchsets.setOpen(token, ref, open)
         withTracker(token, ref.repo) { tracker ->
             val (status, resolution) = if (open) {
                 TicketStatus.REPORTED to TicketResolution.UNRESOLVED
@@ -230,10 +242,12 @@ class SourceHutIssueApi(
     }
 
     override suspend fun delete(token: String, ref: IssueRef): ForgeResult<Unit> = forgeCall {
+        if (ref.isPatchset) return@forgeCall ForgeResult.Failure(ForgeError.Unsupported)
         withTracker(token, ref.repo) { tracker -> todo(token, DeleteTicketMutation(tracker.id, ref.number)).map { } }
     }
 
     override suspend fun isSubscribed(token: String, login: String, ref: IssueRef): ForgeResult<Boolean> = forgeCall {
+        if (ref.isPatchset) return@forgeCall ForgeResult.Failure(ForgeError.Unsupported)
         todo(token, TicketQuery(ref.repo.owner.username, ref.repo.name, ref.number)).then { data ->
             val ticket = data.user?.tracker?.ticket ?: return@then notFound("ticket ${ref.repo.fullName}#${ref.number}")
             ForgeResult.Success(ticket.subscription != null)
@@ -241,6 +255,7 @@ class SourceHutIssueApi(
     }
 
     override suspend fun setSubscribed(token: String, login: String, ref: IssueRef, subscribed: Boolean): ForgeResult<Unit> = forgeCall {
+        if (ref.isPatchset) return@forgeCall ForgeResult.Failure(ForgeError.Unsupported)
         withTracker(token, ref.repo) { tracker ->
             if (subscribed) todo(token, TicketSubscribeMutation(tracker.id, ref.number)).map { } else todo(token, TicketUnsubscribeMutation(tracker.id, ref.number)).map { }
         }

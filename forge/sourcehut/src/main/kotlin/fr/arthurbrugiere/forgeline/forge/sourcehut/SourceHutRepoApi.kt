@@ -41,16 +41,22 @@ class SourceHutRepoApi(
     private val forge: ForgeInstance = ForgeInstance.SourceHut,
     private val tickets: SourceHutIssueApi = SourceHutIssueApi(httpClient, forge),
     private val builds: SourceHutActionsApi = SourceHutActionsApi(httpClient),
+    private val patchsets: SourceHutPatchsets = SourceHutPatchsets(httpClient),
 ) : RepoApi {
     override suspend fun repo(token: String?, id: RepoId): ForgeResult<RepoDetails> = forgeCall { coroutineScope { details(token, id) } }
 
     private suspend fun kotlinx.coroutines.CoroutineScope.details(token: String?, id: RepoId): ForgeResult<RepoDetails> {
         val tracker = async { tickets.tracker(token, id) }
+        val list = async { patchsets.mailingList(token, id) }
         return when (val result = httpClient.srht(token, RepoQuery(id.owner.username, id.name)).then { located(id, it.user, it.user?.repository) }) {
-            is ForgeResult.Failure -> result.also { tracker.cancel() }
+            is ForgeResult.Failure -> result.also {
+                tracker.cancel()
+                list.cancel()
+            }
             is ForgeResult.Success -> {
                 val repo = result.value
                 val hasTickets = tracker.await() is ForgeResult.Success
+                val hasList = (list.await() as? ForgeResult.Success)?.value != null
                 ForgeResult.Success(
                     RepoDetails(
                         id = id,
@@ -70,8 +76,8 @@ class SourceHutRepoApi(
                         hasActions = true,
                         hasIssues = hasTickets,
                         isEmpty = repo.HEAD == null,
-                        listsConversations = hasTickets,
-                        listsPullRequests = false,
+                        listsConversations = hasTickets || hasList,
+                        listsPullRequests = hasList,
                     ),
                 )
             }
@@ -166,7 +172,7 @@ class SourceHutRepoApi(
 
     override suspend fun issues(token: String?, id: RepoId, query: IssueQuery): ForgeResult<List<IssueSummary>> = tickets.tickets(token, id, query)
 
-    override suspend fun pullRequests(token: String?, id: RepoId, query: IssueQuery): ForgeResult<List<IssueSummary>> = ForgeResult.Failure(ForgeError.Unsupported)
+    override suspend fun pullRequests(token: String?, id: RepoId, query: IssueQuery): ForgeResult<List<IssueSummary>> = patchsets.patchsets(token, id, query)
 
     override suspend fun workflowRuns(token: String?, id: RepoId): ForgeResult<List<WorkflowRun>> = builds.runs(token, id)
 

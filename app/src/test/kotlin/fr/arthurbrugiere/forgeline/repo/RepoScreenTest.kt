@@ -636,6 +636,14 @@ class RepoScreenTest {
     }
 
     @Test
+    fun a_sourcehut_patchset_is_sent_by_email_not_opened_here() {
+        val hare = RepoId("~sircmpwn", "hare", fr.arthurbrugiere.forgeline.core.model.ForgeInstance.SourceHut)
+        setContent(loaded.copy(requested = hare, details = loaded.details?.copy(id = hare), tab = RepoTab.PULLS, pulls = Loadable.Loaded(emptyList())))
+
+        composeRule.onNodeWithText("New pull request").assertDoesNotExist()
+    }
+
+    @Test
     fun the_readme_and_code_name_the_branch_they_show() {
         setContent(loaded)
         composeRule.onNode(hasContentDescription("Browsing main. Switch branch or tag")).assertIsDisplayed()

@@ -760,6 +760,18 @@ class RepoViewModelTest {
         assertThat(RepoUiState(scdoc, details = details.copy(listsConversations = false)).tabs).doesNotContain(RepoTab.ISSUES)
     }
 
+    @Test
+    fun a_sourcehut_repository_with_a_mailing_list_and_no_tracker_has_pull_requests_and_no_tickets() {
+        val hare = RepoId("~sircmpwn", "hare", ForgeInstance.SourceHut)
+        val details = repoDetails("~sircmpwn/hare").copy(id = hare, hasIssues = false, listsConversations = true, listsPullRequests = true)
+
+        assertThat(RepoUiState(hare, details = details).tabs).contains(RepoTab.PULLS)
+        assertThat(RepoUiState(hare, details = details).tabs).doesNotContain(RepoTab.ISSUES)
+        assertThat(RepoUiState(hare, details = details.copy(hasIssues = true)).tabs).containsAtLeast(RepoTab.ISSUES, RepoTab.PULLS).inOrder()
+        val github = details.copy(id = RepoId("octo", "repo"), hasIssues = false)
+        assertThat(RepoUiState(github.id, details = github).tabs).contains(RepoTab.ISSUES)
+    }
+
     private suspend fun signIn() = accounts.signIn(ForgeInstance.GitHub, ForgeUser("me", null, null), "t")
 
     @Test
