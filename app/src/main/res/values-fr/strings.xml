@@ -557,6 +557,11 @@
     <string name="markdown_details_collapsed">Replié</string>
     <string name="issue_comment_select">Sélectionner le texte</string>
     <string name="file_copy">Copier le fichier</string>
+    <string name="notebook_show_source">Voir le JSON</string>
+    <string name="notebook_show_rendered">Voir le notebook</string>
+    <string name="notebook_in">Entrée [%1$d]</string>
+    <string name="notebook_in_not_run">Entrée [ ] non exécutée</string>
+    <string name="notebook_output_picture">Image produite par la cellule</string>
     <string name="file_edit">Modifier le fichier</string>
     <string name="edit_file_title">Modifier %1$s</string>
     <string name="edit_file_on_branch">sur %1$s</string>
@@ -1277,6 +1282,11 @@
         <item quantity="one">%1$d dépôt</item>
         <item quantity="many">%1$d dépôts</item>
         <item quantity="other">%1$d dépôts</item>
+    </plurals>
+    <plurals name="notebook_more_lines">
+        <item quantity="one">…et %1$d ligne de plus. Voir le JSON pour tout lire.</item>
+        <item quantity="many">…et %1$d lignes de plus. Voir le JSON pour tout lire.</item>
+        <item quantity="other">…et %1$d lignes de plus. Voir le JSON pour tout lire.</item>
     </plurals>
     <plurals name="collections_imported_lists">
         <item quantity="one">%1$d liste importée,</item>

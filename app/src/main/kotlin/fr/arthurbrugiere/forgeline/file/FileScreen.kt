@@ -125,6 +125,7 @@ fun FileRoute(
         onOpenHistory = { onOpenHistory(target) },
         onOpenBlame = { onOpenBlame(target) },
         onEdit = { onEdit(target) },
+        onToggleSource = viewModel::toggleSource,
         lines = route.lines,
         onOpenRepo = { onOpenRepo(target.id) },
     )
@@ -143,6 +144,7 @@ fun FileScreen(
     onOpenHistory: () -> Unit = {},
     onOpenBlame: () -> Unit = {},
     onEdit: () -> Unit = {},
+    onToggleSource: () -> Unit = {},
     lines: IntRange? = null,
     onOpenRepo: (() -> Unit)? = null,
 ) {
@@ -184,6 +186,9 @@ fun FileScreen(
                     )
                 }
                 FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (state.notebook != null && lines == null) {
+                        SoftTonalButton(stringResource(if (state.showSource) R.string.notebook_show_rendered else R.string.notebook_show_source), onClick = onToggleSource)
+                    }
                     if (state.hasHistory) SoftTonalButton(stringResource(R.string.history_open), onClick = onOpenHistory)
                     if (state.canBlame && content is Loadable.Loaded && content.value is FileContent.Text) {
                         SoftTonalButton(stringResource(R.string.blame_open), onClick = onOpenBlame)
@@ -225,7 +230,9 @@ fun FileScreen(
                         action = stringResource(R.string.repo_open_on_forge, state.target.id.forge.displayName),
                         onAction = { onOpenInBrowser(state.webUrl) },
                     )
-                    is FileContent.Text -> if (CodeHighlighter.isMarkdown(state.target.path) && lines == null) {
+                    is FileContent.Text -> if (state.notebook != null && !state.showSource && lines == null) {
+                        NotebookFile(state.notebook, state.readmeContext, onLinkClick)
+                    } else if (CodeHighlighter.isMarkdown(state.target.path) && lines == null) {
                         MarkdownFile(file.text, state, onLinkClick)
                     } else {
                         CodeFile(file.text, state.target.path, lines)

@@ -575,6 +575,11 @@
     <string name="markdown_details_collapsed">Collapsed</string>
     <string name="issue_comment_select">Select text</string>
     <string name="file_copy">Copy file</string>
+    <string name="notebook_show_source">Show JSON</string>
+    <string name="notebook_show_rendered">Show notebook</string>
+    <string name="notebook_in">In [%1$d]</string>
+    <string name="notebook_in_not_run">In [ ] not run</string>
+    <string name="notebook_output_picture">Picture the cell drew</string>
     <string name="file_edit">Edit file</string>
     <string name="edit_file_title">Edit %1$s</string>
     <string name="edit_file_on_branch">on %1$s</string>
@@ -1292,6 +1297,10 @@
     <plurals name="collections_count">
         <item quantity="one">%1$d repository</item>
         <item quantity="other">%1$d repositories</item>
+    </plurals>
+    <plurals name="notebook_more_lines">
+        <item quantity="one">…and %1$d more line. Show JSON to read it all.</item>
+        <item quantity="other">…and %1$d more lines. Show JSON to read them all.</item>
     </plurals>
     <plurals name="collections_imported_lists">
         <item quantity="one">%1$d list imported,</item>

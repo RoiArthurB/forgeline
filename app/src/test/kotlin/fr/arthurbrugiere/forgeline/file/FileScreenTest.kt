@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import coil3.asImage
@@ -45,6 +46,64 @@ class FileScreenTest {
         readmeContext = ReadmeContext("https://raw.example/", "https://blob.example/", "docs/"),
     )
 
+    private val notebookJson = "{\"cells\":[]}"
+
+    private val iris = Notebook(
+        "python",
+        listOf(
+            NotebookCell.Markdown("# Iris study"),
+            NotebookCell.Code(
+                "import pandas as pd",
+                7,
+                listOf(
+                    NotebookOutput.Text("loaded 150 rows"),
+                    NotebookOutput.Text("ZeroDivisionError: division by zero", isError = true),
+                    NotebookOutput.Markdown("**done**"),
+                    NotebookOutput.Picture("image/png", "iVBORw0KGgo="),
+                ),
+            ),
+            NotebookCell.Code("x = 1", null, emptyList()),
+            NotebookCell.Raw("raw words"),
+        ),
+    )
+
+    @Test
+    fun a_notebook_shows_its_cells_rendered_and_its_json_a_tap_away() {
+        setContent(state("analysis/iris.ipynb", Loadable.Loaded(FileContent.Text(notebookJson))).copy(notebook = iris))
+
+        composeRule.onNodeWithTag(NOTEBOOK_TAG).assertIsDisplayed()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText("Iris study").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithText("Iris study").assertIsDisplayed()
+        composeRule.onNodeWithText("In [7]").assertIsDisplayed()
+        composeRule.onNodeWithText("import pandas as pd").assertIsDisplayed()
+        composeRule.onNodeWithText("loaded 150 rows").assertIsDisplayed()
+        composeRule.onNodeWithText("ZeroDivisionError: division by zero").assertExists()
+        composeRule.onNodeWithTag(NOTEBOOK_TAG).performScrollToNode(hasText("raw words"))
+        composeRule.onNodeWithText("In [ ] not run").assertExists()
+        composeRule.onNodeWithText("raw words").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Show JSON").performClick()
+        assertThat(events).contains("source")
+    }
+
+    @Test
+    fun asked_for_its_json_a_notebook_shows_the_file_as_code() {
+        setContent(state("analysis/iris.ipynb", Loadable.Loaded(FileContent.Text(notebookJson))).copy(notebook = iris, showSource = true))
+
+        composeRule.onNodeWithTag(NOTEBOOK_TAG).assertDoesNotExist()
+        composeRule.onNodeWithText(notebookJson, substring = true).assertExists()
+        composeRule.onNodeWithText("Show notebook").performClick()
+        assertThat(events).contains("source")
+    }
+
+    @Test
+    fun a_link_to_lines_of_a_notebook_opens_its_json_on_them() {
+        setContent(state("analysis/iris.ipynb", Loadable.Loaded(FileContent.Text(notebookJson))).copy(notebook = iris), lines = 1..1)
+
+        composeRule.onNodeWithTag(NOTEBOOK_TAG).assertDoesNotExist()
+        composeRule.onNodeWithText("Show JSON").assertDoesNotExist()
+    }
+
     private fun setContent(state: FileUiState, lines: IntRange? = null, onOpenRepo: (() -> Unit)? = null) {
         composeRule.setContent {
             FileScreen(
@@ -57,6 +116,7 @@ class FileScreenTest {
                 onOpenHistory = { events += "history" },
                 onOpenBlame = { events += "blame" },
                 onEdit = { events += "edit" },
+                onToggleSource = { events += "source" },
                 lines = lines,
                 onOpenRepo = onOpenRepo,
             )
