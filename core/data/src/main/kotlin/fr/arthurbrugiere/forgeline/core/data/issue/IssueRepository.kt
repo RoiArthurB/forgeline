@@ -100,6 +100,10 @@ interface IssueRepository {
 
     suspend fun labels(repo: RepoId): ForgeResult<List<Label>>
 
+    fun managesLabels(forge: ForgeInstance): Boolean = false
+
+    fun managesMilestones(forge: ForgeInstance): Boolean = false
+
     fun keepsSavedReplies(forge: ForgeInstance): Boolean
 
     fun editsComments(forge: ForgeInstance): Boolean = true
@@ -392,6 +396,10 @@ class DefaultIssueRepository @Inject constructor(
         signedIn(ref.repo.forge, call).also { if (it is ForgeResult.Success) changes.tryEmit(ref) }
 
     override suspend fun labels(repo: RepoId) = signedIn(repo.forge) { labels(it, repo) }
+
+    override fun managesLabels(forge: ForgeInstance) = clients.issues(forge).managesLabels
+
+    override fun managesMilestones(forge: ForgeInstance) = clients.issues(forge).managesMilestones
 
     override fun keepsSavedReplies(forge: ForgeInstance) = clients.issues(forge).keepsSavedReplies
 

@@ -87,6 +87,22 @@ class GitHubLiveContractTest {
     }
 
     @Test
+    fun milestones_still_read_with_their_progress_and_their_issues() = runBlocking {
+        val cli = RepoId("cli", "cli")
+        val closed = GitHubIssueApi(client).milestoneDetails(publicToken, cli, fr.arthurbrugiere.forgeline.core.model.MilestoneState.CLOSED)
+        assertWithMessage("%s", "milestones: $closed").that(closed).isInstanceOf(ForgeResult.Success::class.java)
+        val counted = (closed as ForgeResult.Success).value.first { (it.total ?: 0) > 0 }
+        assertWithMessage("state").that(counted.state).isEqualTo(fr.arthurbrugiere.forgeline.core.model.MilestoneState.CLOSED)
+
+        val issues = GitHubRepoApi(client).issues(publicToken, cli, fr.arthurbrugiere.forgeline.core.model.IssueQuery(open = false, milestone = counted.title))
+        assertWithMessage("%s", "issues of ${counted.title}: $issues").that((issues as ForgeResult.Success).value).isNotEmpty()
+
+        val token = publicToken ?: return@runBlocking
+        val labels = GitHubIssueApi(client).repoLabels(token, cli)
+        assertWithMessage("%s", "labels: $labels").that((labels as ForgeResult.Success).value.map { it.name }).contains("bug")
+    }
+
+    @Test
     fun issue_forms_still_come_beside_markdown_templates() = runBlocking {
         assumeTrue("neither GITHUB_READ_TOKEN nor LIVE_TEST_PAT set", runToken.isNotBlank())
 

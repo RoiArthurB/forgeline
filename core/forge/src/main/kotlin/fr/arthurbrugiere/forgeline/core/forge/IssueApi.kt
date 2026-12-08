@@ -13,12 +13,17 @@ import fr.arthurbrugiere.forgeline.core.model.IssueRef
 import fr.arthurbrugiere.forgeline.core.model.IssueTemplate
 import fr.arthurbrugiere.forgeline.core.model.IssueType
 import fr.arthurbrugiere.forgeline.core.model.Label
+import fr.arthurbrugiere.forgeline.core.model.LabelDraft
 import fr.arthurbrugiere.forgeline.core.model.LinkedIssue
 import fr.arthurbrugiere.forgeline.core.model.Milestone
+import fr.arthurbrugiere.forgeline.core.model.MilestoneDetails
+import fr.arthurbrugiere.forgeline.core.model.MilestoneDraft
+import fr.arthurbrugiere.forgeline.core.model.MilestoneState
 import fr.arthurbrugiere.forgeline.core.model.ProjectItem
 import fr.arthurbrugiere.forgeline.core.model.ProjectStatus
 import fr.arthurbrugiere.forgeline.core.model.Reaction
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.core.model.RepoLabel
 import fr.arthurbrugiere.forgeline.core.model.RepoRights
 import fr.arthurbrugiere.forgeline.core.model.RepoSummary
 import fr.arthurbrugiere.forgeline.core.model.SavedReply
@@ -129,6 +134,30 @@ interface IssueApi {
     suspend fun setMilestone(token: String, ref: IssueRef, milestone: Milestone?): ForgeResult<Unit> = unsupported
 
     suspend fun setLocked(token: String, ref: IssueRef, locked: Boolean): ForgeResult<Unit> = unsupported
+
+    val managesLabels: Boolean get() = false
+
+    val describesLabels: Boolean get() = true
+
+    suspend fun repoLabels(token: String, repo: RepoId): ForgeResult<List<RepoLabel>> = unsupported
+
+    suspend fun createLabel(token: String, repo: RepoId, draft: LabelDraft): ForgeResult<RepoLabel> = unsupported
+
+    suspend fun updateLabel(token: String, repo: RepoId, label: RepoLabel, draft: LabelDraft): ForgeResult<RepoLabel> = unsupported
+
+    suspend fun deleteLabel(token: String, repo: RepoId, label: RepoLabel): ForgeResult<Unit> = unsupported
+
+    val managesMilestones: Boolean get() = false
+
+    suspend fun milestoneDetails(token: String?, repo: RepoId, state: MilestoneState): ForgeResult<List<MilestoneDetails>> = unsupported
+
+    suspend fun createMilestone(token: String, repo: RepoId, draft: MilestoneDraft): ForgeResult<MilestoneDetails> = unsupported
+
+    suspend fun updateMilestone(token: String, repo: RepoId, milestone: MilestoneDetails, draft: MilestoneDraft): ForgeResult<MilestoneDetails> = unsupported
+
+    suspend fun setMilestoneState(token: String, repo: RepoId, milestone: MilestoneDetails, state: MilestoneState): ForgeResult<MilestoneDetails> = unsupported
+
+    suspend fun deleteMilestone(token: String, repo: RepoId, milestone: MilestoneDetails): ForgeResult<Unit> = unsupported
 
     suspend fun isPinned(token: String, ref: IssueRef): ForgeResult<Boolean> = unsupported
 

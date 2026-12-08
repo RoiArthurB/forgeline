@@ -218,7 +218,7 @@ class GitHubRepoApi(
 
     private suspend fun search(token: String?, id: RepoId, query: IssueQuery, isPullRequest: Boolean): ForgeResult<List<IssueSummary>> {
         val words = query.text.trim()
-        val filters = listOfNotNull(query.label?.let { "label:${quoted(it)}" }, query.author?.let { "author:$it" }, query.assignee?.let { "assignee:$it" })
+        val filters = listOfNotNull(query.label?.let { "label:${quoted(it)}" }, query.author?.let { "author:$it" }, query.assignee?.let { "assignee:$it" }, query.milestone?.let { "milestone:\"${it.replace("\"", "")}\"" })
         val q = (listOf("repo:${id.fullName}", if (isPullRequest) "is:pr" else "is:issue", if (query.open) "is:open" else "is:closed") + filters + words)
             .filter { it.isNotEmpty() }.joinToString(" ")
         val order = if (words.isEmpty()) mapOf("sort" to "created", "order" to "desc") else emptyMap()

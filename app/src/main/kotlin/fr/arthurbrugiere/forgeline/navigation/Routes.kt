@@ -204,6 +204,21 @@ data class RepoSettingsRoute(val host: String, val owner: String, val name: Stri
 }
 
 @Serializable
+data class LabelsRoute(val host: String, val owner: String, val name: String) : NavKey {
+    val repo: RepoId get() = RepoId(owner, name, ForgeInstance.of(host))
+}
+
+@Serializable
+data class MilestonesRoute(val host: String, val owner: String, val name: String) : NavKey {
+    val repo: RepoId get() = RepoId(owner, name, ForgeInstance.of(host))
+}
+
+@Serializable
+data class MilestoneRoute(val host: String, val owner: String, val name: String, val id: Long, val closed: Boolean = false) : NavKey {
+    val repo: RepoId get() = RepoId(owner, name, ForgeInstance.of(host))
+}
+
+@Serializable
 data class ForksRoute(val host: String, val owner: String, val name: String) : NavKey {
     val repo: RepoId get() = RepoId(owner, name, ForgeInstance.of(host))
 }

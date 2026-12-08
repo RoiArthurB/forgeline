@@ -99,6 +99,7 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTonalButton
 import fr.arthurbrugiere.forgeline.core.ui.soft.softPressable
 import fr.arthurbrugiere.forgeline.navigation.RepoSettingsRoute
 import fr.arthurbrugiere.forgeline.repo.Loadable
+import fr.arthurbrugiere.forgeline.repo.planning.LocalPlanningLinks
 import fr.arthurbrugiere.forgeline.settings.SettingRow
 import fr.arthurbrugiere.forgeline.settings.SwitchItem
 import fr.arthurbrugiere.forgeline.ui.listBottomPadding
@@ -417,6 +418,10 @@ fun RepoSettingsScreen(
                                         EditRow(stringResource(R.string.repo_settings_default_branch), settings.defaultBranch.ifEmpty { none }) {
                                             onLoadBranches()
                                             editing = Editing.BRANCH
+                                        }
+                                        LocalPlanningLinks.current?.let { links ->
+                                            EditRow(stringResource(R.string.labels_title), stringResource(R.string.repo_settings_labels_summary)) { links.openLabels(state.repo) }
+                                            EditRow(stringResource(R.string.milestones_title), stringResource(R.string.repo_settings_milestones_summary)) { links.openMilestones(state.repo) }
                                         }
                                         Spacer(Modifier.size(12.dp))
                                         LeaveRow(stringResource(R.string.repo_settings_more, forgeName), stringResource(R.string.repo_settings_more_summary)) { onOpenUrl(state.repo.settingsUrl) }

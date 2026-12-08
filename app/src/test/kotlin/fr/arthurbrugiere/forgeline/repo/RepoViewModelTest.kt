@@ -197,6 +197,39 @@ class RepoViewModelTest {
     }
 
     @Test
+    fun milestones_are_offered_where_the_forge_tracks_them_and_labels_to_who_may_write() = test {
+        cache()
+        issueApi.access[requested] = fr.arthurbrugiere.forgeline.core.model.RepoAccess.TRIAGE
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.tracksMilestones).isTrue()
+        assertThat(viewModel.state.value.canManageLabels).isFalse()
+
+        accounts.signIn(fr.arthurbrugiere.forgeline.core.model.ForgeInstance.GitHub, fr.arthurbrugiere.forgeline.core.model.ForgeUser("triager", null, null), "tok")
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.canManageLabels).isFalse()
+
+        issueApi.access[requested] = fr.arthurbrugiere.forgeline.core.model.RepoAccess.WRITE
+        accounts.signIn(fr.arthurbrugiere.forgeline.core.model.ForgeInstance.GitHub, fr.arthurbrugiere.forgeline.core.model.ForgeUser("writer", null, null), "tok-writer")
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.canManageLabels).isTrue()
+    }
+
+    @Test
+    fun a_forge_without_milestones_or_label_management_offers_neither() = test {
+        cache()
+        issueApi.managesMilestones = false
+        issueApi.managesLabels = false
+        issueApi.access[requested] = fr.arthurbrugiere.forgeline.core.model.RepoAccess.ADMIN
+        accounts.signIn(fr.arthurbrugiere.forgeline.core.model.ForgeInstance.GitHub, fr.arthurbrugiere.forgeline.core.model.ForgeUser("owner", null, null), "tok")
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.tracksMilestones).isFalse()
+        assertThat(viewModel.state.value.canManageLabels).isFalse()
+    }
+
+    @Test
     fun who_may_write_to_the_repository_is_offered_to_publish_a_release() = test {
         cache()
         issueApi.access[requested] = fr.arthurbrugiere.forgeline.core.model.RepoAccess.TRIAGE

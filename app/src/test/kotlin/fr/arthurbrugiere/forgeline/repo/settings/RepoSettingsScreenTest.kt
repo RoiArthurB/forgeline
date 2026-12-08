@@ -70,28 +70,30 @@ class RepoSettingsScreenTest {
         membersOnly = setOf(RepoSwitch.CI), mergeStyle = MergeStyle.MERGE_COMMIT,
     )
 
-    private fun setContent(state: RepoSettingsUiState) {
+    private fun setContent(state: RepoSettingsUiState, planning: fr.arthurbrugiere.forgeline.repo.planning.PlanningLinks? = null) {
         composeRule.setContent {
             ForgelineTheme {
-                RepoSettingsScreen(
-                    state = state,
-                    onBack = { events += "back" },
-                    onRefresh = { events += "refresh" },
-                    onChange = { changes += it },
-                    onLoadBranches = { events += "branches" },
-                    onOpenUrl = { events += "url:$it" },
-                    onChangePages = { pages += it },
-                    onUndo = { events += "undo" },
-                    onAppliedShown = { events += "applied-shown" },
-                    onRename = { events += "rename:$it" },
-                    onDelete = { events += "delete" },
-                    onCheckDelete = { events += "check-delete" },
-                    onSignIn = { events += "sign-in" },
-                    onRenamed = { events += "renamed:${it.fullName}" },
-                    onDeleted = { events += "deleted" },
-                    onRefusalShown = { events += "refusal-shown" },
-                    onErrorShown = { events += "error-shown" },
-                )
+                androidx.compose.runtime.CompositionLocalProvider(fr.arthurbrugiere.forgeline.repo.planning.LocalPlanningLinks provides planning) {
+                    RepoSettingsScreen(
+                        state = state,
+                        onBack = { events += "back" },
+                        onRefresh = { events += "refresh" },
+                        onChange = { changes += it },
+                        onLoadBranches = { events += "branches" },
+                        onOpenUrl = { events += "url:$it" },
+                        onChangePages = { pages += it },
+                        onUndo = { events += "undo" },
+                        onAppliedShown = { events += "applied-shown" },
+                        onRename = { events += "rename:$it" },
+                        onDelete = { events += "delete" },
+                        onCheckDelete = { events += "check-delete" },
+                        onSignIn = { events += "sign-in" },
+                        onRenamed = { events += "renamed:${it.fullName}" },
+                        onDeleted = { events += "deleted" },
+                        onRefusalShown = { events += "refusal-shown" },
+                        onErrorShown = { events += "error-shown" },
+                    )
+                }
             }
         }
     }
@@ -118,6 +120,20 @@ class RepoSettingsScreenTest {
         tab("Merging")
         switch("Allow merge commits").assertIsOn()
         switch("Allow squash merging").assertIsOff()
+    }
+
+    @Test
+    fun the_labels_and_milestones_are_reached_from_the_about_tab() {
+        val planning = fr.arthurbrugiere.forgeline.repo.planning.PlanningLinks(
+            openLabels = { events += "labels:${it.fullName}" },
+            openMilestones = { events += "milestones:${it.fullName}" },
+        )
+        setContent(shown(), planning)
+
+        composeRule.onNodeWithText("Labels").performClick()
+        composeRule.onNodeWithText("Milestones").performClick()
+
+        assertThat(events).containsExactly("labels:octo/tools", "milestones:octo/tools").inOrder()
     }
 
     @Test

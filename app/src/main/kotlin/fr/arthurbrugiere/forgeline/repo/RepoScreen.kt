@@ -75,6 +75,7 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTonalButton
 import fr.arthurbrugiere.forgeline.navigation.RepoRoute
 import fr.arthurbrugiere.forgeline.navigation.openForgeLink
 import fr.arthurbrugiere.forgeline.pull.comparesRefs
+import fr.arthurbrugiere.forgeline.repo.planning.LocalPlanningLinks
 import fr.arthurbrugiere.forgeline.session.SessionState
 import fr.arthurbrugiere.forgeline.session.signedInOn
 import fr.arthurbrugiere.forgeline.ui.IssueSummaryRow
@@ -334,6 +335,11 @@ fun RepoScreen(
     val id = details?.id ?: state.requested
     val listState = rememberLazyListState()
     val filterChoices = FilterChoices(state.filters, state.viewerLogin, state.labelNames, onFilter, onLoadLabels)
+    val planningLinks = LocalPlanningLinks.current
+    val issueChoices = filterChoices.copy(
+        onOpenMilestones = planningLinks?.takeIf { state.tracksMilestones && details != null }?.let { links -> { links.openMilestones(id) } },
+        onOpenLabels = planningLinks?.takeIf { state.canManageLabels && details != null }?.let { links -> { links.openLabels(id) } },
+    )
     val scroller = rememberMarkdownScroller(listState)
     var pickingRef by rememberSaveable { mutableStateOf(false) }
     Box(modifier.fillMaxSize().background(colors.ground)) {
@@ -469,7 +475,7 @@ fun RepoScreen(
                                     ListControls(
                                         state.issueQuery, stringResource(R.string.repo_search_issues), onShowOpen, onSearch,
                                         onNewIssue = onNewIssue.takeIf { details.takesIssues },
-                                        filterChoices = filterChoices,
+                                        filterChoices = issueChoices,
                                     )
                                 }
                                 if (state.issueQuery.isDefault && state.pinned.isNotEmpty() && state.issues is Loadable.Loaded) {

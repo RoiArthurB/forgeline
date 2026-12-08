@@ -15,14 +15,18 @@ import fr.arthurbrugiere.forgeline.core.model.IssueRef
 import fr.arthurbrugiere.forgeline.core.model.IssueState
 import fr.arthurbrugiere.forgeline.core.model.IssueSummary
 import fr.arthurbrugiere.forgeline.core.model.Label
+import fr.arthurbrugiere.forgeline.core.model.LabelDraft
 import fr.arthurbrugiere.forgeline.core.model.RepoAccess
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.core.model.RepoLabel
 import fr.arthurbrugiere.forgeline.core.model.RepoRights
 import fr.arthurbrugiere.forgeline.core.model.StateChange
 import fr.arthurbrugiere.forgeline.core.model.TimelineItem
 import fr.arthurbrugiere.forgeline.core.model.TimelinePage
 import fr.arthurbrugiere.forgeline.forge.common.forgeCall
 import fr.arthurbrugiere.forgeline.forge.sourcehut.todo.AssignUserMutation
+import fr.arthurbrugiere.forgeline.forge.sourcehut.todo.CreateLabelMutation
+import fr.arthurbrugiere.forgeline.forge.sourcehut.todo.DeleteLabelMutation
 import fr.arthurbrugiere.forgeline.forge.sourcehut.todo.DeleteTicketMutation
 import fr.arthurbrugiere.forgeline.forge.sourcehut.todo.LabelTicketMutation
 import fr.arthurbrugiere.forgeline.forge.sourcehut.todo.PersonIdQuery
@@ -37,6 +41,7 @@ import fr.arthurbrugiere.forgeline.forge.sourcehut.todo.TrackerQuery
 import fr.arthurbrugiere.forgeline.forge.sourcehut.todo.TrackerTicketsQuery
 import fr.arthurbrugiere.forgeline.forge.sourcehut.todo.UnassignUserMutation
 import fr.arthurbrugiere.forgeline.forge.sourcehut.todo.UnlabelTicketMutation
+import fr.arthurbrugiere.forgeline.forge.sourcehut.todo.UpdateLabelMutation
 import fr.arthurbrugiere.forgeline.forge.sourcehut.todo.UpdateTicketMutation
 import fr.arthurbrugiere.forgeline.forge.sourcehut.todo.UpdateTicketStatusMutation
 import fr.arthurbrugiere.forgeline.forge.sourcehut.todo.fragment.EventFields
@@ -184,6 +189,30 @@ class SourceHutIssueApi(
         return ForgeResult.Success(labels)
     }
 
+    override val managesLabels: Boolean = true
+
+    override val describesLabels: Boolean = false
+
+    override suspend fun repoLabels(token: String, repo: RepoId): ForgeResult<List<RepoLabel>> = forgeCall {
+        trackerLabels(token, repo).map { all -> all.map { it.toRepoLabel() } }
+    }
+
+    override suspend fun createLabel(token: String, repo: RepoId, draft: LabelDraft): ForgeResult<RepoLabel> = forgeCall {
+        withTracker(token, repo) { tracker ->
+            val hex = draft.hex ?: return@withTracker ForgeResult.Failure(ForgeError.Http(422, "Invalid color"))
+            todo(token, CreateLabelMutation(tracker.id, draft.name.trim(), foregroundFor(hex), "#$hex")).map { it.createLabel.ticketLabel.toRepoLabel() }
+        }
+    }
+
+    override suspend fun updateLabel(token: String, repo: RepoId, label: RepoLabel, draft: LabelDraft): ForgeResult<RepoLabel> = forgeCall {
+        val hex = draft.hex ?: return@forgeCall ForgeResult.Failure(ForgeError.Http(422, "Invalid color"))
+        todo(token, UpdateLabelMutation(label.id.toInt(), draft.name.trim(), foregroundFor(hex), "#$hex")).map { it.updateLabel.ticketLabel.toRepoLabel() }
+    }
+
+    override suspend fun deleteLabel(token: String, repo: RepoId, label: RepoLabel): ForgeResult<Unit> = forgeCall {
+        todo(token, DeleteLabelMutation(label.id.toInt())).map { }
+    }
+
     override suspend fun setLabels(token: String, ref: IssueRef, names: List<String>): ForgeResult<Unit> = forgeCall {
         withTracker(token, ref.repo) { tracker ->
             val current = when (val read = issue(token, ref)) {
@@ -320,6 +349,13 @@ class SourceHutIssueApi(
 private fun fr.arthurbrugiere.forgeline.forge.sourcehut.todo.fragment.EntityName.person() = ForgeUser(canonicalName, null, null)
 
 private fun TicketLabel.toModel() = Label(name, backgroundColor.removePrefix("#").ifBlank { null })
+
+private fun TicketLabel.toRepoLabel() = RepoLabel(id.toString(), name, backgroundColor.removePrefix("#").lowercase().ifBlank { null })
+
+internal fun foregroundFor(hex: String): String {
+    val (red, green, blue) = (0..2).map { hex.substring(it * 2, it * 2 + 2).toInt(16) }
+    return if (red * 299 + green * 587 + blue * 114 > 150_000) "#000000" else "#ffffff"
+}
 
 private fun TicketResolution.reason(): String? = when (this) {
     TicketResolution.FIXED, TicketResolution.IMPLEMENTED -> "completed"

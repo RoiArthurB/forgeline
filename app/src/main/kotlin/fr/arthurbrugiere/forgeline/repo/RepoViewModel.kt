@@ -104,6 +104,8 @@ data class RepoUiState(
     val refReadme: Loadable<Readme?> = Loadable.Idle,
     val canAdminister: Boolean = false,
     val canPublishReleases: Boolean = false,
+    val canManageLabels: Boolean = false,
+    val tracksMilestones: Boolean = false,
     val hasHistory: Boolean = true,
     val hasPathHistory: Boolean = true,
     val workflowStarted: Boolean = false,
@@ -139,7 +141,7 @@ class RepoViewModel @AssistedInject constructor(
     }
 
     private val snapshot = repos.observe(requested)
-    private val local = MutableStateFlow(RepoUiState(requested, hasHistory = repos.hasHistory(requested.forge), hasPathHistory = repos.hasPathHistory(requested.forge), filters = repos.conversationFilters(requested.forge), watchLevels = stars.watchLevels(requested.forge)))
+    private val local = MutableStateFlow(RepoUiState(requested, hasHistory = repos.hasHistory(requested.forge), hasPathHistory = repos.hasPathHistory(requested.forge), filters = repos.conversationFilters(requested.forge), watchLevels = stars.watchLevels(requested.forge), tracksMilestones = conversations.managesMilestones(requested.forge)))
 
     val state: StateFlow<RepoUiState> = combine(snapshot, local) { snapshot, local ->
         val details = snapshot.details
@@ -187,7 +189,8 @@ class RepoViewModel @AssistedInject constructor(
                         val access = if (account == null) RepoAccess.NONE else conversations.access(id)
                         val administers = account != null && repos.hasSettings(id.forge) && access == RepoAccess.ADMIN
                         val publishes = account != null && id.forge.type.publishesReleases && access >= RepoAccess.WRITE
-                        local.update { it.copy(canAdminister = administers, canPublishReleases = publishes) }
+                        val managesLabels = account != null && conversations.managesLabels(id.forge) && access >= RepoAccess.WRITE
+                        local.update { it.copy(canAdminister = administers, canPublishReleases = publishes, canManageLabels = managesLabels) }
                     }
                 }
         }

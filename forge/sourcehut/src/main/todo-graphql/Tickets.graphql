@@ -232,3 +232,21 @@ mutation TicketUnsubscribe($tracker: Int!, $ticket: Int!) {
     id
   }
 }
+
+mutation CreateLabel($tracker: Int!, $name: String!, $foreground: String!, $background: String!) {
+  createLabel(trackerId: $tracker, name: $name, foregroundColor: $foreground, backgroundColor: $background) {
+    ...TicketLabel
+  }
+}
+
+mutation UpdateLabel($id: Int!, $name: String!, $foreground: String!, $background: String!) {
+  updateLabel(id: $id, input: {name: $name, foregroundColor: $foreground, backgroundColor: $background}) {
+    ...TicketLabel
+  }
+}
+
+mutation DeleteLabel($id: Int!) {
+  deleteLabel(id: $id) {
+    id
+  }
+}

@@ -12,6 +12,9 @@ import fr.arthurbrugiere.forgeline.core.model.IssueSummary
 import fr.arthurbrugiere.forgeline.core.model.Label
 import fr.arthurbrugiere.forgeline.core.model.LinkKind
 import fr.arthurbrugiere.forgeline.core.model.Milestone
+import fr.arthurbrugiere.forgeline.core.model.MilestoneDetails
+import fr.arthurbrugiere.forgeline.core.model.MilestoneDraft
+import fr.arthurbrugiere.forgeline.core.model.MilestoneState
 import fr.arthurbrugiere.forgeline.core.model.ProfileLink
 import fr.arthurbrugiere.forgeline.core.model.PullRequestInfo
 import fr.arthurbrugiere.forgeline.core.model.Reaction
@@ -21,6 +24,7 @@ import fr.arthurbrugiere.forgeline.core.model.RepoDetails
 import fr.arthurbrugiere.forgeline.core.model.RepoFile
 import fr.arthurbrugiere.forgeline.core.model.RepoFileType
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.core.model.RepoLabel
 import fr.arthurbrugiere.forgeline.core.model.RepoSummary
 import fr.arthurbrugiere.forgeline.core.model.RunConclusion
 import fr.arthurbrugiere.forgeline.core.model.RunJob
@@ -435,8 +439,11 @@ internal data class GitLabLabelJson(
     val id: Long? = null,
     val name: String,
     val color: String? = null,
+    val description: String? = null,
 ) {
     fun toModel(): Label = Label(name, color?.removePrefix("#"))
+
+    fun toRepoLabel(): RepoLabel = RepoLabel(id?.toString() ?: name, name, color?.removePrefix("#")?.lowercase(), description?.takeIf { it.isNotBlank() })
 }
 
 @Serializable
@@ -445,7 +452,28 @@ internal data class GitLabMilestoneJson(
     val iid: Int? = null,
     val title: String,
     val state: String? = null,
-)
+    val description: String? = null,
+    @SerialName("due_date") val dueDate: String? = null,
+) {
+    fun toDetails(counts: GitLabIssueCountsJson? = null) = MilestoneDetails(
+        id = id,
+        title = title,
+        description = description?.takeIf { it.isNotBlank() },
+        dueOn = dueDate?.let(MilestoneDraft::parseDate),
+        state = if (state == "closed") MilestoneState.CLOSED else MilestoneState.OPEN,
+        openIssues = counts?.opened,
+        closedIssues = counts?.closed,
+    )
+}
+
+@Serializable
+internal data class GitLabIssueStatisticsJson(val statistics: GitLabStatisticsJson? = null)
+
+@Serializable
+internal data class GitLabStatisticsJson(val counts: GitLabIssueCountsJson? = null)
+
+@Serializable
+internal data class GitLabIssueCountsJson(val all: Int = 0, val closed: Int = 0, val opened: Int = 0)
 
 @Serializable
 internal data class GitLabUserJson(

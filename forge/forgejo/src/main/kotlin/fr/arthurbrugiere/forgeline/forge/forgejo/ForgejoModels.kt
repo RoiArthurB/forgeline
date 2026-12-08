@@ -6,10 +6,14 @@ import fr.arthurbrugiere.forgeline.core.model.IssueState
 import fr.arthurbrugiere.forgeline.core.model.IssueSummary
 import fr.arthurbrugiere.forgeline.core.model.Label
 import fr.arthurbrugiere.forgeline.core.model.Milestone
+import fr.arthurbrugiere.forgeline.core.model.MilestoneDetails
+import fr.arthurbrugiere.forgeline.core.model.MilestoneDraft
+import fr.arthurbrugiere.forgeline.core.model.MilestoneState
 import fr.arthurbrugiere.forgeline.core.model.Release
 import fr.arthurbrugiere.forgeline.core.model.ReleaseAsset
 import fr.arthurbrugiere.forgeline.core.model.RepoDetails
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.core.model.RepoLabel
 import fr.arthurbrugiere.forgeline.core.model.RepoSummary
 import fr.arthurbrugiere.forgeline.core.model.UserSummary
 import fr.arthurbrugiere.forgeline.forge.forgejo.api.Attachment
@@ -78,6 +82,23 @@ internal fun Long?.count(): Int = this?.toInt() ?: 0
 internal fun LabelJson.toModel() = Label(required(name, "a label's name"), color?.removePrefix("#"))
 
 internal fun MilestoneJson.toModel() = Milestone(id ?: 0, title.orEmpty())
+
+internal fun LabelJson.toRepoLabel() = RepoLabel(
+    id = required(id, "a label's id").toString(),
+    name = required(name, "a label's name"),
+    color = color?.removePrefix("#")?.lowercase(),
+    description = description?.takeIf { it.isNotBlank() },
+)
+
+internal fun MilestoneJson.toDetails() = MilestoneDetails(
+    id = required(id, "a milestone's id"),
+    title = title.orEmpty(),
+    description = description?.takeIf { it.isNotBlank() },
+    dueOn = dueOn?.let(MilestoneDraft::parseDate),
+    state = if (state == "closed") MilestoneState.CLOSED else MilestoneState.OPEN,
+    openIssues = openIssues?.toInt(),
+    closedIssues = closedIssues?.toInt(),
+)
 
 internal val Issue.isPullRequest: Boolean get() = pullRequest != null
 

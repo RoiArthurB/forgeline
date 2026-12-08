@@ -222,7 +222,7 @@ class DefaultRepoRepository @Inject constructor(
 
     private suspend fun token(id: RepoId): String? = accounts.tokenOn(id.forge).also { if (it == null) lastToken.remove(id.forge) else lastToken[id.forge] = it }
 
-    private val IssueQuery.key get() = "$open|${text.trim()}|$page" + if (isFiltered) "|${label.orEmpty()}|${author.orEmpty()}|${assignee.orEmpty()}" else ""
+    private val IssueQuery.key get() = "$open|${text.trim()}|$page" + if (isFiltered) "|${label.orEmpty()}|${author.orEmpty()}|${assignee.orEmpty()}|${milestone.orEmpty()}" else ""
 
     override suspend fun contents(id: RepoId, path: String, ref: String) =
         clients.repos(id.forge).contents(token(id), id, path, ref).remember(listKeyNow(id, "contents|$ref|$path"))
