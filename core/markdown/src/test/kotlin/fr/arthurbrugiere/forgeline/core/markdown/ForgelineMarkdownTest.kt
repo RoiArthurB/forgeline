@@ -2,9 +2,13 @@ package fr.arthurbrugiere.forgeline.core.markdown
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -106,6 +110,49 @@ class ForgelineMarkdownTest {
         } finally {
             coil3.SingletonImageLoader.reset()
         }
+    }
+
+    private fun details(markdown: String) = composeRule.setContent {
+        ForgelineTheme { ForgelineMarkdown(parseForgeMarkdown(ReadmePreprocessor.prepare(markdown, ReadmeContext("", ""), darkTheme = false)), onLinkClick = {}) }
+    }
+
+    @Test
+    fun a_details_block_stays_folded_until_its_summary_is_tapped() {
+        details("Intro\n\n<details><summary>Crash logs</summary>\n\nE/Forgeline: boom\n</details>\n\nAfter")
+
+        composeRule.onNodeWithText("Intro").assertIsDisplayed()
+        composeRule.onNodeWithText("After").assertIsDisplayed()
+        composeRule.onNodeWithText("Crash logs").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed"))
+        assertThat(composeRule.onAllNodesWithText("E/Forgeline: boom", substring = true).fetchSemanticsNodes()).isEmpty()
+
+        composeRule.onNodeWithText("Crash logs").performClick()
+
+        composeRule.onNodeWithText("E/Forgeline: boom", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Crash logs").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Expanded"))
+
+        composeRule.onNodeWithText("Crash logs").performClick()
+
+        assertThat(composeRule.onAllNodesWithText("E/Forgeline: boom", substring = true).fetchSemanticsNodes()).isEmpty()
+    }
+
+    @Test
+    fun an_open_details_block_starts_unfolded_and_renders_its_markdown() {
+        details("<details open><summary>Setup</summary>\n\nRun:\n\n```sh\n./gradlew build\n```\n</details>")
+
+        composeRule.onNodeWithText("Run:").assertIsDisplayed()
+        composeRule.onNodeWithText("./gradlew build", substring = true).assertIsDisplayed()
+        assertThat(composeRule.onAllNodesWithText(DETAILS_LANGUAGE, substring = true).fetchSemanticsNodes()).isEmpty()
+    }
+
+    @Test
+    fun a_details_block_without_a_summary_says_details_and_nests() {
+        details("<details>\n\n<details><summary>Inner</summary>Deep</details>\n</details>")
+
+        composeRule.onNodeWithText("Details").performClick()
+        composeRule.onNodeWithText("Inner").performClick()
+
+        composeRule.onNodeWithText("Deep").assertIsDisplayed()
+        assertThat(composeRule.onAllNodesWithTag(MARKDOWN_DETAILS_TAG).fetchSemanticsNodes()).hasSize(2)
     }
 
     @Test

@@ -15,8 +15,96 @@ data class ReferenceLinks(
     val mergeRequestPath: String? = null,
 )
 
+const val DETAILS_LANGUAGE = "forgeline-details"
+
+const val OPEN_DETAILS_LANGUAGE = "forgeline-details-open"
+
+data class FoldedDetails(val summary: String, val body: String, val open: Boolean)
+
 object ReadmePreprocessor {
-    fun prepare(markdown: String, context: ReadmeContext, darkTheme: Boolean): String =
+    private val detailsTag = Regex("""<(/?)details\b([^>]*)>""", RegexOption.IGNORE_CASE)
+    private val openAttribute = Regex("""(?:^|\s)open(?:\s|=|$)""", RegexOption.IGNORE_CASE)
+    private val markdownLinkText = Regex("""!?\[([^\]]*)]\([^)]*\)""")
+    private val emphasis = Regex("""\*\*|__|`""")
+    private val backticks = Regex("""`+""")
+
+    fun prepare(markdown: String, context: ReadmeContext, darkTheme: Boolean): String {
+        if (!detailsTag.containsMatchIn(markdown)) return prepareFlat(markdown, context, darkTheme)
+        val out = StringBuilder()
+        val flat = StringBuilder()
+        val inner = StringBuilder()
+        var depth = 0
+        var attributes = ""
+        for (segment in splitCode(markdown)) {
+            if (segment.isCode) {
+                (if (depth > 0) inner else flat).append(segment.text)
+                continue
+            }
+            var last = 0
+            for (tag in detailsTag.findAll(segment.text)) {
+                val before = segment.text.substring(last, tag.range.first)
+                last = tag.range.last + 1
+                val closing = tag.groupValues[1] == "/"
+                when {
+                    !closing && depth == 0 -> {
+                        flat.append(before)
+                        attributes = tag.groupValues[2]
+                        depth = 1
+                    }
+                    !closing -> {
+                        inner.append(before).append(tag.value)
+                        depth++
+                    }
+                    depth == 1 -> {
+                        inner.append(before)
+                        out.append(prepareFlat(flat.toString(), context, darkTheme))
+                        flat.clear()
+                        out.append(fold(inner.toString(), openAttribute.containsMatchIn(attributes), context, darkTheme))
+                        inner.clear()
+                        depth = 0
+                    }
+                    depth > 1 -> {
+                        inner.append(before).append(tag.value)
+                        depth--
+                    }
+                    else -> flat.append(before).append(tag.value)
+                }
+            }
+            (if (depth > 0) inner else flat).append(segment.text.substring(last))
+        }
+        if (depth > 0) flat.append("<details$attributes>").append(inner)
+        out.append(prepareFlat(flat.toString(), context, darkTheme))
+        return out.toString()
+    }
+
+    private fun fold(inner: String, open: Boolean, context: ReadmeContext, darkTheme: Boolean): String {
+        val found = summary.find(inner)?.takeIf { match -> detailsTag.find(inner)?.let { it.range.first > match.range.first } ?: true }
+        val title = found?.let { summaryText(it.groupValues[1], context, darkTheme) }.orEmpty()
+        val rest = if (found == null) inner else inner.removeRange(found.range)
+        val body = prepare(rest.trim('\n'), context, darkTheme).trim('\n')
+        val longest = backticks.findAll(body).maxOfOrNull { it.value.length } ?: 0
+        val fence = "`".repeat(maxOf(3, longest + 1))
+        val language = if (open) OPEN_DETAILS_LANGUAGE else DETAILS_LANGUAGE
+        return "\n\n$fence$language\n$title\n$body\n$fence\n\n"
+    }
+
+    private fun summaryText(html: String, context: ReadmeContext, darkTheme: Boolean): String =
+        prepareFlat(html, context.copy(lineBreaks = false), darkTheme)
+            .replace(markdownLinkText) { it.groupValues[1] }
+            .replace(emphasis, "")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+
+    fun unfold(fenced: String, language: String?): FoldedDetails? {
+        val open = when (language?.trim()) {
+            DETAILS_LANGUAGE -> false
+            OPEN_DETAILS_LANGUAGE -> true
+            else -> return null
+        }
+        return FoldedDetails(fenced.substringBefore('\n').trim(), fenced.substringAfter('\n', ""), open)
+    }
+
+    private fun prepareFlat(markdown: String, context: ReadmeContext, darkTheme: Boolean): String =
         splitCode(markdown).joinToString("") { segment ->
             if (segment.isCode) segment.text else convertProse(segment.text, context, darkTheme)
         }.let { if (context.lineBreaks) breakLines(it) else it }

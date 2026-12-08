@@ -544,6 +544,9 @@
     <string name="file_binary_body">Ce fichier ne peut pas être affiché comme du texte.</string>
     <string name="file_error_title">Impossible d’ouvrir ce fichier</string>
     <string name="markdown_copy_code">Copier le code</string>
+    <string name="markdown_details">Détails</string>
+    <string name="markdown_details_expanded">Déplié</string>
+    <string name="markdown_details_collapsed">Replié</string>
     <string name="issue_comment_select">Sélectionner le texte</string>
     <string name="file_copy">Copier le fichier</string>
     <string name="file_edit">Modifier le fichier</string>
