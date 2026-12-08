@@ -112,10 +112,11 @@ data class IssueQuery(
     val label: String? = null,
     val author: String? = null,
     val assignee: String? = null,
+    val milestone: String? = null,
 ) {
     val isDefault: Boolean get() = open && text.isBlank() && page == 1 && !isFiltered
 
-    val isFiltered: Boolean get() = label != null || author != null || assignee != null
+    val isFiltered: Boolean get() = label != null || author != null || assignee != null || milestone != null
 
     fun filtered(filter: ConversationFilter): String? = when (filter) {
         ConversationFilter.LABEL -> label

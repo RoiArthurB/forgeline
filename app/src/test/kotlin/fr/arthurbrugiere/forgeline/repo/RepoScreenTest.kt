@@ -80,9 +80,11 @@ class RepoScreenTest {
         openTopic: ((String) -> Unit)? = null,
         roomy: Boolean = false,
         openPeople: ((RepoId, fr.arthurbrugiere.forgeline.core.model.Relation) -> Unit)? = null,
+        planning: fr.arthurbrugiere.forgeline.repo.planning.PlanningLinks? = null,
     ) {
         composeRule.setContent {
             androidx.compose.runtime.CompositionLocalProvider(
+                fr.arthurbrugiere.forgeline.repo.planning.LocalPlanningLinks provides planning,
                 fr.arthurbrugiere.forgeline.ui.LocalOpenTopic provides openTopic,
                 fr.arthurbrugiere.forgeline.ui.LocalOpenRepoPeople provides openPeople,
                 fr.arthurbrugiere.forgeline.ui.LocalUserSettings provides fr.arthurbrugiere.forgeline.core.model.UserSettings(roomyTargets = roomy),
@@ -340,6 +342,29 @@ class RepoScreenTest {
         composeRule.onNodeWithText("You (octocat)").performClick()
 
         assertThat(events).containsExactly("filter:AUTHOR=octocat")
+    }
+
+    private val planningLinks = fr.arthurbrugiere.forgeline.repo.planning.PlanningLinks(
+        openLabels = { events += "labels:${it.fullName}" },
+        openMilestones = { events += "milestones:${it.fullName}" },
+    )
+
+    @Test
+    fun the_issues_tab_leads_to_the_milestones_and_a_writer_to_the_labels() {
+        setContent(loaded.copy(tab = RepoTab.ISSUES, issues = Loadable.Loaded(emptyList()), tracksMilestones = true, canManageLabels = true), planning = planningLinks)
+
+        composeRule.onNodeWithText("Milestones").performClick()
+        composeRule.onNodeWithText("Labels").performClick()
+
+        assertThat(events).containsExactly("milestones:octo/repo", "labels:octo/repo").inOrder()
+    }
+
+    @Test
+    fun a_forge_without_milestones_and_a_reader_get_neither_link() {
+        setContent(loaded.copy(tab = RepoTab.ISSUES, issues = Loadable.Loaded(emptyList())), planning = planningLinks)
+
+        composeRule.onNodeWithText("Milestones").assertDoesNotExist()
+        composeRule.onNodeWithText("Labels").assertDoesNotExist()
     }
 
     @Test

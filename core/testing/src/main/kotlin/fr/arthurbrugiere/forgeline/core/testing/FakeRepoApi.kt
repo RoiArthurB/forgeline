@@ -158,7 +158,7 @@ fun issueSummary(number: Int, title: String, isPullRequest: Boolean = false, sta
 )
 
 val IssueQuery.suffix: String get() = (if (open) "" else " closed") + (if (text.isBlank()) "" else " \"${text.trim()}\"") + (if (page == 1) "" else " page $page") +
-    listOfNotNull(label?.let { " label:$it" }, author?.let { " author:$it" }, assignee?.let { " assignee:$it" }).joinToString("")
+    listOfNotNull(label?.let { " label:$it" }, author?.let { " author:$it" }, assignee?.let { " assignee:$it" }, milestone?.let { " milestone:$it" }).joinToString("")
 
 fun discussionSummary(number: Int, title: String, category: String? = "Q&A", comments: Int = 0, isAnswered: Boolean? = false, upvotes: Int = 0) =
     fr.arthurbrugiere.forgeline.core.model.DiscussionSummary(

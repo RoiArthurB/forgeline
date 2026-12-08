@@ -22,14 +22,19 @@ import fr.arthurbrugiere.forgeline.core.model.IssueState
 import fr.arthurbrugiere.forgeline.core.model.IssueTemplate
 import fr.arthurbrugiere.forgeline.core.model.IssueType
 import fr.arthurbrugiere.forgeline.core.model.Label
+import fr.arthurbrugiere.forgeline.core.model.LabelDraft
 import fr.arthurbrugiere.forgeline.core.model.LinkedIssue
 import fr.arthurbrugiere.forgeline.core.model.Milestone
+import fr.arthurbrugiere.forgeline.core.model.MilestoneDetails
+import fr.arthurbrugiere.forgeline.core.model.MilestoneDraft
+import fr.arthurbrugiere.forgeline.core.model.MilestoneState
 import fr.arthurbrugiere.forgeline.core.model.ProjectItem
 import fr.arthurbrugiere.forgeline.core.model.ProjectStatus
 import fr.arthurbrugiere.forgeline.core.model.PullRequestInfo
 import fr.arthurbrugiere.forgeline.core.model.Reaction
 import fr.arthurbrugiere.forgeline.core.model.RepoAccess
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.core.model.RepoLabel
 import fr.arthurbrugiere.forgeline.core.model.RepoRights
 import fr.arthurbrugiere.forgeline.core.model.ReviewState
 import fr.arthurbrugiere.forgeline.core.model.SavedReply
@@ -513,6 +518,67 @@ class GitHubIssueApi(
     override suspend fun setMilestone(token: String, ref: IssueRef, milestone: Milestone?): ForgeResult<Unit> =
         edit(token, ref) { put("milestone", milestone?.id) }
 
+    override val managesLabels: Boolean = true
+
+    override suspend fun repoLabels(token: String, repo: RepoId): ForgeResult<List<RepoLabel>> = forgeCall {
+        httpClient.gitHubApi(apiBaseUrl, token, "repos", repo.owner, repo.name, "labels", query = FIRST_HUNDRED)
+            .toResult { body<List<LabelJson>>().map { it.toRepoLabel() } }
+    }
+
+    override suspend fun createLabel(token: String, repo: RepoId, draft: LabelDraft): ForgeResult<RepoLabel> = forgeCall {
+        httpClient.gitHubApi(
+            apiBaseUrl, token, "repos", repo.owner, repo.name, "labels", method = HttpMethod.Post,
+            body = buildJsonObject {
+                put("name", draft.name.trim())
+                put("color", draft.hex)
+                put("description", draft.trimmedDescription)
+            },
+        ).toResult { body<LabelJson>().toRepoLabel() }
+    }
+
+    override suspend fun updateLabel(token: String, repo: RepoId, label: RepoLabel, draft: LabelDraft): ForgeResult<RepoLabel> = forgeCall {
+        httpClient.gitHubApi(
+            apiBaseUrl, token, "repos", repo.owner, repo.name, "labels", label.id, method = HttpMethod.Patch,
+            body = buildJsonObject {
+                put("new_name", draft.name.trim())
+                put("color", draft.hex)
+                put("description", draft.trimmedDescription)
+            },
+        ).toResult { body<LabelJson>().toRepoLabel() }
+    }
+
+    override suspend fun deleteLabel(token: String, repo: RepoId, label: RepoLabel): ForgeResult<Unit> = forgeCall {
+        httpClient.gitHubApi(apiBaseUrl, token, "repos", repo.owner, repo.name, "labels", label.id, method = HttpMethod.Delete).toResult { }
+    }
+
+    override val managesMilestones: Boolean = true
+
+    override suspend fun milestoneDetails(token: String?, repo: RepoId, state: MilestoneState): ForgeResult<List<MilestoneDetails>> = forgeCall {
+        val order = if (state == MilestoneState.OPEN) mapOf("sort" to "due_on", "direction" to "asc") else mapOf("sort" to "due_on", "direction" to "desc")
+        httpClient.gitHubApi(apiBaseUrl, token, "repos", repo.owner, repo.name, "milestones", query = FIRST_HUNDRED + order + ("state" to state.gitHubState))
+            .toResult { body<List<MilestoneJson>>().map { it.toDetails() } }
+    }
+
+    override suspend fun createMilestone(token: String, repo: RepoId, draft: MilestoneDraft): ForgeResult<MilestoneDetails> = forgeCall {
+        httpClient.gitHubApi(apiBaseUrl, token, "repos", repo.owner, repo.name, "milestones", method = HttpMethod.Post, body = draft.toGitHub())
+            .toResult { body<MilestoneJson>().toDetails() }
+    }
+
+    override suspend fun updateMilestone(token: String, repo: RepoId, milestone: MilestoneDetails, draft: MilestoneDraft): ForgeResult<MilestoneDetails> =
+        patchMilestone(token, repo, milestone, draft.toGitHub())
+
+    override suspend fun setMilestoneState(token: String, repo: RepoId, milestone: MilestoneDetails, state: MilestoneState): ForgeResult<MilestoneDetails> =
+        patchMilestone(token, repo, milestone, buildJsonObject { put("state", state.gitHubState) })
+
+    private suspend fun patchMilestone(token: String, repo: RepoId, milestone: MilestoneDetails, body: JsonObject) = forgeCall {
+        httpClient.gitHubApi(apiBaseUrl, token, "repos", repo.owner, repo.name, "milestones", milestone.id.toString(), method = HttpMethod.Patch, body = body)
+            .toResult { body<MilestoneJson>().toDetails() }
+    }
+
+    override suspend fun deleteMilestone(token: String, repo: RepoId, milestone: MilestoneDetails): ForgeResult<Unit> = forgeCall {
+        httpClient.gitHubApi(apiBaseUrl, token, "repos", repo.owner, repo.name, "milestones", milestone.id.toString(), method = HttpMethod.Delete).toResult { }
+    }
+
     override suspend fun setLocked(token: String, ref: IssueRef, locked: Boolean): ForgeResult<Unit> = forgeCall {
         httpClient.gitHubApi(
             apiBaseUrl, token, "repos", ref.repo.owner, ref.repo.name, "issues", ref.number.toString(), "lock",
@@ -626,13 +692,41 @@ internal data class UserJson(val login: String, @SerialName("avatar_url") val av
 }
 
 @Serializable
-private data class MilestoneJson(val number: Long = 0, val title: String) {
+private data class MilestoneJson(
+    val number: Long = 0,
+    val title: String,
+    val description: String? = null,
+    @SerialName("due_on") val dueOn: String? = null,
+    val state: String? = null,
+    @SerialName("open_issues") val openIssues: Int? = null,
+    @SerialName("closed_issues") val closedIssues: Int? = null,
+) {
     fun toModel() = Milestone(number, title)
+
+    fun toDetails() = MilestoneDetails(
+        id = number,
+        title = title,
+        description = description?.takeIf { it.isNotBlank() },
+        dueOn = dueOn?.let(MilestoneDraft::parseDate),
+        state = if (state == "closed") MilestoneState.CLOSED else MilestoneState.OPEN,
+        openIssues = openIssues,
+        closedIssues = closedIssues,
+    )
+}
+
+private val MilestoneState.gitHubState get() = if (this == MilestoneState.OPEN) "open" else "closed"
+
+private fun MilestoneDraft.toGitHub() = buildJsonObject {
+    put("title", title.trim())
+    put("description", description.trim())
+    if (dueOn == null) put("due_on", JsonNull) else put("due_on", "${dueOn}T12:00:00Z")
 }
 
 @Serializable
-private data class LabelJson(val name: String, val color: String? = null) {
+private data class LabelJson(val name: String, val color: String? = null, val description: String? = null) {
     fun toModel() = Label(name, color)
+
+    fun toRepoLabel() = RepoLabel(name, name, color, description?.takeIf { it.isNotBlank() })
 }
 
 internal suspend fun HttpClient.toggleGitHubReaction(apiBaseUrl: String, token: String, repo: RepoId, target: Array<String>, reaction: Reaction): ForgeResult<Map<Reaction, Int>> {

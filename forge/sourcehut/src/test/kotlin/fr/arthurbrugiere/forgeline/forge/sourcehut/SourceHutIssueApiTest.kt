@@ -12,8 +12,10 @@ import fr.arthurbrugiere.forgeline.core.model.IssueQuery
 import fr.arthurbrugiere.forgeline.core.model.IssueRef
 import fr.arthurbrugiere.forgeline.core.model.IssueState
 import fr.arthurbrugiere.forgeline.core.model.Label
+import fr.arthurbrugiere.forgeline.core.model.LabelDraft
 import fr.arthurbrugiere.forgeline.core.model.RepoAccess
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.core.model.RepoLabel
 import fr.arthurbrugiere.forgeline.core.model.StateChange
 import fr.arthurbrugiere.forgeline.core.model.TimelineItem
 import kotlinx.coroutines.test.runTest
@@ -169,6 +171,32 @@ class SourceHutIssueApiTest {
         val sent = fake.tickets.filter { it.query.startsWith("mutation") }
         assertThat(sent.map { it.query.substringBefore('(') to (it.string("label") ?: it.string("user")) }).containsExactly(
             "mutation LabelTicket" to "4", "mutation UnlabelTicket" to "3", "mutation AssignUser" to "7", "mutation UnassignUser" to "1",
+        ).inOrder()
+    }
+
+    @Test
+    fun tracker_labels_are_made_renamed_recoloured_and_deleted_with_a_readable_text_colour() = runTest {
+        val label = """{"__typename":"Label","id":5,"name":"needs repro","backgroundColor":"#0E8A16"}"""
+        val (fake, api) = api(
+            "query Tracker(" to { _ -> tracker() },
+            "query TrackerLabels(" to { _ -> inTracker(""""labels":{"results":[$label],"cursor":null}""") },
+            "mutation CreateLabel(" to { _ -> """{"data":{"createLabel":$label}}""" },
+            "mutation UpdateLabel(" to { _ -> """{"data":{"updateLabel":$label}}""" },
+            "mutation DeleteLabel(" to { _ -> """{"data":{"deleteLabel":{"id":5}}}""" },
+        )
+        val easy = RepoLabel("4", "easy", "98c379")
+
+        assertThat(api.repoLabels(TOKEN, scdoc).value()).containsExactly(RepoLabel("5", "needs repro", "0e8a16"))
+        assertThat(api.createLabel(TOKEN, scdoc, LabelDraft("needs repro", "0e8a16")).value().name).isEqualTo("needs repro")
+        api.updateLabel(TOKEN, scdoc, easy, LabelDraft("easy", "#fbca04")).value()
+        assertThat(api.deleteLabel(TOKEN, scdoc, easy)).isEqualTo(ForgeResult.Success(Unit))
+        assertThat(api.describesLabels).isFalse()
+
+        val sent = fake.tickets.filter { it.query.startsWith("mutation") }
+        assertThat(sent.map { listOf(it.query.substringBefore('('), it.string("tracker") ?: it.string("id"), it.string("foreground"), it.string("background")) }).containsExactly(
+            listOf("mutation CreateLabel", "42", "#ffffff", "#0e8a16"),
+            listOf("mutation UpdateLabel", "4", "#000000", "#fbca04"),
+            listOf("mutation DeleteLabel", "4", null, null),
         ).inOrder()
     }
 

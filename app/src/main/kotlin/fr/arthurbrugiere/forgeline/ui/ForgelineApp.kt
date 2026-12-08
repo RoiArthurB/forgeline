@@ -142,6 +142,10 @@ fun ForgelineApp(
             LocalOpenFirstIssues provides { navigator.navigate(fr.arthurbrugiere.forgeline.navigation.FirstIssuesRoute) },
             LocalOpenTopic provides { topic -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.TopicRoute(topic)) },
             LocalOpenForks provides { repo -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.ForksRoute(repo.forge.host, repo.owner, repo.name)) },
+            fr.arthurbrugiere.forgeline.repo.planning.LocalPlanningLinks provides fr.arthurbrugiere.forgeline.repo.planning.PlanningLinks(
+                openLabels = { repo -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.LabelsRoute(repo.forge.host, repo.owner, repo.name)) },
+                openMilestones = { repo -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.MilestonesRoute(repo.forge.host, repo.owner, repo.name)) },
+            ),
             LocalOpenGist provides { forge, id -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.GistRoute(forge.host, id)) },
             LocalOpenRepoPeople provides { repo, relation -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.PeopleRoute(repo.forge.host, repo.owner, relation, repo.name)) },
             LocalOpenRelease provides { repo, tag -> navigator.navigate(repo.releaseRoute(tag)) },
@@ -442,6 +446,25 @@ private fun ForgelineNavDisplay(
         }
         entry<fr.arthurbrugiere.forgeline.navigation.ForksRoute> { key ->
             fr.arthurbrugiere.forgeline.repo.ForksRoute(key, onBack = navigator::goBack, onOpenRepo = openRepo)
+        }
+        entry<fr.arthurbrugiere.forgeline.navigation.LabelsRoute> { key ->
+            fr.arthurbrugiere.forgeline.repo.planning.LabelsRoute(key, onBack = navigator::goBack)
+        }
+        entry<fr.arthurbrugiere.forgeline.navigation.MilestonesRoute> { key ->
+            fr.arthurbrugiere.forgeline.repo.planning.MilestonesRoute(
+                key, onBack = navigator::goBack,
+                onOpenMilestone = { milestone ->
+                    navigator.navigate(
+                        fr.arthurbrugiere.forgeline.navigation.MilestoneRoute(key.host, key.owner, key.name, milestone.id, milestone.state == fr.arthurbrugiere.forgeline.core.model.MilestoneState.CLOSED),
+                    )
+                },
+            )
+        }
+        entry<fr.arthurbrugiere.forgeline.navigation.MilestoneRoute> { key ->
+            fr.arthurbrugiere.forgeline.repo.planning.MilestoneRoute(
+                key, onBack = navigator::goBack,
+                onOpenIssue = { number, isPullRequest -> openIssue(IssueRef(key.repo, number, isPullRequest = isPullRequest)) },
+            )
         }
         entry<SearchKey> {
             SearchDestination(onOpenRepo = openRepo, onOpenIssue = openIssue, onOpenUser = openUser, onBack = navigator::goBack, onOpenLink = navigator::navigate, onSignIn = signIn)

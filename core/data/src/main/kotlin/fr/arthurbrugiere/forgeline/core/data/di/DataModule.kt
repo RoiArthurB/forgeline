@@ -125,6 +125,9 @@ abstract class DataModule {
     abstract fun bindIssueRepository(impl: DefaultIssueRepository): IssueRepository
 
     @Binds
+    abstract fun bindPlanningRepository(impl: fr.arthurbrugiere.forgeline.core.data.issue.DefaultPlanningRepository): fr.arthurbrugiere.forgeline.core.data.issue.PlanningRepository
+
+    @Binds
     abstract fun bindRepoSettingsRepository(impl: fr.arthurbrugiere.forgeline.core.data.repo.DefaultRepoSettingsRepository): fr.arthurbrugiere.forgeline.core.data.repo.RepoSettingsRepository
 
     @Binds

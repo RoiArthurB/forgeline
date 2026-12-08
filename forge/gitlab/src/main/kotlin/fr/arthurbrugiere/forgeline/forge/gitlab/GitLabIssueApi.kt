@@ -14,11 +14,16 @@ import fr.arthurbrugiere.forgeline.core.model.IssueRef
 import fr.arthurbrugiere.forgeline.core.model.IssueState
 import fr.arthurbrugiere.forgeline.core.model.IssueTemplate
 import fr.arthurbrugiere.forgeline.core.model.Label
+import fr.arthurbrugiere.forgeline.core.model.LabelDraft
 import fr.arthurbrugiere.forgeline.core.model.LinkedIssue
 import fr.arthurbrugiere.forgeline.core.model.Milestone
+import fr.arthurbrugiere.forgeline.core.model.MilestoneDetails
+import fr.arthurbrugiere.forgeline.core.model.MilestoneDraft
+import fr.arthurbrugiere.forgeline.core.model.MilestoneState
 import fr.arthurbrugiere.forgeline.core.model.Reaction
 import fr.arthurbrugiere.forgeline.core.model.RepoAccess
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.core.model.RepoLabel
 import fr.arthurbrugiere.forgeline.core.model.RepoRights
 import fr.arthurbrugiere.forgeline.core.model.SavedReply
 import fr.arthurbrugiere.forgeline.core.model.TimeTracking
@@ -44,6 +49,8 @@ import io.ktor.http.takeFrom
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.put
@@ -432,6 +439,85 @@ class GitLabIssueApi(
     override suspend fun milestones(token: String, repo: RepoId): ForgeResult<List<Milestone>> = forgeCall {
         httpClient.gitlabApi(repo.forge, token, "projects", repo.fullName, "milestones", query = mapOf("state" to "active", "per_page" to "100"))
             .toResult { body<List<GitLabMilestoneJson>>().map { Milestone(it.id, it.title) } }
+    }
+
+    override val managesLabels: Boolean = true
+
+    override suspend fun repoLabels(token: String, repo: RepoId): ForgeResult<List<RepoLabel>> = forgeCall {
+        httpClient.gitlabApi(repo.forge, token, "projects", repo.fullName, "labels", query = mapOf("per_page" to "100", "include_ancestor_groups" to "false"))
+            .toResult { body<List<GitLabLabelJson>>().map { it.toRepoLabel() } }
+    }
+
+    override suspend fun createLabel(token: String, repo: RepoId, draft: LabelDraft): ForgeResult<RepoLabel> = forgeCall {
+        httpClient.gitlabApi(
+            repo.forge, token, "projects", repo.fullName, "labels", method = HttpMethod.Post,
+            body = buildJsonObject {
+                put("name", draft.name.trim())
+                put("color", "#${draft.hex}")
+                put("description", draft.trimmedDescription)
+            },
+        ).toResult { body<GitLabLabelJson>().toRepoLabel() }
+    }
+
+    override suspend fun updateLabel(token: String, repo: RepoId, label: RepoLabel, draft: LabelDraft): ForgeResult<RepoLabel> = forgeCall {
+        httpClient.gitlabApi(
+            repo.forge, token, "projects", repo.fullName, "labels", label.id, method = HttpMethod.Put,
+            body = buildJsonObject {
+                if (draft.name.trim() != label.name) put("new_name", draft.name.trim())
+                put("color", "#${draft.hex}")
+                put("description", draft.trimmedDescription)
+            },
+        ).toResult { body<GitLabLabelJson>().toRepoLabel() }
+    }
+
+    override suspend fun deleteLabel(token: String, repo: RepoId, label: RepoLabel): ForgeResult<Unit> = forgeCall {
+        httpClient.gitlabApi(repo.forge, token, "projects", repo.fullName, "labels", label.id, method = HttpMethod.Delete).toResult { }
+    }
+
+    override val managesMilestones: Boolean = true
+
+    override suspend fun milestoneDetails(token: String?, repo: RepoId, state: MilestoneState): ForgeResult<List<MilestoneDetails>> = forgeCall {
+        val listed = httpClient.gitlabApi(
+            repo.forge, token, "projects", repo.fullName, "milestones",
+            query = mapOf("state" to if (state == MilestoneState.OPEN) "active" else "closed", "per_page" to "100"),
+        )
+        if (listed.status != HttpStatusCode.OK) return@forgeCall listed.failure()
+        val milestones = listed.body<List<GitLabMilestoneJson>>()
+        val counted = coroutineScope { milestones.map { milestone -> async { counts(token, repo, milestone.title) } }.awaitAll() }
+        val details = milestones.zip(counted) { milestone, counts -> milestone.toDetails(counts) }
+        ForgeResult.Success(if (state == MilestoneState.OPEN) details.sortedWith(compareBy(nullsLast()) { it.dueOn }) else details)
+    }
+
+    private suspend fun counts(token: String?, repo: RepoId, title: String): GitLabIssueCountsJson? {
+        val answer = httpClient.gitlabApi(repo.forge, token, "projects", repo.fullName, "issues_statistics", query = mapOf("milestone" to title, "scope" to "all"))
+        if (answer.status != HttpStatusCode.OK) return null
+        return answer.body<GitLabIssueStatisticsJson>().statistics?.counts
+    }
+
+    override suspend fun createMilestone(token: String, repo: RepoId, draft: MilestoneDraft): ForgeResult<MilestoneDetails> = forgeCall {
+        httpClient.gitlabApi(repo.forge, token, "projects", repo.fullName, "milestones", method = HttpMethod.Post, body = draft.toGitLab())
+            .toResult { body<GitLabMilestoneJson>().toDetails(GitLabIssueCountsJson()) }
+    }
+
+    override suspend fun updateMilestone(token: String, repo: RepoId, milestone: MilestoneDetails, draft: MilestoneDraft): ForgeResult<MilestoneDetails> =
+        putMilestone(token, repo, milestone, draft.toGitLab())
+
+    override suspend fun setMilestoneState(token: String, repo: RepoId, milestone: MilestoneDetails, state: MilestoneState): ForgeResult<MilestoneDetails> =
+        putMilestone(token, repo, milestone, buildJsonObject { put("state_event", if (state == MilestoneState.OPEN) "activate" else "close") })
+
+    private suspend fun putMilestone(token: String, repo: RepoId, milestone: MilestoneDetails, body: JsonObject) = forgeCall {
+        httpClient.gitlabApi(repo.forge, token, "projects", repo.fullName, "milestones", milestone.id.toString(), method = HttpMethod.Put, body = body)
+            .toResult { body<GitLabMilestoneJson>().toDetails().copy(openIssues = milestone.openIssues, closedIssues = milestone.closedIssues) }
+    }
+
+    override suspend fun deleteMilestone(token: String, repo: RepoId, milestone: MilestoneDetails): ForgeResult<Unit> = forgeCall {
+        httpClient.gitlabApi(repo.forge, token, "projects", repo.fullName, "milestones", milestone.id.toString(), method = HttpMethod.Delete).toResult { }
+    }
+
+    private fun MilestoneDraft.toGitLab() = buildJsonObject {
+        put("title", title.trim())
+        put("description", description.trim())
+        if (dueOn == null) put("due_date", JsonNull) else put("due_date", dueOn.toString())
     }
 
     override suspend fun setMilestone(token: String, ref: IssueRef, milestone: Milestone?): ForgeResult<Unit> = forgeCall {

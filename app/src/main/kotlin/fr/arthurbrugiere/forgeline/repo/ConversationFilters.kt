@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -47,6 +48,8 @@ data class FilterChoices(
     val labelNames: List<String>? = null,
     val onFilter: (ConversationFilter, String?) -> Unit = { _, _ -> },
     val onLoadLabels: () -> Unit = {},
+    val onOpenMilestones: (() -> Unit)? = null,
+    val onOpenLabels: (() -> Unit)? = null,
 )
 
 @Composable
@@ -61,9 +64,11 @@ private fun ConversationFilter.title(): String = stringResource(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FilterChips(query: IssueQuery, choices: FilterChoices) {
-    if (choices.filters.isEmpty()) return
+    if (choices.filters.isEmpty() && choices.onOpenMilestones == null && choices.onOpenLabels == null) return
     var picking by rememberSaveable { mutableStateOf<ConversationFilter?>(null) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        choices.onOpenMilestones?.let { LinkChip(stringResource(R.string.milestones_title), it) }
+        choices.onOpenLabels?.let { LinkChip(stringResource(R.string.labels_title), it) }
         ConversationFilter.entries.filter { it in choices.filters }.forEach { filter ->
             val value = query.filtered(filter)
             FilterChip(
@@ -76,6 +81,22 @@ internal fun FilterChips(query: IssueQuery, choices: FilterChoices) {
     }
     picking?.let { filter ->
         FilterSheet(filter, query.filtered(filter), choices, onDismiss = { picking = null })
+    }
+}
+
+@Composable
+private fun LinkChip(title: String, onClick: () -> Unit) {
+    val colors = Soft.colors
+    Row(
+        Modifier
+            .heightIn(min = 36.dp)
+            .background(colors.surface, CircleShape)
+            .softPressable(role = Role.Button, onClick = onClick)
+            .padding(start = 14.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, style = Soft.type.secondary, color = colors.ink, maxLines = 1)
+        Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = colors.inkMuted, modifier = Modifier.padding(start = 2.dp).size(18.dp))
     }
 }
 

@@ -222,6 +222,79 @@ class FakeIssueApi : IssueApi {
 
     override suspend fun labels(token: String, repo: RepoId) = read(token, "labels:${repo.fullName}", repoLabels)
 
+    override var managesLabels: Boolean = true
+
+    override var describesLabels: Boolean = true
+
+    override var managesMilestones: Boolean = true
+
+    var managedLabels = listOf(
+        fr.arthurbrugiere.forgeline.core.model.RepoLabel("1", "bug", "d73a4a", "Something is wrong"),
+        fr.arthurbrugiere.forgeline.core.model.RepoLabel("2", "enhancement", "a2eeef"),
+    )
+
+    var milestoneList = listOf(
+        fr.arthurbrugiere.forgeline.core.model.MilestoneDetails(4, "2026.10", "October", java.time.LocalDate.of(2026, 10, 31), openIssues = 2, closedIssues = 6),
+        fr.arthurbrugiere.forgeline.core.model.MilestoneDetails(5, "2026.11", openIssues = 0, closedIssues = 0),
+        fr.arthurbrugiere.forgeline.core.model.MilestoneDetails(3, "2026.09", state = fr.arthurbrugiere.forgeline.core.model.MilestoneState.CLOSED, openIssues = 0, closedIssues = 5),
+    )
+
+    override suspend fun repoLabels(token: String, repo: RepoId) = read(token, "repoLabels:${repo.fullName}", managedLabels)
+
+    override suspend fun createLabel(token: String, repo: RepoId, draft: fr.arthurbrugiere.forgeline.core.model.LabelDraft) =
+        manage(token, "create label ${draft.name} #${draft.hex} ${draft.trimmedDescription}".trim()) {
+            fr.arthurbrugiere.forgeline.core.model.RepoLabel("${managedLabels.size + 10}", draft.name.trim(), draft.hex, draft.trimmedDescription.ifEmpty { null })
+                .also { managedLabels = managedLabels + it }
+        }
+
+    override suspend fun updateLabel(token: String, repo: RepoId, label: fr.arthurbrugiere.forgeline.core.model.RepoLabel, draft: fr.arthurbrugiere.forgeline.core.model.LabelDraft) =
+        manage(token, "update label ${label.name} to ${draft.name} #${draft.hex} ${draft.trimmedDescription}".trim()) {
+            label.copy(name = draft.name.trim(), color = draft.hex, description = draft.trimmedDescription.ifEmpty { null })
+                .also { changed -> managedLabels = managedLabels.map { if (it.id == label.id) changed else it } }
+        }
+
+    override suspend fun deleteLabel(token: String, repo: RepoId, label: fr.arthurbrugiere.forgeline.core.model.RepoLabel) = manage(token, "delete label ${label.name}") {
+        managedLabels = managedLabels.filterNot { it.id == label.id }
+    }
+
+    val milestonesAsked: MutableList<String?> = CopyOnWriteArrayList()
+
+    override suspend fun milestoneDetails(token: String?, repo: RepoId, state: fr.arthurbrugiere.forgeline.core.model.MilestoneState): ForgeResult<List<fr.arthurbrugiere.forgeline.core.model.MilestoneDetails>> {
+        calls += "milestoneDetails:${repo.fullName} $state"
+        milestonesAsked += token
+        manageFailure?.let { return ForgeResult.Failure(it) }
+        return ForgeResult.Success(milestoneList.filter { it.state == state })
+    }
+
+    override suspend fun createMilestone(token: String, repo: RepoId, draft: fr.arthurbrugiere.forgeline.core.model.MilestoneDraft) =
+        manage(token, "create milestone ${draft.title} ${draft.dueOn ?: "-"} ${draft.description}".trim()) {
+            fr.arthurbrugiere.forgeline.core.model.MilestoneDetails(
+                (milestoneList.maxOfOrNull { it.id } ?: 0) + 1, draft.title.trim(), draft.description.ifBlank { null }, draft.dueOn, openIssues = 0, closedIssues = 0,
+            ).also { milestoneList = milestoneList + it }
+        }
+
+    override suspend fun updateMilestone(
+        token: String,
+        repo: RepoId,
+        milestone: fr.arthurbrugiere.forgeline.core.model.MilestoneDetails,
+        draft: fr.arthurbrugiere.forgeline.core.model.MilestoneDraft,
+    ) = manage(token, "update milestone ${milestone.title} to ${draft.title} ${draft.dueOn ?: "-"} ${draft.description}".trim()) {
+        milestone.copy(title = draft.title.trim(), description = draft.description.ifBlank { null }, dueOn = draft.dueOn)
+            .also { changed -> milestoneList = milestoneList.map { if (it.id == milestone.id) changed else it } }
+    }
+
+    override suspend fun setMilestoneState(
+        token: String,
+        repo: RepoId,
+        milestone: fr.arthurbrugiere.forgeline.core.model.MilestoneDetails,
+        state: fr.arthurbrugiere.forgeline.core.model.MilestoneState,
+    ) = manage(token, "milestone ${milestone.title} $state") {
+        milestone.copy(state = state).also { changed -> milestoneList = milestoneList.map { if (it.id == milestone.id) changed else it } }
+    }
+
+    override suspend fun deleteMilestone(token: String, repo: RepoId, milestone: fr.arthurbrugiere.forgeline.core.model.MilestoneDetails) =
+        manage(token, "delete milestone ${milestone.title}") { milestoneList = milestoneList.filterNot { it.id == milestone.id } }
+
     override var keepsSavedReplies: Boolean = true
 
     var replies: List<SavedReply> = emptyList()

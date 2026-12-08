@@ -179,7 +179,7 @@ class GitLabRepoApi(
     override val conversationFilters: Set<ConversationFilter> get() = ConversationFilter.entries.toSet()
 
     private fun IssueQuery.gitLabFilters(): Map<String, String> =
-        listOfNotNull(label?.let { "labels" to it }, author?.let { "author_username" to it }, assignee?.let { "assignee_username" to it }).toMap()
+        listOfNotNull(label?.let { "labels" to it }, author?.let { "author_username" to it }, assignee?.let { "assignee_username" to it }, milestone?.let { "milestone" to it }).toMap()
 
     override suspend fun pinnedIssues(token: String?, id: RepoId): ForgeResult<List<IssueSummary>> =
         ForgeResult.Success(emptyList())
