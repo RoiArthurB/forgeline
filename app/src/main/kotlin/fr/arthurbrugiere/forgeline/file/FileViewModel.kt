@@ -45,6 +45,8 @@ data class FileUiState(
     val canBlame: Boolean = false,
     val hasHistory: Boolean = true,
     val canEdit: Boolean = false,
+    val notebook: Notebook? = null,
+    val showSource: Boolean = false,
 )
 
 @HiltViewModel(assistedFactory = FileViewModel.Factory::class)
@@ -84,13 +86,19 @@ class FileViewModel @AssistedInject constructor(
             }
             viewModelScope.launch {
                 repos.fileCommits.collect { (id, change) ->
-                    if (id == target.id && change.path == target.path && change.branch == target.ref) _state.update { it.copy(content = Loadable.Loaded(FileContent.Text(change.text))) }
+                    if (id == target.id && change.path == target.path && change.branch == target.ref) {
+                        _state.update { it.copy(content = Loadable.Loaded(FileContent.Text(change.text)), notebook = notebookOf(change.text)) }
+                    }
                 }
             }
         }
     }
 
     fun retry() = load()
+
+    fun toggleSource() = _state.update { it.copy(showSource = !it.showSource) }
+
+    private fun notebookOf(text: String): Notebook? = if (Notebooks.isNotebook(target.path)) Notebooks.parse(text) else null
 
     private fun load() {
         if (isPicture(target.name)) {
@@ -99,13 +107,15 @@ class FileViewModel @AssistedInject constructor(
         }
         _state.update { it.copy(content = Loadable.Loading) }
         viewModelScope.launch {
-            val content = when (val result = repos.fileText(target.id, target.path, target.ref)) {
+            val result = repos.fileText(target.id, target.path, target.ref)
+            val content = when (result) {
                 is ForgeResult.Failure -> Loadable.Failed(result.error)
                 is ForgeResult.Success -> Loadable.Loaded(
                     if (CodeHighlighter.isBinary(result.value)) FileContent.Binary else FileContent.Text(result.value),
                 )
             }
-            _state.update { it.copy(content = content) }
+            val notebook = (content as? Loadable.Loaded)?.value?.let { it as? FileContent.Text }?.let { notebookOf(it.text) }
+            _state.update { it.copy(content = content, notebook = notebook) }
         }
     }
 }

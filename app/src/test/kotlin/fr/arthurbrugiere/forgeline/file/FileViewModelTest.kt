@@ -59,6 +59,41 @@ class FileViewModelTest {
         assertThat(repos.calls).containsExactly("file:octo/repo:src/Main.kt@main")
     }
 
+    private val notebook = """{"cells":[{"cell_type":"markdown","source":"# Iris"},{"cell_type":"code","execution_count":1,"source":"print(1)","outputs":[{"output_type":"stream","name":"stdout","text":"1"}]}],"metadata":{"language_info":{"name":"python"}}}"""
+
+    @Test
+    fun a_notebook_is_read_as_cells_and_its_json_is_a_tap_away() = test {
+        repos.files["analysis/iris.ipynb"] = ForgeResult.Success(notebook)
+
+        val viewModel = viewModel("analysis/iris.ipynb")
+        advanceUntilIdle()
+
+        val read = viewModel.state.value.notebook!!
+        assertThat(read.language).isEqualTo("python")
+        assertThat(read.cells.first()).isEqualTo(NotebookCell.Markdown("# Iris"))
+        assertThat(viewModel.state.value.content).isEqualTo(Loadable.Loaded(FileContent.Text(notebook)))
+        assertThat(viewModel.state.value.showSource).isFalse()
+
+        viewModel.toggleSource()
+        assertThat(viewModel.state.value.showSource).isTrue()
+        viewModel.toggleSource()
+        assertThat(viewModel.state.value.showSource).isFalse()
+    }
+
+    @Test
+    fun a_notebook_that_does_not_parse_or_json_elsewhere_stays_text() = test {
+        repos.files["broken.ipynb"] = ForgeResult.Success("{ not json")
+        repos.files["data.json"] = ForgeResult.Success(notebook)
+
+        val broken = viewModel("broken.ipynb")
+        val json = viewModel("data.json")
+        advanceUntilIdle()
+
+        assertThat(broken.state.value.notebook).isNull()
+        assertThat(broken.state.value.content).isEqualTo(Loadable.Loaded(FileContent.Text("{ not json")))
+        assertThat(json.state.value.notebook).isNull()
+    }
+
     @Test
     fun binary_files_are_not_shown_as_text() = test {
         repos.files["font.woff2"] = ForgeResult.Success("wOF2\u0000\u0001garbage")
