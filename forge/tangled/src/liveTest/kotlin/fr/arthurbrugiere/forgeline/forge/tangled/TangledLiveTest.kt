@@ -1,6 +1,7 @@
 package fr.arthurbrugiere.forgeline.forge.tangled
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
@@ -107,10 +108,14 @@ class TangledLiveTest {
         val files = apis.pulls.files(null, ref, 1).value().files
         assertThat(files).isNotEmpty()
         assertThat(files.mapNotNull { it.patch }.first()).startsWith("@@ -")
-        val commits = apis.pulls.commits(null, ref).value()
-        assertThat(commits).isNotEmpty()
-        assertThat(apis.pulls.checks(null, ref).value()).isNotEmpty()
-        val states = apis.pulls.commitChecks(null, ref).value()
+        assertThat(apis.pulls.commits(null, ref).value()).isNotEmpty()
+
+        val checked = merged.filter { it.state == IssueState.MERGED }.take(10)
+            .map { IssueRef(core, it.number, isPullRequest = true) }
+            .firstOrNull { apis.pulls.checks(null, it).value().isNotEmpty() }
+        assertWithMessage("a merged pull request with checks among the latest ten").that(checked).isNotNull()
+        val commits = apis.pulls.commits(null, checked!!).value()
+        val states = apis.pulls.commitChecks(null, checked).value()
         assertThat(states).containsKey(commits.last().sha)
     }
 

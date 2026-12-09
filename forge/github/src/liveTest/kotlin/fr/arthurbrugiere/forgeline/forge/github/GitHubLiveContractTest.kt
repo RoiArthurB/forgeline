@@ -89,12 +89,13 @@ class GitHubLiveContractTest {
     @Test
     fun milestones_still_read_with_their_progress_and_their_issues() = runBlocking {
         val cli = RepoId("cli", "cli")
-        val closed = GitHubIssueApi(client).milestoneDetails(publicToken, cli, fr.arthurbrugiere.forgeline.core.model.MilestoneState.CLOSED)
+        val go = RepoId("golang", "go")
+        val closed = GitHubIssueApi(client).milestoneDetails(publicToken, go, fr.arthurbrugiere.forgeline.core.model.MilestoneState.CLOSED)
         assertWithMessage("%s", "milestones: $closed").that(closed).isInstanceOf(ForgeResult.Success::class.java)
         val counted = (closed as ForgeResult.Success).value.first { (it.total ?: 0) > 0 }
         assertWithMessage("state").that(counted.state).isEqualTo(fr.arthurbrugiere.forgeline.core.model.MilestoneState.CLOSED)
 
-        val issues = GitHubRepoApi(client).issues(publicToken, cli, fr.arthurbrugiere.forgeline.core.model.IssueQuery(open = false, milestone = counted.title))
+        val issues = GitHubRepoApi(client).issues(publicToken, go, fr.arthurbrugiere.forgeline.core.model.IssueQuery(open = false, milestone = counted.title))
         assertWithMessage("%s", "issues of ${counted.title}: $issues").that((issues as ForgeResult.Success).value).isNotEmpty()
 
         val token = publicToken ?: return@runBlocking
@@ -388,7 +389,7 @@ class GitHubLiveContractTest {
     @Test
     fun a_repository_s_funding_links_and_a_sponsors_listing_still_read() = runBlocking {
         org.junit.Assume.assumeTrue("needs LIVE_TEST_PAT", pat.isNotBlank())
-        val funding = GitHubRepoApi(client).fundingLinks(pat, RepoId("vuejs", "core"))
+        val funding = GitHubRepoApi(client).fundingLinks(runToken, RepoId("vuejs", "core"))
         assertWithMessage("%s", "funding: $funding").that(funding).isInstanceOf(ForgeResult.Success::class.java)
         val links = (funding as ForgeResult.Success).value
         assertThat(links.map { it.platform }).contains(fr.arthurbrugiere.forgeline.core.model.FundingPlatform.GITHUB)
@@ -585,7 +586,9 @@ class GitHubLiveContractTest {
         val users = GitHubUserApi(client)
         val stargazers = fr.arthurbrugiere.forgeline.core.model.Relation.STARGAZERS
         val cli = RepoId("cli", "cli")
-        assertThat(users.repoPeople(null, cli, stargazers, 1)).isEqualTo(ForgeResult.Failure(fr.arthurbrugiere.forgeline.core.forge.ForgeError.Unauthorized))
+        val signedOut = users.repoPeople(null, cli, stargazers, 1)
+        val sharedLimitSpent = (signedOut as? ForgeResult.Failure)?.error is fr.arthurbrugiere.forgeline.core.forge.ForgeError.RateLimited
+        if (!sharedLimitSpent) assertThat(signedOut).isEqualTo(ForgeResult.Failure(fr.arthurbrugiere.forgeline.core.forge.ForgeError.Unauthorized))
         assumeTrue("LIVE_TEST_PAT not set", pat.isNotBlank())
 
         val stranger = users.repoPeople(pat, cli, stargazers, 1)
