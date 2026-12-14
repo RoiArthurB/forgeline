@@ -70,4 +70,16 @@ class TrendingWorkflowTest {
         assertThat(workflow).contains("unmeasured: ${'$'}{{ steps.measure.outputs.unmeasured }}")
         assertThat(workflow.substringBefore("\n  fresh:")).contains("deploy-pages")
     }
+
+    @Test
+    fun a_deploy_that_finds_no_uploaded_site_tries_again_after_a_wait() {
+        val first = workflow.substringAfter("- id: deploy\n").substringBefore("- ")
+        assertThat(first).contains("continue-on-error: true")
+        val again = workflow.substringAfter("- id: deploy-again\n").substringBefore("- ")
+        assertThat(again).contains("if: steps.deploy.outcome == 'failure'")
+        assertThat(again).contains("deploy-pages")
+        assertThat(workflow.substring(workflow.indexOf("- id: deploy\n"), workflow.indexOf("- id: deploy-again"))).containsMatch("""sleep \d+""")
+        assertThat(workflow).contains("steps.deploy.outputs.page_url || steps.deploy-again.outputs.page_url")
+        assertThat(workflow).contains("steps.deploy.outcome == 'success' && 'success' || steps.deploy-again.outcome")
+    }
 }

@@ -30,7 +30,7 @@ jobs:
     timeout-minutes: 45
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy-again.outputs.page_url }}
     outputs:
       unmeasured: ${{ steps.measure.outputs.unmeasured }}
     env:
@@ -111,10 +111,17 @@ jobs:
         with:
           path: site
       - id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - name: Wait for GitHub to list the uploaded site
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 60
+      - id: deploy-again
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
       - name: Write the report
         if: ${{ !cancelled() }}
-        run: python3 tools/reports/report.py trending report.md "$RUNNER_TEMP/trending-outcomes.txt" site "${{ steps.deploy.outcome }}"
+        run: python3 tools/reports/report.py trending report.md "$RUNNER_TEMP/trending-outcomes.txt" site "${{ steps.deploy.outcome == 'success' && 'success' || steps.deploy-again.outcome }}"
       - name: Keep the report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
