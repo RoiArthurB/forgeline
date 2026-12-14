@@ -643,9 +643,12 @@ class GitHubLiveContractTest {
         val assigned = api.issues(publicToken, RepoId("cli", "cli"), IssueQuery(assignee = author))
         assertWithMessage("%s", "issues assigned to $author: $assigned").that(assigned).isInstanceOf(ForgeResult.Success::class.java)
 
-        val pull = api.pullRequests(publicToken, RepoId("cli", "cli"), IssueQuery(open = false)).read("issues").first { it.author != null }
-        val pulls = api.pullRequests(publicToken, RepoId("cli", "cli"), IssueQuery(open = false, author = pull.author!!.login)).read("issues")
-        assertWithMessage("%s", "pull requests by ${pull.author}: $pulls").that(pulls).isNotEmpty()
-        assertWithMessage("%s", "pull request authors").that(pulls.all { it.isPullRequest && it.author?.login.equals(pull.author!!.login, ignoreCase = true) }).isTrue()
+        val closed = api.pullRequests(publicToken, RepoId("cli", "cli"), IssueQuery(open = false)).read("issues")
+        val regular = closed.mapNotNull { it.author?.login }.groupingBy { it }.eachCount().maxBy { it.value }.key
+        val pulls = api.pullRequests(publicToken, RepoId("cli", "cli"), IssueQuery(open = false, author = regular)).read("issues")
+        assertWithMessage("%s", "pull requests by $regular: $pulls").that(pulls).isNotEmpty()
+        val forSomeoneElse = pulls.filterNot { it.author?.login.equals(regular, ignoreCase = true) || it.author?.login == "Copilot" }
+        assertWithMessage("%s", "pull requests by $regular, or by Copilot for them: $pulls").that(forSomeoneElse).isEmpty()
+        assertThat(pulls.all { it.isPullRequest }).isTrue()
     }
 }

@@ -146,11 +146,10 @@ class ForgejoClientLiveTest {
     @Test
     fun a_pull_request_s_files_commits_and_checks_and_a_history_read() = runBlocking<Unit> {
         val pulls = ForgejoPullRequestApi(http, ForgeInstance.Codeberg)
-        val open = ForgejoRepoApi(http, ForgeInstance.Codeberg).pullRequests(null, forgejo, fr.arthurbrugiere.forgeline.core.model.IssueQuery()).value()
-        val ref = fr.arthurbrugiere.forgeline.core.model.IssueRef(forgejo, open.first().number, isPullRequest = true)
-
-        val files = pulls.files(null, ref).value()
-        assertWithMessage("%s", "files of #${ref.number}").that(files.files).isNotEmpty()
+        val open = ForgejoRepoApi(http, ForgeInstance.Codeberg).pullRequests(null, forgejo, IssueQuery()).value()
+        val withFiles = open.take(5).map { IssueRef(forgejo, it.number, isPullRequest = true) }.firstNotNullOfOrNull { ref -> pulls.files(null, ref).value().takeIf { it.files.isNotEmpty() }?.let { ref to it } }
+        assertWithMessage("%s", "files of #${open.take(5).map { it.number }}").that(withFiles).isNotNull()
+        val (ref, files) = withFiles!!
         val patched = files.files.firstOrNull { it.patch != null }
         if (patched != null) {
             assertWithMessage("%s", "hunks of ${patched.path}").that(fr.arthurbrugiere.forgeline.core.model.parsePatch(patched.patch!!)).isNotEmpty()
@@ -158,16 +157,26 @@ class ForgejoClientLiveTest {
         }
         val commits = pulls.commits(null, ref).value()
         assertWithMessage("commits").that(commits).isNotEmpty()
-        val checks = pulls.checks(null, ref).value()
-        val states = pulls.commitChecks(null, ref).value()
-        if (checks.isNotEmpty()) assertWithMessage("the latest commit's checks").that(states).containsKey(commits.last().sha)
+        val (checks, states) = latestCommitChecks(pulls, ref)
 
         val history = pulls.history(null, forgejo, ref = null, path = "go.mod").value()
         assertWithMessage("history of go.mod").that(history.commits).isNotEmpty()
         assertWithMessage("a long history has a next page").that(history.nextPage).isEqualTo(2)
         val commit = pulls.commit(null, forgejo, history.commits.first().sha).value()
         assertWithMessage("%s", "files of ${commit.commit.shortSha}").that(commit.files.map { it.path }).contains("go.mod")
-        System.err.println("CODEBERG #${ref.number}: ${files.files.size} files, ${checks.size} checks, ${states.size} commits with checks")
+        System.err.println("CODEBERG #${ref.number}: ${files.files.size} files, $checks checks, $states commits with checks")
+    }
+
+    private suspend fun latestCommitChecks(pulls: ForgejoPullRequestApi, ref: IssueRef): Pair<Int, Int> {
+        repeat(3) {
+            val head = pulls.commits(null, ref).value().last().sha
+            val checks = pulls.checks(null, ref).value()
+            val states = pulls.commitChecks(null, ref).value()
+            if (pulls.commits(null, ref).value().last().sha != head) return@repeat
+            if (checks.isNotEmpty()) assertWithMessage("%s", "the checks of $head").that(states).containsKey(head)
+            return checks.size to states.size
+        }
+        error("#${ref.number} took new commits each time its checks were read")
     }
 
     @Test
