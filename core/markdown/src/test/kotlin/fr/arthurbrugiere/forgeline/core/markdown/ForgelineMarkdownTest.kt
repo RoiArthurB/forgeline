@@ -175,6 +175,29 @@ class ForgelineMarkdownTest {
     }
 
     @Test
+    fun a_body_written_with_windows_line_endings_keeps_its_code_blocks() {
+        val body = "Changes:\r\n - Add --vd-name\r\n\r\n```\r\n--display-id=0    (1080x2340)\r\n```\r\n\r\nThe new option:\r\n\r\n```bash\r\nscrcpy --new-display --vd-name=mydisplay\r\n```\r\n"
+        val prepared = ReadmePreprocessor.prepare(body, ReadmeContext(rawBaseUrl = "", blobBaseUrl = ""), darkTheme = false)
+        var clipboard: androidx.compose.ui.platform.Clipboard? = null
+        composeRule.setContent {
+            ForgelineTheme {
+                clipboard = LocalClipboard.current
+                CompositionLocalProvider(LocalCopyCodeLabel provides "Copy code") {
+                    ForgelineMarkdown(parseForgeMarkdown(prepared), onLinkClick = {}, selectable = true)
+                }
+            }
+        }
+
+        val buttons = composeRule.onAllNodesWithTag(MARKDOWN_COPY_CODE_TAG)
+        assertThat(buttons.fetchSemanticsNodes()).hasSize(2)
+        buttons[1].performClick()
+        composeRule.waitForIdle()
+
+        val copied = runBlocking { clipboard!!.getClipEntry() }?.clipData?.getItemAt(0)?.text?.toString()
+        assertThat(copied).isEqualTo("scrcpy --new-display --vd-name=mydisplay")
+    }
+
+    @Test
     fun without_a_label_code_blocks_have_no_copy_button() {
         composeRule.setContent {
             ForgelineTheme { ForgelineMarkdown(parseForgeMarkdown("```\nval x = 1\n```"), onLinkClick = {}) }

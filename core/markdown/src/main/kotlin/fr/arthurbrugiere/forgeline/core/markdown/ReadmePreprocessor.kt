@@ -28,7 +28,8 @@ object ReadmePreprocessor {
     private val emphasis = Regex("""\*\*|__|`""")
     private val backticks = Regex("""`+""")
 
-    fun prepare(markdown: String, context: ReadmeContext, darkTheme: Boolean): String {
+    fun prepare(text: String, context: ReadmeContext, darkTheme: Boolean): String {
+        val markdown = if ('\r' in text) text.replace("\r\n", "\n").replace('\r', '\n') else text
         if (!detailsTag.containsMatchIn(markdown)) return prepareFlat(markdown, context, darkTheme)
         val out = StringBuilder()
         val flat = StringBuilder()
