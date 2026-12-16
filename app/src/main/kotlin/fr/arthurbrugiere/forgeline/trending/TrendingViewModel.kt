@@ -11,6 +11,7 @@ import fr.arthurbrugiere.forgeline.core.data.trending.RefreshResult
 import fr.arthurbrugiere.forgeline.core.data.trending.TrendingRepository
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
+import fr.arthurbrugiere.forgeline.core.model.DescriptionLength
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.TrendingPeriod
@@ -41,6 +42,7 @@ data class TrendingUiState(
     val showForge: Boolean = false,
     val forges: List<ForgeInstance> = emptyList(),
     val onlyForge: ForgeInstance? = null,
+    val descriptions: DescriptionLength = DescriptionLength.ONE,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -50,7 +52,7 @@ class TrendingViewModel @Inject constructor(
     private val trending: TrendingRepository,
     private val stars: StarRepository,
     accounts: AccountRepository,
-    settings: UserSettingsRepository,
+    private val settings: UserSettingsRepository,
 ) : ViewModel() {
     private val periodKept = savedState.contains(PERIOD_KEY)
     private val period = savedState.getStateFlow(PERIOD_KEY, TrendingPeriod.DAILY)
@@ -70,7 +72,8 @@ class TrendingViewModel @Inject constructor(
         snapshot,
         starred,
         combine(refreshing, error, starFailed) { r, e, f -> Flags(r, e, f) },
-    ) { (period, host), snapshot, starred, flags ->
+        settings.settings.map { it.trendingDescriptions }.distinctUntilChanged(),
+    ) { (period, host), snapshot, starred, flags, descriptions ->
         val only = snapshot.forges.firstOrNull { it.host == host }?.takeIf { snapshot.forges.size > 1 }
         val repos = if (only == null) snapshot.repos else snapshot.unbalanced.filter { it.id.forge == only }
         TrendingUiState(
@@ -83,6 +86,7 @@ class TrendingViewModel @Inject constructor(
             showForge = snapshot.forges.size > 1 && only == null,
             forges = snapshot.forges,
             onlyForge = only,
+            descriptions = descriptions,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TrendingUiState(period = period.value))
 

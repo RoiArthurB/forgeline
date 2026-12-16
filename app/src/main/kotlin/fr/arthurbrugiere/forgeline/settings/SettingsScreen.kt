@@ -56,6 +56,7 @@ import fr.arthurbrugiere.forgeline.BuildConfig
 import fr.arthurbrugiere.forgeline.R
 import fr.arthurbrugiere.forgeline.core.model.Account
 import fr.arthurbrugiere.forgeline.core.model.CodeTheme
+import fr.arthurbrugiere.forgeline.core.model.DescriptionLength
 import fr.arthurbrugiere.forgeline.core.model.FeedKind
 import fr.arthurbrugiere.forgeline.core.model.FeedSource
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
@@ -444,13 +445,23 @@ fun SettingsScreen(
                     )
                 }
             }
-            if (section == SettingsSection.TRENDING) item {
-                ChoiceItem(
-                    title = stringResource(R.string.settings_trending_period),
-                    options = TrendingPeriod.entries.map { stringResource(it.settingLabel) },
-                    selected = settings.trendingPeriod.ordinal,
-                    onSelect = { picked -> onChange { it.copy(trendingPeriod = TrendingPeriod.entries[picked]) } },
-                )
+            if (section == SettingsSection.TRENDING) {
+                item {
+                    ChoiceItem(
+                        title = stringResource(R.string.settings_trending_period),
+                        options = TrendingPeriod.entries.map { stringResource(it.settingLabel) },
+                        selected = settings.trendingPeriod.ordinal,
+                        onSelect = { picked -> onChange { it.copy(trendingPeriod = TrendingPeriod.entries[picked]) } },
+                    )
+                }
+                item {
+                    ChoiceItem(
+                        title = stringResource(R.string.settings_trending_descriptions),
+                        options = DescriptionLength.entries.map { stringResource(it.label) },
+                        selected = settings.trendingDescriptions.ordinal,
+                        onSelect = { picked -> onChange { it.copy(trendingDescriptions = DescriptionLength.entries[picked]) } },
+                    )
+                }
             }
             if (section == SettingsSection.INBOX && (session as? SessionState.SignedIn)?.accounts.orEmpty().size > 1) {
                 item {
@@ -591,6 +602,13 @@ private val ShareTap.label: Int
     get() = when (this) {
         ShareTap.SHARE -> R.string.share_tap_shares
         ShareTap.COPY -> R.string.share_tap_copies
+    }
+
+private val DescriptionLength.label: Int
+    get() = when (this) {
+        DescriptionLength.ONE -> R.string.settings_trending_descriptions_one
+        DescriptionLength.TWO -> R.string.settings_trending_descriptions_two
+        DescriptionLength.FULL -> R.string.settings_trending_descriptions_full
     }
 
 private val TrendingPeriod.settingLabel: Int

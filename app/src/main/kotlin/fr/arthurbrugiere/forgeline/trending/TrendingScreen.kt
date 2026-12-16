@@ -75,6 +75,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.arthurbrugiere.forgeline.R
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
+import fr.arthurbrugiere.forgeline.core.model.DescriptionLength
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.TrendingPeriod
@@ -137,6 +138,7 @@ internal val MaxMeasure = SoftTokens.MaxMeasure
 internal const val DESCRIPTION_TAG = "trending_description"
 
 private val LocalShowForge = staticCompositionLocalOf { false }
+private val LocalDescriptions = staticCompositionLocalOf { DescriptionLength.ONE }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -151,7 +153,7 @@ fun TrendingScreen(
     modifier: Modifier = Modifier,
     nowMillis: Long = rememberNow(state.updatedAtMillis, state.items),
     onSelectForge: (ForgeInstance?) -> Unit = {},
-) = CompositionLocalProvider(LocalShowForge provides state.showForge) {
+) = CompositionLocalProvider(LocalShowForge provides state.showForge, LocalDescriptions provides state.descriptions) {
     val snackbar = remember { SnackbarHostState() }
     val refreshFailed = stringResource(R.string.trending_refresh_failed)
     val starFailed = stringResource(R.string.trending_star_failed)
@@ -412,7 +414,7 @@ private fun RepoRow(rank: Int, item: TrendingItem, period: TrendingPeriod, onTog
                     it,
                     style = type.secondary,
                     color = colors.ink,
-                    maxLines = descriptionMaxLines(LocalDensity.current.fontScale),
+                    maxLines = descriptionMaxLines(LocalDensity.current.fontScale, LocalDescriptions.current),
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.widthIn(max = MaxMeasure).fillMaxWidth().padding(top = 2.dp, end = 12.dp).testTag(DESCRIPTION_TAG),
                 )
@@ -514,7 +516,8 @@ private fun StarToggle(starred: Boolean, fullName: String, onToggle: () -> Unit)
     }
 }
 
-internal fun descriptionMaxLines(fontScale: Float): Int = if (fontScale > 1f) Int.MAX_VALUE else 1
+internal fun descriptionMaxLines(fontScale: Float, length: DescriptionLength = DescriptionLength.ONE): Int =
+    if (fontScale > 1f) Int.MAX_VALUE else length.lines
 
 private val RowTextStart = 60.dp
 

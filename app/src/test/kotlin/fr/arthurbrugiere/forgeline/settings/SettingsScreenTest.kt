@@ -213,6 +213,17 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun trending_descriptions_can_be_given_two_lines_or_all_of_their_text() {
+        setContent(section = SettingsSection.TRENDING)
+
+        composeRule.onNodeWithText("Trending descriptions").assertIsDisplayed()
+        composeRule.onNodeWithText("One line").performClick()
+        composeRule.onNodeWithText("Two lines").performClick()
+
+        assertThat(changed?.trendingDescriptions).isEqualTo(fr.arthurbrugiere.forgeline.core.model.DescriptionLength.TWO)
+    }
+
+    @Test
     fun the_inbox_check_interval_is_chosen_from_a_dialog() {
         setContent(section = SettingsSection.INBOX)
 

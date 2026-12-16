@@ -21,6 +21,7 @@ import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import fr.arthurbrugiere.forgeline.PHONE
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
+import fr.arthurbrugiere.forgeline.core.model.DescriptionLength
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.TrendingPeriod
@@ -211,6 +212,26 @@ class TrendingScreenTest {
         assertThat(descriptionMaxLines(1f)).isEqualTo(1)
         assertThat(descriptionMaxLines(1.3f)).isEqualTo(Int.MAX_VALUE)
         assertThat(descriptionMaxLines(2f)).isEqualTo(Int.MAX_VALUE)
+    }
+
+    @Test
+    fun descriptions_take_the_length_chosen_in_settings_and_never_less_than_all_of_it_when_fonts_are_enlarged() {
+        assertThat(descriptionMaxLines(1f, DescriptionLength.TWO)).isEqualTo(2)
+        assertThat(descriptionMaxLines(1f, DescriptionLength.FULL)).isEqualTo(Int.MAX_VALUE)
+        assertThat(descriptionMaxLines(1.3f, DescriptionLength.ONE)).isEqualTo(Int.MAX_VALUE)
+    }
+
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun a_long_description_shows_whole_when_settings_ask_for_all_of_it() {
+        val long = paperclip.copy(description = "An orchestration layer for many small agents that each do one job well, ".repeat(3).trim())
+        setContent(TrendingUiState(items = listOf(TrendingItem(long, null)), descriptions = DescriptionLength.FULL))
+
+        val node = composeRule.onNodeWithTag(DESCRIPTION_TAG, useUnmergedTree = true).fetchSemanticsNode()
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        assertThat(layouts.single().lineCount).isGreaterThan(2)
+        assertThat(layouts.single().hasVisualOverflow).isFalse()
     }
 
     @Test

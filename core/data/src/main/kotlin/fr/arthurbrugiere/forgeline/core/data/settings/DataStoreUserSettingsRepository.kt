@@ -35,6 +35,7 @@ class DataStoreUserSettingsRepository @Inject constructor(
         return UserSettings(
             startTab = choice(START_TAB, defaults.startTab),
             trendingPeriod = choice(TRENDING_PERIOD, defaults.trendingPeriod),
+            trendingDescriptions = choice(TRENDING_DESCRIPTIONS, defaults.trendingDescriptions),
             inboxSwipeRight = choice(SWIPE_RIGHT, defaults.inboxSwipeRight),
             inboxSwipeLeft = choice(SWIPE_LEFT, defaults.inboxSwipeLeft),
             undoDelay = choice(UNDO_DELAY, defaults.undoDelay),
@@ -92,6 +93,7 @@ class DataStoreUserSettingsRepository @Inject constructor(
             prefs[INBOX_CHECK] = wanted.inboxCheckInterval.name
             prefs[START_TAB] = wanted.startTab.name
             prefs[TRENDING_PERIOD] = wanted.trendingPeriod.name
+            prefs[TRENDING_DESCRIPTIONS] = wanted.trendingDescriptions.name
             prefs[SWIPE_RIGHT] = wanted.inboxSwipeRight.name
             prefs[SWIPE_LEFT] = wanted.inboxSwipeLeft.name
             prefs[UNDO_DELAY] = wanted.undoDelay.name
@@ -164,6 +166,7 @@ class DataStoreUserSettingsRepository @Inject constructor(
         val FEED_HIDDEN_SOURCES = stringSetPreferencesKey("feed_hidden_sources")
         val START_TAB = stringPreferencesKey("start_tab")
         val TRENDING_PERIOD = stringPreferencesKey("trending_period")
+        val TRENDING_DESCRIPTIONS = stringPreferencesKey("trending_descriptions")
         val SWIPE_RIGHT = stringPreferencesKey("inbox_swipe_right")
         val SWIPE_LEFT = stringPreferencesKey("inbox_swipe_left")
         val UNDO_DELAY = stringPreferencesKey("undo_delay")

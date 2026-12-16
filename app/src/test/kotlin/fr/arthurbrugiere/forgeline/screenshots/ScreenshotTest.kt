@@ -624,6 +624,11 @@ class ScreenshotTest {
     }
 
     @Test
+    fun trending_descriptions_two_lines_light() = snapshot("trending_descriptions_two_lines_light", darkTheme = false) {
+        TrendingPreview(mixedTrendingState.copy(descriptions = fr.arthurbrugiere.forgeline.core.model.DescriptionLength.TWO))
+    }
+
+    @Test
     fun trending_empty_light() = snapshot("trending_empty_light", darkTheme = false) { TrendingPreview(TrendingUiState(updatedAtMillis = 0L)) }
 
     @Test

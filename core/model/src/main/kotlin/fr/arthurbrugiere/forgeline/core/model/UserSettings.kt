@@ -29,6 +29,8 @@ enum class ShareTap { SHARE, COPY }
 
 enum class TextSize(val scale: Float) { SMALLER(0.9f), PHONE(1f), LARGER(1.15f), LARGEST(1.3f) }
 
+enum class DescriptionLength(val lines: Int) { ONE(1), TWO(2), FULL(Int.MAX_VALUE) }
+
 enum class Hint { INBOX_SWIPES, INBOX_PARTICIPATING, INBOX_YOURS }
 
 data class UserSettings(
@@ -42,6 +44,7 @@ data class UserSettings(
     val measuredTrending: Set<String> = emptySet(),
     val startTab: StartTab = StartTab.AUTOMATIC,
     val trendingPeriod: TrendingPeriod = TrendingPeriod.DAILY,
+    val trendingDescriptions: DescriptionLength = DescriptionLength.ONE,
     val inboxSwipeRight: SwipeAction = SwipeAction.MARK_READ,
     val inboxSwipeLeft: SwipeAction = SwipeAction.DONE,
     val undoDelay: UndoDelay = UndoDelay.SEC_5,

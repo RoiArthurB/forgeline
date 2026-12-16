@@ -5,6 +5,7 @@ import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.core.data.trending.RefreshResult
 import fr.arthurbrugiere.forgeline.core.data.trending.TrendingSnapshot
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
+import fr.arthurbrugiere.forgeline.core.model.DescriptionLength
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.ForgeUser
 import fr.arthurbrugiere.forgeline.core.model.TrendingPeriod
@@ -257,6 +258,18 @@ class TrendingViewModelTest {
         advanceUntilIdle()
 
         assertThat(viewModel.state.value.items.map { it.repo }).containsExactly(paperclip, hindsight).inOrder()
+    }
+
+    @Test
+    fun descriptions_follow_the_length_chosen_in_settings() = test {
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.descriptions).isEqualTo(DescriptionLength.ONE)
+
+        settings.update { it.copy(trendingDescriptions = DescriptionLength.TWO) }
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.descriptions).isEqualTo(DescriptionLength.TWO)
     }
 
     @Test
