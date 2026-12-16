@@ -14,6 +14,7 @@ import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.appendPathSegments
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -25,8 +26,15 @@ class GitHubTrendingApi(
 ) : TrendingApi {
     override val forge: ForgeInstance = ForgeInstance.GitHub
 
-    override suspend fun trending(period: TrendingPeriod): ForgeResult<List<TrendingRepo>> = forgeCall {
-        val response = httpClient.get("$webBaseUrl/trending") {
+    override val ranksByLanguage: Boolean = true
+
+    override suspend fun trending(period: TrendingPeriod): ForgeResult<List<TrendingRepo>> = page(period, language = null)
+
+    override suspend fun trending(period: TrendingPeriod, language: String): ForgeResult<List<TrendingRepo>> = page(period, language)
+
+    private suspend fun page(period: TrendingPeriod, language: String?): ForgeResult<List<TrendingRepo>> = forgeCall {
+        val response = httpClient.get(webBaseUrl) {
+            url { appendPathSegments(listOfNotNull("trending", language?.let(::languageSlug))) }
             parameter("since", period.query)
             accept(ContentType.Text.Html)
             header(HttpHeaders.UserAgent, TRENDING_USER_AGENT)
@@ -44,7 +52,9 @@ class GitHubTrendingApi(
             TrendingPeriod.MONTHLY -> "monthly"
         }
 
-    private companion object {
+    internal companion object {
+        fun languageSlug(language: String): String = language.trim().lowercase().replace(' ', '-')
+
         const val TRENDING_USER_AGENT = "Mozilla/5.0 (compatible; Forgeline; +https://github.com/RoiArthurB/forgeline)"
     }
 }

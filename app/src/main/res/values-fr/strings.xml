@@ -252,6 +252,10 @@
     <string name="trending_empty_title">Aucune tendance ici pour l’instant</string>
     <string name="trending_empty_body">%1$s a renvoyé une liste vide. Actualisez pour revérifier.</string>
     <string name="trending_empty_body_mixed">Aucune de vos forges n’a renvoyé de tendances. Actualisez pour revérifier.</string>
+    <string name="trending_language_choice">Langage</string>
+    <string name="trending_all_languages">Tous les langages</string>
+    <string name="trending_empty_language_title">Aucun dépôt %1$s en tendance</string>
+    <string name="trending_empty_language_body">Essayez un autre langage ou une autre période, ou voyez tous les langages.</string>
     <string name="trending_refresh">Actualiser</string>
     <string name="trending_star">Étoiler %1$s</string>
     <string name="trending_unstar">Retirer l’étoile de %1$s</string>

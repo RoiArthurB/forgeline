@@ -176,6 +176,54 @@ class DefaultTrendingRepositoryTest {
     }
 
     @Test
+    fun a_language_shows_github_s_own_page_of_it_and_the_other_forges_narrowed_to_it() = runTest {
+        val ripgrep = trendingRepo("BurntSushi/ripgrep").copy(language = "Rust")
+        val helix = trendingRepo("helix-editor/helix").copy(language = "Rust")
+        val forgejoRs = trendingRepo("forgejo/runner-rs", forge = ForgeInstance.Codeberg).copy(language = "rust")
+        val zig = trendingRepo("ziglang/zig", forge = ForgeInstance.Codeberg).copy(language = "Zig")
+        api.results[TrendingPeriod.DAILY] = ForgeResult.Success(listOf(paperclip))
+        api.byLanguage[TrendingPeriod.DAILY to "Rust"] = ForgeResult.Success(listOf(ripgrep, helix))
+        codebergApi.results[TrendingPeriod.DAILY] = ForgeResult.Success(listOf(forgejoRs, zig))
+
+        assertThat(repository.refresh(TrendingPeriod.DAILY, language = "Rust")).isEqualTo(RefreshResult.Refreshed)
+
+        val rust = repository.observe(TrendingPeriod.DAILY, "Rust").first()
+        assertThat(rust.unbalanced.map { it.id.fullName }).containsExactly("BurntSushi/ripgrep", "helix-editor/helix", "forgejo/runner-rs")
+        assertThat(api.languageCalls).containsExactly(TrendingPeriod.DAILY to "Rust")
+        assertThat(api.calls).isEmpty()
+        assertThat(codebergApi.calls).containsExactly(TrendingPeriod.DAILY)
+        assertThat(repository.observe(TrendingPeriod.DAILY).first().unbalanced.map { it.id.fullName }).containsExactly("ziglang/zig", "forgejo/runner-rs")
+    }
+
+    @Test
+    fun the_languages_offered_are_those_in_every_forges_full_list() = runTest {
+        val zig = trendingRepo("ziglang/zig", forge = ForgeInstance.Codeberg).copy(language = "Zig")
+        val shell = trendingRepo("a/dots").copy(language = "Shell")
+        val noLanguage = trendingRepo("a/notes").copy(language = null)
+        api.results[TrendingPeriod.DAILY] = ForgeResult.Success(listOf(shell, paperclip, noLanguage))
+        codebergApi.results[TrendingPeriod.DAILY] = ForgeResult.Success(listOf(zig))
+
+        repository.refresh(TrendingPeriod.DAILY)
+
+        assertThat(repository.observe(TrendingPeriod.DAILY, "Zig").first().languages).containsExactly("Kotlin", "Shell", "Zig").inOrder()
+    }
+
+    @Test
+    fun a_language_page_is_cached_apart_and_kept_even_when_empty() = runTest {
+        api.results[TrendingPeriod.DAILY] = ForgeResult.Success(listOf(paperclip))
+        repository.refresh(TrendingPeriod.DAILY)
+
+        assertThat(repository.refresh(TrendingPeriod.DAILY, language = "Nix")).isEqualTo(RefreshResult.Refreshed)
+        assertThat(repository.refresh(TrendingPeriod.DAILY, language = "Nix")).isEqualTo(RefreshResult.Fresh)
+
+        val nix = repository.observe(TrendingPeriod.DAILY, "Nix").first()
+        assertThat(nix.repos).isEmpty()
+        assertThat(nix.fetchedAtMillis).isNotNull()
+        assertThat(api.languageCalls).containsExactly(TrendingPeriod.DAILY to "Nix")
+        assertThat(repository.observe(TrendingPeriod.DAILY).first().repos).containsExactly(paperclip)
+    }
+
+    @Test
     fun gitea_com_s_published_list_joins_without_an_account() = runTest {
         val giteaApi = FakeTrendingApi(ForgeInstance.Gitea).also { clients.put(ForgeInstance.Gitea, FakeForgeClients(trending = it)) }
         val cli = trendingRepo("gitea/cli", forge = ForgeInstance.Gitea)

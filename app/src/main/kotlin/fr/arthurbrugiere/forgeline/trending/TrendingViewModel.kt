@@ -43,6 +43,8 @@ data class TrendingUiState(
     val forges: List<ForgeInstance> = emptyList(),
     val onlyForge: ForgeInstance? = null,
     val descriptions: DescriptionLength = DescriptionLength.ONE,
+    val language: String? = null,
+    val languages: List<String> = emptyList(),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -56,7 +58,10 @@ class TrendingViewModel @Inject constructor(
 ) : ViewModel() {
     private val periodKept = savedState.contains(PERIOD_KEY)
     private val period = savedState.getStateFlow(PERIOD_KEY, TrendingPeriod.DAILY)
-    private val snapshot = period.flatMapLatest { trending.observe(it) }
+    private val language = settings.settings.map { it.trendingLanguage }.distinctUntilChanged()
+    private var shownLanguage: String? = null
+    private val snapshot = combine(period, language) { period, language -> period to language }
+        .flatMapLatest { (period, language) -> trending.observe(period, language) }
     private val starred = MutableStateFlow<Map<RepoId, Boolean>>(emptyMap())
     private val refreshing = MutableStateFlow(false)
     private val error = MutableStateFlow<ForgeError?>(null)
@@ -72,8 +77,8 @@ class TrendingViewModel @Inject constructor(
         snapshot,
         starred,
         combine(refreshing, error, starFailed) { r, e, f -> Flags(r, e, f) },
-        settings.settings.map { it.trendingDescriptions }.distinctUntilChanged(),
-    ) { (period, host), snapshot, starred, flags, descriptions ->
+        settings.settings.map { it.trendingDescriptions to it.trendingLanguage }.distinctUntilChanged(),
+    ) { (period, host), snapshot, starred, flags, (descriptions, language) ->
         val only = snapshot.forges.firstOrNull { it.host == host }?.takeIf { snapshot.forges.size > 1 }
         val repos = if (only == null) snapshot.repos else snapshot.unbalanced.filter { it.id.forge == only }
         TrendingUiState(
@@ -87,13 +92,18 @@ class TrendingViewModel @Inject constructor(
             forges = snapshot.forges,
             onlyForge = only,
             descriptions = descriptions,
+            language = language,
+            languages = (POPULAR_LANGUAGES + snapshot.languages + listOfNotNull(language)).distinctBy { it.lowercase() }.sortedBy { it.lowercase() },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TrendingUiState(period = period.value))
 
     init {
         viewModelScope.launch {
             if (!periodKept) savedState[PERIOD_KEY] = settings.settings.first().trendingPeriod
-            period.collect { period -> refresh(period, force = false) }
+            combine(period, language) { period, language -> period to language }.collect { (period, language) ->
+                shownLanguage = language
+                refresh(period, force = false, language = language)
+            }
         }
         viewModelScope.launch {
             combine(
@@ -113,12 +123,17 @@ class TrendingViewModel @Inject constructor(
         savedState[PERIOD_KEY] = period
     }
 
+    fun selectLanguage(language: String?) {
+        error.value = null
+        viewModelScope.launch { settings.update { it.copy(trendingLanguage = language) } }
+    }
+
     fun selectForge(forge: ForgeInstance?) {
         savedState[FORGE_KEY] = forge?.host
     }
 
     fun refresh() {
-        viewModelScope.launch { refresh(period.value, force = true) }
+        viewModelScope.launch { refresh(period.value, force = true, language = shownLanguage) }
     }
 
     fun toggleStar(repo: RepoId) = setStarred(repo, !(starred.value[repo] ?: false))
@@ -145,10 +160,10 @@ class TrendingViewModel @Inject constructor(
         starFailed.value = false
     }
 
-    private suspend fun refresh(period: TrendingPeriod, force: Boolean) {
+    private suspend fun refresh(period: TrendingPeriod, force: Boolean, language: String?) {
         refreshing.value = true
         error.value = null
-        val result = trending.refresh(period, force)
+        val result = trending.refresh(period, force, language)
         error.value = (result as? RefreshResult.Failed)?.error
         refreshing.value = false
     }
@@ -162,5 +177,10 @@ class TrendingViewModel @Inject constructor(
     private companion object {
         const val PERIOD_KEY = "period"
         const val FORGE_KEY = "forge"
+
+        val POPULAR_LANGUAGES = listOf(
+            "C", "C#", "C++", "Dart", "Elixir", "Go", "Haskell", "Java", "JavaScript", "Kotlin", "Lua",
+            "Nix", "OCaml", "PHP", "Python", "Ruby", "Rust", "Scala", "Shell", "Swift", "TypeScript", "Zig",
+        )
     }
 }

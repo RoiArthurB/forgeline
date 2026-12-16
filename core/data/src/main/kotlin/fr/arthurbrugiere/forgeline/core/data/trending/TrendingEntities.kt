@@ -63,11 +63,11 @@ interface TrendingMeasurementDao {
 
 @Dao
 interface TrendingDao {
-    @Query("SELECT * FROM trending_repos WHERE period = :period ORDER BY host, rank")
-    fun observeRepos(period: String): Flow<List<TrendingRepoEntity>>
+    @Query("SELECT * FROM trending_repos WHERE period IN (:lists) ORDER BY host, rank")
+    fun observeRepos(lists: List<String>): Flow<List<TrendingRepoEntity>>
 
-    @Query("SELECT * FROM trending_fetches WHERE period = :period")
-    fun observeFetches(period: String): Flow<List<TrendingFetchEntity>>
+    @Query("SELECT * FROM trending_fetches WHERE period IN (:lists)")
+    fun observeFetches(lists: List<String>): Flow<List<TrendingFetchEntity>>
 
     @Query("SELECT fetchedAtMillis FROM trending_fetches WHERE host = :host AND period = :period")
     suspend fun fetchedAt(host: String, period: String): Long?
@@ -94,10 +94,12 @@ private data class StoredUser(val login: String, val avatarUrl: String?)
 
 private val json = Json { ignoreUnknownKeys = true }
 
-internal fun TrendingRepo.toEntity(period: TrendingPeriod, rank: Int) = TrendingRepoEntity(
+internal fun trendingList(period: TrendingPeriod, language: String? = null): String = if (language == null) period.name else "${period.name}:$language"
+
+internal fun TrendingRepo.toEntity(list: String, rank: Int) = TrendingRepoEntity(
     host = id.forge.host,
     forgeType = id.forge.type.name,
-    period = period.name,
+    period = list,
     rank = rank,
     owner = id.owner,
     name = id.name,

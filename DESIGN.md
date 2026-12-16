@@ -465,7 +465,7 @@ Material 3 composables (Icon, menus, bottom sheets, snackbars, pull-to-refresh, 
 
 **The Underline Rule.** Selection in the open is a bold label over a marigold underline (tabs) or a marigold bar with a filled icon and bold label (navigation). Never a tinted chip, a filled pill or colour alone.
 
-**The One Axis Rule.** A header carries one axis in the open, as the tabs; a second axis (forge, account) is a `SoftChoicePill`, never a second strip of tabs.
+**The One Axis Rule.** A header carries one axis in the open, as the tabs; a second axis (forge, account, Trending's language) is a `SoftChoicePill`, never a second strip of tabs. On Trending the language and forge pills sit at the end of the "Updated" line; when they don't fit beside it, the line goes above them and they wrap.
 
 ### Choice Pill (`SoftChoicePill`)
 The current value in Control ink and a muted chevron, transparent so it reads on the band and the page, 48dp tall, 6dp corners, at most 220dp; or, beside a band's title, a 32dp tile holding only the chosen account's forge logo. Opens a menu on `raised` with 8dp corners; the chosen option carries a deep amber check. Screen readers hear "Forge, Codeberg".

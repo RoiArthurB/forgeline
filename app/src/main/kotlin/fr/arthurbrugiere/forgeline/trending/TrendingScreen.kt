@@ -131,6 +131,7 @@ fun TrendingRoute(
         onErrorShown = viewModel::errorShown,
         onStarFailureShown = viewModel::starFailureShown,
         onSelectForge = viewModel::selectForge,
+        onSelectLanguage = viewModel::selectLanguage,
     )
 }
 
@@ -153,6 +154,7 @@ fun TrendingScreen(
     modifier: Modifier = Modifier,
     nowMillis: Long = rememberNow(state.updatedAtMillis, state.items),
     onSelectForge: (ForgeInstance?) -> Unit = {},
+    onSelectLanguage: (String?) -> Unit = {},
 ) = CompositionLocalProvider(LocalShowForge provides state.showForge, LocalDescriptions provides state.descriptions) {
     val snackbar = remember { SnackbarHostState() }
     val refreshFailed = stringResource(R.string.trending_refresh_failed)
@@ -186,6 +188,13 @@ fun TrendingScreen(
             if (state.period != shownPeriod) {
                 shownPeriod = state.period
                 changedAt = SystemClock.uptimeMillis()
+                if (listState.firstVisibleItemIndex > 1) listState.scrollToItem(0)
+            }
+        }
+        var shownLanguage by rememberSaveable { mutableStateOf(state.language) }
+        LaunchedEffect(state.language) {
+            if (state.language != shownLanguage) {
+                shownLanguage = state.language
                 if (listState.firstVisibleItemIndex > 1) listState.scrollToItem(0)
             }
         }
@@ -234,11 +243,22 @@ fun TrendingScreen(
                             )
                         }
                     }
-                    if (hasItems || state.forges.size > 1) {
+                    if (hasItems || state.forges.size > 1 || state.language != null) {
                         item(key = "status", contentType = "status") {
                             StatusLine(
                                 updatedAtMillis = state.updatedAtMillis,
                                 nowMillis = nowMillis,
+                                languagePicker = {
+                                    SoftChoicePill(
+                                        name = stringResource(R.string.trending_language_choice),
+                                        options = listOf(stringResource(R.string.trending_all_languages)) + state.languages,
+                                        selected = state.language?.let { chosen -> state.languages.indexOfFirst { it.equals(chosen, ignoreCase = true) } + 1 } ?: 0,
+                                        onSelect = { onSelectLanguage(state.languages.getOrNull(it - 1)) },
+                                        leading = { index, _ ->
+                                            state.languages.getOrNull(index - 1)?.let(::languageColor)?.let { dot -> Box(Modifier.size(8.dp).background(dot, CircleShape)) }
+                                        },
+                                    )
+                                },
                                 forgePicker = if (state.forges.size > 1) {
                                     {
                                         SoftChoicePill(
@@ -262,6 +282,14 @@ fun TrendingScreen(
                                 stringResource(state.error.message),
                                 action = stringResource(R.string.retry),
                                 onAction = onRefresh,
+                            )
+                        }
+                        !hasItems && state.updatedAtMillis != null && !state.isRefreshing && state.language != null -> item(key = "empty") {
+                            SoftNotice(
+                                stringResource(R.string.trending_empty_language_title, state.language),
+                                stringResource(R.string.trending_empty_language_body),
+                                action = stringResource(R.string.trending_all_languages),
+                                onAction = { onSelectLanguage(null) },
                             )
                         }
                         !hasItems && state.updatedAtMillis != null && !state.isRefreshing -> item(key = "empty") {
@@ -321,26 +349,63 @@ private fun Modifier.riseIn(id: RepoId, period: TrendingPeriod, index: Int, enab
 }
 
 @Composable
-private fun StatusLine(updatedAtMillis: Long?, nowMillis: Long, forgePicker: (@Composable () -> Unit)? = null) {
+private fun StatusLine(
+    updatedAtMillis: Long?,
+    nowMillis: Long,
+    languagePicker: (@Composable () -> Unit)? = null,
+    forgePicker: (@Composable () -> Unit)? = null,
+) {
     val colors = Soft.colors
-    Row(
-        Modifier.widthIn(max = SoftTokens.MaxReadingWidth).fillMaxWidth().padding(start = 16.dp, end = 4.dp).heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    val density = LocalDensity.current
+    val gap = with(density) { 4.dp.roundToPx() }
+    val pillInset = with(density) { 8.dp.roundToPx() }
+    val stackedTop = with(density) { 10.dp.roundToPx() }
+    val minHeight = with(density) { 48.dp.roundToPx() }
+    val updated: @Composable () -> Unit = {
         Text(
             updatedAtMillis?.let {
                 stringResource(R.string.trending_updated, DateUtils.getRelativeTimeSpanString(it, nowMillis, DateUtils.MINUTE_IN_MILLIS).toString())
             }.orEmpty(),
             style = Soft.type.meta,
             color = colors.inkMuted,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.testTag(STATUS_UPDATED_TAG),
         )
-        forgePicker?.let {
-            Spacer(Modifier.width(4.dp))
-            it()
+    }
+    val pickers: @Composable () -> Unit = {
+        FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            languagePicker?.invoke()
+            forgePicker?.invoke()
+        }
+    }
+    Layout(
+        contents = listOf(updated, pickers),
+        modifier = Modifier.widthIn(max = SoftTokens.MaxReadingWidth).fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+    ) { (updatedM, pickersM), constraints ->
+        val width = constraints.maxWidth
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val room = (width - pickersM.first().maxIntrinsicWidth(Constraints.Infinity) - gap).coerceAtLeast(0)
+        val oneLine = updatedM.first().maxIntrinsicWidth(Constraints.Infinity) <= room
+        if (oneLine) {
+            val pickersPlaced = pickersM.first().measure(loose)
+            val text = updatedM.first().measure(loose.copy(maxWidth = room))
+            val height = maxOf(minHeight, text.height, pickersPlaced.height)
+            layout(width, height) {
+                text.placeRelative(0, (height - text.height) / 2)
+                pickersPlaced.placeRelative(width - pickersPlaced.width, (height - pickersPlaced.height) / 2)
+            }
+        } else {
+            val pickersPlaced = pickersM.first().measure(loose.copy(maxWidth = width + pillInset))
+            val text = updatedM.first().measure(loose)
+            val height = stackedTop + text.height + pickersPlaced.height
+            layout(width, height) {
+                text.placeRelative(0, stackedTop)
+                pickersPlaced.placeRelative(-pillInset, stackedTop + text.height)
+            }
         }
     }
 }
+
+internal const val STATUS_UPDATED_TAG = "trending_updated"
 
 @Composable
 private fun RepoRow(rank: Int, item: TrendingItem, period: TrendingPeriod, onToggleStar: () -> Unit, onOpen: () -> Unit) {

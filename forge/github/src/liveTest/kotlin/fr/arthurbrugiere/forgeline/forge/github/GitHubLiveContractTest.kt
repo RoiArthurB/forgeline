@@ -42,6 +42,18 @@ class GitHubLiveContractTest {
     }
 
     @Test
+    fun a_language_s_trending_page_lists_that_language_only() = runBlocking {
+        for (language in listOf("Rust", "C++")) {
+            val result = GitHubTrendingApi(client).trending(TrendingPeriod.WEEKLY, language)
+
+            assertWithMessage("%s", "$language: $result").that(result).isInstanceOf(ForgeResult.Success::class.java)
+            val repos = (result as ForgeResult.Success).value
+            assertWithMessage("%s", "$language repo count").that(repos.size).isAtLeast(5)
+            assertWithMessage("%s", "$language languages: ${repos.map { it.language }}").that(repos.mapNotNull { it.language }.all { it == language }).isTrue()
+        }
+    }
+
+    @Test
     fun the_repository_endpoints_still_match() = runBlocking {
         val api = GitHubRepoApi(client)
         val okhttp = RepoId("square", "okhttp")

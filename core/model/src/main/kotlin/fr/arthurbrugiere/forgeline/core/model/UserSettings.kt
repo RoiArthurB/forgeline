@@ -45,6 +45,7 @@ data class UserSettings(
     val startTab: StartTab = StartTab.AUTOMATIC,
     val trendingPeriod: TrendingPeriod = TrendingPeriod.DAILY,
     val trendingDescriptions: DescriptionLength = DescriptionLength.ONE,
+    val trendingLanguage: String? = null,
     val inboxSwipeRight: SwipeAction = SwipeAction.MARK_READ,
     val inboxSwipeLeft: SwipeAction = SwipeAction.DONE,
     val undoDelay: UndoDelay = UndoDelay.SEC_5,

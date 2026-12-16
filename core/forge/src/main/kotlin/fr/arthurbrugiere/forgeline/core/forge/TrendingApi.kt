@@ -13,6 +13,10 @@ interface TrendingApi {
     val forge: ForgeInstance
 
     suspend fun trending(period: TrendingPeriod): ForgeResult<List<TrendingRepo>>
+
+    val ranksByLanguage: Boolean get() = false
+
+    suspend fun trending(period: TrendingPeriod, language: String): ForgeResult<List<TrendingRepo>> = ForgeResult.Failure(ForgeError.Unsupported)
 }
 
 data class RepoViewer(val starred: Boolean?, val watching: Boolean?, val watchLevel: WatchLevel? = null)

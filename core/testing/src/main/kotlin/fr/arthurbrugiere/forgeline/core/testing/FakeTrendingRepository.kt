@@ -10,13 +10,17 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 class FakeTrendingRepository : TrendingRepository {
     val snapshots = TrendingPeriod.entries.associateWith { MutableStateFlow(TrendingSnapshot(emptyList(), null)) }
+    val byLanguage = mutableMapOf<Pair<TrendingPeriod, String>, MutableStateFlow<TrendingSnapshot>>()
     val refreshes = mutableListOf<Pair<TrendingPeriod, Boolean>>()
+    val languageRefreshes = mutableListOf<String?>()
     var nextResult: RefreshResult = RefreshResult.Refreshed
 
-    override fun observe(period: TrendingPeriod): Flow<TrendingSnapshot> = snapshots.getValue(period)
+    override fun observe(period: TrendingPeriod, language: String?): Flow<TrendingSnapshot> =
+        if (language == null) snapshots.getValue(period) else byLanguage.getOrPut(period to language) { MutableStateFlow(TrendingSnapshot(emptyList(), null)) }
 
-    override suspend fun refresh(period: TrendingPeriod, force: Boolean): RefreshResult {
+    override suspend fun refresh(period: TrendingPeriod, force: Boolean, language: String?): RefreshResult {
         refreshes += period to force
+        languageRefreshes += language
         return nextResult
     }
 

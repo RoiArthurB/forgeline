@@ -102,6 +102,7 @@ class DataStoreUserSettingsRepositoryTest {
         startTab = fr.arthurbrugiere.forgeline.core.model.StartTab.FEED,
         trendingPeriod = fr.arthurbrugiere.forgeline.core.model.TrendingPeriod.MONTHLY,
         trendingDescriptions = fr.arthurbrugiere.forgeline.core.model.DescriptionLength.FULL,
+        trendingLanguage = "Rust",
         inboxSwipeRight = fr.arthurbrugiere.forgeline.core.model.SwipeAction.DONE,
         inboxSwipeLeft = fr.arthurbrugiere.forgeline.core.model.SwipeAction.NONE,
         undoDelay = fr.arthurbrugiere.forgeline.core.model.UndoDelay.SEC_10,
@@ -132,6 +133,16 @@ class DataStoreUserSettingsRepositoryTest {
     )
 
     @Test
+    fun going_back_to_every_language_forgets_the_one_picked() = runTest {
+        val store = dataStore()
+        DataStoreUserSettingsRepository(store).update { it.copy(trendingLanguage = "Rust") }
+
+        DataStoreUserSettingsRepository(store).update { it.copy(trendingLanguage = null) }
+
+        assertThat(DataStoreUserSettingsRepository(store).settings.first().trendingLanguage).isNull()
+    }
+
+    @Test
     fun every_simple_choice_is_kept_and_read_back_by_a_new_repository() = runTest {
         val store = dataStore()
 
@@ -146,6 +157,7 @@ class DataStoreUserSettingsRepositoryTest {
         assertThat(changed.startTab).isNotEqualTo(defaults.startTab)
         assertThat(changed.trendingPeriod).isNotEqualTo(defaults.trendingPeriod)
         assertThat(changed.trendingDescriptions).isNotEqualTo(defaults.trendingDescriptions)
+        assertThat(changed.trendingLanguage).isNotEqualTo(defaults.trendingLanguage)
         assertThat(changed.inboxSwipeRight).isNotEqualTo(defaults.inboxSwipeRight)
         assertThat(changed.inboxSwipeLeft).isNotEqualTo(defaults.inboxSwipeLeft)
         assertThat(changed.undoDelay).isNotEqualTo(defaults.undoDelay)
@@ -193,6 +205,7 @@ class DataStoreUserSettingsRepositoryTest {
         assertThat(defaults.startTab).isEqualTo(fr.arthurbrugiere.forgeline.core.model.StartTab.AUTOMATIC)
         assertThat(defaults.trendingPeriod).isEqualTo(fr.arthurbrugiere.forgeline.core.model.TrendingPeriod.DAILY)
         assertThat(defaults.trendingDescriptions).isEqualTo(fr.arthurbrugiere.forgeline.core.model.DescriptionLength.ONE)
+        assertThat(defaults.trendingLanguage).isNull()
         assertThat(defaults.inboxSwipeRight).isEqualTo(fr.arthurbrugiere.forgeline.core.model.SwipeAction.MARK_READ)
         assertThat(defaults.inboxSwipeLeft).isEqualTo(fr.arthurbrugiere.forgeline.core.model.SwipeAction.DONE)
         assertThat(defaults.undoDelay.millis).isEqualTo(5_000)

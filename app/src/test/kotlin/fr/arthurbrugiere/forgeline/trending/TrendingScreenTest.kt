@@ -217,6 +217,67 @@ class TrendingScreenTest {
     }
 
     @Test
+    fun a_language_is_picked_from_the_status_line() {
+        val picked = mutableListOf<String?>()
+        composeRule.setContent {
+            TrendingScreen(
+                state = TrendingUiState(items = listOf(TrendingItem(paperclip, null)), updatedAtMillis = 0L, languages = listOf("Go", "Rust")),
+                onPeriodChange = {}, onRefresh = {}, onToggleStar = {}, onOpenRepo = {}, onErrorShown = {}, onStarFailureShown = {},
+                nowMillis = 0,
+                onSelectLanguage = { picked += it },
+            )
+        }
+
+        composeRule.onNode(hasContentDescription("Language")).performClick()
+        composeRule.onNodeWithText("Rust").performClick()
+
+        assertThat(picked).containsExactly("Rust")
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-xhdpi", fontScale = 1.3f)
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun with_large_fonts_and_two_choices_the_update_time_keeps_to_one_line_above_them() {
+        val zig = trendingRepo("ziglang/zig", forge = ForgeInstance.Codeberg)
+        setContent(
+            TrendingUiState(
+                items = listOf(TrendingItem(paperclip, null), TrendingItem(zig, null)),
+                updatedAtMillis = 0L,
+                showForge = true,
+                forges = listOf(ForgeInstance.GitHub, ForgeInstance.Codeberg),
+                language = "TypeScript",
+                languages = listOf("TypeScript"),
+            ),
+        )
+
+        val node = composeRule.onNodeWithTag(STATUS_UPDATED_TAG, useUnmergedTree = true).fetchSemanticsNode()
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        assertThat(layouts.single().lineCount).isEqualTo(1)
+        val updated = composeRule.onNodeWithTag(STATUS_UPDATED_TAG, useUnmergedTree = true).getBoundsInRoot()
+        val choice = composeRule.onNode(hasContentDescription("Language")).getBoundsInRoot()
+        assertThat(choice.top.value).isAtLeast(updated.bottom.value - 1f)
+    }
+
+    @Test
+    fun a_language_with_nothing_trending_offers_every_language_again() {
+        val picked = mutableListOf<String?>()
+        composeRule.setContent {
+            TrendingScreen(
+                state = TrendingUiState(updatedAtMillis = 0L, language = "Nix", languages = listOf("Nix", "Rust")),
+                onPeriodChange = {}, onRefresh = {}, onToggleStar = {}, onOpenRepo = {}, onErrorShown = {}, onStarFailureShown = {},
+                nowMillis = 0,
+                onSelectLanguage = { picked += it },
+            )
+        }
+
+        composeRule.onNodeWithText("No Nix repositories trending").assertIsDisplayed()
+        composeRule.onNode(androidx.compose.ui.test.hasText("All languages") and androidx.compose.ui.test.hasClickAction()).performClick()
+
+        assertThat(picked).containsExactly(null)
+    }
+
+    @Test
     fun descriptions_keep_one_line_normally_and_all_of_their_text_when_fonts_are_enlarged() {
         assertThat(descriptionMaxLines(1f)).isEqualTo(1)
         assertThat(descriptionMaxLines(1.3f)).isEqualTo(Int.MAX_VALUE)

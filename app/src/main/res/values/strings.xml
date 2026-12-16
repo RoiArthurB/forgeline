@@ -267,6 +267,10 @@
     <string name="trending_empty_title">Nothing trending here yet</string>
     <string name="trending_empty_body">%1$s returned an empty list. Refresh to check again.</string>
     <string name="trending_empty_body_mixed">None of your forges returned anything trending. Refresh to check again.</string>
+    <string name="trending_language_choice">Language</string>
+    <string name="trending_all_languages">All languages</string>
+    <string name="trending_empty_language_title">No %1$s repositories trending</string>
+    <string name="trending_empty_language_body">Try another language or period, or see every language.</string>
     <string name="trending_refresh">Refresh</string>
     <string name="trending_star">Star %1$s</string>
     <string name="trending_unstar">Unstar %1$s</string>

@@ -597,6 +597,17 @@ class ScreenshotTest {
     }
 
     @Test
+    fun trending_language_light() = snapshot("trending_language_light", darkTheme = false) {
+        TrendingPreview(mixedTrendingState.copy(language = "Rust", languages = listOf("Go", "Rust", "TypeScript")))
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-xhdpi", fontScale = 1.3f)
+    fun trending_language_font_1_3_light() = snapshot("trending_language_font_1_3_light", darkTheme = false) {
+        TrendingPreview(mixedTrendingState.copy(language = "TypeScript", languages = listOf("Go", "Rust", "TypeScript")))
+    }
+
+    @Test
     fun trending_descriptions_two_lines_light() = snapshot("trending_descriptions_two_lines_light", darkTheme = false) {
         TrendingPreview(mixedTrendingState.copy(descriptions = fr.arthurbrugiere.forgeline.core.model.DescriptionLength.TWO))
     }

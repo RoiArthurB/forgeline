@@ -15,6 +15,7 @@ import fr.arthurbrugiere.forgeline.core.testing.FakeTrendingRepository
 import fr.arthurbrugiere.forgeline.core.testing.MainDispatcherRule
 import fr.arthurbrugiere.forgeline.core.testing.trendingRepo
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -258,6 +259,57 @@ class TrendingViewModelTest {
         advanceUntilIdle()
 
         assertThat(viewModel.state.value.items.map { it.repo }).containsExactly(paperclip, hindsight).inOrder()
+    }
+
+    @Test
+    fun a_picked_language_is_kept_and_shows_its_own_list() = test {
+        val ripgrep = trendingRepo("BurntSushi/ripgrep")
+        trending.snapshots.getValue(TrendingPeriod.DAILY).value = TrendingSnapshot(listOf(paperclip), 1_000)
+        trending.observe(TrendingPeriod.DAILY, "Rust")
+        trending.byLanguage.getValue(TrendingPeriod.DAILY to "Rust").value = TrendingSnapshot(listOf(ripgrep), 2_000)
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.selectLanguage("Rust")
+        advanceUntilIdle()
+
+        assertThat(settings.settings.first().trendingLanguage).isEqualTo("Rust")
+        assertThat(viewModel.state.value.language).isEqualTo("Rust")
+        assertThat(viewModel.state.value.items.map { it.repo }).containsExactly(ripgrep)
+        assertThat(trending.languageRefreshes.last()).isEqualTo("Rust")
+
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertThat(trending.refreshes.last()).isEqualTo(TrendingPeriod.DAILY to true)
+        assertThat(trending.languageRefreshes.last()).isEqualTo("Rust")
+
+        viewModel.selectLanguage(null)
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.items.map { it.repo }).containsExactly(paperclip)
+    }
+
+    @Test
+    fun trending_opens_on_the_language_kept_from_last_time() = test {
+        settings.update { it.copy(trendingLanguage = "Go") }
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.language).isEqualTo("Go")
+        assertThat(trending.languageRefreshes).containsExactly("Go")
+    }
+
+    @Test
+    fun the_languages_offered_join_common_ones_with_those_trending_once_each() = test {
+        trending.snapshots.getValue(TrendingPeriod.DAILY).value = TrendingSnapshot(listOf(paperclip), 1_000, languages = listOf("Gleam", "rust"))
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        val languages = viewModel.state.value.languages
+        assertThat(languages).containsAtLeast("Gleam", "Kotlin", "Rust", "TypeScript")
+        assertThat(languages.filter { it.equals("rust", ignoreCase = true) }).containsExactly("Rust")
+        assertThat(languages).isInOrder(compareBy<String> { it.lowercase() })
     }
 
     @Test
