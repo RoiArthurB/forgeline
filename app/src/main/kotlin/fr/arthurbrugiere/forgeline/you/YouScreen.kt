@@ -89,11 +89,13 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTile
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
 import fr.arthurbrugiere.forgeline.core.ui.soft.rowHairline
 import fr.arthurbrugiere.forgeline.core.ui.soft.softPressable
+import fr.arthurbrugiere.forgeline.navigation.TopLevelDestination
 import fr.arthurbrugiere.forgeline.session.SessionState
 import fr.arthurbrugiere.forgeline.ui.Avatar
 import fr.arthurbrugiere.forgeline.ui.LocalOpenCollections
 import fr.arthurbrugiere.forgeline.ui.LocalOpenSearch
 import fr.arthurbrugiere.forgeline.ui.RepoSummaryRow
+import fr.arthurbrugiere.forgeline.ui.ScrollToTopOnReselect
 import fr.arthurbrugiere.forgeline.ui.listBottomPadding
 import fr.arthurbrugiere.forgeline.ui.message
 import fr.arthurbrugiere.forgeline.ui.overBottomBarOrKeyboard
@@ -161,6 +163,7 @@ fun YouScreen(
         }
     }
     val listState = rememberLazyListState()
+    ScrollToTopOnReselect(listState, TopLevelDestination.YOU)
     Box(modifier.fillMaxSize().background(colors.ground)) {
         val pullState = rememberPullToRefreshState()
         PullToRefreshBox(

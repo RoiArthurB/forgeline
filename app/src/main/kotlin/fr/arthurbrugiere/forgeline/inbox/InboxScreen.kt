@@ -70,9 +70,11 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftStatusBarScrim
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftSwitch
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTonalButton
+import fr.arthurbrugiere.forgeline.navigation.TopLevelDestination
 import fr.arthurbrugiere.forgeline.session.SessionState
 import fr.arthurbrugiere.forgeline.ui.LocalBottomBarSpace
 import fr.arthurbrugiere.forgeline.ui.LocalOpenSearch
+import fr.arthurbrugiere.forgeline.ui.ScrollToTopOnReselect
 import fr.arthurbrugiere.forgeline.ui.listBottomPadding
 import fr.arthurbrugiere.forgeline.ui.message
 import fr.arthurbrugiere.forgeline.ui.overBottomBarOrKeyboard
@@ -284,6 +286,7 @@ fun InboxScreen(
     val selecting = state.selected.isNotEmpty()
     BackHandler(selecting) { onClearSelection() }
     val listState = rememberLazyListState()
+    ScrollToTopOnReselect(listState, TopLevelDestination.INBOX)
     val drag = remember { DragPick() }
     val picking = Picking(state.selected, onToggleSelected, onDragStart = { drag.start(it.key, state.selected) })
     val owners = remember(state.groups) {

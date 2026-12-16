@@ -140,6 +140,7 @@ fun ForgelineApp(
     SoftNavigation(selected = navigator.currentTab, onSelect = navigator::selectTab) {
         CompositionLocalProvider(
             LocalOpenSearch provides { navigator.navigate(SearchKey) },
+            LocalTabReselected provides navigator.reselected,
             LocalOpenCollections provides { navigator.navigate(fr.arthurbrugiere.forgeline.navigation.CollectionsRoute) },
             LocalOpenTopic provides { topic -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.TopicRoute(topic)) },
             LocalOpenForks provides { repo -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.ForksRoute(repo.forge.host, repo.owner, repo.name)) },

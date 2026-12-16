@@ -10,6 +10,9 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.StartTab
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 
 @Stable
 class AppNavigator(
@@ -23,6 +26,10 @@ class AppNavigator(
     val home: TopLevelDestination get() = homeState.value
 
     val settled: Boolean get() = settledState.value
+
+    private val reselections = MutableSharedFlow<TopLevelDestination>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    val reselected: SharedFlow<TopLevelDestination> = reselections
 
     fun settle(signedIn: Boolean, startTab: StartTab = StartTab.AUTOMATIC) {
         if (settled) return
@@ -60,6 +67,7 @@ class AppNavigator(
     fun selectTab(tab: TopLevelDestination) {
         if (tab == currentTab) {
             val stack = stacks.getValue(tab)
+            if (stack.size == 1) reselections.tryEmit(tab)
             while (stack.size > 1) stack.removeAt(stack.lastIndex)
         } else {
             currentTabState.value = tab

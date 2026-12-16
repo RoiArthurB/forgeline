@@ -505,6 +505,7 @@ Comments are parted by hairlines starting at 20dp: a 28dp rounded-square author 
 - **Phones:** a 56dp bar on the page with a hairline above, four equal tabs (Inbox, Feed, Trending, You), each icon over its Meta label. The selected tab shows a filled icon, a 600 label and a 3dp marigold bar across 44% of its width at its top edge, crossfading in over 180ms. Labels follow the font scale to 1.15x and then hold.
 - **Wide windows (600dp and up):** an 80dp rail on the page with a hairline beside it; the selected item has a 3dp × 32dp marigold bar on its start edge.
 - **Order and start:** Inbox, Feed, Trending, You, always; the app opens on Inbox when signed in and on Trending when signed in nowhere.
+- **Tapping the current tab:** closes what was opened on it, back to its root; already at the root, its list glides back to the top (a jump under Remove animations).
 
 ### Notices, Loading, Sheets, Snackbar
 - **Notice (`SoftNotice`):** a Name heading, a muted Body line, then a filled and optionally a tonal button, in the column at 18dp/28dp. No illustration, no box.

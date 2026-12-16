@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.text.TextLayoutResult
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -188,6 +189,31 @@ class TrendingScreenTest {
 
         val bounds = composeRule.onNodeWithTag(DESCRIPTION_TAG, useUnmergedTree = true).getBoundsInRoot()
         assertThat((bounds.right - bounds.left).value).isAtMost(MaxMeasure.value)
+    }
+
+    @Test
+    fun tapping_trending_again_brings_the_list_back_to_the_top() {
+        val reselected = kotlinx.coroutines.flow.MutableSharedFlow<fr.arthurbrugiere.forgeline.navigation.TopLevelDestination>(extraBufferCapacity = 1)
+        val items = (1..30).map { TrendingItem(trendingRepo("owner$it/repo$it", stars = 1_000, periodStars = 100 - it), null) }
+        composeRule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(fr.arthurbrugiere.forgeline.ui.LocalTabReselected provides reselected) {
+                TrendingScreen(
+                    state = TrendingUiState(items = items, updatedAtMillis = 0L),
+                    onPeriodChange = {}, onRefresh = {}, onToggleStar = {}, onOpenRepo = {}, onErrorShown = {}, onStarFailureShown = {},
+                    nowMillis = 0,
+                )
+            }
+        }
+        composeRule.onNode(androidx.compose.ui.test.hasScrollToIndexAction()).performScrollToIndex(25)
+        composeRule.onNodeWithText("Today").assertDoesNotExist()
+
+        reselected.tryEmit(fr.arthurbrugiere.forgeline.navigation.TopLevelDestination.FEED)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Today").assertDoesNotExist()
+
+        reselected.tryEmit(fr.arthurbrugiere.forgeline.navigation.TopLevelDestination.TRENDING)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Today").assertIsDisplayed()
     }
 
     @Test

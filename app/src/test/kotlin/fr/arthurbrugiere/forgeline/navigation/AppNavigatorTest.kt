@@ -5,6 +5,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.navigation3.runtime.NavKey
 import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import org.junit.Test
 
 class AppNavigatorTest {
@@ -133,6 +135,32 @@ class AppNavigatorTest {
 
         navigator.selectTab(TopLevelDestination.YOU)
 
+        assertThat(navigator.backStackOf(TopLevelDestination.YOU)).containsExactly(YouRoute)
+    }
+
+    @Test
+    fun reselecting_a_tab_already_at_its_root_asks_its_list_back_to_the_top() = kotlinx.coroutines.test.runTest {
+        val navigator = navigator()
+        val asked = mutableListOf<TopLevelDestination>()
+        backgroundScope.launch(kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler)) { navigator.reselected.toList(asked) }
+        navigator.selectTab(TopLevelDestination.TRENDING)
+
+        navigator.selectTab(TopLevelDestination.TRENDING)
+
+        assertThat(asked).containsExactly(TopLevelDestination.TRENDING)
+    }
+
+    @Test
+    fun reselecting_a_tab_with_screens_opened_only_pops_them() = kotlinx.coroutines.test.runTest {
+        val navigator = navigator()
+        val asked = mutableListOf<TopLevelDestination>()
+        backgroundScope.launch(kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler)) { navigator.reselected.toList(asked) }
+        navigator.selectTab(TopLevelDestination.YOU)
+        navigator.navigate(SettingsRoute)
+
+        navigator.selectTab(TopLevelDestination.YOU)
+
+        assertThat(asked).isEmpty()
         assertThat(navigator.backStackOf(TopLevelDestination.YOU)).containsExactly(YouRoute)
     }
 

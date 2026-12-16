@@ -99,10 +99,12 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
 import fr.arthurbrugiere.forgeline.core.ui.soft.animationsEnabled
 import fr.arthurbrugiere.forgeline.core.ui.soft.rowHairline
 import fr.arthurbrugiere.forgeline.core.ui.soft.softPressable
+import fr.arthurbrugiere.forgeline.navigation.TopLevelDestination
 import fr.arthurbrugiere.forgeline.session.SessionState
 import fr.arthurbrugiere.forgeline.session.signedInOn
 import fr.arthurbrugiere.forgeline.ui.Avatar
 import fr.arthurbrugiere.forgeline.ui.LocalOpenSearch
+import fr.arthurbrugiere.forgeline.ui.ScrollToTopOnReselect
 import fr.arthurbrugiere.forgeline.ui.listBottomPadding
 import fr.arthurbrugiere.forgeline.ui.overBottomBarOrKeyboard
 import fr.arthurbrugiere.forgeline.ui.rememberCustomTabOpener
@@ -174,6 +176,7 @@ fun TrendingScreen(
 
     run {
         val listState = rememberLazyListState()
+        ScrollToTopOnReselect(listState, TopLevelDestination.TRENDING)
         val animations = animationsEnabled()
 
         var shownPeriod by rememberSaveable { mutableStateOf(state.period) }

@@ -64,11 +64,13 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftSheet
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftSnackbarHost
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftStatusBarScrim
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
+import fr.arthurbrugiere.forgeline.navigation.TopLevelDestination
 import fr.arthurbrugiere.forgeline.session.SessionState
 import fr.arthurbrugiere.forgeline.ui.LeftOffMark
 import fr.arthurbrugiere.forgeline.ui.LocalOpenSearch
 import fr.arthurbrugiere.forgeline.ui.LocalUserSettings
 import fr.arthurbrugiere.forgeline.ui.ReportReading
+import fr.arthurbrugiere.forgeline.ui.ScrollToTopOnReselect
 import fr.arthurbrugiere.forgeline.ui.handleOf
 import fr.arthurbrugiere.forgeline.ui.label
 import fr.arthurbrugiere.forgeline.ui.listBottomPadding
@@ -197,6 +199,7 @@ fun FeedScreen(
     }
 
     val listState = rememberLazyListState()
+    ScrollToTopOnReselect(listState, TopLevelDestination.FEED)
     LaunchedEffect(listState, state.hasMore) {
         if (!state.hasMore) return@LaunchedEffect
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
