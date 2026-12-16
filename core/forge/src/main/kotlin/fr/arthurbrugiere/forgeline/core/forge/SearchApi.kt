@@ -18,8 +18,6 @@ interface SearchApi {
 
     suspend fun users(token: String?, query: String, page: Int = 1): ForgeResult<SearchPage<UserSummary>>
 
-    suspend fun firstIssues(token: String?, repos: List<RepoId>): ForgeResult<List<IssueSearchResult>>
-
     suspend fun topic(token: String?, topic: String, page: Int = 1): ForgeResult<SearchPage<RepoSummary>>
 
     suspend fun work(token: String, login: String, kind: WorkKind): ForgeResult<List<IssueSearchResult>>

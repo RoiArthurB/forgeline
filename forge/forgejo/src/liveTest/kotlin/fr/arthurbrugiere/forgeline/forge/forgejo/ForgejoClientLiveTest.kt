@@ -27,15 +27,6 @@ class ForgejoClientLiveTest {
     }
 
     @Test
-    fun first_issues_read_under_forgejo_s_own_labels_and_nothing_else() = runBlocking<Unit> {
-        val found = ForgejoSearchApi(http, ForgeInstance.Codeberg).firstIssues(null, listOf(forgejo, RepoId("Codeberg", "Community", ForgeInstance.Codeberg))).value()
-
-        assertThat(found).isNotEmpty()
-        assertThat(found.map { it.repo }.toSet()).containsExactly(forgejo)
-        assertThat(found.all { result -> result.issue.labels.any { fr.arthurbrugiere.forgeline.core.model.FirstIssueLabels.matches(it.name) } }).isTrue()
-    }
-
-    @Test
     fun a_topic_lists_codeberg_s_repositories_tagged_with_it_most_starred_first() = runBlocking<Unit> {
         org.junit.Assume.assumeTrue("Codeberg searches repositories only signed in: CODEBERG_LIVE_TOKEN not set", codebergToken != null)
         val page = ForgejoSearchApi(http, ForgeInstance.Codeberg).topic(codebergToken, "selfhosted").value()

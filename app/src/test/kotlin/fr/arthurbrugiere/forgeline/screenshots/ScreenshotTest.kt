@@ -520,33 +520,6 @@ class ScreenshotTest {
     }
 
     @Test
-    fun first_issues_light() = snapshot("first_issues_light", darkTheme = false) {
-        val now = java.time.Instant.parse("2026-11-17T10:00:00Z")
-        fun first(repo: RepoId, number: Int, title: String, label: Label, hoursAgo: Long, comments: Int, source: fr.arthurbrugiere.forgeline.core.model.FirstIssueSource) =
-            fr.arthurbrugiere.forgeline.core.model.FirstIssue(
-                repo,
-                issueSummary(number, title).copy(createdAt = now.minusSeconds(hoursAgo * 3_600), labels = listOf(label), comments = comments),
-                source,
-            )
-        val good = Label("good first issue", "7057ff")
-        val starred = fr.arthurbrugiere.forgeline.core.model.FirstIssueSource.STARRED
-        val trending = fr.arthurbrugiere.forgeline.core.model.FirstIssueSource.TRENDING
-        fr.arthurbrugiere.forgeline.firstissues.FirstIssuesScreen(
-            state = fr.arthurbrugiere.forgeline.firstissues.FirstIssuesUiState(
-                all = listOf(
-                    first(RepoId("forgejo", "forgejo", ForgeInstance.Codeberg), 9_871, "Say which scope a migration token lacks", Label("Kind/Good First Issue", "84b6eb"), 3, 1, starred),
-                    first(RepoId("zed-industries", "zed"), 41_202, "Keep the cursor in view after folding a block", good, 7, 4, trending),
-                    first(RepoId("fdroid", "fdroidclient", ForgeInstance.GitLab), 3_102, "Show the app's size before installing it", Label("easy-fix", "5cb85c"), 20, 2, starred),
-                    first(RepoId("immich-app", "immich"), 18_457, "Add a tooltip to the album sort button", good, 30, 0, trending),
-                ),
-                fetchedAtMillis = now.toEpochMilli(),
-            ),
-            onBack = {}, onOpenIssue = {}, onSelectSource = {}, onRefresh = {}, onErrorShown = {},
-            nowMillis = now.toEpochMilli(),
-        )
-    }
-
-    @Test
     @Config(qualifiers = "w360dp-h800dp-xhdpi", fontScale = 2.0f)
     fun trending_two_digit_ranks_font_2_0_light() = snapshot(
         "trending_two_digit_ranks_font_2_0_light",

@@ -26,15 +26,6 @@ class GitLabPublicLiveTest {
     }
 
     @Test
-    fun first_issues_read_under_a_project_s_own_label() = runBlocking<Unit> {
-        val inkscape = RepoId("inkscape", "inkscape", ForgeInstance.GitLab)
-        val found = GitLabSearchApi(http).firstIssues(token.ifBlank { null }, listOf(inkscape)).value()
-
-        assertWithMessage("first issues of inkscape").that(found).isNotEmpty()
-        assertWithMessage("labels").that(found.all { result -> result.issue.labels.any { fr.arthurbrugiere.forgeline.core.model.FirstIssueLabels.matches(it.name) } }).isTrue()
-    }
-
-    @Test
     fun a_topic_lists_gitlab_s_projects_tagged_with_it_most_starred_first_signed_out() = runBlocking<Unit> {
         val page = GitLabSearchApi(http).topic(null, "selfhosted").value()
 

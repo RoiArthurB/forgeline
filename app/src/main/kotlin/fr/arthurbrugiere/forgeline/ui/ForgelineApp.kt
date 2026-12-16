@@ -141,7 +141,6 @@ fun ForgelineApp(
         CompositionLocalProvider(
             LocalOpenSearch provides { navigator.navigate(SearchKey) },
             LocalOpenCollections provides { navigator.navigate(fr.arthurbrugiere.forgeline.navigation.CollectionsRoute) },
-            LocalOpenFirstIssues provides { navigator.navigate(fr.arthurbrugiere.forgeline.navigation.FirstIssuesRoute) },
             LocalOpenTopic provides { topic -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.TopicRoute(topic)) },
             LocalOpenForks provides { repo -> navigator.navigate(fr.arthurbrugiere.forgeline.navigation.ForksRoute(repo.forge.host, repo.owner, repo.name)) },
             fr.arthurbrugiere.forgeline.repo.planning.LocalPlanningLinks provides fr.arthurbrugiere.forgeline.repo.planning.PlanningLinks(
@@ -440,9 +439,6 @@ private fun ForgelineNavDisplay(
         }
         entry<fr.arthurbrugiere.forgeline.navigation.CollectionRoute> { key ->
             fr.arthurbrugiere.forgeline.collections.CollectionRoute(key, onBack = navigator::goBack, onOpenRepo = openRepo)
-        }
-        entry<fr.arthurbrugiere.forgeline.navigation.FirstIssuesRoute> {
-            fr.arthurbrugiere.forgeline.firstissues.FirstIssuesRoute(onBack = navigator::goBack, onOpenIssue = openIssue)
         }
         entry<fr.arthurbrugiere.forgeline.navigation.TopicRoute> { key ->
             fr.arthurbrugiere.forgeline.topic.TopicRoute(key, onBack = navigator::goBack, onOpenRepo = openRepo, onSignIn = signIn)

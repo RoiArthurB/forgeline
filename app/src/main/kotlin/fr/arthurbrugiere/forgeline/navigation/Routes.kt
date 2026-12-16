@@ -268,9 +268,6 @@ data object CollectionsRoute : NavKey
 data class CollectionRoute(val id: String) : NavKey
 
 @Serializable
-data object FirstIssuesRoute : NavKey
-
-@Serializable
 data class TopicRoute(val topic: String) : NavKey
 
 fun RepoId.route() = RepoRoute(forge.host, owner, name)

@@ -21,7 +21,7 @@ Forgeline is built around three tabs:
 
 - **Inbox**: what needs you comes first (review requests, mentions, assignments), then the rest, by repository. Swipe a thread away when you're done with it; there's always an Undo.
 - **Feed**: what the people you follow and the repositories you watch are up to, plus new releases from the projects you starred.
-- **Trending**: what's popular today, this week or this month, across forges. No account needed. It also gathers *first issues*, if you're looking for somewhere to contribute.
+- **Trending**: what's popular today, this week or this month, across forges. No account needed.
 
 And everything you'd expect around them:
 

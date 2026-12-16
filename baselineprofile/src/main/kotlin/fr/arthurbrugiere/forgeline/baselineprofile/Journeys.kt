@@ -107,7 +107,6 @@ private fun MacrobenchmarkScope.visit(description: String, until: androidx.test.
 
 fun MacrobenchmarkScope.discover() {
     openTab("Trending")
-    visit("First issues", By.text("First issues"))
     openTab("You")
     visit("Collections", By.text("Collections"))
     device.executeShellCommand("am start -a android.intent.action.VIEW -d https://github.com/topics/kotlin $PACKAGE_NAME")

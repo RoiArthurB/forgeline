@@ -110,8 +110,6 @@ open class UnsupportedSearchApi : SearchApi {
 
     override suspend fun users(token: String?, query: String, page: Int): ForgeResult<SearchPage<UserSummary>> = unsupported()
 
-    override suspend fun firstIssues(token: String?, repos: List<RepoId>): ForgeResult<List<IssueSearchResult>> = unsupported()
-
     override suspend fun topic(token: String?, topic: String, page: Int): ForgeResult<SearchPage<RepoSummary>> = unsupported()
 
     override suspend fun work(token: String, login: String, kind: WorkKind): ForgeResult<List<IssueSearchResult>> = unsupported()

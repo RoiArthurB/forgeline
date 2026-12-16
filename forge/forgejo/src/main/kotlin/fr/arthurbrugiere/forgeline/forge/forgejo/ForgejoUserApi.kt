@@ -7,7 +7,6 @@ import fr.arthurbrugiere.forgeline.core.forge.StarApi
 import fr.arthurbrugiere.forgeline.core.forge.UserApi
 import fr.arthurbrugiere.forgeline.core.forge.map
 import fr.arthurbrugiere.forgeline.core.model.Contributions
-import fr.arthurbrugiere.forgeline.core.model.FirstIssueLabels
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.ForgeType
 import fr.arthurbrugiere.forgeline.core.model.IssueSearchResult
@@ -48,7 +47,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.time.Instant
 import java.time.ZoneId
-import fr.arthurbrugiere.forgeline.forge.forgejo.api.Label as ApiLabel
 
 class ForgejoUserApi(
     private val httpClient: HttpClient,
@@ -230,31 +228,6 @@ class ForgejoSearchApi(private val httpClient: HttpClient, private val forge: Fo
         }
     }
 
-    override suspend fun firstIssues(token: String?, repos: List<RepoId>): ForgeResult<List<IssueSearchResult>> = coroutineScope {
-        val gate = Semaphore(FIRST_ISSUES_CONCURRENCY)
-        val answers = repos.distinct().map { repo -> async { gate.withPermit { firstIssues(token, repo) } } }.awaitAll()
-        val read = answers.filterIsInstance<ForgeResult.Success<List<IssueSearchResult>>>()
-        if (read.isEmpty() && answers.isNotEmpty()) answers.first() else ForgeResult.Success(read.flatMap { it.value }.sortedByDescending { it.issue.createdAt })
-    }
-
-    private suspend fun firstIssues(token: String?, repo: RepoId): ForgeResult<List<IssueSearchResult>> = forgeCall {
-        coroutineScope {
-            val shared = async { httpClient.forgejoApi(forge, token, "orgs", repo.owner, "labels", query = mapOf("limit" to "$PAGE_SIZE")) }
-            val own = httpClient.forgejoApi(forge, token, "repos", repo.owner, repo.name, "labels", query = mapOf("limit" to "$PAGE_SIZE"))
-            if (own.status != HttpStatusCode.OK) {
-                shared.cancel()
-                return@coroutineScope own.failure()
-            }
-            val fromOrganisation = shared.await().takeIf { it.status == HttpStatusCode.OK }?.body<List<ApiLabel>>().orEmpty()
-            val marking = (own.body<List<ApiLabel>>() + fromOrganisation).mapNotNull { it.name }.filter(FirstIssueLabels::matches).distinct()
-            if (marking.isEmpty()) return@coroutineScope ForgeResult.Success(emptyList())
-            val query = mapOf("labels" to marking.joinToString(","), "state" to "open", "type" to "issues", "limit" to "$FIRST_ISSUES_PER_REPO")
-            httpClient.forgejoApi(forge, token, "repos", repo.owner, repo.name, "issues", query = query).toResult {
-                body<List<Issue>>().map { IssueSearchResult(repo, it.toSummary()) }.filter { found -> found.issue.labels.any { FirstIssueLabels.matches(it.name) } }
-            }
-        }
-    }
-
     override suspend fun topic(token: String?, topic: String, page: Int): ForgeResult<SearchPage<RepoSummary>> = forgeCall {
         val query = params(topic.trim().lowercase(), page) + mapOf("topic" to "true", "sort" to "stars", "order" to "desc")
         val response = httpClient.forgejoApi(forge, token, "repos", "search", query = query)
@@ -306,9 +279,6 @@ class ForgejoSearchApi(private val httpClient: HttpClient, private val forge: Fo
 
     private companion object {
         const val PAGE_SIZE = 30
-        const val FIRST_ISSUES_CONCURRENCY = 4
-        const val FIRST_ISSUES_PER_REPO = 10
-
         const val WORK_PATIENCE_MILLIS = 30_000L
     }
 }

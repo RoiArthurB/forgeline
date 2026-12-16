@@ -38,7 +38,6 @@ class AccountDataCleaner @Inject constructor(
     private val users: UserRepository,
     private val drafts: DraftStore,
     private val yourRepos: fr.arthurbrugiere.forgeline.core.data.yours.YourReposDao,
-    private val firstIssues: fr.arthurbrugiere.forgeline.core.data.firstissues.FirstIssuesDao,
     private val responses: ResponseCache = ResponseCache {},
 ) : SignedOutData {
     override suspend fun forget(account: Account) {
@@ -50,7 +49,6 @@ class AccountDataCleaner @Inject constructor(
         conversations.forget(account.forge)
         users.forget(account.forge)
         if (accounts.accounts.first().none { it.forge == account.forge }) drafts.forget(account.forge)
-        firstIssues.clear()
         responses.clear()
     }
 

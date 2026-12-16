@@ -7,8 +7,6 @@ import fr.arthurbrugiere.forgeline.core.data.feed.FeedEventEntity
 import fr.arthurbrugiere.forgeline.core.data.feed.FeedPreviewDao
 import fr.arthurbrugiere.forgeline.core.data.feed.FeedPreviewEntity
 import fr.arthurbrugiere.forgeline.core.data.feed.FeedSyncEntity
-import fr.arthurbrugiere.forgeline.core.data.firstissues.FirstIssuesDao
-import fr.arthurbrugiere.forgeline.core.data.firstissues.FirstIssuesEntity
 import fr.arthurbrugiere.forgeline.core.data.inbox.InboxDao
 import fr.arthurbrugiere.forgeline.core.data.inbox.InboxSyncEntity
 import fr.arthurbrugiere.forgeline.core.data.inbox.NotificationEntity
@@ -29,9 +27,8 @@ import fr.arthurbrugiere.forgeline.core.data.yours.YourReposEntity
         FeedEventEntity::class, FeedSyncEntity::class, FeedPreviewEntity::class, SubjectStateEntity::class,
         ConversationEntity::class,
         YourReposEntity::class,
-        FirstIssuesEntity::class,
     ],
-    version = 22,
+    version = 23,
     exportSchema = true,
 )
 abstract class ForgelineDatabase : RoomDatabase() {
@@ -48,6 +45,4 @@ abstract class ForgelineDatabase : RoomDatabase() {
     abstract fun conversationDao(): ConversationDao
 
     abstract fun yourReposDao(): YourReposDao
-
-    abstract fun firstIssuesDao(): FirstIssuesDao
 }
