@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Reply
 import androidx.compose.material.icons.outlined.MoreHoriz
@@ -141,7 +140,7 @@ internal fun Comment(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .then(if (editor != null) Modifier.padding(horizontal = 8.dp, vertical = 4.dp).clip(RoundedCornerShape(8.dp)).background(colors.surface).padding(horizontal = 12.dp, vertical = 6.dp) else Modifier.padding(horizontal = 20.dp, vertical = 12.dp)),
+                    .then(if (editor != null) Modifier.padding(horizontal = 8.dp, vertical = 4.dp).clip(SoftTokens.TileCorner).background(colors.surface).padding(horizontal = 12.dp, vertical = 6.dp) else Modifier.padding(horizontal = 20.dp, vertical = 12.dp)),
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Row(
@@ -149,7 +148,7 @@ internal fun Comment(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier
                             .weight(1f, fill = false)
-                            .clip(SoftTokens.Pill)
+                            .clip(SoftTokens.ControlCorner)
                             .clickable(enabled = author != null, role = Role.Button) { author?.let { onOpenUser(it.login) } }
                             .padding(end = 8.dp),
                     ) {

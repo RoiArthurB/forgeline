@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.CallMerge
 import androidx.compose.material.icons.outlined.Adjust
@@ -99,7 +98,7 @@ internal fun Header(
                 stringResource(R.string.issue_opened_by, issue.author?.login ?: stringResource(R.string.deleted_account), relativeInSentence(issue.createdAt, nowMillis)),
                 style = Soft.type.secondary,
                 color = colors.inkMuted,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = issue.author != null, role = Role.Button) { issue.author?.let { onOpenUser(it.login) } },
+                modifier = Modifier.clip(SoftTokens.TileCorner).clickable(enabled = issue.author != null, role = Role.Button) { issue.author?.let { onOpenUser(it.login) } },
             )
         }
         issue.pullRequest?.let { pr ->
@@ -162,7 +161,7 @@ private fun StateTag(issue: IssueDetails) {
 private fun HeaderTag(icon: ImageVector, label: String) {
     val colors = Soft.colors
     Row(
-        Modifier.clip(SoftTokens.Pill).background(colors.surface).padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+        Modifier.clip(SoftTokens.ControlCorner).background(colors.surface).padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {

@@ -520,7 +520,7 @@ fun IssueScreen(
                                 if (state.canManage(signedIn = canComment)) {
                                     Row(
                                         Modifier
-                                            .clip(SoftTokens.Pill)
+                                            .clip(SoftTokens.ControlCorner)
                                             .background(Soft.colors.ground)
                                             .clickable(role = Role.Button, onClick = { managing = true })
                                             .heightIn(min = 40.dp)

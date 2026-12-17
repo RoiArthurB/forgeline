@@ -104,7 +104,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 object SoftTokens {
-    val Pill = RoundedCornerShape(6.dp)
+    val ControlCorner = RoundedCornerShape(6.dp)
 
     val TagCorner = RoundedCornerShape(5.dp)
 
@@ -398,7 +398,7 @@ fun SoftButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
     Box(
         modifier
             .minimumInteractiveComponentSize()
-            .clip(SoftTokens.Pill)
+            .clip(SoftTokens.ControlCorner)
             .background(if (enabled) colors.thumb else colors.surface)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .heightIn(min = 40.dp)
@@ -415,7 +415,7 @@ fun SoftTonalButton(label: String, onClick: () -> Unit, modifier: Modifier = Mod
     Box(
         modifier
             .minimumInteractiveComponentSize()
-            .clip(SoftTokens.Pill)
+            .clip(SoftTokens.ControlCorner)
             .background(colors.surface)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .heightIn(min = 40.dp)
@@ -468,9 +468,9 @@ fun SoftCheck(checked: Boolean, modifier: Modifier = Modifier) {
     Box(
         modifier
             .size(22.dp)
-            .clip(SoftTokens.Pill)
+            .clip(SoftTokens.ControlCorner)
             .background(if (checked) colors.thumb else Color.Transparent)
-            .then(if (checked) Modifier else Modifier.border(1.5.dp, colors.inkMuted, SoftTokens.Pill)),
+            .then(if (checked) Modifier else Modifier.border(1.5.dp, colors.inkMuted, SoftTokens.ControlCorner)),
         contentAlignment = Alignment.Center,
     ) {
         if (checked) Icon(Icons.Outlined.Check, contentDescription = null, tint = colors.onThumb, modifier = Modifier.size(16.dp))

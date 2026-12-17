@@ -614,7 +614,7 @@ private fun TopicsSheet(current: List<String>, saving: Boolean, refusal: String?
                 topics.forEach { topic ->
                     Row(
                         Modifier
-                            .clip(SoftTokens.Pill)
+                            .clip(SoftTokens.ControlCorner)
                             .background(colors.surface)
                             .clickable(role = Role.Button, onClickLabel = stringResource(R.string.repo_settings_topic_remove, topic)) { topics = topics - topic }
                             .heightIn(min = 48.dp)

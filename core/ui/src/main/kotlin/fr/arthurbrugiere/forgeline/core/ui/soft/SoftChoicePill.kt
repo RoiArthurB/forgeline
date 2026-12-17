@@ -66,7 +66,7 @@ fun SoftChoicePill(
             }
         } else Row(
             Modifier
-                .clip(SoftTokens.Pill)
+                .clip(SoftTokens.ControlCorner)
                 .background(background)
                 .clickable(role = Role.Button, onClickLabel = name) { open = true }
                 .clearAndSetSemantics {

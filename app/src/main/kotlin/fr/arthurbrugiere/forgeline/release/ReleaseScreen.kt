@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
@@ -295,7 +294,7 @@ private fun Header(state: ReleaseUiState, nowMillis: Long, onOpenRepo: () -> Uni
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = author != null, role = Role.Button) { author?.let { onOpenUser(it.login) } },
+                modifier = Modifier.clip(SoftTokens.TileCorner).clickable(enabled = author != null, role = Role.Button) { author?.let { onOpenUser(it.login) } },
             ) {
                 if (author != null) Avatar(author.avatarUrl, author.login, size = 24.dp, placeholderColor = colors.surface, placeholderContentColor = colors.inkMuted)
                 Text(

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -106,7 +105,7 @@ private fun CodeCell(cell: NotebookCell.Code, language: String?, context: Readme
 private fun CodeBox(text: AnnotatedString) {
     val colors = currentCodeColors
     SelectionContainer {
-        Box(Modifier.fillMaxWidth().background(colors.surface, RoundedCornerShape(8.dp)).horizontalScroll(rememberScrollState()).padding(12.dp)) {
+        Box(Modifier.fillMaxWidth().background(colors.surface, SoftTokens.TileCorner).horizontalScroll(rememberScrollState()).padding(12.dp)) {
             Text(text, style = Soft.type.code, color = colors.ink)
         }
     }

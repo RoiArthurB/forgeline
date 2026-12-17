@@ -34,6 +34,14 @@ class DesignSystemTest {
     }
 
     @Test
+    fun the_control_tag_and_tile_corners_come_from_their_tokens() {
+        val literal = Regex("""RoundedCornerShape\((5|6|8)\.dp\)""")
+        val tokens = setOf("core/ui/src/main/kotlin/fr/arthurbrugiere/forgeline/core/ui/soft/SoftComponents.kt")
+
+        assertThat(offenders(literal, except = tokens)).isEmpty()
+    }
+
+    @Test
     fun every_text_takes_its_size_from_the_type_scale() {
         val handSet = Regex("""fontSize\s*=\s*[0-9.]+f?\.sp""")
         val scale = "core/ui/src/main/kotlin/fr/arthurbrugiere/forgeline/core/ui/soft/Soft.kt"

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.then
 import androidx.compose.material.icons.Icons
@@ -259,7 +258,7 @@ internal fun WritingPreview(text: String, repo: RepoId, modifier: Modifier = Mod
     Box(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(SoftTokens.TileCorner)
             .background(Soft.colors.surface)
             .padding(horizontal = 20.dp, vertical = 14.dp)
             .testTag(WRITING_PREVIEW_TAG),
@@ -312,7 +311,7 @@ internal fun ReferenceField(
 internal fun ReferenceSuggestionList(offer: ReferenceOffer, onPick: (IssueSummary) -> Unit) {
     if (offer.suggestions.isEmpty() && !offer.isLoading) return
     val colors = Soft.colors
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(colors.surface).testTag(REFERENCE_SUGGESTIONS_TAG)) {
+    Column(Modifier.fillMaxWidth().clip(SoftTokens.TileCorner).background(colors.surface).testTag(REFERENCE_SUGGESTIONS_TAG)) {
         if (offer.isLoading) {
             val looking = stringResource(R.string.reference_looking)
             Row(
@@ -353,7 +352,7 @@ internal fun ReferenceSuggestionList(offer: ReferenceOffer, onPick: (IssueSummar
 internal fun MentionSuggestionList(people: List<ForgeUser>, onPick: (ForgeUser) -> Unit) {
     if (people.isEmpty()) return
     val colors = Soft.colors
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(colors.surface).testTag(MENTION_SUGGESTIONS_TAG)) {
+    Column(Modifier.fillMaxWidth().clip(SoftTokens.TileCorner).background(colors.surface).testTag(MENTION_SUGGESTIONS_TAG)) {
         people.forEach { person ->
             val handle = fr.arthurbrugiere.forgeline.ui.handleOf(person.login)
             Row(

@@ -26,7 +26,7 @@ fun HeaderRepoLink(text: String, onClick: () -> Unit, modifier: Modifier = Modif
     val colors = Soft.colors
     Row(
         modifier
-            .clip(SoftTokens.Pill)
+            .clip(SoftTokens.ControlCorner)
             .clickable(role = Role.Button, onClickLabel = stringResource(R.string.issue_open_repo), onClick = onClick)
             .heightIn(min = if (LocalUserSettings.current.roomyTargets) 48.dp else 0.dp)
             .padding(end = 8.dp),

@@ -79,7 +79,7 @@ internal fun ReactionTags(
                 val said = stringResource(R.string.issue_reaction_count, stringResource(reaction.label), count)
                 Box(
                     Modifier
-                        .clip(SoftTokens.Pill)
+                        .clip(SoftTokens.ControlCorner)
                         .clickable(role = Role.Button) { onReact(reaction) }
                         .minimumInteractiveComponentSize()
                         .clearAndSetSemantics { contentDescription = said },
@@ -114,7 +114,7 @@ internal fun AddReactionButton(offered: List<Reaction>, onReact: (Reaction) -> U
     Box {
         Box(
             Modifier
-                .clip(SoftTokens.Pill)
+                .clip(SoftTokens.ControlCorner)
                 .clickable(role = Role.Button) { open = true }
                 .minimumInteractiveComponentSize(),
             contentAlignment = Alignment.Center,

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Done
@@ -63,7 +62,7 @@ internal fun SelectionBar(
             modifier
                 .widthIn(max = SoftTokens.MaxReadingWidth)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
+                .clip(SoftTokens.TileCorner)
                 .background(colors.ink)
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -97,7 +96,7 @@ private fun BarAction(icon: ImageVector, label: String, description: String, onC
     val colors = Soft.colors
     Row(
         Modifier
-            .clip(SoftTokens.Pill)
+            .clip(SoftTokens.ControlCorner)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = description }
             .heightIn(min = 48.dp)

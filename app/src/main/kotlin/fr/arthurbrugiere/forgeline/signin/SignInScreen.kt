@@ -347,7 +347,7 @@ private fun ChooseMethod(
             style = Soft.type.label,
             color = colors.accent,
             modifier = Modifier
-                .clip(SoftTokens.Pill)
+                .clip(SoftTokens.ControlCorner)
                 .clickable(role = Role.Button) { onOpenUrl(url) }
                 .heightIn(min = 48.dp)
                 .wrapContentHeight(Alignment.CenterVertically),
@@ -390,7 +390,7 @@ private fun PasswordSignIn(
             style = Soft.type.label,
             color = colors.accent,
             modifier = Modifier
-                .clip(SoftTokens.Pill)
+                .clip(SoftTokens.ControlCorner)
                 .clickable(role = Role.Button) { onOpenUrl(url) }
                 .heightIn(min = 48.dp)
                 .wrapContentHeight(Alignment.CenterVertically),
@@ -442,7 +442,7 @@ private fun AwaitingAuthorization(
         )
         SoftButton(stringResource(R.string.sign_in_copy_and_open), onContinueOnGitHub, Modifier.fillMaxWidth())
     }
-    LinearProgressIndicator(Modifier.fillMaxWidth().clip(SoftTokens.Pill), color = colors.accent, trackColor = colors.surface)
+    LinearProgressIndicator(Modifier.fillMaxWidth().clip(SoftTokens.ControlCorner), color = colors.accent, trackColor = colors.surface)
     Text(stringResource(R.string.sign_in_waiting), style = Soft.type.body, color = colors.inkMuted)
     SoftTonalButton(stringResource(R.string.cancel), onCancel)
 }
@@ -451,7 +451,7 @@ private fun AwaitingAuthorization(
 private fun AwaitingBrowser(forgeName: String, onOpenAgain: () -> Unit, onCancel: () -> Unit) {
     val colors = Soft.colors
     Text(stringResource(R.string.sign_in_browser_waiting, forgeName), style = Soft.type.body, color = colors.ink)
-    LinearProgressIndicator(Modifier.fillMaxWidth().clip(SoftTokens.Pill), color = colors.accent, trackColor = colors.surface)
+    LinearProgressIndicator(Modifier.fillMaxWidth().clip(SoftTokens.ControlCorner), color = colors.accent, trackColor = colors.surface)
     SoftButton(stringResource(R.string.sign_in_browser_open_again, forgeName), onOpenAgain, Modifier.fillMaxWidth())
     SoftTonalButton(stringResource(R.string.cancel), onCancel)
 }

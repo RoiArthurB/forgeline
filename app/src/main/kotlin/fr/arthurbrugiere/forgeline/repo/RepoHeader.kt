@@ -104,7 +104,7 @@ internal fun RepoHeader(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.clip(SoftTokens.Pill).clickable(role = Role.Button) { onOpenUser(details.id.owner) }.padding(end = 8.dp),
+                modifier = Modifier.clip(SoftTokens.ControlCorner).clickable(role = Role.Button) { onOpenUser(details.id.owner) }.padding(end = 8.dp),
             ) {
                 Avatar(details.ownerAvatarUrl, details.id.owner, size = 28.dp, placeholderColor = colors.surface, placeholderContentColor = colors.inkMuted)
                 Text(details.id.owner, style = Soft.type.secondary, color = colors.inkMuted)
@@ -129,7 +129,7 @@ internal fun RepoHeader(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.bleed(top = giveBack).clip(SoftTokens.Pill).clickable(role = Role.Button) { onLinkClick(url) }.heightIn(min = tall).padding(end = 8.dp),
+                modifier = Modifier.bleed(top = giveBack).clip(SoftTokens.ControlCorner).clickable(role = Role.Button) { onLinkClick(url) }.heightIn(min = tall).padding(end = 8.dp),
             ) {
                 Icon(Icons.Outlined.Link, contentDescription = null, modifier = Modifier.size(18.dp), tint = colors.accent)
                 Text(url.removePrefix("https://").removePrefix("http://").trimEnd('/'), style = Soft.type.secondary, color = colors.accent)
@@ -270,7 +270,7 @@ private fun Origin(icon: ImageVector, text: String, tall: Dp, giveBack: Dp, onCl
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.bleed(top = giveBack).clip(SoftTokens.Pill).clickable(role = Role.Button, onClick = onClick).heightIn(min = tall).padding(end = 8.dp),
+        modifier = Modifier.bleed(top = giveBack).clip(SoftTokens.ControlCorner).clickable(role = Role.Button, onClick = onClick).heightIn(min = tall).padding(end = 8.dp),
     ) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = colors.accent)
         Text(text, style = Soft.type.secondary, color = colors.accent)
@@ -328,7 +328,7 @@ private fun HeaderAction(
     val colors = Soft.colors
     Box(
         Modifier
-            .clip(SoftTokens.Pill)
+            .clip(SoftTokens.ControlCorner)
             .background(if (prominent) colors.thumb else colors.surface)
             .then(
                 if (onToggle != null) Modifier.toggleable(value = on, role = Role.Switch, onValueChange = { onToggle() })
@@ -363,7 +363,7 @@ private fun Stat(text: String) {
 private fun LinkStat(icon: ImageVector, text: String, clickLabel: String?, tall: Dp, giveBack: Dp, onClick: () -> Unit) {
     val colors = Soft.colors
     Row(
-        Modifier.bleed(top = giveBack, bottom = giveBack).clip(SoftTokens.Pill)
+        Modifier.bleed(top = giveBack, bottom = giveBack).clip(SoftTokens.ControlCorner)
             .clickable(role = Role.Button, onClickLabel = clickLabel, onClick = onClick)
             .heightIn(min = tall),
         verticalAlignment = Alignment.CenterVertically,

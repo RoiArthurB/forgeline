@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
@@ -260,7 +259,7 @@ private fun PanelPill(icon: ImageVector, label: String, onClick: () -> Unit, tin
     val colors = Soft.colors
     Row(
         Modifier
-            .clip(SoftTokens.Pill)
+            .clip(SoftTokens.ControlCorner)
             .background(colors.ground)
             .softPressable(role = Role.Button, onClick = onClick)
             .heightIn(min = 48.dp)
@@ -343,7 +342,7 @@ private fun MergeSheet(
             val standing = checks.overall()
             if (standing in UNSETTLED) {
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(standing!!.tint(colors)).padding(14.dp),
+                    Modifier.fillMaxWidth().clip(SoftTokens.TileCorner).background(standing!!.tint(colors)).padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(standing.icon, contentDescription = null, tint = colors.ink, modifier = Modifier.size(18.dp))
@@ -353,7 +352,7 @@ private fun MergeSheet(
             }
             if (blocked.isNotEmpty()) {
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(colors.fields[0]).padding(14.dp),
+                    Modifier.fillMaxWidth().clip(SoftTokens.TileCorner).background(colors.fields[0]).padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     blocked.forEach { Text(stringResource(it), style = Soft.type.secondary, color = colors.ink) }
@@ -364,7 +363,7 @@ private fun MergeSheet(
                     stringResource(R.string.merge_scheduled),
                     style = Soft.type.secondary,
                     color = colors.ink,
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(colors.fields[1]).padding(14.dp),
+                    modifier = Modifier.fillMaxWidth().clip(SoftTokens.TileCorner).background(colors.fields[1]).padding(14.dp),
                 )
             }
             Column(Modifier.selectableGroup()) {

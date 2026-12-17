@@ -54,7 +54,7 @@ internal fun MilestoneProgress(milestone: MilestoneDetails, modifier: Modifier =
     Column(modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = summary }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         LinearProgressIndicator(
             progress = { milestone.progress ?: 0f },
-            modifier = Modifier.fillMaxWidth().height(6.dp).clip(SoftTokens.Pill),
+            modifier = Modifier.fillMaxWidth().height(6.dp).clip(SoftTokens.ControlCorner),
             color = if (milestone.state == MilestoneState.CLOSED) colors.inkMuted else colors.accent,
             trackColor = colors.surface,
             drawStopIndicator = {},

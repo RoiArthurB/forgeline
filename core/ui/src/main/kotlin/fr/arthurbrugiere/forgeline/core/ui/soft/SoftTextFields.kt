@@ -280,9 +280,9 @@ private fun SoftFieldBox(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(SoftTokens.Pill)
+            .clip(SoftTokens.ControlCorner)
             .background(background)
-            .border(1.dp, colors.hairline, SoftTokens.Pill)
+            .border(1.dp, colors.hairline, SoftTokens.ControlCorner)
             .heightIn(min = 48.dp)
             .padding(start = if (leading != null) 12.dp else 14.dp, end = if (trailing != null) 4.dp else 14.dp)
             .padding(vertical = if (singleLine) 0.dp else 12.dp),

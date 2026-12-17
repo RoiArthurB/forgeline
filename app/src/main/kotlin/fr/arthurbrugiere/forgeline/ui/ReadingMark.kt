@@ -67,7 +67,7 @@ fun LeftOffMark(modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
-            Modifier.clip(SoftTokens.Pill).background(colors.fields[0]).padding(horizontal = 12.dp, vertical = 6.dp),
+            Modifier.clip(SoftTokens.ControlCorner).background(colors.fields[0]).padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(6.dp).background(colors.thumb, CircleShape))

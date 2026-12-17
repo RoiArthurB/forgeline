@@ -369,7 +369,7 @@ private fun Header(
             !social -> Unit
             !signedIn -> if (onSignIn != null) SoftButton(stringResource(R.string.user_follow), onSignIn, action)
             following == true -> Box(
-                action.clip(SoftTokens.Pill).background(colors.surface).clickable(role = Role.Button, onClick = onToggleFollow).heightIn(min = 48.dp).padding(horizontal = 20.dp),
+                action.clip(SoftTokens.ControlCorner).background(colors.surface).clickable(role = Role.Button, onClick = onToggleFollow).heightIn(min = 48.dp).padding(horizontal = 20.dp),
                 contentAlignment = Alignment.Center,
             ) { Text(stringResource(R.string.user_following), style = Soft.type.control, color = colors.ink) }
             following == false -> SoftButton(stringResource(R.string.user_follow), onToggleFollow, action)
@@ -382,14 +382,14 @@ private fun Header(
 private fun PeopleCount(text: String, onClick: () -> Unit) {
     val roomy = LocalUserSettings.current.roomyTargets
     Box(
-        Modifier.clip(SoftTokens.Pill).clickable(role = Role.Button, onClick = onClick).heightIn(min = if (roomy) 48.dp else 32.dp).padding(horizontal = 6.dp),
+        Modifier.clip(SoftTokens.ControlCorner).clickable(role = Role.Button, onClick = onClick).heightIn(min = if (roomy) 48.dp else 32.dp).padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, style = Soft.type.meta, color = Soft.colors.accent)
     }
 }
 
-private fun Modifier.linkRow(roomy: Boolean, label: String? = null, onClick: () -> Unit): Modifier = clip(SoftTokens.Pill)
+private fun Modifier.linkRow(roomy: Boolean, label: String? = null, onClick: () -> Unit): Modifier = clip(SoftTokens.ControlCorner)
     .clickable(onClickLabel = label, role = Role.Button, onClick = onClick)
     .heightIn(min = if (roomy) 48.dp else 0.dp)
 

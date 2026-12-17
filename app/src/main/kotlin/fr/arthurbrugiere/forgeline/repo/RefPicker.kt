@@ -68,7 +68,7 @@ fun RefPill(ref: String, refs: Loadable<GitRefs>, onClick: () -> Unit, modifier:
     ) {
         Row(
             Modifier
-                .clip(SoftTokens.Pill)
+                .clip(SoftTokens.ControlCorner)
                 .background(colors.surface)
                 .softPressable(role = Role.Button, onClick = onClick)
                 .semantics { contentDescription = description }

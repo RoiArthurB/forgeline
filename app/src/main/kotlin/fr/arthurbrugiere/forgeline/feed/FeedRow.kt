@@ -485,5 +485,5 @@ private fun LateTitle(title: String?) {
 
 @Composable
 private fun PendingTitle() {
-    Box(Modifier.padding(top = 10.dp).fillMaxWidth(0.7f).height(14.dp).background(Soft.colors.surface, SoftTokens.Pill))
+    Box(Modifier.padding(top = 10.dp).fillMaxWidth(0.7f).height(14.dp).background(Soft.colors.surface, SoftTokens.ControlCorner))
 }

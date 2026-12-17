@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddComment
 import androidx.compose.material.icons.outlined.CheckBox
@@ -251,7 +250,7 @@ private fun ExistingThread(thread: ReviewThread) {
     val first = thread.comments.firstOrNull() ?: return
     val answers = thread.comments.size - 1
     Column(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp).clip(RoundedCornerShape(8.dp)).background(colors.surface)
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp).clip(SoftTokens.TileCorner).background(colors.surface)
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
         Text(
@@ -271,7 +270,7 @@ private fun ExistingThread(thread: ReviewThread) {
 private fun PendingRemark(remark: LineComment, onRemove: () -> Unit, onEdit: (() -> Unit)? = null) {
     val colors = Soft.colors
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp).clip(RoundedCornerShape(8.dp)).background(colors.surface).padding(start = 14.dp),
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp).clip(SoftTokens.TileCorner).background(colors.surface).padding(start = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val editLabel = stringResource(R.string.changes_remark_edit)

@@ -237,7 +237,7 @@ private fun InputField(input: DispatchInput, value: String, onChange: (String) -
                         style = Soft.type.control,
                         color = if (chosen) colors.onThumb else colors.ink,
                         modifier = Modifier
-                            .clip(SoftTokens.Pill)
+                            .clip(SoftTokens.ControlCorner)
                             .background(if (chosen) colors.thumb else colors.surface)
                             .selectable(selected = chosen, role = Role.RadioButton, onClick = { onChange(option) })
                             .heightIn(min = 40.dp)

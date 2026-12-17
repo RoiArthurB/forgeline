@@ -59,7 +59,7 @@ fun SoftDangerButton(label: String, onClick: () -> Unit, modifier: Modifier = Mo
     Box(
         modifier
             .minimumInteractiveComponentSize()
-            .clip(SoftTokens.Pill)
+            .clip(SoftTokens.ControlCorner)
             .background(if (enabled) colors.ink else colors.surface)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .heightIn(min = 40.dp)
@@ -202,7 +202,7 @@ fun SoftSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
                     Box(
                         Modifier
                             .minimumInteractiveComponentSize()
-                            .clip(SoftTokens.Pill)
+                            .clip(SoftTokens.ControlCorner)
                             .clickable(
                                 interactionSource = null,
                                 indication = SoftIndication(colors.ground.copy(alpha = 0.14f)),

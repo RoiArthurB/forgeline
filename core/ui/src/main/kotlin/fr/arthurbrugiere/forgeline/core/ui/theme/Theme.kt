@@ -26,6 +26,7 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftColors
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftDark
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftLight
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTheme
+import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftType
 import fr.arthurbrugiere.forgeline.core.ui.soft.amoled
 import fr.arthurbrugiere.forgeline.core.ui.soft.inFamily
@@ -108,8 +109,8 @@ val SoftTypography = softTypography()
 
 val SoftShapes = Shapes(
     extraSmall = RoundedCornerShape(4.dp),
-    small = RoundedCornerShape(6.dp),
-    medium = RoundedCornerShape(8.dp),
+    small = SoftTokens.ControlCorner,
+    medium = SoftTokens.TileCorner,
     large = RoundedCornerShape(10.dp),
     extraLarge = RoundedCornerShape(12.dp),
 )

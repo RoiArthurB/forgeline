@@ -263,7 +263,7 @@ private fun stepTitle(step: LogStep): String = step.title ?: stringResource(R.st
 private fun HeaderAction(text: String, onClick: () -> Unit) {
     Row(
         Modifier
-            .clip(SoftTokens.Pill)
+            .clip(SoftTokens.ControlCorner)
             .background(Soft.colors.ground)
             .softPressable(role = Role.Button, onClick = onClick)
             .heightIn(min = 48.dp)
