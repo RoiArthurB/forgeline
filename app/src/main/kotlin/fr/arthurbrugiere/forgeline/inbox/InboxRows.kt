@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Done
@@ -55,6 +56,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -231,10 +233,28 @@ internal fun SectionHeading(section: InboxSection, unread: Int, modifier: Modifi
                     },
                     label = "unread",
                 ) { count ->
-                    SoftTag("$count", background = if (section == InboxSection.NEEDS_YOU) colors.accentSoft else colors.surface)
+                    UnreadCount(count, background = if (section == InboxSection.NEEDS_YOU) colors.accentSoft else colors.surface)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun UnreadCount(count: Int, background: androidx.compose.ui.graphics.Color) {
+    val colors = Soft.colors
+    val said = pluralStringResource(R.plurals.inbox_unread_count, count, count)
+    Row(
+        Modifier
+            .clip(SoftTokens.TagCorner)
+            .background(background)
+            .padding(start = 6.dp, end = 7.dp, top = 2.dp, bottom = 2.dp)
+            .clearAndSetSemantics { contentDescription = said },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(6.dp).background(colors.thumb, CircleShape))
+        Spacer(Modifier.width(4.dp))
+        Text("$count", style = Soft.type.tag, color = colors.ink, maxLines = 1)
     }
 }
 

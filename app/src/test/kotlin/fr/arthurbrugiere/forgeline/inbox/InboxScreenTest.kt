@@ -102,6 +102,15 @@ class InboxScreenTest {
     }
 
     @Test
+    fun a_section_s_count_says_it_counts_what_is_unread() {
+        val read = notificationThread("10", repo = "octo/tools", title = "Old news", reason = NotificationReason.SUBSCRIBED).copy(unread = false)
+        setContent(grouped.copy(groups = grouped.groups.map { if (it.section == InboxSection.OTHERS) it.copy(threads = it.threads + read) else it }))
+
+        composeRule.onNode(hasText("Everything else") and hasContentDescription("1 unread")).assertIsDisplayed()
+        composeRule.onNode(hasText("Needs you") and hasContentDescription("2 unread")).assertIsDisplayed()
+    }
+
+    @Test
     fun everything_else_is_led_by_what_it_is() {
         setContent(grouped)
 

@@ -41,6 +41,11 @@
     <string name="inbox_undo_read">Marquée comme lue</string>
     <string name="inbox_undo_unread">Marquée comme non lue</string>
     <string name="inbox_undo_done">Marquée comme terminée</string>
+    <plurals name="inbox_unread_count">
+        <item quantity="one">%d non lue</item>
+        <item quantity="many">%d non lues</item>
+        <item quantity="other">%d non lues</item>
+    </plurals>
     <plurals name="inbox_finished">
         <item quantity="one">%d fermée ou fusionnée</item>
         <item quantity="many">%d fermées ou fusionnées</item>

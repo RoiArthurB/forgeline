@@ -494,7 +494,7 @@ A 22dp square with 6dp corners: marigold with an ink check when on, a 1.5dp mute
 `raised` fill in a one-pixel hairline frame, 6dp corners, at least 48dp, 14dp padding; Lead text with a deep amber cursor; the placeholder muted; an optional Label above that stays once something is written; an error line in deep amber Secondary below, attached to the field for screen readers and announced as it appears. Multi-line fields grow with what is written.
 
 ### Tags (`SoftTag`, `SoftPill`)
-- **Tag:** Tag type on 5dp corners, 7dp/2dp padding, `surface` by default (marigold tint for "Needs you"); one line, ellipsised, never broken into a stub.
+- **Tag:** Tag type on 5dp corners, 7dp/2dp padding, `surface` by default (marigold tint for "Needs you"); one line, ellipsised, never broken into a stub. An Inbox section's count is its unread threads: a 6dp marigold dot before the number, the same dot as an unread tile, and "N unread" for screen readers.
 - **State tag:** a 14dp ink glyph and Label on a meaning tint, 5dp corners: the Feed's states, a release tag, a branch (monospace).
 - **Forge labels:** the forge's own colour, with black or white text, whichever contrasts more (`readableOn`).
 
