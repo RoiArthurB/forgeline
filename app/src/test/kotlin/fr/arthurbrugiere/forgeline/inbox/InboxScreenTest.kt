@@ -271,6 +271,32 @@ class InboxScreenTest {
     }
 
     @Test
+    fun a_refused_action_names_the_thread_and_offers_retry() {
+        var retried = 0
+        composeRule.setContent {
+            InboxScreen(
+                state = grouped.copy(actionFailed = FailedActions(mapOf(mention.key to InboxAction.DONE), mention.title)),
+                onSelectFilter = {}, onRefresh = {}, onOpen = {}, onMarkRead = {}, onMarkDone = {}, onUnsubscribe = {},
+                onErrorShown = {}, onActionFailureShown = {}, onRetryFailed = { retried++ },
+                nowMillis = java.time.Instant.parse("2026-09-27T10:00:00Z").toEpochMilli(),
+            )
+        }
+
+        composeRule.onNodeWithText("Couldn't update “Launch fails on cold start”.").assertIsDisplayed()
+        composeRule.onNodeWithText("Retry").performClick()
+        composeRule.waitForIdle()
+
+        assertThat(retried).isEqualTo(1)
+    }
+
+    @Test
+    fun refused_actions_on_several_threads_are_counted() {
+        setContent(grouped.copy(actionFailed = FailedActions(mapOf(mention.key to InboxAction.DONE, review.key to InboxAction.DONE), null)))
+
+        composeRule.onNodeWithText("Couldn't update 2 notifications.").assertIsDisplayed()
+    }
+
+    @Test
     fun unsubscribing_from_several_says_how_many() {
         setContent(grouped.copy(undo = PendingUndo(mention.key, InboxAction.UNSUBSCRIBE, serial = 1, others = listOf(review.key))))
 

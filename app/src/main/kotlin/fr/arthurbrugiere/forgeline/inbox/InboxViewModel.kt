@@ -56,6 +56,10 @@ internal class StableOrder<K> {
 
 data class SectionGroup(val section: InboxSection, val threads: List<NotificationThread>)
 
+data class FailedActions(val actions: Map<String, InboxAction>, val title: String?) {
+    val count: Int get() = actions.size
+}
+
 data class PendingUndo(val key: String, val action: InboxAction, val serial: Long, val others: List<String> = emptyList()) {
     val keys: List<String> get() = listOf(key) + others
 }
@@ -66,7 +70,7 @@ data class InboxUiState(
     val syncedAtMillis: Long? = null,
     val isRefreshing: Boolean = false,
     val error: ForgeError? = null,
-    val actionFailed: Boolean = false,
+    val actionFailed: FailedActions? = null,
     val backgroundChecks: Boolean = false,
     val undo: PendingUndo? = null,
     val accountTabs: List<Account> = emptyList(),
@@ -106,12 +110,13 @@ class InboxViewModel @Inject constructor(
     }
     private val status = MutableStateFlow(Status())
 
-    private data class Status(val isRefreshing: Boolean = false, val error: ForgeError? = null, val actionFailed: Boolean = false)
+    private data class Status(val isRefreshing: Boolean = false, val error: ForgeError? = null, val actionFailed: FailedActions? = null)
 
     private val pending = MutableStateFlow<Map<String, InboxAction>>(emptyMap())
     private val timers = mutableMapOf<String, Job>()
 
     private val holding = mutableMapOf<String, Job>()
+    private val titles = mutableMapOf<String, String>()
     private val undo = MutableStateFlow<PendingUndo?>(null)
     private var serial = 0L
 
@@ -222,6 +227,7 @@ class InboxViewModel @Inject constructor(
         val held = undo.keys.filter { timers.remove(it)?.apply { cancel() } != null }
         if (held.isEmpty()) return
         pending.update { it - held.toSet() }
+        held.forEach { titles.remove(it) }
         val kept = held.mapNotNull { holding.remove(it) }
         appScope.launch {
             kept.joinAll()
@@ -236,7 +242,14 @@ class InboxViewModel @Inject constructor(
 
     fun errorShown() = status.update { it.copy(error = null) }
 
-    fun actionFailureShown() = status.update { it.copy(actionFailed = false) }
+    fun actionFailureShown() = status.update { it.copy(actionFailed = null) }
+
+    fun retryFailed() {
+        val failed = status.value.actionFailed ?: return
+        status.update { it.copy(actionFailed = null) }
+        pending.update { it + failed.actions }
+        failed.actions.forEach { (key, action) -> send(key, action) }
+    }
 
     private fun sync(force: Boolean) {
         status.update { it.copy(isRefreshing = true, error = null) }
@@ -249,6 +262,7 @@ class InboxViewModel @Inject constructor(
     private fun hold(threads: List<NotificationThread>, action: InboxAction) {
         val keys = threads.map { it.key }.distinct()
         if (keys.isEmpty()) return
+        threads.forEach { titles[it.key] = it.title }
         val kept = appScope.launch { inbox.hold(keys, action) }
         keys.forEach { holding[it] = kept }
         val wait = undoDelay.value.millis
@@ -285,7 +299,16 @@ class InboxViewModel @Inject constructor(
             }
             viewModelScope.launch {
                 if (key !in timers) pending.update { it - key }
-                if (result is ForgeResult.Failure) status.update { it.copy(actionFailed = true) }
+                val title = titles.remove(key)
+                if (result is ForgeResult.Failure) {
+                    status.update { current ->
+                        val earlier = current.actionFailed
+                        val actions = earlier?.actions.orEmpty() + (key to action)
+                        val named = if (actions.size == 1) title else null
+                        current.copy(actionFailed = FailedActions(actions, named))
+                    }
+                    if (title != null) titles[key] = title
+                }
             }
         }
     }

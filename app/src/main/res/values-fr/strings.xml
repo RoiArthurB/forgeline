@@ -22,7 +22,12 @@
     <string name="inbox_silent_body">%1$s ne garde aucune notification que l’app puisse afficher.</string>
     <string name="inbox_error_title">Impossible de charger vos notifications</string>
     <string name="inbox_error_scope">Votre jeton ne peut pas lire les notifications. Déconnectez-vous, puis reconnectez-vous avec un jeton qui a la portée notifications.</string>
-    <string name="inbox_action_failed">La notification n’a pas pu être mise à jour. Réessayez.</string>
+    <string name="inbox_action_failed_one">Impossible de mettre à jour « %s ».</string>
+    <plurals name="inbox_action_failed_many">
+        <item quantity="one">%d notification n’a pas pu être mise à jour.</item>
+        <item quantity="many">%d notifications n’ont pas pu être mises à jour.</item>
+        <item quantity="other">%d notifications n’ont pas pu être mises à jour.</item>
+    </plurals>
     <string name="inbox_mark_read">Marquer comme lue</string>
     <string name="inbox_mark_unread">Marquer comme non lue</string>
     <string name="inbox_mark_done">Terminé</string>

@@ -433,7 +433,44 @@ class InboxViewModelTest {
         viewModel.markRead(mention)
         advanceUntilIdle()
 
-        assertThat(viewModel.state.value.actionFailed).isTrue()
+        assertThat(viewModel.state.value.actionFailed).isEqualTo(FailedActions(mapOf(mention.key to InboxAction.READ), mention.title))
+    }
+
+    @Test
+    fun a_failed_action_can_be_tried_again() = test {
+        inbox.set(mention)
+        inbox.actionFailure = ForgeError.Network
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        viewModel.markDone(mention)
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.threads.map { it.id }).containsExactly(mention.id)
+
+        inbox.actionFailure = null
+        viewModel.retryFailed()
+        runCurrent()
+        advanceUntilIdle()
+
+        assertThat(inbox.actions).containsExactly("done:${mention.id}", "done:${mention.id}").inOrder()
+        assertThat(viewModel.state.value.actionFailed).isNull()
+        assertThat(viewModel.state.value.threads).isEmpty()
+    }
+
+    @Test
+    fun several_failures_are_counted_not_named() = test {
+        val other = notificationThread("77", title = "Another")
+        inbox.set(mention, other)
+        inbox.actionFailure = ForgeError.Network
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.markRead(mention)
+        viewModel.markRead(other)
+        advanceUntilIdle()
+
+        val failed = viewModel.state.value.actionFailed!!
+        assertThat(failed.count).isEqualTo(2)
+        assertThat(failed.title).isNull()
     }
 
     @Test

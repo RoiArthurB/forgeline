@@ -134,6 +134,7 @@ fun InboxRoute(
         onActOnSelected = viewModel::actOnSelected,
         onErrorShown = viewModel::errorShown,
         onActionFailureShown = viewModel::actionFailureShown,
+        onRetryFailed = viewModel::retryFailed,
         onDismissHint = viewModel::hintSeen,
     )
 }
@@ -201,6 +202,7 @@ fun InboxScreen(
     notificationPrompt: NotificationPrompt? = null,
     onAllowNotifications: () -> Unit = {},
     onUndo: (PendingUndo) -> Unit = {},
+    onRetryFailed: () -> Unit = {},
     onMarkAllDone: (List<NotificationThread>) -> Unit = {},
     onMarkFinishedDone: () -> Unit = {},
     onSelectAccount: (String?) -> Unit = {},
@@ -220,7 +222,7 @@ fun InboxScreen(
     val colors = Soft.colors
     val snackbar = remember { SnackbarHostState() }
     val refreshFailed = stringResource(R.string.trending_refresh_failed)
-    val actionFailed = stringResource(R.string.inbox_action_failed)
+    val retry = stringResource(R.string.retry)
     val hasThreads = state.groups.isNotEmpty()
     val yours = state.filter == InboxFilter.YOURS
     val workRefreshFailed = yours && work?.error != null && work.work != null
@@ -261,9 +263,12 @@ fun InboxScreen(
         if (result == SnackbarResult.ActionPerformed) onUndo(undo)
     }
     LaunchedEffect(state.actionFailed) {
-        if (state.actionFailed) {
-            snackbar.showSnackbar(actionFailed)
-            onActionFailureShown()
+        val failed = state.actionFailed ?: return@LaunchedEffect
+        val message = failed.title?.let { resources.getString(R.string.inbox_action_failed_one, it) }
+            ?: resources.getQuantityString(R.plurals.inbox_action_failed_many, failed.count, failed.count)
+        when (snackbar.showSnackbar(message, actionLabel = retry, duration = SnackbarDuration.Long)) {
+            SnackbarResult.ActionPerformed -> onRetryFailed()
+            SnackbarResult.Dismissed -> onActionFailureShown()
         }
     }
 
