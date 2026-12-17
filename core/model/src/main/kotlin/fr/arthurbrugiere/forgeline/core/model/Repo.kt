@@ -105,6 +105,8 @@ enum class IssueState { OPEN, CLOSED, MERGED }
 
 enum class ConversationFilter { LABEL, AUTHOR, ASSIGNEE }
 
+enum class ConversationSort { NEWEST, OLDEST, RECENTLY_UPDATED, MOST_COMMENTED }
+
 data class IssueQuery(
     val open: Boolean = true,
     val text: String = "",
@@ -113,8 +115,9 @@ data class IssueQuery(
     val author: String? = null,
     val assignee: String? = null,
     val milestone: String? = null,
+    val sort: ConversationSort = ConversationSort.NEWEST,
 ) {
-    val isDefault: Boolean get() = open && text.isBlank() && page == 1 && !isFiltered
+    val isDefault: Boolean get() = open && text.isBlank() && page == 1 && !isFiltered && sort == ConversationSort.NEWEST
 
     val isFiltered: Boolean get() = label != null || author != null || assignee != null || milestone != null
 

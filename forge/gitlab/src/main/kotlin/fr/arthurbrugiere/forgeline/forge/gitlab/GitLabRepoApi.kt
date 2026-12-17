@@ -6,6 +6,7 @@ import fr.arthurbrugiere.forgeline.core.forge.RepoApi
 import fr.arthurbrugiere.forgeline.core.forge.VersionOrder
 import fr.arthurbrugiere.forgeline.core.forge.map
 import fr.arthurbrugiere.forgeline.core.model.ConversationFilter
+import fr.arthurbrugiere.forgeline.core.model.ConversationSort
 import fr.arthurbrugiere.forgeline.core.model.FileEdit
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.GitRefs
@@ -148,13 +149,11 @@ class GitLabRepoApi(
     override suspend fun issues(token: String?, id: RepoId, query: IssueQuery): ForgeResult<List<IssueSummary>> = forgeCall {
         val params = mutableMapOf(
             "state" to if (query.open) "opened" else "closed",
-            "order_by" to "created_at",
-            "sort" to "desc",
             "per_page" to "${IssueQuery.PAGE_SIZE}",
             "page" to "${query.page}",
         )
         if (query.text.isNotBlank()) params["search"] = query.text
-        params += query.gitLabFilters()
+        params += query.gitLabFilters() + query.gitLabOrder()
 
         httpClient.gitlabApi(id.forge, token, "projects", id.fullName, "issues", query = params)
             .toResult { body<List<GitLabIssueJson>>().map { it.toSummary(id) } }
@@ -165,18 +164,33 @@ class GitLabRepoApi(
         val answers = coroutineScope {
             states.map { state ->
                 async {
-                    val params = mutableMapOf("state" to state, "order_by" to "created_at", "sort" to "desc", "per_page" to "${IssueQuery.PAGE_SIZE}", "page" to "${query.page}")
+                    val params = mutableMapOf("state" to state, "per_page" to "${IssueQuery.PAGE_SIZE}", "page" to "${query.page}")
                     if (query.text.isNotBlank()) params["search"] = query.text
-                    params += query.gitLabFilters()
+                    params += query.gitLabFilters() + query.gitLabOrder()
                     httpClient.gitlabApi(id.forge, token, "projects", id.fullName, "merge_requests", query = params)
                 }
             }.map { it.await() }
         }
         answers.firstOrNull { it.status != HttpStatusCode.OK }?.let { return@forgeCall it.failure() }
-        ForgeResult.Success(answers.flatMap { it.body<List<GitLabMergeRequestJson>>() }.map { it.toSummary(id) }.sortedByDescending { it.createdAt })
+        val merged = answers.flatMap { it.body<List<GitLabMergeRequestJson>>() }.map { it.toSummary(id) }
+        ForgeResult.Success(
+            when (query.sort) {
+                ConversationSort.OLDEST -> merged.sortedBy { it.createdAt }
+                ConversationSort.RECENTLY_UPDATED -> merged.sortedByDescending { it.updatedAt }
+                else -> merged.sortedByDescending { it.createdAt }
+            },
+        )
     }
 
     override val conversationFilters: Set<ConversationFilter> get() = ConversationFilter.entries.toSet()
+
+    override val conversationSorts: List<ConversationSort> get() = listOf(ConversationSort.NEWEST, ConversationSort.OLDEST, ConversationSort.RECENTLY_UPDATED)
+
+    private fun IssueQuery.gitLabOrder(): Map<String, String> = when (sort) {
+        ConversationSort.OLDEST -> mapOf("order_by" to "created_at", "sort" to "asc")
+        ConversationSort.RECENTLY_UPDATED -> mapOf("order_by" to "updated_at", "sort" to "desc")
+        else -> mapOf("order_by" to "created_at", "sort" to "desc")
+    }
 
     private fun IssueQuery.gitLabFilters(): Map<String, String> =
         listOfNotNull(label?.let { "labels" to it }, author?.let { "author_username" to it }, assignee?.let { "assignee_username" to it }, milestone?.let { "milestone" to it }).toMap()

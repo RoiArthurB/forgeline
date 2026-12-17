@@ -6,8 +6,10 @@ import fr.arthurbrugiere.forgeline.core.forge.RepoApi
 import fr.arthurbrugiere.forgeline.core.forge.VersionOrder
 import fr.arthurbrugiere.forgeline.core.forge.map
 import fr.arthurbrugiere.forgeline.core.model.ConversationFilter
+import fr.arthurbrugiere.forgeline.core.model.ConversationSort
 import fr.arthurbrugiere.forgeline.core.model.FileEdit
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
+import fr.arthurbrugiere.forgeline.core.model.ForgeType
 import fr.arthurbrugiere.forgeline.core.model.GitRefs
 import fr.arthurbrugiere.forgeline.core.model.IssueQuery
 import fr.arthurbrugiere.forgeline.core.model.IssueSummary
@@ -133,11 +135,14 @@ class ForgejoRepoApi(private val httpClient: HttpClient, private val forge: Forg
     private suspend fun list(token: String?, id: RepoId, type: String, query: IssueQuery): ForgeResult<List<IssueSummary>> {
         val words = query.text.trim()
         val filters = listOfNotNull(query.label?.let { "labels" to it }, query.author?.let { "created_by" to it }, query.assignee?.let { "assigned_by" to it }, query.milestone?.let { "milestones" to it }).toMap()
-        val parameters = mapOf("state" to query.state, "type" to type, "limit" to "${IssueQuery.PAGE_SIZE}", "page" to "${query.page}") + filters + if (words.isEmpty()) emptyMap() else mapOf("q" to words)
+        val order = if (query.sort != ConversationSort.NEWEST && query.sort in conversationSorts) mapOf("sort" to FORGEJO_SORTS.getValue(query.sort)) else emptyMap()
+        val parameters = mapOf("state" to query.state, "type" to type, "limit" to "${IssueQuery.PAGE_SIZE}", "page" to "${query.page}") + filters + order + if (words.isEmpty()) emptyMap() else mapOf("q" to words)
         return get(token, id, "issues", query = parameters).toResult { body<List<Issue>>().map { it.toSummary() } }
     }
 
     override val conversationFilters: Set<ConversationFilter> get() = ConversationFilter.entries.toSet()
+
+    override val conversationSorts: List<ConversationSort> get() = if (forge.type == ForgeType.GITEA) emptyList() else ConversationSort.entries
 
     private val IssueQuery.state get() = if (open) "open" else "closed"
 
@@ -233,3 +238,10 @@ class ForgejoRepoApi(private val httpClient: HttpClient, private val forge: Forg
 }
 
 private const val FORKS_PER_PAGE = 30
+
+private val FORGEJO_SORTS = mapOf(
+    ConversationSort.NEWEST to "latest",
+    ConversationSort.OLDEST to "oldest",
+    ConversationSort.RECENTLY_UPDATED to "recentupdate",
+    ConversationSort.MOST_COMMENTED to "mostcomment",
+)

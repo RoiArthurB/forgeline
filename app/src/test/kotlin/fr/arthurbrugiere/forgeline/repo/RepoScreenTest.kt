@@ -22,6 +22,7 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.performClick
@@ -118,6 +119,7 @@ class RepoScreenTest {
                 onShowOpen = { events += "open:$it" },
                 onSearch = { events += "search:$it" },
                 onFilter = { filter, value -> events += "filter:$filter=$value" },
+                onSort = { events += "sort:$it" },
                 onOpenRelease = { events += "release:$it" },
                 onOpenUser = { events += "user:$it" },
                 onLinkClick = { events += "link:$it" },
@@ -354,6 +356,24 @@ class RepoScreenTest {
         composeRule.onNodeWithContentDescription("Clear the Label filter").performClick()
 
         assertThat(events).containsExactly("filter:LABEL=null")
+    }
+
+    @Test
+    fun a_forge_that_sorts_offers_its_orders_beside_the_filters() {
+        val sorts = fr.arthurbrugiere.forgeline.core.model.ConversationSort.entries
+        setContent(loaded.copy(tab = RepoTab.PULLS, pulls = Loadable.Loaded(emptyList()), sorts = sorts))
+
+        composeRule.onNodeWithContentDescription("Sort").performScrollTo().performClick()
+        composeRule.onNodeWithText("Most commented").performClick()
+
+        assertThat(events).containsExactly("sort:MOST_COMMENTED")
+    }
+
+    @Test
+    fun a_forge_that_cannot_sort_shows_no_sort() {
+        setContent(loaded.copy(tab = RepoTab.ISSUES, issues = Loadable.Loaded(emptyList()), sorts = listOf(fr.arthurbrugiere.forgeline.core.model.ConversationSort.NEWEST)))
+
+        composeRule.onNodeWithTag(CONVERSATION_SORT_TAG).assertDoesNotExist()
     }
 
     @Test

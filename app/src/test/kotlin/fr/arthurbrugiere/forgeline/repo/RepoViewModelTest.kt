@@ -8,6 +8,7 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.markdown.ReadmeContext
 import fr.arthurbrugiere.forgeline.core.model.ConversationFilter
+import fr.arthurbrugiere.forgeline.core.model.ConversationSort
 import fr.arthurbrugiere.forgeline.core.model.DiscussionPage
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.ForgeUser
@@ -597,6 +598,23 @@ class RepoViewModelTest {
         assertThat(viewModel.state.value.issueQuery).isEqualTo(IssueQuery())
         assertThat(issueCalls.last()).isEqualTo("issues:octo/repo")
         assertThat(issueCalls).contains("issues:octo/repo label:bug author:octocat")
+    }
+
+    @Test
+    fun a_sort_reloads_the_list_in_that_order_and_one_the_forge_lacks_is_ignored() = test {
+        repos.sorts = listOf(ConversationSort.NEWEST, ConversationSort.OLDEST)
+        repos.answers[IssueQuery(sort = ConversationSort.OLDEST)] = ForgeResult.Success(listOf(issueSummary(1, "First")))
+        val viewModel = onIssues()
+        assertThat(viewModel.state.value.sorts).containsExactly(ConversationSort.NEWEST, ConversationSort.OLDEST).inOrder()
+
+        viewModel.sort(ConversationSort.MOST_COMMENTED)
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.issueQuery.sort).isEqualTo(ConversationSort.NEWEST)
+
+        viewModel.sort(ConversationSort.OLDEST)
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.issueQuery).isEqualTo(IssueQuery(sort = ConversationSort.OLDEST))
+        assertThat(viewModel.state.value.issues).isEqualTo(Loadable.Loaded(listOf(issueSummary(1, "First"))))
     }
 
     @Test

@@ -330,6 +330,10 @@ class FakeRepoRepository : RepoRepository {
 
     override fun conversationFilters(forge: ForgeInstance) = filters
 
+    var sorts: List<fr.arthurbrugiere.forgeline.core.model.ConversationSort> = emptyList()
+
+    override fun conversationSorts(forge: ForgeInstance) = sorts
+
     var pathHistory: Boolean? = null
 
     override fun hasPathHistory(forge: ForgeInstance) = pathHistory ?: history

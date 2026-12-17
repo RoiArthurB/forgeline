@@ -5,6 +5,7 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.ConversationAction
 import fr.arthurbrugiere.forgeline.core.model.ConversationFilter
+import fr.arthurbrugiere.forgeline.core.model.ConversationSort
 import fr.arthurbrugiere.forgeline.core.model.FileEdit
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.IssueQuery
@@ -333,6 +334,21 @@ class ForgejoRepoApiTest {
         assertThat(asked.parameters["type"]).isEqualTo("pulls")
         assertThat(asked.parameters["assigned_by"]).isEqualTo("hubot")
         assertThat(asked.parameters["labels"]).isNull()
+    }
+
+    @Test
+    fun forgejo_sorts_issues_and_pull_requests_and_gitea_offers_no_sort() = runTest {
+        val api = with(codeberg) { api { json(fixture("issues.json")) } }
+        assertThat(api.conversationSorts).containsExactlyElementsIn(ConversationSort.entries).inOrder()
+
+        api.issues(null, forgejo, IssueQuery())
+        assertThat(asked.parameters["sort"]).isNull()
+        api.issues(null, forgejo, IssueQuery(sort = ConversationSort.MOST_COMMENTED))
+        assertThat(asked.parameters["sort"]).isEqualTo("mostcomment")
+        api.pullRequests(null, forgejo, IssueQuery(sort = ConversationSort.OLDEST))
+        assertThat(asked.parameters["sort"]).isEqualTo("oldest")
+
+        assertThat(ForgejoRepoApi(io.ktor.client.HttpClient(io.ktor.client.engine.mock.MockEngine { error("unused") }), ForgeInstance.Gitea).conversationSorts).isEmpty()
     }
 
     @Test

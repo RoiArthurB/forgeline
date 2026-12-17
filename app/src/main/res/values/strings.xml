@@ -433,6 +433,10 @@
     <string name="repo_list_closed">Closed</string>
     <string name="repo_search_issues">Search issues</string>
     <string name="repo_search_pulls">Search pull requests</string>
+    <string name="conversation_sort_newest">Newest</string>
+    <string name="conversation_sort_oldest">Oldest</string>
+    <string name="conversation_sort_updated">Recently updated</string>
+    <string name="conversation_sort_comments">Most commented</string>
     <string name="repo_filter_label">Label</string>
     <string name="repo_filter_author">Author</string>
     <string name="repo_filter_assignee">Assignee</string>

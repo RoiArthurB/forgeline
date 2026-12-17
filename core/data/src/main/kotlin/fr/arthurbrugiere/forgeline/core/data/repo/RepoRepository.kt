@@ -157,6 +157,8 @@ interface RepoRepository {
 
     fun conversationFilters(forge: ForgeInstance): Set<ConversationFilter> = emptySet()
 
+    fun conversationSorts(forge: ForgeInstance): List<fr.arthurbrugiere.forgeline.core.model.ConversationSort> = emptyList()
+
     fun hasPathHistory(forge: ForgeInstance): Boolean = hasHistory(forge)
 
     fun hasSettings(forge: ForgeInstance): Boolean = true
@@ -416,6 +418,8 @@ class DefaultRepoRepository @Inject constructor(
     override fun hasHistory(forge: ForgeInstance) = clients.pulls(forge).supportsHistory
 
     override fun conversationFilters(forge: ForgeInstance) = clients.repos(forge).conversationFilters
+
+    override fun conversationSorts(forge: ForgeInstance) = clients.repos(forge).conversationSorts
 
     override fun hasPathHistory(forge: ForgeInstance) = clients.pulls(forge).historiesPaths
 

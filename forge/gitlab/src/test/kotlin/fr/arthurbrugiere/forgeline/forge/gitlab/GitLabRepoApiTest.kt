@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.ConversationFilter
+import fr.arthurbrugiere.forgeline.core.model.ConversationSort
 import fr.arthurbrugiere.forgeline.core.model.FileEdit
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.IssueQuery
@@ -229,6 +230,33 @@ class GitLabRepoApiTest {
         assertThat(prs[0].title).isEqualTo("Draft: Add GitLab support")
         assertThat(prs[0].isPullRequest).isTrue()
         assertThat(prs[0].isDraft).isTrue()
+    }
+
+    @Test
+    fun issues_and_merge_requests_are_ordered_as_asked() = runTest {
+        val api = api { request ->
+            when {
+                request.url.encodedPath.endsWith("/merge_requests") && request.url.parameters["state"] == "merged" -> json(
+                    """[{"id":1,"project_id":9,"iid":1,"title":"Old","state":"merged","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-06-01T00:00:00Z"}]""",
+                )
+                request.url.encodedPath.endsWith("/merge_requests") -> json(
+                    """[{"id":2,"project_id":9,"iid":2,"title":"New","state":"closed","created_at":"2026-03-01T00:00:00Z","updated_at":"2026-03-02T00:00:00Z"}]""",
+                )
+                else -> json("[]")
+            }
+        }
+        assertThat(api.conversationSorts).containsExactly(ConversationSort.NEWEST, ConversationSort.OLDEST, ConversationSort.RECENTLY_UPDATED).inOrder()
+
+        api.issues(null, repo, IssueQuery(sort = ConversationSort.RECENTLY_UPDATED))
+        assertThat(requests.last().url.parameters["order_by"] to requests.last().url.parameters["sort"]).isEqualTo("updated_at" to "desc")
+
+        val oldest = api.pullRequests(null, repo, IssueQuery(open = false, sort = ConversationSort.OLDEST)).value()
+        val updated = api.pullRequests(null, repo, IssueQuery(open = false, sort = ConversationSort.RECENTLY_UPDATED)).value()
+
+        assertThat(oldest.map { it.number }).containsExactly(1, 2).inOrder()
+        assertThat(updated.map { it.number }).containsExactly(1, 2).inOrder()
+        assertThat(api.pullRequests(null, repo, IssueQuery(open = false)).value().map { it.number }).containsExactly(2, 1).inOrder()
+        assertThat(requests.last().url.parameters["order_by"] to requests.last().url.parameters["sort"]).isEqualTo("created_at" to "desc")
     }
 
     @Test

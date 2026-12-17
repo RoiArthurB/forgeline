@@ -90,6 +90,7 @@ data class RepoUiState(
     val issueQuery: IssueQuery = IssueQuery(),
     val pullQuery: IssueQuery = IssueQuery(),
     val filters: Set<ConversationFilter> = emptySet(),
+    val sorts: List<fr.arthurbrugiere.forgeline.core.model.ConversationSort> = emptyList(),
     val viewerLogin: String? = null,
     val labelNames: List<String>? = null,
     val issuePaging: ListPaging = ListPaging(),
@@ -141,7 +142,7 @@ class RepoViewModel @AssistedInject constructor(
     }
 
     private val snapshot = repos.observe(requested)
-    private val local = MutableStateFlow(RepoUiState(requested, hasHistory = repos.hasHistory(requested.forge), hasPathHistory = repos.hasPathHistory(requested.forge), filters = repos.conversationFilters(requested.forge), watchLevels = stars.watchLevels(requested.forge), tracksMilestones = conversations.managesMilestones(requested.forge)))
+    private val local = MutableStateFlow(RepoUiState(requested, hasHistory = repos.hasHistory(requested.forge), hasPathHistory = repos.hasPathHistory(requested.forge), filters = repos.conversationFilters(requested.forge), sorts = repos.conversationSorts(requested.forge), watchLevels = stars.watchLevels(requested.forge), tracksMilestones = conversations.managesMilestones(requested.forge)))
 
     val state: StateFlow<RepoUiState> = combine(snapshot, local) { snapshot, local ->
         val details = snapshot.details
@@ -242,6 +243,15 @@ class RepoViewModel @AssistedInject constructor(
         val next = current.filteredBy(filter, value)
         if (next == current) return
         setQuery(tab) { next }
+        searching[tab]?.cancel()
+        loadTab(tab)
+    }
+
+    fun sort(sort: fr.arthurbrugiere.forgeline.core.model.ConversationSort) {
+        val tab = local.value.tab
+        val current = query(tab) ?: return
+        if (current.sort == sort || sort !in local.value.sorts) return
+        setQuery(tab) { it.copy(sort = sort) }
         searching[tab]?.cancel()
         loadTab(tab)
     }
