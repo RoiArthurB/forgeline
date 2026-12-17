@@ -17,7 +17,7 @@ class TangledUserApiTest {
                 "com.atproto.identity.resolveHandle" to resolved,
                 "org.tangled.actor.getProfile" to {
                     """{"uri":"at://$OWNER_DID/org.tangled.actor.profile/self","value":{"description":"Git, on the AT Protocol","location":"Helsinki",
-                        "links":["https://blog.tangled.org","https://bsky.app/profile/tangled.org"],"isOrganization":true}}"""
+                        "links":["https://blog.tangled.org","https://bsky.app/profile/tangled.org"],"isOrganization":true,"pronouns":"it/its"}}"""
                 },
                 "org.tangled.graph.countFollows" to { """{"count":1200,"distinctAuthors":1200}""" },
                 "org.tangled.graph.countFollowsBy" to { """{"count":3,"distinctAuthors":3}""" },
@@ -36,6 +36,7 @@ class TangledUserApiTest {
         assertThat(profile.followers).isEqualTo(1200)
         assertThat(profile.following).isEqualTo(3)
         assertThat(profile.publicRepos).isEqualTo(14)
+        assertThat(profile.pronouns).isEqualTo("it/its")
         assertThat(fake.asked).contains("org.tangled.actor.getProfile?actor=at://$OWNER_DID/org.tangled.actor.profile/self")
     }
 

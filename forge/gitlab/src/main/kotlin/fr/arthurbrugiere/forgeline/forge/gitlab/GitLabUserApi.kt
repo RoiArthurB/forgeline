@@ -53,9 +53,14 @@ class GitLabUserApi(
                             httpClient.gitlabApi(forge, token, "users", user.id.toString()).takeIf { it.status.isSuccess() }?.body<GitLabUserJson>()
                         }
                     }
+                    val status = async {
+                        orNull {
+                            httpClient.gitlabApi(forge, token, "users", user.id.toString(), "status").takeIf { it.status.isSuccess() }?.body<GitLabUserStatusJson>()
+                        }?.toStatus()
+                    }
                     val reposRes = httpClient.gitlabApi(forge, token, "users", user.id.toString(), "projects", query = mapOf("per_page" to "1"))
                     val reposCount = reposRes.totalCount() ?: 0
-                    ForgeResult.Success((full.await() ?: user).toProfile(reposCount))
+                    ForgeResult.Success((full.await() ?: user).toProfile(reposCount).copy(status = status.await()))
                 }
             }
         }

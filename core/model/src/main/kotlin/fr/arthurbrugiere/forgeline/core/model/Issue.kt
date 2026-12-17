@@ -304,6 +304,8 @@ data class UserProfile(
     val links: List<ProfileLink> = emptyList(),
     val publicGists: Int = 0,
     val sponsorsUrl: String? = null,
+    val pronouns: String? = null,
+    val status: OwnerStatus? = null,
 )
 
 data class RepoSummary(

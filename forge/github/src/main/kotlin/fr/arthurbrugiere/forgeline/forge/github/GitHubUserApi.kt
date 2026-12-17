@@ -11,6 +11,7 @@ import fr.arthurbrugiere.forgeline.core.model.Gist
 import fr.arthurbrugiere.forgeline.core.model.GistFile
 import fr.arthurbrugiere.forgeline.core.model.GistPage
 import fr.arthurbrugiere.forgeline.core.model.GistSummary
+import fr.arthurbrugiere.forgeline.core.model.OwnerStatus
 import fr.arthurbrugiere.forgeline.core.model.PeoplePage
 import fr.arthurbrugiere.forgeline.core.model.ProfileLink
 import fr.arthurbrugiere.forgeline.core.model.Relation
@@ -25,7 +26,7 @@ import fr.arthurbrugiere.forgeline.forge.common.everyPage
 import fr.arthurbrugiere.forgeline.forge.common.forgeCall
 import fr.arthurbrugiere.forgeline.forge.common.orNull
 import fr.arthurbrugiere.forgeline.forge.github.graphql.ContributionsQuery
-import fr.arthurbrugiere.forgeline.forge.github.graphql.SponsorableQuery
+import fr.arthurbrugiere.forgeline.forge.github.graphql.ProfileExtrasQuery
 import fr.arthurbrugiere.forgeline.forge.github.graphql.StarListItemsQuery
 import fr.arthurbrugiere.forgeline.forge.github.graphql.StarListsQuery
 import fr.arthurbrugiere.forgeline.forge.github.graphql.fragment.ListItems
@@ -100,16 +101,18 @@ class GitHubUserApi(
                         .takeIf { it.status == HttpStatusCode.OK }?.body<List<SocialAccountJson>>()
                 }.orEmpty()
             }
-            val sponsorable = async {
-                if (token == null) {
-                    false
-                } else {
-                    orNull { (httpClient.gitHubOperation(apiBaseUrl, token, SponsorableQuery(login)) as? ForgeResult.Success)?.value?.repositoryOwner?.sponsorable() } == true
-                }
+            val extras = async {
+                if (token == null) null else orNull { (httpClient.gitHubOperation(apiBaseUrl, token, ProfileExtrasQuery(login)) as? ForgeResult.Success)?.value?.repositoryOwner }
             }
             httpClient.gitHubApi(apiBaseUrl, token, "users", login).toResult {
                 val profile = body<ProfileJson>()
-                profile.toModel().copy(links = profile.links(social.await()), sponsorsUrl = "https://github.com/sponsors/${profile.login}".takeIf { sponsorable.await() })
+                val owner = extras.await()
+                profile.toModel().copy(
+                    links = profile.links(social.await()),
+                    sponsorsUrl = "https://github.com/sponsors/${profile.login}".takeIf { owner?.sponsorable() == true },
+                    pronouns = owner?.onUser?.pronouns?.takeIf { it.isNotBlank() },
+                    status = owner?.onUser?.status?.let { OwnerStatus(it.emoji.orEmpty(), it.message.orEmpty(), it.indicatesLimitedAvailability) }?.takeUnless { it.isEmpty },
+                )
             }
         }
     }
@@ -340,4 +343,4 @@ internal fun emojiOfImage(image: String): String? {
     return points.joinToString(if (plain) "" else "\u200D") { String(Character.toChars(it)) }
 }
 
-private fun SponsorableQuery.RepositoryOwner.sponsorable(): Boolean = onUser?.hasSponsorsListing ?: onOrganization?.hasSponsorsListing ?: false
+private fun ProfileExtrasQuery.RepositoryOwner.sponsorable(): Boolean = onUser?.hasSponsorsListing ?: onOrganization?.hasSponsorsListing ?: false

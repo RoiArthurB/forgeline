@@ -93,6 +93,25 @@ class ForgejoUserApiTest {
     }
 
     @Test
+    fun a_person_s_pronouns_show_and_blank_ones_do_not() = runTest {
+        fun api(pronouns: String) = with(codeberg) {
+            ForgejoUserApi(
+                client {
+                    when {
+                        it.url.encodedPath.startsWith("/api/v1/orgs/") -> status(HttpStatusCode.NotFound)
+                        it.url.encodedPath.endsWith("/repos") -> json("[]")
+                        else -> json("""{"login":"ana","pronouns":"$pronouns"}""")
+                    }
+                },
+                ForgeInstance.Codeberg,
+            )
+        }
+
+        assertThat(api("she/her").user(null, "ana").value().pronouns).isEqualTo("she/her")
+        assertThat(api(" ").user(null, "ana").value().pronouns).isNull()
+    }
+
+    @Test
     fun a_public_email_is_a_link_and_the_server_s_noreply_stand_in_is_not() = runTest {
         fun api(email: String) = with(codeberg) {
             ForgejoUserApi(

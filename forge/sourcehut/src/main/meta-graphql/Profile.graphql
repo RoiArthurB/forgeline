@@ -19,3 +19,9 @@ mutation UpdateProfile($input: UserInput) {
     pronouns
   }
 }
+
+query PersonPronouns($username: String!) {
+  userByName(username: $username) {
+    pronouns
+  }
+}

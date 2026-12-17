@@ -38,6 +38,24 @@ class SourceHutUserApiTest {
     }
 
     @Test
+    fun a_profile_shows_pronouns_from_meta_sr_ht() = runTest {
+        val person: (FakeSourceHut.Request) -> String = { """{"data":{"user":{"canonicalName":"~ana","username":"ana","url":null,"location":null,"bio":null,"created":"2020-01-01T00:00:00Z"}}}""" }
+        val fake = FakeSourceHut(
+            listOf(
+                "repositories" to repositories,
+                "userByName" to { _ -> """{"data":{"userByName":{"pronouns":"she/her"}}}""" },
+                "canonicalName" to person,
+            ),
+        )
+
+        val signedIn = SourceHutUserApi(fake.client).user(TOKEN, "~ana").value()
+
+        assertThat(signedIn.pronouns).isEqualTo("she/her")
+        val asked = fake.requests.filter { "userByName" in it.query }
+        assertThat(asked.map { it.host to it.string("username") }).containsExactly("meta.sr.ht" to "ana")
+    }
+
+    @Test
     fun repositories_page_through_and_keep_the_owners_tilde() = runTest {
         val fake = FakeSourceHut(listOf("repositories" to repositories))
 

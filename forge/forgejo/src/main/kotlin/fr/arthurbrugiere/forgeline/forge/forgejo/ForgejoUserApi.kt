@@ -82,6 +82,7 @@ class ForgejoUserApi(
                     isOrganization = org.await(),
                     links = listOfNotNull(ProfileLink.email(user.email)),
                     createdAt = instant(user.created),
+                    pronouns = user.pronouns?.ifBlank { null },
                 ),
             )
         }

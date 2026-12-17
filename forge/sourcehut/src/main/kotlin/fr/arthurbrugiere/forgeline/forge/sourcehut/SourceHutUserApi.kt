@@ -11,6 +11,7 @@ import fr.arthurbrugiere.forgeline.forge.common.forgeCall
 import fr.arthurbrugiere.forgeline.forge.sourcehut.graphql.PersonQuery
 import fr.arthurbrugiere.forgeline.forge.sourcehut.graphql.PersonRepositoriesQuery
 import fr.arthurbrugiere.forgeline.forge.sourcehut.graphql.type.Visibility
+import fr.arthurbrugiere.forgeline.forge.sourcehut.meta.PersonPronounsQuery
 import io.ktor.client.HttpClient
 
 class SourceHutUserApi(
@@ -23,6 +24,9 @@ class SourceHutUserApi(
             is ForgeResult.Success -> {
                 val user = result.value.user ?: return@forgeCall notFound("No user $login")
                 val repos = (repositories(token, login) as? ForgeResult.Success)?.value?.size ?: 0
+                val pronouns = token?.let { signedIn ->
+                    (httpClient.srht(signedIn, PersonPronounsQuery(login.username), META_SRHT_QUERY) as? ForgeResult.Success)?.value?.userByName?.pronouns
+                }
                 ForgeResult.Success(
                     UserProfile(
                         login = user.canonicalName,
@@ -37,6 +41,7 @@ class SourceHutUserApi(
                         publicRepos = repos,
                         isOrganization = false,
                         createdAt = instant(user.created),
+                        pronouns = pronouns?.takeIf { it.isNotBlank() },
                     ),
                 )
             }

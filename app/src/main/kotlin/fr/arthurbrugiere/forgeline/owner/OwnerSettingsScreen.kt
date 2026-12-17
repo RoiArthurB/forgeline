@@ -603,7 +603,7 @@ fun OwnerSettingsScreen(
 private const val UNDO_MILLIS = 5_000L
 
 @Composable
-private fun statusSummary(status: OwnerStatus): String? {
+internal fun statusSummary(status: OwnerStatus): String? {
     if (status.isEmpty) return null
     val busy = stringResource(R.string.owner_settings_status_busy)
     return listOfNotNull(listOf(status.emoji.withEmoji(), status.message).filter { it.isNotBlank() }.joinToString(" ").ifBlank { null }, busy.takeIf { status.busy }).joinToString(" · ")
