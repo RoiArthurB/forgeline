@@ -48,11 +48,14 @@
         <item quantity="one">%d unread</item>
         <item quantity="other">%d unread</item>
     </plurals>
+    <plurals name="inbox_finished_action">
+        <item quantity="one">Mark %d closed or merged as done</item>
+        <item quantity="other">Mark %d closed or merged as done</item>
+    </plurals>
     <plurals name="inbox_finished">
         <item quantity="one">%d closed or merged</item>
         <item quantity="other">%d closed or merged</item>
     </plurals>
-    <string name="inbox_finished_done">Mark them done</string>
     <plurals name="inbox_undo_done_many">
         <item quantity="one">Marked %d as done</item>
         <item quantity="other">Marked %d as done</item>

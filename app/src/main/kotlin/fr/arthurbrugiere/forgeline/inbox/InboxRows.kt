@@ -14,13 +14,17 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,6 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Done
+import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.MarkEmailUnread
 import androidx.compose.material.icons.outlined.MoreVert
@@ -59,10 +64,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -199,19 +206,51 @@ private fun OwnerAvatar(thread: NotificationThread, size: Dp) {
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun SectionHeading(section: InboxSection, unread: Int, modifier: Modifier = Modifier) {
+internal fun SectionHeading(section: InboxSection, unread: Int, modifier: Modifier = Modifier, finished: Int = 0, onMarkFinishedDone: () -> Unit = {}) {
     val colors = Soft.colors
-    val animations = animationsEnabled()
-    Row(
+    FlowRow(
         modifier
             .widthIn(max = SoftTokens.MaxReadingWidth)
             .fillMaxWidth()
             .background(colors.ground)
-            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)
-            .semantics(mergeDescendants = true) { heading() },
+            .padding(start = 16.dp, end = if (finished > 0) 8.dp else 16.dp, top = if (finished > 0) 8.dp else 16.dp, bottom = if (finished > 0) 0.dp else 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        SectionTitle(section, unread)
+        if (finished > 0) FinishedAction(finished, onMarkFinishedDone)
+    }
+}
+
+@Composable
+private fun FinishedAction(count: Int, onMarkDone: () -> Unit) {
+    val colors = Soft.colors
+    val action = pluralStringResource(R.plurals.inbox_finished_action, count, count)
+    Row(
+        Modifier
+            .clip(SoftTokens.ControlCorner)
+            .clickable(role = Role.Button, onClickLabel = action, onClick = onMarkDone)
+            .clearAndSetSemantics {
+                contentDescription = action
+                role = Role.Button
+            }
+            .heightIn(min = 32.dp)
+            .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Icon(Icons.Outlined.DoneAll, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(pluralStringResource(R.plurals.inbox_finished, count, count), style = Soft.type.label, color = colors.accent, maxLines = 1)
+    }
+}
+
+@Composable
+private fun SectionTitle(section: InboxSection, unread: Int) {
+    val colors = Soft.colors
+    val animations = animationsEnabled()
+    Row(Modifier.heightIn(min = 32.dp).semantics(mergeDescendants = true) { heading() }, verticalAlignment = Alignment.CenterVertically) {
         Text(
             stringResource(if (section == InboxSection.NEEDS_YOU) R.string.inbox_section_needs_you else R.string.inbox_section_others),
             style = Soft.type.section,

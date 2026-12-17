@@ -153,24 +153,51 @@ class InboxScreenTest {
         val closed = notificationThread("9", repo = "octo/tools", type = SubjectType.ISSUE, reason = NotificationReason.SUBSCRIBED).copy(state = SubjectState.CLOSED)
         setContent(grouped.copy(groups = listOf(SectionGroup(InboxSection.OTHERS, listOf(merged, open, closed)))))
 
-        composeRule.onNodeWithText("2 closed or merged").assertIsDisplayed()
+        val action = composeRule.onNode(hasContentDescription("Mark 2 closed or merged as done"))
+        action.assertIsDisplayed()
         composeRule.assertEveryTargetIsAtLeast48dp()
-        composeRule.onNodeWithText("Mark them done").performClick()
+        val heading = composeRule.onNode(hasText("Everything else")).fetchSemanticsNode().boundsInRoot
+        val bounds = action.fetchSemanticsNode().boundsInRoot
+        assertThat(bounds.center.y).isWithin(2f).of(heading.center.y)
+        action.performClick()
 
         assertThat(events).containsExactly("finished-done")
     }
 
     @Test
+    fun what_is_over_sits_in_needs_you_s_heading_when_nothing_else_is_listed() {
+        val merged = notificationThread("7", repo = "octo/tools", reason = NotificationReason.REVIEW_REQUESTED).copy(state = SubjectState.MERGED)
+        setContent(grouped.copy(groups = listOf(SectionGroup(InboxSection.NEEDS_YOU, listOf(merged)))))
+
+        composeRule.onNode(hasContentDescription("Mark 1 closed or merged as done")).performClick()
+
+        assertThat(events).containsExactly("finished-done")
+    }
+
+    @Test
+    @Config(qualifiers = PHONE, fontScale = 2f)
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun with_large_fonts_what_is_over_goes_under_its_heading_instead_of_squeezing_it() {
+        val merged = notificationThread("7", repo = "octo/tools", reason = NotificationReason.SUBSCRIBED).copy(state = SubjectState.MERGED)
+        setContent(grouped.copy(groups = listOf(SectionGroup(InboxSection.OTHERS, listOf(merged)))))
+
+        val heading = composeRule.onNode(hasText("Everything else")).fetchSemanticsNode().boundsInRoot
+        val action = composeRule.onNode(hasContentDescription("Mark 1 closed or merged as done")).fetchSemanticsNode().boundsInRoot
+        assertThat(action.top).isAtLeast(heading.bottom - 1f)
+        assertThat(action.left).isLessThan(heading.right)
+    }
+
+    @Test
     fun nothing_over_says_nothing() {
         setContent(grouped)
-        composeRule.onNodeWithText("Mark them done").assertDoesNotExist()
+        composeRule.onNode(hasContentDescription("closed or merged", substring = true)).assertDoesNotExist()
     }
 
     @Test
     fun threads_being_picked_leave_what_is_over_for_later() {
         val merged = notificationThread("7", repo = "octo/tools", reason = NotificationReason.SUBSCRIBED).copy(state = SubjectState.MERGED)
         setContent(grouped.copy(groups = listOf(SectionGroup(InboxSection.OTHERS, listOf(merged))), selected = setOf(merged.key)))
-        composeRule.onNodeWithText("Mark them done").assertDoesNotExist()
+        composeRule.onNode(hasContentDescription("closed or merged", substring = true)).assertDoesNotExist()
     }
 
     @Test

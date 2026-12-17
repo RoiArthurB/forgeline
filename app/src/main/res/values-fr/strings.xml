@@ -46,12 +46,16 @@
         <item quantity="many">%d non lues</item>
         <item quantity="other">%d non lues</item>
     </plurals>
+    <plurals name="inbox_finished_action">
+        <item quantity="one">Marquer %d fermée ou fusionnée comme terminée</item>
+        <item quantity="many">Marquer %d fermées ou fusionnées comme terminées</item>
+        <item quantity="other">Marquer %d fermées ou fusionnées comme terminées</item>
+    </plurals>
     <plurals name="inbox_finished">
         <item quantity="one">%d fermée ou fusionnée</item>
         <item quantity="many">%d fermées ou fusionnées</item>
         <item quantity="other">%d fermées ou fusionnées</item>
     </plurals>
-    <string name="inbox_finished_done">Les marquer terminées</string>
     <plurals name="inbox_undo_done_many">
         <item quantity="one">%d marquée comme terminée</item>
         <item quantity="many">%d marquées comme terminées</item>

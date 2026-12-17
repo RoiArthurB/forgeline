@@ -157,22 +157,6 @@ private fun InboxSignedOut(session: SessionState, onSignIn: () -> Unit, onBrowse
     }
 }
 
-@Composable
-private fun FinishedRow(count: Int, onMarkDone: () -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            pluralStringResource(R.plurals.inbox_finished, count, count),
-            style = Soft.type.secondary,
-            color = Soft.colors.inkMuted,
-            modifier = Modifier.weight(1f),
-        )
-        SoftTonalButton(stringResource(R.string.inbox_finished_done), onClick = onMarkDone)
-    }
-}
-
 internal val LocalShowForge = staticCompositionLocalOf { false }
 
 @Composable
@@ -363,12 +347,8 @@ fun InboxScreen(
                         )
                     }
                 }
-                val finished = state.finished.size
-                if (!yours && finished > 0 && state.selected.isEmpty()) {
-                    item(key = "finished") {
-                        FinishedRow(finished, onMarkFinishedDone, Modifier.widthIn(max = SoftTokens.MaxReadingWidth).animateItem())
-                    }
-                }
+                val finished = if (!yours && state.selected.isEmpty()) state.finished.size else 0
+                val finishedUnder = if (state.groups.any { it.section == InboxSection.OTHERS }) InboxSection.OTHERS else InboxSection.NEEDS_YOU
                 when {
                     yours -> workItems(work ?: WorkUiState(), nowMillis, onRefreshWork, onOpenIssue)
                     !hasThreads && state.error != null -> item(key = "error") {
@@ -399,7 +379,13 @@ fun InboxScreen(
                     }
                     else -> state.groups.forEach { group ->
                         stickyHeader(key = "section-${group.section}", contentType = "section") {
-                            SectionHeading(group.section, group.threads.count { it.unread }, Modifier.animateItem())
+                            SectionHeading(
+                                group.section,
+                                group.threads.count { it.unread },
+                                Modifier.animateItem(),
+                                finished = if (group.section == finishedUnder) finished else 0,
+                                onMarkFinishedDone = onMarkFinishedDone,
+                            )
                         }
                         if (group.section == InboxSection.NEEDS_YOU) {
                             threadItems(group.threads, group.section, nowMillis, picking, onOpen, onMarkRead, onMarkUnread, onMarkDone, onUnsubscribe)
