@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -112,7 +113,7 @@ class FileScreenTest {
         setContent(state("src/main.kt", Loadable.Loaded(FileContent.Text("val apple = 1\nval pear = 2\nprintln(apple + Apple)\n"))))
 
         composeRule.onNodeWithContentDescription("Find in file").performClick()
-        composeRule.onNodeWithTag(FIND_FIELD_TAG).performTextInput("apple")
+        composeRule.onNode(hasSetTextAction()).performTextInput("apple")
         composeRule.onNodeWithTag(FIND_COUNT_TAG).assertTextEquals("1 of 3")
         composeRule.onNodeWithContentDescription("Next match").performClick()
         composeRule.onNodeWithTag(FIND_COUNT_TAG).assertTextEquals("2 of 3")
@@ -120,7 +121,7 @@ class FileScreenTest {
         composeRule.onNodeWithContentDescription("Previous match").performClick()
         composeRule.onNodeWithTag(FIND_COUNT_TAG).assertTextEquals("3 of 3")
 
-        composeRule.onNodeWithTag(FIND_FIELD_TAG).performTextReplacement("kiwi")
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("kiwi")
         composeRule.onNodeWithTag(FIND_COUNT_TAG).assertTextEquals("No match")
         composeRule.onNodeWithContentDescription("Close find").performClick()
         composeRule.onNodeWithTag(FIND_FIELD_TAG).assertDoesNotExist()
@@ -131,7 +132,7 @@ class FileScreenTest {
         setContent(state("README.md", Loadable.Loaded(FileContent.Text("# Title\n\nSome **bold** words.\n"))))
 
         composeRule.onNodeWithContentDescription("Find in file").performClick()
-        composeRule.onNodeWithTag(FIND_FIELD_TAG).performTextInput("**bold**")
+        composeRule.onNode(hasSetTextAction()).performTextInput("**bold**")
 
         composeRule.onNodeWithTag(FIND_COUNT_TAG).assertTextEquals("1 of 1")
         composeRule.onNodeWithText("Some **bold** words.", substring = true).assertExists()
