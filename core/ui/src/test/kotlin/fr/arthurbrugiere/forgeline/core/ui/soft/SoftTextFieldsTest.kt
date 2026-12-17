@@ -1,11 +1,15 @@
 package fr.arthurbrugiere.forgeline.core.ui.soft
 
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -106,5 +110,29 @@ class SoftTextFieldsTest {
         assertThat(echoes.owned("ab")).isFalse()
         assertThat(echoes.owned("")).isTrue()
         assertThat(echoes.typed("")).isFalse()
+    }
+
+    @Test
+    fun a_field_s_error_is_told_to_screen_readers_with_the_field_and_as_it_appears() {
+        var error by mutableStateOf<String?>(null)
+        composeRule.setContent { SoftTextField(value = "octo", onValueChange = {}, placeholder = "", label = "Name", error = error) }
+
+        assertThat(field().fetchSemanticsNode().config.getOrNull(SemanticsProperties.Error)).isNull()
+        error = "Name is already taken"
+        composeRule.waitForIdle()
+
+        assertThat(field().fetchSemanticsNode().config.getOrNull(SemanticsProperties.Error)).isEqualTo("Name is already taken")
+        val shown = composeRule.onNode(hasText("Name is already taken")).fetchSemanticsNode().config
+        assertThat(shown.getOrNull(SemanticsProperties.LiveRegion)).isEqualTo(LiveRegionMode.Polite)
+    }
+
+    @Test
+    fun a_secret_field_s_error_is_told_too() {
+        composeRule.setContent {
+            SoftSecureTextField(rememberTextFieldState(), placeholder = "", showLabel = "Show", hideLabel = "Hide", label = "Token", error = "This token has expired")
+        }
+
+        val node = composeRule.onNode(hasContentDescription("Token") and hasSetTextAction()).fetchSemanticsNode()
+        assertThat(node.config.getOrNull(SemanticsProperties.Error)).isEqualTo("This token has expired")
     }
 }

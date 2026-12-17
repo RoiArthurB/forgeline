@@ -491,7 +491,7 @@ The current value in Control ink and a muted chevron, transparent so it reads on
 A 22dp square with 6dp corners: marigold with an ink check when on, a 1.5dp muted frame when off. It shows the state of a row that toggles as a whole (Pure black, Feed kinds, repository settings) and replaces every pill switch. A choice among a few in a sheet is a `SoftChoiceRow`: a ring that fills deep amber for the one picked, Control title and Meta summary, 48dp.
 
 ### Inputs (`SoftTextField`)
-`raised` fill in a one-pixel hairline frame, 6dp corners, at least 48dp, 14dp padding; Lead text with a deep amber cursor; the placeholder muted; an optional Label above that stays once something is written; an error line in deep amber Secondary below. Multi-line fields grow with what is written.
+`raised` fill in a one-pixel hairline frame, 6dp corners, at least 48dp, 14dp padding; Lead text with a deep amber cursor; the placeholder muted; an optional Label above that stays once something is written; an error line in deep amber Secondary below, attached to the field for screen readers and announced as it appears. Multi-line fields grow with what is written.
 
 ### Tags (`SoftTag`, `SoftPill`)
 - **Tag:** Tag type on 5dp corners, 7dp/2dp padding, `surface` by default (marigold tint for "Needs you"); one line, ellipsised, never broken into a stub.

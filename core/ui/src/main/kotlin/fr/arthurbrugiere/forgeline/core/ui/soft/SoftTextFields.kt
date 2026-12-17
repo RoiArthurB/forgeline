@@ -44,8 +44,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -81,7 +84,7 @@ fun SoftTextField(
             lineLimits = if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(minLines, maxLines),
             cursorBrush = SolidColor(colors.accent),
             outputTransformation = outputTransformation,
-            modifier = Modifier.fillMaxWidth().labelled(label),
+            modifier = Modifier.fillMaxWidth().labelled(label).failing(error),
             decorator = softFieldDecorator(state, placeholder, background, singleLine, leading, trailing),
         )
     }
@@ -165,7 +168,7 @@ fun SoftSecureTextField(
             onKeyboardAction = onKeyboardAction,
             cursorBrush = SolidColor(colors.accent),
             textObfuscationMode = if (revealed) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
-            modifier = Modifier.fillMaxWidth().labelled(label),
+            modifier = Modifier.fillMaxWidth().labelled(label).failing(error),
             decorator = softFieldDecorator(state, placeholder, background, singleLine = true, leading = null, trailing = reveal),
         )
     }
@@ -236,13 +239,21 @@ private fun SoftFieldColumn(label: String?, error: String?, modifier: Modifier, 
         }
         field()
         if (error != null) {
-            Text(error, style = Soft.type.secondary, color = colors.accent, modifier = Modifier.padding(start = 14.dp, top = 6.dp))
+            Text(
+                error,
+                style = Soft.type.secondary,
+                color = colors.accent,
+                modifier = Modifier.padding(start = 14.dp, top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            )
         }
     }
 }
 
 private fun Modifier.labelled(label: String?): Modifier =
     if (label != null) semantics { contentDescription = label } else this
+
+private fun Modifier.failing(error: String?): Modifier =
+    if (error != null) semantics { error(error) } else this
 
 private fun softFieldDecorator(
     state: TextFieldState,
