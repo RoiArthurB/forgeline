@@ -107,8 +107,23 @@ object ReadmePreprocessor {
 
     private fun prepareFlat(markdown: String, context: ReadmeContext, darkTheme: Boolean): String =
         splitCode(markdown).joinToString("") { segment ->
-            if (segment.isCode) segment.text else convertProse(segment.text, context, darkTheme)
+            if (segment.isCode) segment.text else convertProse(titleAlerts(segment.text), context, darkTheme)
         }.let { if (context.lineBreaks) breakLines(it) else it }
+
+    private val alert = Regex("""(?im)^( {0,3}>[ \t]*)\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)][ \t]*$""")
+
+    private val alertTitles = mapOf(
+        "NOTE" to "ℹ️ Note",
+        "TIP" to "💡 Tip",
+        "IMPORTANT" to "❗ Important",
+        "WARNING" to "⚠️ Warning",
+        "CAUTION" to "🛑 Caution",
+    )
+
+    private fun titleAlerts(text: String): String {
+        if ("[!" !in text) return text
+        return text.replace(alert) { match -> "${match.groupValues[1]}**${alertTitles.getValue(match.groupValues[2].uppercase())}**  " }
+    }
 
     private fun breakLines(markdown: String): String {
         if ('\n' !in markdown) return markdown
