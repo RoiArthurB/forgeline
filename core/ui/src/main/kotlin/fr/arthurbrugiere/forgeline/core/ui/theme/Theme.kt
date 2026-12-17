@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import fr.arthurbrugiere.forgeline.core.model.HeaderStyle
 import fr.arthurbrugiere.forgeline.core.model.ThemeMode
 import fr.arthurbrugiere.forgeline.core.ui.soft.Geist
+import fr.arthurbrugiere.forgeline.core.ui.soft.LocalAnimationsEnabled
 import fr.arthurbrugiere.forgeline.core.ui.soft.LocalSoftType
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftColors
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftDark
@@ -28,6 +29,7 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTheme
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftType
 import fr.arthurbrugiere.forgeline.core.ui.soft.amoled
 import fr.arthurbrugiere.forgeline.core.ui.soft.inFamily
+import fr.arthurbrugiere.forgeline.core.ui.soft.rememberAnimationsEnabled
 import fr.arthurbrugiere.forgeline.core.ui.soft.withHeader
 
 fun ThemeMode.isDark(systemInDarkTheme: Boolean): Boolean = when (this) {
@@ -125,6 +127,6 @@ fun ForgelineTheme(
     val typography = remember(systemFont) { if (systemFont) softTypography(FontFamily.Default) else SoftTypography }
     val type = remember(systemFont) { if (systemFont) SoftType().inFamily(FontFamily.Default) else SoftType() }
     MaterialTheme(colorScheme = scheme, typography = typography, shapes = SoftShapes) {
-        CompositionLocalProvider(LocalSoftType provides type) { SoftTheme(soft, content) }
+        CompositionLocalProvider(LocalSoftType provides type, LocalAnimationsEnabled provides rememberAnimationsEnabled()) { SoftTheme(soft, content) }
     }
 }

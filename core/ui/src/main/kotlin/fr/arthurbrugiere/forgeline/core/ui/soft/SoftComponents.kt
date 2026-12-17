@@ -1,5 +1,9 @@
 package fr.arthurbrugiere.forgeline.core.ui.soft
 
+import android.content.ContentResolver
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -52,12 +56,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -115,13 +123,34 @@ object SoftTokens {
     fun <T> spring() = spring<T>(dampingRatio = SpringDamping, stiffness = SpringStiffness)
 }
 
+val LocalAnimationsEnabled = staticCompositionLocalOf<State<Boolean>?> { null }
+
 @Composable
 fun animationsEnabled(): Boolean {
-    val context = LocalContext.current
-    return remember(context) {
-        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
-    }
+    LocalAnimationsEnabled.current?.let { return it.value }
+    val resolver = LocalContext.current.contentResolver
+    return remember(resolver) { readAnimationsEnabled(resolver) }
 }
+
+@Composable
+fun rememberAnimationsEnabled(): State<Boolean> {
+    val resolver = LocalContext.current.contentResolver
+    val enabled = remember(resolver) { mutableStateOf(readAnimationsEnabled(resolver)) }
+    DisposableEffect(resolver) {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                enabled.value = readAnimationsEnabled(resolver)
+            }
+        }
+        resolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, observer)
+        enabled.value = readAnimationsEnabled(resolver)
+        onDispose { resolver.unregisterContentObserver(observer) }
+    }
+    return enabled
+}
+
+private fun readAnimationsEnabled(resolver: ContentResolver): Boolean =
+    Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
 
 fun Modifier.softPressable(
     role: Role? = null,

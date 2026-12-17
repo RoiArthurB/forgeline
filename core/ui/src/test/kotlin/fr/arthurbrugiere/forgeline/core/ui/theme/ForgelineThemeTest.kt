@@ -16,6 +16,7 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftColors
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftDark
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftLight
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftType
+import fr.arthurbrugiere.forgeline.core.ui.soft.animationsEnabled
 import fr.arthurbrugiere.forgeline.core.ui.soft.bandIsDark
 import org.junit.Rule
 import org.junit.Test
@@ -137,5 +138,26 @@ class ForgelineThemeTest {
         val white = softColors(darkTheme = true, amoledBlack = false, headerStyle = HeaderStyle.WHITE)
         assertThat(white.bandIsDark).isFalse()
         assertThat(white.copy(band = SoftDark.band)).isEqualTo(SoftDark)
+    }
+
+    @Test
+    fun turning_animations_off_while_the_app_is_open_stops_them_at_once() {
+        val resolver = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().contentResolver
+        val scale = android.provider.Settings.Global.ANIMATOR_DURATION_SCALE
+        android.provider.Settings.Global.putFloat(resolver, scale, 1f)
+        val seen = mutableListOf<Boolean>()
+        composeRule.setContent {
+            ForgelineTheme { seen += animationsEnabled() }
+        }
+        composeRule.waitForIdle()
+        assertThat(seen.last()).isTrue()
+
+        android.provider.Settings.Global.putFloat(resolver, scale, 0f)
+        resolver.notifyChange(android.provider.Settings.Global.getUriFor(scale), null)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        composeRule.waitForIdle()
+
+        assertThat(seen.last()).isFalse()
+        android.provider.Settings.Global.putFloat(resolver, scale, 1f)
     }
 }

@@ -514,7 +514,7 @@ Comments are parted by hairlines starting at 20dp: a 28dp rounded-square author 
 - **Snackbar (`SoftSnackbarHost`):** ink with page-coloured text, 8dp corners; its action is marigold on the light theme's ink bar and deep amber on the pale bar of the dark themes.
 - **Left-off mark:** a warm 6dp-cornered mark with a 6dp marigold dot and "Where you left off" in Label, between rows; nothing to press.
 
-**The One Spring Rule.** Things that move use one soft spring (damping 0.8-0.85, medium-low stiffness): the tab underline, scroll-to-tab. Colour changes crossfade (180ms for the navigation bar, 300ms for a title going read); late content fades in. All of it is skipped when the system animator scale is 0 (Remove animations).
+**The One Spring Rule.** Things that move use one soft spring (damping 0.8-0.85, medium-low stiffness): the tab underline, scroll-to-tab. Colour changes crossfade (180ms for the navigation bar, 300ms for a title going read); late content fades in. All of it is skipped when the system animator scale is 0 (Remove animations), read through `animationsEnabled()`, which follows the setting while the app is open.
 
 ## Do's and Don'ts
 
