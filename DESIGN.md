@@ -485,7 +485,7 @@ The current value in Control ink and a muted chevron, transparent so it reads on
 - **Icon (`SoftIconButton`, `SoftIconToggleButton`):** a 40dp press shape with 8dp corners in a 48dp target, answering with the veil; disabled at 38%.
 - **Send (`SoftSendButton`):** a send arrow on a 40dp marigold tile in a 48dp target, at the end of the composer; quiet on `surface` while nothing is written, a small spinner while sending.
 
-**The Veil Rule.** Nothing pressable answers with Material's ripple. Rows fill with `surface`; everything else takes the veil (`SoftIndication`, the theme's default indication); on the ink selection bar the veil is the page colour at 14%. `DesignSystemTest` holds every screen to it.
+**The Veil Rule.** Nothing pressable answers with Material's ripple. Rows fill with `surface`; everything else takes the veil (`SoftIndication`, the theme's default indication); on the ink selection bar and the snackbar's action the veil is the page colour at 14%. Menus are `SoftMenu` with `SoftMenuItem` rows and snackbars come from `SoftSnackbarHost`; `DesignSystemTest` holds every screen to it and refuses Material's rippling pieces (menu items, text buttons, chips, cards) outside the Soft layer.
 
 ### Check (`SoftCheck`, `SoftCheckRow`, `SoftChoiceRow`)
 A 22dp square with 6dp corners: marigold with an ink check when on, a 1.5dp muted frame when off. It shows the state of a row that toggles as a whole (Pure black, Feed kinds, repository settings) and replaces every pill switch. A choice among a few in a sheet is a `SoftChoiceRow`: a ring that fills deep amber for the one picked, Control title and Meta summary, 48dp.

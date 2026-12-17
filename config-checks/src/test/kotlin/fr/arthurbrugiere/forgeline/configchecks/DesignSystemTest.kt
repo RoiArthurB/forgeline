@@ -19,6 +19,21 @@ class DesignSystemTest {
     }
 
     @Test
+    fun menus_snackbars_and_buttons_come_from_the_soft_layer_not_material() {
+        val rippling = Regex(
+            """^import androidx\.compose\.material3\.(DropdownMenu|DropdownMenuItem|TextButton|Button|OutlinedButton|ElevatedButton|FilledTonalButton|""" +
+                """FilterChip|AssistChip|InputChip|SuggestionChip|Checkbox|RadioButton|Switch|Tab|LeadingIconTab|NavigationBarItem|NavigationRailItem|""" +
+                """FloatingActionButton|ExtendedFloatingActionButton|Card|ElevatedCard|OutlinedCard|Surface|Snackbar)$""",
+        )
+        val softLayer = setOf(
+            "core/ui/src/main/kotlin/fr/arthurbrugiere/forgeline/core/ui/soft/SoftMenu.kt",
+            "core/ui/src/main/kotlin/fr/arthurbrugiere/forgeline/core/ui/soft/SoftConfirm.kt",
+        )
+
+        assertThat(offenders(rippling, except = softLayer)).isEmpty()
+    }
+
+    @Test
     fun every_text_takes_its_size_from_the_type_scale() {
         val handSet = Regex("""fontSize\s*=\s*[0-9.]+f?\.sp""")
         val scale = "core/ui/src/main/kotlin/fr/arthurbrugiere/forgeline/core/ui/soft/Soft.kt"

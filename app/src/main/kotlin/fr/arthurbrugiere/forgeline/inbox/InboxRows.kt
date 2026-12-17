@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Done
@@ -36,8 +35,6 @@ import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.MarkEmailUnread
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.NotificationsOff
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxDefaults
@@ -82,6 +79,8 @@ import fr.arthurbrugiere.forgeline.core.model.SwipeAction
 import fr.arthurbrugiere.forgeline.core.ui.format.iconRes
 import fr.arthurbrugiere.forgeline.core.ui.soft.Soft
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftIconButton
+import fr.arthurbrugiere.forgeline.core.ui.soft.SoftMenu
+import fr.arthurbrugiere.forgeline.core.ui.soft.SoftMenuItem
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTag
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTile
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
@@ -392,15 +391,10 @@ private fun ThreadRow(
                 SoftIconButton(onClick = { menuOpen = true }) {
                     Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.inbox_more), tint = colors.inkMuted, modifier = Modifier.size(20.dp))
                 }
-                DropdownMenu(
-                    expanded = menuOpen,
-                    onDismissRequest = { menuOpen = false },
-                    shape = RoundedCornerShape(8.dp),
-                    containerColor = colors.raised,
-                ) {
-                    DropdownMenuItem(text = { Text(toggleReadLabel) }, onClick = { menuOpen = false; toggleRead() })
-                    DropdownMenuItem(text = { Text(doneLabel) }, onClick = { menuOpen = false; onMarkDone(thread) })
-                    DropdownMenuItem(text = { Text(unsubscribeLabel) }, onClick = { menuOpen = false; onUnsubscribe(thread) })
+                SoftMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    SoftMenuItem(toggleReadLabel, onClick = { menuOpen = false; toggleRead() })
+                    SoftMenuItem(doneLabel, onClick = { menuOpen = false; onMarkDone(thread) })
+                    SoftMenuItem(unsubscribeLabel, onClick = { menuOpen = false; onUnsubscribe(thread) })
                 }
             }
         }

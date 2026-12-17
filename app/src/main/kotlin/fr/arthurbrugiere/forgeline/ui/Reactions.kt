@@ -6,10 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddReaction
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -31,6 +29,8 @@ import androidx.compose.ui.unit.sp
 import fr.arthurbrugiere.forgeline.R
 import fr.arthurbrugiere.forgeline.core.model.Reaction
 import fr.arthurbrugiere.forgeline.core.ui.soft.Soft
+import fr.arthurbrugiere.forgeline.core.ui.soft.SoftMenu
+import fr.arthurbrugiere.forgeline.core.ui.soft.SoftMenuItem
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTag
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
 
@@ -126,7 +126,7 @@ internal fun AddReactionButton(offered: List<Reaction>, onReact: (Reaction) -> U
                 modifier = Modifier.size(20.dp),
             )
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = RoundedCornerShape(8.dp), containerColor = Soft.colors.raised) {
+        SoftMenu(expanded = open, onDismissRequest = { open = false }) {
             ReactionGrid(offered, { open = false; onReact(it) }, Modifier.padding(horizontal = 8.dp), perRow = if (offered.size % 3 == 0) 3 else 4)
         }
     }

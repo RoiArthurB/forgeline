@@ -9,12 +9,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,8 +26,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -88,18 +83,14 @@ fun SoftChoicePill(
             Text(shortLabel(selected.coerceIn(options.indices)), style = Soft.type.control, color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = colors.inkMuted, modifier = Modifier.size(20.dp))
         }
-        DropdownMenu(
-            expanded = open,
-            onDismissRequest = { open = false },
-            shape = RoundedCornerShape(8.dp),
-            containerColor = colors.raised,
-        ) {
+        SoftMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEachIndexed { index, option ->
                 val isSelected = index == selected
-                DropdownMenuItem(
-                    text = { Text(option, style = Soft.type.control, color = colors.ink) },
-                    leadingIcon = leading?.let { { it(index, colors.ink) } },
-                    trailingIcon = if (isSelected) {
+                SoftMenuItem(
+                    text = option,
+                    selected = isSelected,
+                    leading = leading?.let { { it(index, colors.ink) } },
+                    trailing = if (isSelected) {
                         { Icon(Icons.Outlined.Check, contentDescription = null, tint = colors.accent) }
                     } else {
                         null
@@ -108,7 +99,6 @@ fun SoftChoicePill(
                         open = false
                         onSelect(index)
                     },
-                    modifier = Modifier.semantics { this.selected = isSelected },
                 )
             }
         }

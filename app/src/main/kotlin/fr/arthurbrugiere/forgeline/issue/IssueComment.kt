@@ -20,8 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Reply
 import androidx.compose.material.icons.outlined.MoreHoriz
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -60,6 +58,8 @@ import fr.arthurbrugiere.forgeline.core.model.ForgeUser
 import fr.arthurbrugiere.forgeline.core.model.Reaction
 import fr.arthurbrugiere.forgeline.core.ui.soft.Soft
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftIconButton
+import fr.arthurbrugiere.forgeline.core.ui.soft.SoftMenu
+import fr.arthurbrugiere.forgeline.core.ui.soft.SoftMenuItem
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftSheet
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTag
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
@@ -274,13 +274,13 @@ private fun CommentMenuButton(menu: CommentMenu) {
 
 @Composable
 private fun CommentDropdown(menu: CommentMenu, expanded: Boolean, onDismiss: () -> Unit) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, shape = RoundedCornerShape(8.dp), containerColor = Soft.colors.raised) {
+    SoftMenu(expanded = expanded, onDismissRequest = onDismiss) {
         menu.onReact?.let { onReact ->
             ReactionGrid(Reaction.entries, { onDismiss(); onReact(it) }, Modifier.padding(horizontal = 8.dp))
         }
         @Composable
         fun choice(label: Int, action: (() -> Unit)?) {
-            if (action != null) DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = { onDismiss(); action() })
+            if (action != null) SoftMenuItem(stringResource(label), onClick = { onDismiss(); action() })
         }
         choice(R.string.issue_comment_quote, menu.onQuote)
         choice(R.string.issue_comment_select, menu.onSelectText)

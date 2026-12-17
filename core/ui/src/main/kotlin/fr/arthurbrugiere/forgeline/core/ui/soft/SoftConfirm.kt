@@ -20,7 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.RadioButtonChecked
@@ -195,7 +194,35 @@ fun SoftChoiceSheet(title: String, options: List<String>, selected: Int, onSelec
 fun SoftSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
     val colors = Soft.colors
     SnackbarHost(state, modifier) { data ->
-        Snackbar(data, shape = RoundedCornerShape(8.dp), containerColor = colors.ink, contentColor = colors.ground, actionColor = softSnackbarAction(colors))
+        val actionColor = softSnackbarAction(colors)
+        Snackbar(
+            modifier = Modifier.padding(12.dp),
+            action = data.visuals.actionLabel?.let { label ->
+                {
+                    Box(
+                        Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(SoftTokens.Pill)
+                            .clickable(
+                                interactionSource = null,
+                                indication = SoftIndication(colors.ground.copy(alpha = 0.14f)),
+                                role = Role.Button,
+                                onClick = data::performAction,
+                            )
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(label, style = Soft.type.control, color = actionColor)
+                    }
+                }
+            },
+            shape = SoftTokens.TileCorner,
+            containerColor = colors.ink,
+            contentColor = colors.ground,
+            actionContentColor = actionColor,
+        ) {
+            Text(data.visuals.message)
+        }
     }
 }
 
