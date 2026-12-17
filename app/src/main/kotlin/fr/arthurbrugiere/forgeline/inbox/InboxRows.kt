@@ -135,7 +135,7 @@ internal fun OwnerHeading(thread: NotificationThread, modifier: Modifier = Modif
     ) {
         OwnerAvatar(thread, 20.dp)
         Spacer(Modifier.width(8.dp))
-        Text(thread.repo.owner, style = Soft.type.label, color = Soft.colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Text(thread.repo.owner, style = Soft.type.label, color = Soft.colors.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         HeadingForge(thread)
     }
 }

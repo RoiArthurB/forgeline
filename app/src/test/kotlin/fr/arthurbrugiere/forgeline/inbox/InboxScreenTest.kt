@@ -3,12 +3,15 @@ package fr.arthurbrugiere.forgeline.inbox
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -148,6 +151,22 @@ class InboxScreenTest {
         node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
         assertThat(layouts.single().lineCount).isGreaterThan(2)
         assertThat(layouts.single().hasVisualOverflow).isFalse()
+    }
+
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun an_owner_heading_is_quieter_than_its_repositories() {
+        val one = notificationThread("1", repo = "octo/tools", reason = NotificationReason.SUBSCRIBED)
+        val two = notificationThread("2", repo = "octo/docs", reason = NotificationReason.SUBSCRIBED)
+        setContent(grouped.copy(groups = listOf(SectionGroup(InboxSection.OTHERS, listOf(one, two)))))
+
+        fun darkest(text: String): Float {
+            val pixels = composeRule.onNodeWithText(text, useUnmergedTree = true).captureToImage().toPixelMap()
+            var low = 1f
+            for (x in 0 until pixels.width) for (y in 0 until pixels.height) low = minOf(low, pixels[x, y].luminance())
+            return low
+        }
+        assertThat(darkest("octo")).isGreaterThan(darkest("tools") + 0.05f)
     }
 
     @Test
