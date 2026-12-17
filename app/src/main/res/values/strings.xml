@@ -56,6 +56,10 @@
         <item quantity="one">%d closed or merged</item>
         <item quantity="other">%d closed or merged</item>
     </plurals>
+    <plurals name="inbox_undo_unsubscribed_many">
+        <item quantity="one">Unsubscribed from %d</item>
+        <item quantity="other">Unsubscribed from %d</item>
+    </plurals>
     <plurals name="inbox_undo_done_many">
         <item quantity="one">Marked %d as done</item>
         <item quantity="other">Marked %d as done</item>

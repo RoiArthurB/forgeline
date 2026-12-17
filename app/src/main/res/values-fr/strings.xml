@@ -56,6 +56,11 @@
         <item quantity="many">%d fermées ou fusionnées</item>
         <item quantity="other">%d fermées ou fusionnées</item>
     </plurals>
+    <plurals name="inbox_undo_unsubscribed_many">
+        <item quantity="one">Désabonné de %d</item>
+        <item quantity="many">Désabonné de %d</item>
+        <item quantity="other">Désabonné de %d</item>
+    </plurals>
     <plurals name="inbox_undo_done_many">
         <item quantity="one">%d marquée comme terminée</item>
         <item quantity="many">%d marquées comme terminées</item>

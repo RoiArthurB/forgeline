@@ -271,6 +271,13 @@ class InboxScreenTest {
     }
 
     @Test
+    fun unsubscribing_from_several_says_how_many() {
+        setContent(grouped.copy(undo = PendingUndo(mention.key, InboxAction.UNSUBSCRIBE, serial = 1, others = listOf(review.key))))
+
+        composeRule.onNodeWithText("Unsubscribed from 2").assertIsDisplayed()
+    }
+
+    @Test
     fun a_swiped_away_thread_comes_back_in_place_on_undo() {
         var state by mutableStateOf(grouped)
         composeRule.setContent {
@@ -483,13 +490,15 @@ class InboxScreenTest {
     fun the_selection_bar_counts_and_acts_on_what_is_picked() {
         setContent(grouped.copy(selected = setOf(mention.key, review.key)))
 
-        composeRule.onNodeWithText("2 selected").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("2 selected").assertIsDisplayed()
+        composeRule.assertEveryTargetIsAtLeast48dp()
         composeRule.onNodeWithContentDescription("Mark as read").performClick()
         composeRule.onNodeWithContentDescription("Done").performClick()
+        composeRule.onNodeWithContentDescription("Unsubscribe").performClick()
         composeRule.onNodeWithContentDescription("Select all").performClick()
         composeRule.onNodeWithContentDescription("Cancel selection").performClick()
 
-        assertThat(events).containsExactly("selected:READ", "selected:DONE", "pick-all", "pick-none").inOrder()
+        assertThat(events).containsExactly("selected:READ", "selected:DONE", "selected:UNSUBSCRIBE", "pick-all", "pick-none").inOrder()
     }
 
     @Test

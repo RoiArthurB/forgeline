@@ -16,6 +16,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Done
 import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.MarkEmailUnread
+import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -31,6 +32,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
@@ -70,16 +72,22 @@ internal fun SelectionBar(
             SoftIconButton(onClick = onClear) {
                 Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.inbox_selection_cancel), tint = colors.ground)
             }
+            val count = pluralStringResource(R.plurals.inbox_selected, threads.size, threads.size)
             Text(
-                pluralStringResource(R.plurals.inbox_selected, threads.size, threads.size),
+                "${threads.size}",
                 style = Soft.type.control,
                 color = colors.ground,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                modifier = Modifier.weight(1f).padding(horizontal = 4.dp).clearAndSetSemantics {
+                    contentDescription = count
+                    liveRegion = LiveRegionMode.Polite
+                },
             )
             SoftIconButton(onClick = onSelectAll) {
                 Icon(Icons.Outlined.SelectAll, contentDescription = stringResource(R.string.inbox_select_all), tint = colors.ground)
+            }
+            SoftIconButton(onClick = { onAct(InboxAction.UNSUBSCRIBE) }) {
+                Icon(Icons.Outlined.NotificationsOff, contentDescription = stringResource(R.string.inbox_unsubscribe), tint = colors.ground)
             }
             BarAction(
                 if (anyUnread) Icons.Outlined.MarkEmailRead else Icons.Outlined.MarkEmailUnread,

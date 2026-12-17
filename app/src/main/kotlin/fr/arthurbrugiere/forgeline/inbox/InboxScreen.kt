@@ -250,9 +250,9 @@ fun InboxScreen(
             InboxAction.DONE -> R.plurals.inbox_undo_done_many
             InboxAction.READ -> R.plurals.inbox_undo_read_many
             InboxAction.UNREAD -> R.plurals.inbox_undo_unread_many
-            InboxAction.UNSUBSCRIBE -> null
+            InboxAction.UNSUBSCRIBE -> R.plurals.inbox_undo_unsubscribed_many
         }
-        val message = if (many != null && undo.others.isNotEmpty()) {
+        val message = if (undo.others.isNotEmpty()) {
             resources.getQuantityString(many, undo.keys.size, undo.keys.size)
         } else {
             undoMessages.getValue(undo.action)
