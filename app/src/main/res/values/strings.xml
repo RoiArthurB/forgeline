@@ -594,6 +594,15 @@
     <string name="markdown_details_collapsed">Collapsed</string>
     <string name="issue_comment_select">Select text</string>
     <string name="file_copy">Copy file</string>
+    <string name="file_find">Find in file</string>
+    <string name="file_find_hint">Find</string>
+    <string name="file_find_none">No match</string>
+    <string name="file_find_count">%1$d of %2$d</string>
+    <string name="file_find_previous">Previous match</string>
+    <string name="file_find_next">Next match</string>
+    <string name="file_find_close">Close find</string>
+    <string name="file_show_source">Show source</string>
+    <string name="file_show_rendered">Show rendered</string>
     <string name="notebook_show_source">Show JSON</string>
     <string name="notebook_show_rendered">Show notebook</string>
     <string name="notebook_in">In [%1$d]</string>

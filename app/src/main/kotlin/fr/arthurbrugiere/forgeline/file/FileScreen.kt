@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -32,10 +33,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
@@ -150,6 +156,10 @@ fun FileScreen(
 ) {
     val colors = Soft.colors
     val content = state.content
+    var finding by rememberSaveable { mutableStateOf(false) }
+    var findQuery by rememberSaveable { mutableStateOf("") }
+    var findCurrent by rememberSaveable { mutableIntStateOf(0) }
+    val markdown = CodeHighlighter.isMarkdown(state.target.path)
     Column(modifier.fillMaxSize().background(colors.ground).sideSafeArea(), horizontalAlignment = Alignment.CenterHorizontally) {
         SoftHeader(
             onBack = onBack,
@@ -160,6 +170,14 @@ fun FileScreen(
                         SoftIconButton(onClick = onEdit) {
                             Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.file_edit), tint = Soft.colors.ink)
                         }
+                    }
+                    SoftIconButton(
+                        onClick = {
+                            finding = !finding
+                            findQuery = ""
+                        },
+                    ) {
+                        Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.file_find), tint = Soft.colors.ink)
                     }
                     SoftIconButton(onClick = { onCopy(content.value.text) }) {
                         Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(R.string.file_copy), tint = Soft.colors.ink)
@@ -186,8 +204,10 @@ fun FileScreen(
                     )
                 }
                 FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (state.notebook != null && lines == null) {
+                    if (state.notebook != null && lines == null && !finding) {
                         SoftTonalButton(stringResource(if (state.showSource) R.string.notebook_show_rendered else R.string.notebook_show_source), onClick = onToggleSource)
+                    } else if (markdown && lines == null && !finding && content is Loadable.Loaded && content.value is FileContent.Text) {
+                        SoftTonalButton(stringResource(if (state.showSource) R.string.file_show_rendered else R.string.file_show_source), onClick = onToggleSource)
                     }
                     if (state.hasHistory) SoftTonalButton(stringResource(R.string.history_open), onClick = onOpenHistory)
                     if (state.canBlame && content is Loadable.Loaded && content.value is FileContent.Text) {
@@ -195,6 +215,25 @@ fun FileScreen(
                     }
                 }
             }
+        }
+        val text = ((content as? Loadable.Loaded)?.value as? FileContent.Text)?.text
+        val matches = remember(text, findQuery, finding) { if (finding && text != null) findMatches(text.lines(), findQuery) else emptyList() }
+        val current = matches.getOrNull(findCurrent.coerceIn(0, (matches.size - 1).coerceAtLeast(0)))
+        if (finding && text != null) {
+            FindBar(
+                query = findQuery,
+                onQueryChange = {
+                    findQuery = it
+                    findCurrent = 0
+                },
+                found = matches.size,
+                current = matches.indexOf(current).coerceAtLeast(0),
+                onStep = { step -> if (matches.isNotEmpty()) findCurrent = Math.floorMod(matches.indexOf(current) + step, matches.size) },
+                onClose = {
+                    finding = false
+                    findQuery = ""
+                },
+            )
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (content) {
@@ -230,9 +269,11 @@ fun FileScreen(
                         action = stringResource(R.string.repo_open_on_forge, state.target.id.forge.displayName),
                         onAction = { onOpenInBrowser(state.webUrl) },
                     )
-                    is FileContent.Text -> if (state.notebook != null && !state.showSource && lines == null) {
+                    is FileContent.Text -> if (finding) {
+                        CodeFile(file.text, state.target.path, lines, matches, current)
+                    } else if (state.notebook != null && !state.showSource && lines == null) {
                         NotebookFile(state.notebook, state.readmeContext, onLinkClick)
-                    } else if (CodeHighlighter.isMarkdown(state.target.path) && lines == null) {
+                    } else if (markdown && !state.showSource && lines == null) {
                         MarkdownFile(file.text, state, onLinkClick)
                     } else {
                         CodeFile(file.text, state.target.path, lines)
@@ -264,7 +305,7 @@ private fun MarkdownFile(text: String, state: FileUiState, onLinkClick: (String)
 }
 
 @Composable
-internal fun CodeFile(text: String, path: String, linked: IntRange? = null) {
+internal fun CodeFile(text: String, path: String, linked: IntRange? = null, matches: List<FindMatch> = emptyList(), current: FindMatch? = null) {
     val colors = currentCodeColors
     val darkTheme = colors.isDark
     val highlighted by produceState<List<AnnotatedString>?>(initialValue = null, text, path, darkTheme) {
@@ -274,6 +315,8 @@ internal fun CodeFile(text: String, path: String, linked: IntRange? = null) {
     val code = Soft.type.code
     val gutter = lineNumberWidth(lines.size, code, floor = (lines.size.toString().length * 9 + 8).dp) + 12.dp
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = linked?.let { (it.first - 3).coerceIn(0, (lines.size - 1).coerceAtLeast(0)) } ?: 0)
+    LaunchedEffect(current) { current?.let { listState.animateScrollToItem((it.line - 3).coerceAtLeast(0)) } }
+    val byLine = remember(matches) { matches.groupBy { it.line } }
     SelectionContainer {
         LazyColumn(
             state = listState,
@@ -295,7 +338,8 @@ internal fun CodeFile(text: String, path: String, linked: IntRange? = null) {
                             softWrap = false,
                         )
                     }
-                    Text(line, style = code, color = colors.ink)
+                    val found = byLine[index]
+                    Text(if (found == null) line else line.marking(found, current, colors.accentSoft, colors.accent.copy(alpha = 0.45f)), style = code, color = colors.ink)
                 }
             }
         }

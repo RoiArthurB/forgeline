@@ -580,6 +580,15 @@
     <string name="markdown_details_collapsed">Replié</string>
     <string name="issue_comment_select">Sélectionner le texte</string>
     <string name="file_copy">Copier le fichier</string>
+    <string name="file_find">Rechercher dans le fichier</string>
+    <string name="file_find_hint">Rechercher</string>
+    <string name="file_find_none">Aucun résultat</string>
+    <string name="file_find_count">%1$d sur %2$d</string>
+    <string name="file_find_previous">Résultat précédent</string>
+    <string name="file_find_next">Résultat suivant</string>
+    <string name="file_find_close">Fermer la recherche</string>
+    <string name="file_show_source">Voir la source</string>
+    <string name="file_show_rendered">Voir le rendu</string>
     <string name="notebook_show_source">Voir le JSON</string>
     <string name="notebook_show_rendered">Voir le notebook</string>
     <string name="notebook_in">Entrée [%1$d]</string>
