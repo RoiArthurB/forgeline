@@ -520,6 +520,31 @@ class FakeUserApi : UserApi {
 
     override suspend fun starred(token: String?, login: String) = answer(token) { starred[login] ?: emptyList() }
 
+    var orders: List<fr.arthurbrugiere.forgeline.core.model.RepoOrder> = fr.arthurbrugiere.forgeline.core.model.RepoOrder.withoutStars
+
+    override val repoOrders get() = orders
+
+    val repoPages = mutableMapOf<Pair<String, Int>, ForgeResult<fr.arthurbrugiere.forgeline.core.model.RepoPage>>()
+
+    val repoPagesAsked: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
+
+    override suspend fun repoPage(
+        token: String?,
+        login: String,
+        mine: Boolean,
+        organization: Boolean,
+        order: fr.arthurbrugiere.forgeline.core.model.RepoOrder,
+        page: Int,
+    ): ForgeResult<fr.arthurbrugiere.forgeline.core.model.RepoPage> {
+        repoPagesAsked += "$login $order $page"
+        return repoPages["$login $order" to page] ?: super.repoPage(token, login, mine, organization, order, page)
+    }
+
+    val starredPages = mutableMapOf<Pair<String, Int>, ForgeResult<fr.arthurbrugiere.forgeline.core.model.RepoPage>>()
+
+    override suspend fun starredPage(token: String?, login: String, page: Int): ForgeResult<fr.arthurbrugiere.forgeline.core.model.RepoPage> =
+        starredPages[login to page] ?: super.starredPage(token, login, page)
+
     var lists: List<fr.arthurbrugiere.forgeline.core.model.StarList> = emptyList()
 
     override suspend fun starLists(token: String) = answer(token) { lists }

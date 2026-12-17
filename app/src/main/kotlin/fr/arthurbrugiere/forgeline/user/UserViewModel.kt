@@ -12,9 +12,12 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.GistSummary
 import fr.arthurbrugiere.forgeline.core.model.ProfileReadme
+import fr.arthurbrugiere.forgeline.core.model.RepoOrder
+import fr.arthurbrugiere.forgeline.core.model.RepoPage
 import fr.arthurbrugiere.forgeline.core.model.RepoSummary
 import fr.arthurbrugiere.forgeline.core.model.UserProfile
 import fr.arthurbrugiere.forgeline.gist.listsGists
+import fr.arthurbrugiere.forgeline.repo.ListPaging
 import fr.arthurbrugiere.forgeline.repo.Loadable
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,6 +44,10 @@ data class UserUiState(
     val gists: Loadable<List<GistSummary>> = Loadable.Idle,
     val gistsNextPage: Int? = 1,
     val gistsMoreFailed: Boolean = false,
+    val repoOrder: RepoOrder = RepoOrder.RECENT,
+    val repoOrders: List<RepoOrder> = emptyList(),
+    val reposPaging: ListPaging = ListPaging(),
+    val starredPaging: ListPaging = ListPaging(),
 ) {
     val showsGists: Boolean get() = forge.type.listsGists && profile?.isOrganization == false && profile.publicGists > 0
 
@@ -59,7 +66,7 @@ class UserViewModel @AssistedInject constructor(
         fun create(forge: ForgeInstance, login: String): UserViewModel
     }
 
-    private val _state = MutableStateFlow(UserUiState(login, forge, profile = repository.cachedUser(forge, login)))
+    private val _state = MutableStateFlow(UserUiState(login, forge, profile = repository.cachedUser(forge, login), repoOrders = repository.repoOrders(forge)))
     val state: StateFlow<UserUiState> = _state.asStateFlow()
 
     init {
@@ -103,6 +110,51 @@ class UserViewModel @AssistedInject constructor(
             loadTab(tab)
         }
     }
+
+    fun loadMore() {
+        when (_state.value.tab) {
+            UserTab.GISTS -> loadMoreGists()
+            UserTab.REPOS, UserTab.STARRED -> loadMoreRepos(_state.value.tab)
+            UserTab.README -> Unit
+        }
+    }
+
+    fun selectOrder(order: RepoOrder) {
+        if (order == _state.value.repoOrder || order !in _state.value.repoOrders) return
+        _state.update { it.copy(repoOrder = order) }
+        loadTab(UserTab.REPOS)
+    }
+
+    private fun paging(tab: UserTab) = if (tab == UserTab.STARRED) _state.value.starredPaging else _state.value.reposPaging
+
+    private fun setPaging(tab: UserTab, paging: ListPaging) =
+        _state.update { if (tab == UserTab.STARRED) it.copy(starredPaging = paging) else it.copy(reposPaging = paging) }
+
+    private fun loadMoreRepos(tab: UserTab) {
+        val paging = paging(tab)
+        val page = paging.next ?: return
+        if (paging.isLoading) return
+        val order = _state.value.repoOrder
+        setPaging(tab, paging.copy(isLoading = true, failed = false))
+        viewModelScope.launch {
+            val result = ask(tab, order, page)
+            if (paging(tab).next != page || (tab == UserTab.REPOS && _state.value.repoOrder != order)) return@launch
+            when (result) {
+                is ForgeResult.Failure -> setPaging(tab, paging(tab).copy(isLoading = false, failed = true))
+                is ForgeResult.Success -> {
+                    _state.update { state ->
+                        fun Loadable<List<RepoSummary>>.plus(more: List<RepoSummary>) =
+                            if (this is Loadable.Loaded) Loadable.Loaded((value + more).distinctBy { it.id }) else this
+                        if (tab == UserTab.STARRED) state.copy(starred = state.starred.plus(result.value.repos)) else state.copy(repos = state.repos.plus(result.value.repos))
+                    }
+                    setPaging(tab, ListPaging(next = result.value.nextPage))
+                }
+            }
+        }
+    }
+
+    private suspend fun ask(tab: UserTab, order: RepoOrder, page: Int): ForgeResult<RepoPage> =
+        if (tab == UserTab.STARRED) repository.starredPage(forge, login, page) else repository.repoPage(forge, login, order, page)
 
     fun loadMoreGists() {
         if (_state.value.hasMoreGists && !_state.value.gistsMoreFailed) loadGists()
@@ -162,14 +214,20 @@ class UserViewModel @AssistedInject constructor(
     fun followFailureShown() = _state.update { it.copy(followFailed = false) }
 
     private fun loadTab(tab: UserTab) {
+        if (tab == UserTab.README || tab == UserTab.GISTS) return
         setTab(tab, Loadable.Loading)
+        setPaging(tab, ListPaging())
+        val order = _state.value.repoOrder
         viewModelScope.launch {
-            val result = when (tab) {
-                UserTab.REPOS -> repository.repos(forge, login)
-                UserTab.STARRED -> repository.starred(forge, login)
-                UserTab.README, UserTab.GISTS -> return@launch
+            val result = ask(tab, order, page = 1)
+            if (tab == UserTab.REPOS && _state.value.repoOrder != order) return@launch
+            when (result) {
+                is ForgeResult.Success -> {
+                    setTab(tab, Loadable.Loaded(result.value.repos))
+                    setPaging(tab, ListPaging(next = result.value.nextPage))
+                }
+                is ForgeResult.Failure -> setTab(tab, Loadable.Failed(result.error))
             }
-            setTab(tab, if (result is ForgeResult.Success) Loadable.Loaded(result.value) else Loadable.Failed((result as ForgeResult.Failure).error))
         }
     }
 

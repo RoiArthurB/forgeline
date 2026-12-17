@@ -24,6 +24,8 @@ import fr.arthurbrugiere.forgeline.core.model.ProjectStatus
 import fr.arthurbrugiere.forgeline.core.model.Reaction
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.RepoLabel
+import fr.arthurbrugiere.forgeline.core.model.RepoOrder
+import fr.arthurbrugiere.forgeline.core.model.RepoPage
 import fr.arthurbrugiere.forgeline.core.model.RepoRights
 import fr.arthurbrugiere.forgeline.core.model.RepoSummary
 import fr.arthurbrugiere.forgeline.core.model.SavedReply
@@ -33,6 +35,7 @@ import fr.arthurbrugiere.forgeline.core.model.TimelineItem
 import fr.arthurbrugiere.forgeline.core.model.TimelinePage
 import fr.arthurbrugiere.forgeline.core.model.UserProfile
 import fr.arthurbrugiere.forgeline.core.model.UserSummary
+import fr.arthurbrugiere.forgeline.core.model.ordered
 import java.time.LocalDate
 
 interface IssueApi {
@@ -196,6 +199,14 @@ interface UserApi {
     suspend fun repos(token: String?, login: String, mine: Boolean = false, organization: Boolean = false): ForgeResult<List<RepoSummary>>
 
     suspend fun starred(token: String?, login: String): ForgeResult<List<RepoSummary>>
+
+    val repoOrders: List<RepoOrder> get() = RepoOrder.withoutStars
+
+    suspend fun repoPage(token: String?, login: String, mine: Boolean, organization: Boolean, order: RepoOrder, page: Int): ForgeResult<RepoPage> =
+        if (page == 1) repos(token, login, mine, organization).map { RepoPage(it.ordered(order), nextPage = null) } else ForgeResult.Success(RepoPage(emptyList(), nextPage = null))
+
+    suspend fun starredPage(token: String?, login: String, page: Int): ForgeResult<RepoPage> =
+        if (page == 1) starred(token, login).map { RepoPage(it, nextPage = null) } else ForgeResult.Success(RepoPage(emptyList(), nextPage = null))
 
     suspend fun starLists(token: String): ForgeResult<List<fr.arthurbrugiere.forgeline.core.model.StarList>> = ForgeResult.Failure(ForgeError.Unsupported)
 

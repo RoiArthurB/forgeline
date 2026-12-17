@@ -7,8 +7,10 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.PHONE
@@ -45,6 +47,8 @@ class UserScreenTest {
                     onOpenSettings = { events += "settings" },
                     onOpenPeople = if (listsPeople) ({ events += "people:$it" }) else null,
                     onOpenGist = { events += "gist:$it" },
+                    onLoadMore = { events += "more" },
+                    onSelectOrder = { events += "order:$it" },
                 )
             }
         }
@@ -59,6 +63,23 @@ class UserScreenTest {
             ),
         ),
     )
+
+    @Test
+    fun the_repositories_can_be_ordered() {
+        setContent(base.copy(repoOrders = fr.arthurbrugiere.forgeline.core.model.RepoOrder.entries))
+
+        composeRule.onNode(androidx.compose.ui.test.hasContentDescription("Sort")).performScrollTo().performClick()
+        composeRule.onNodeWithText("Most stars").performClick()
+
+        assertThat(events).contains("order:MOST_STARS")
+    }
+
+    @Test
+    fun with_one_order_only_there_is_nothing_to_choose() {
+        setContent(base.copy(repoOrders = listOf(fr.arthurbrugiere.forgeline.core.model.RepoOrder.RECENT)))
+
+        composeRule.onNodeWithTag(REPO_ORDER_TAG).assertDoesNotExist()
+    }
 
     @Test
     fun the_gear_opens_the_settings_only_where_they_are_offered() {

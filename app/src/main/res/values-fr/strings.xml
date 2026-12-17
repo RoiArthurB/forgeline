@@ -1135,6 +1135,12 @@
     <string name="search_error_title">La recherche a échoué</string>
     <string name="choice_sort">Tri</string>
     <string name="search_sort_best_match">Pertinence</string>
+    <string name="repo_order_recent">Activité la plus récente</string>
+    <string name="repo_order_least_recent">Activité la plus ancienne</string>
+    <string name="repo_order_name">Nom, de A à Z</string>
+    <string name="repo_order_name_desc">Nom, de Z à A</string>
+    <string name="repo_order_most_stars">Plus d’étoiles</string>
+    <string name="repo_order_fewest_stars">Moins d’étoiles</string>
     <string name="search_sort_stars">Plus d’étoiles</string>
     <string name="search_sort_updated">Mis à jour récemment</string>
     <string name="search_sort_newest">Plus récents</string>

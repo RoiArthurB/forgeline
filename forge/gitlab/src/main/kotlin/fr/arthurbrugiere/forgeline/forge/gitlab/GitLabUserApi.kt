@@ -11,6 +11,8 @@ import fr.arthurbrugiere.forgeline.core.model.NewRepo
 import fr.arthurbrugiere.forgeline.core.model.PeoplePage
 import fr.arthurbrugiere.forgeline.core.model.Relation
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.core.model.RepoOrder
+import fr.arthurbrugiere.forgeline.core.model.RepoPage
 import fr.arthurbrugiere.forgeline.core.model.RepoSummary
 import fr.arthurbrugiere.forgeline.core.model.UserProfile
 import fr.arthurbrugiere.forgeline.core.model.UserSummary
@@ -85,6 +87,38 @@ class GitLabUserApi(
             query = mapOf("order_by" to "updated_at", "sort" to "desc", "per_page" to "30"),
         )
         groupProjectsRes.toResult { body<List<GitLabProjectJson>>().map { it.toSummary(forge) } }
+    }
+
+    override val repoOrders: List<RepoOrder> = RepoOrder.entries
+
+    override suspend fun repoPage(token: String?, login: String, mine: Boolean, organization: Boolean, order: RepoOrder, page: Int): ForgeResult<RepoPage> = forgeCall {
+        val query = mapOf(
+            "order_by" to when {
+                order.byName -> "name"
+                order.byStars -> "star_count"
+                else -> "last_activity_at"
+            },
+            "sort" to if (order.descending) "desc" else "asc",
+            "per_page" to "$REPOS_PER_PAGE",
+            "page" to "$page",
+        )
+        if (!organization) {
+            val own = httpClient.gitlabApi(forge, token, "users", login, "projects", query = query)
+            if (own.status.isSuccess()) {
+                return@forgeCall ForgeResult.Success(RepoPage(own.body<List<GitLabProjectJson>>().map { it.toSummary(forge) }, own.nextPage()?.takeIf { it > page }))
+            }
+        }
+        httpClient.gitlabApi(forge, token, "groups", login, "projects", query = query)
+            .toResult { RepoPage(body<List<GitLabProjectJson>>().map { it.toSummary(forge) }, nextPage()?.takeIf { it > page }) }
+    }
+
+    override suspend fun starredPage(token: String?, login: String, page: Int): ForgeResult<RepoPage> = forgeCall {
+        val userRes = httpClient.gitlabApi(forge, token, "users", query = mapOf("username" to login))
+        if (!userRes.status.isSuccess()) return@forgeCall ForgeResult.Success(RepoPage(emptyList(), nextPage = null))
+        val user = userRes.body<List<GitLabUserJson>>().firstOrNull { it.username.equals(login, ignoreCase = true) }
+            ?: return@forgeCall ForgeResult.Success(RepoPage(emptyList(), nextPage = null))
+        httpClient.gitlabApi(forge, token, "users", user.id.toString(), "starred_projects", query = mapOf("per_page" to "$REPOS_PER_PAGE", "page" to "$page"))
+            .toResult { RepoPage(body<List<GitLabProjectJson>>().map { it.toSummary(forge) }, nextPage()?.takeIf { it > page }) }
     }
 
     override suspend fun reachableRepos(token: String): ForgeResult<List<RepoSummary>> = forgeCall {
@@ -256,3 +290,5 @@ private val GITLAB_LEVELS = mapOf(
     WatchLevel.WATCHING to "watch",
     WatchLevel.IGNORING to "disabled",
 )
+
+private const val REPOS_PER_PAGE = 30

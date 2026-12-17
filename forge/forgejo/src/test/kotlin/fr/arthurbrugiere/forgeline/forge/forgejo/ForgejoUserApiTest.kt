@@ -8,6 +8,7 @@ import fr.arthurbrugiere.forgeline.core.model.NewRepo
 import fr.arthurbrugiere.forgeline.core.model.Relation
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.RepoLicense
+import fr.arthurbrugiere.forgeline.core.model.RepoOrder
 import fr.arthurbrugiere.forgeline.core.model.SearchScope
 import fr.arthurbrugiere.forgeline.core.model.SearchSort
 import fr.arthurbrugiere.forgeline.core.model.WorkKind
@@ -20,6 +21,38 @@ class ForgejoUserApiTest {
     private val codeberg = Codeberg()
 
     private fun <T> ForgeResult<T>.value(): T = (this as ForgeResult.Success).value
+
+    @Test
+    fun a_profile_s_repositories_are_searched_by_its_id_in_the_order_asked() = runTest {
+        val api = with(codeberg) {
+            ForgejoUserApi(
+                client { request ->
+                    if (request.url.encodedPath == "/api/v1/users/forgejo") {
+                        json("""{"id":42,"login":"forgejo"}""")
+                    } else {
+                        json("""{"ok":true,"data":[${fixture("repo.json")}]}""", headers = mapOf("Link" to "<https://codeberg.org/api/v1/repos/search?page=2>; rel=\"next\""))
+                    }
+                },
+                ForgeInstance.Codeberg,
+            )
+        }
+
+        val page = api.repoPage(null, "forgejo", mine = false, organization = true, order = RepoOrder.MOST_STARS, page = 1).value()
+        api.repoPage(null, "forgejo", mine = false, organization = true, order = RepoOrder.LEAST_RECENT, page = 2)
+
+        assertThat(page.repos.map { it.id.fullName }).containsExactly("forgejo/forgejo")
+        assertThat(page.nextPage).isEqualTo(2)
+        assertThat(codeberg.requests.map { it.url.encodedPath }).containsExactly("/api/v1/users/forgejo", "/api/v1/repos/search", "/api/v1/repos/search").inOrder()
+        val stars = codeberg.requests[1].url.parameters
+        assertThat(stars["uid"]).isEqualTo("42")
+        assertThat(stars["exclusive"]).isEqualTo("true")
+        assertThat(stars["sort"]).isEqualTo("stars")
+        assertThat(stars["order"]).isEqualTo("desc")
+        val oldest = codeberg.requests[2].url.parameters
+        assertThat(oldest["sort"]).isEqualTo("updated")
+        assertThat(oldest["order"]).isEqualTo("asc")
+        assertThat(oldest["page"]).isEqualTo("2")
+    }
 
     @Test
     fun a_repository_s_stargazers_are_read_a_page_at_a_time() = runTest {

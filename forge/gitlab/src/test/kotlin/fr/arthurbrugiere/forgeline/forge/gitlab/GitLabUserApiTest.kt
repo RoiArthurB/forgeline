@@ -6,6 +6,7 @@ import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.NewRepo
 import fr.arthurbrugiere.forgeline.core.model.Relation
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.core.model.RepoOrder
 import fr.arthurbrugiere.forgeline.core.model.WatchLevel
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -33,6 +34,42 @@ class GitLabUserApiTest {
         GitLabStarApi(gitlabHttpClient(MockEngine { requests += it; handler(it) }))
 
     private fun <T> ForgeResult<T>.value(): T = (this as ForgeResult.Success).value
+
+    @Test
+    fun a_profile_s_projects_come_a_page_at_a_time_in_the_order_asked() = runTest {
+        val api = userApi { request ->
+            if (request.url.encodedPath.startsWith("/api/v4/users/")) {
+                json("""{"message":"404 User Not Found"}""", HttpStatusCode.NotFound)
+            } else {
+                respond(
+                    """[{"id":9,"name":"gitlab","path":"gitlab","path_with_namespace":"gitlab-org/gitlab","web_url":"https://gitlab.com/gitlab-org/gitlab","star_count":4}]""",
+                    HttpStatusCode.OK,
+                    headersOf(HttpHeaders.ContentType to listOf("application/json"), "X-Next-Page" to listOf("2")),
+                )
+            }
+        }
+
+        val page = api.repoPage(null, "gitlab-org", mine = false, organization = false, order = RepoOrder.MOST_STARS, page = 1).value()
+
+        assertThat(page.repos.map { it.id.fullName }).containsExactly("gitlab-org/gitlab")
+        assertThat(page.nextPage).isEqualTo(2)
+        assertThat(requests.map { it.url.encodedPath }).containsExactly("/api/v4/users/gitlab-org/projects", "/api/v4/groups/gitlab-org/projects").inOrder()
+        assertThat(requests.last().url.parameters["order_by"]).isEqualTo("star_count")
+        assertThat(requests.last().url.parameters["sort"]).isEqualTo("desc")
+    }
+
+    @Test
+    fun a_group_s_projects_are_asked_of_the_group_alone_by_name() = runTest {
+        val api = userApi { json("[]") }
+
+        api.repoPage(null, "gitlab-org", mine = false, organization = true, order = RepoOrder.NAME, page = 3)
+
+        val request = requests.single()
+        assertThat(request.url.encodedPath).isEqualTo("/api/v4/groups/gitlab-org/projects")
+        assertThat(request.url.parameters["order_by"]).isEqualTo("name")
+        assertThat(request.url.parameters["sort"]).isEqualTo("asc")
+        assertThat(request.url.parameters["page"]).isEqualTo("3")
+    }
 
     @Test
     fun followers_and_following_are_read_a_page_at_a_time_by_the_person_s_id() = runTest {
