@@ -41,6 +41,7 @@ import fr.arthurbrugiere.forgeline.core.model.IssueDetails
 import fr.arthurbrugiere.forgeline.core.model.IssueRef
 import fr.arthurbrugiere.forgeline.core.model.IssueState
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.core.model.withEmoji
 import fr.arthurbrugiere.forgeline.core.ui.soft.Soft
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTag
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTokens
@@ -79,7 +80,7 @@ internal fun Header(
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 buildAnnotatedString {
-                    append(issue.title)
+                    append(issue.title.withEmoji())
                     withStyle(SpanStyle(color = colors.inkMuted)) { append(" - #${ref.number}") }
                 },
                 style = Soft.type.hero,

@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -44,6 +45,7 @@ import fr.arthurbrugiere.forgeline.core.model.IssueState
 import fr.arthurbrugiere.forgeline.core.model.IssueSummary
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.RepoSummary
+import fr.arthurbrugiere.forgeline.core.model.withEmoji
 import fr.arthurbrugiere.forgeline.core.ui.format.ForgeMark
 import fr.arthurbrugiere.forgeline.core.ui.format.compactCount
 import fr.arthurbrugiere.forgeline.core.ui.format.iconRes
@@ -104,7 +106,7 @@ fun RepoSummaryRow(
             )
             repo.description?.let {
                 Text(
-                    it,
+                    remember(it) { it.withEmoji() },
                     style = Soft.type.secondary,
                     color = colors.ink,
                     maxLines = 2,
@@ -177,7 +179,7 @@ fun IssueSummaryRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Text(issue.title, style = Soft.type.rowTitle, color = colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(remember(issue.title) { issue.title.withEmoji() }, style = Soft.type.rowTitle, color = colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 stringResource(R.string.repo_issue_meta, issue.number, relativeInSentence(issue.createdAt, nowMillis), issue.author?.login ?: stringResource(R.string.deleted_account)),
                 style = Soft.type.meta,

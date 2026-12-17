@@ -66,6 +66,7 @@ import fr.arthurbrugiere.forgeline.core.model.RepoDetails
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.RepoLanguage
 import fr.arthurbrugiere.forgeline.core.model.WatchLevel
+import fr.arthurbrugiere.forgeline.core.model.withEmoji
 import fr.arthurbrugiere.forgeline.core.ui.format.ForgeMark
 import fr.arthurbrugiere.forgeline.core.ui.format.compactCount
 import fr.arthurbrugiere.forgeline.core.ui.format.languageColor
@@ -113,7 +114,7 @@ internal fun RepoHeader(
         }
         Text(details.id.name, style = Soft.type.detailTitle, color = colors.ink, modifier = Modifier.semantics { heading() })
         details.description?.let {
-            Text(it, style = Soft.type.lead, color = colors.ink, modifier = Modifier.widthIn(max = SoftTokens.MaxMeasure))
+            Text(remember(it) { it.withEmoji() }, style = Soft.type.lead, color = colors.ink, modifier = Modifier.widthIn(max = SoftTokens.MaxMeasure))
         }
         val roomy = LocalUserSettings.current.roomyTargets
         val tall = if (roomy) 48.dp else 0.dp

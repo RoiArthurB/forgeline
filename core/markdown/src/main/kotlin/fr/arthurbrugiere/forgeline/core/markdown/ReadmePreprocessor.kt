@@ -1,5 +1,7 @@
 package fr.arthurbrugiere.forgeline.core.markdown
 
+import fr.arthurbrugiere.forgeline.core.model.withEmoji
+
 data class ReadmeContext(
     val rawBaseUrl: String,
     val blobBaseUrl: String,
@@ -107,7 +109,7 @@ object ReadmePreprocessor {
 
     private fun prepareFlat(markdown: String, context: ReadmeContext, darkTheme: Boolean): String =
         splitCode(markdown).joinToString("") { segment ->
-            if (segment.isCode) segment.text else convertProse(titleAlerts(segment.text), context, darkTheme)
+            if (segment.isCode) segment.text else convertProse(titleAlerts(segment.text).withEmoji(), context, darkTheme)
         }.let { if (context.lineBreaks) breakLines(it) else it }
 
     private val alert = Regex("""(?im)^( {0,3}>[ \t]*)\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)][ \t]*$""")
