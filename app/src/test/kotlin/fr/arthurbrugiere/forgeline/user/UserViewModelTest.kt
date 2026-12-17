@@ -177,6 +177,28 @@ class UserViewModelTest {
     }
 
     @Test
+    fun pinned_repositories_are_read_with_the_profile() = test {
+        api.users["octocat"] = userProfile("octocat")
+        val pinned = repo.copy(id = RepoId("octocat", "linguist"))
+        api.pinned["octocat"] = listOf(pinned)
+
+        val viewModel = UserViewModel(ForgeInstance.GitHub, "octocat", repository, ownerSettings)
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.pinned).containsExactly(pinned)
+    }
+
+    @Test
+    fun pinned_repositories_that_fail_to_read_leave_the_profile_as_it_was() = test {
+        api.failure = fr.arthurbrugiere.forgeline.core.forge.ForgeError.Network
+
+        val viewModel = UserViewModel(ForgeInstance.GitHub, "octocat", repository, ownerSettings)
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.pinned).isEmpty()
+    }
+
+    @Test
     fun an_order_the_forge_can_t_give_is_not_asked_for() = test {
         api.users["octocat"] = userProfile("octocat")
         val viewModel = UserViewModel(ForgeInstance.GitHub, "octocat", repository, ownerSettings)

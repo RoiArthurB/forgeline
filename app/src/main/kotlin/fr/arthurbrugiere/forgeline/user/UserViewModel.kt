@@ -48,6 +48,7 @@ data class UserUiState(
     val repoOrders: List<RepoOrder> = emptyList(),
     val reposPaging: ListPaging = ListPaging(),
     val starredPaging: ListPaging = ListPaging(),
+    val pinned: List<RepoSummary> = emptyList(),
 ) {
     val showsGists: Boolean get() = forge.type.listsGists && profile?.isOrganization == false && profile.publicGists > 0
 
@@ -92,6 +93,10 @@ class UserViewModel @AssistedInject constructor(
             repository.profileReadme(forge, login, organization)?.let { readme ->
                 _state.update { it.copy(readme = readme, tab = if (tabPicked) it.tab else UserTab.README) }
             }
+        }
+        viewModelScope.launch {
+            val pinned = repository.pinnedRepos(forge, login)
+            _state.update { it.copy(pinned = pinned) }
         }
         viewModelScope.launch {
             val following = repository.isFollowing(forge, login)

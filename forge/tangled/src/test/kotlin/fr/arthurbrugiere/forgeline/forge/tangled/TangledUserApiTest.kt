@@ -90,4 +90,32 @@ class TangledUserApiTest {
 
         assertThat(repos.map { it.id.name }).containsExactly("infra", "core").inOrder()
     }
+
+    @Test
+    fun pinned_repositories_read_from_the_profile_record_and_skip_ones_gone() = runTest {
+        val fake = FakeTangled(
+            mapOf(
+                "com.atproto.identity.resolveHandle" to resolved,
+                "plc.directory/$OWNER_DID" to {
+                    """{"id":"x","alsoKnownAs":["at://tangled.org"],"service":[{"id":"#atproto_pds","type":"AtprotoPersonalDataServer","serviceEndpoint":"https://tngl.sh"}]}"""
+                },
+                "org.tangled.actor.getProfile" to {
+                    """{"uri":"at://$OWNER_DID/org.tangled.actor.profile/self","value":{"pinnedRepositories":["did:plc:gone","$REPO_DID","$REPO_DID"]}}"""
+                },
+                "org.tangled.repo.getRepoByRepoDid" to { r -> if (r.url.parameters["repoDid"] == REPO_DID) coreRepo(r) else null },
+            ),
+        )
+
+        val pinned = TangledUserApi(fake.xrpc, TangledIdentity(fake.client, fake.xrpc)).pinnedRepos(null, "tangled.org").value()
+
+        assertThat(pinned.map { it.id }).containsExactly(RepoId("tangled.org", "core", ForgeInstance.Tangled))
+        assertThat(pinned.single().description).isEqualTo("Monorepo for Tangled")
+    }
+
+    @Test
+    fun someone_without_pins_has_no_pinned_repositories() = runTest {
+        val fake = FakeTangled(mapOf("com.atproto.identity.resolveHandle" to resolved, "org.tangled.actor.getProfile" to { """{"uri":"at://$OWNER_DID/org.tangled.actor.profile/self","value":{}}""" }))
+
+        assertThat(TangledUserApi(fake.xrpc, TangledIdentity(fake.client, fake.xrpc)).pinnedRepos(null, "tangled.org").value()).isEmpty()
+    }
 }

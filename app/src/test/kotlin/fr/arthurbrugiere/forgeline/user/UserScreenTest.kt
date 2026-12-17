@@ -82,6 +82,24 @@ class UserScreenTest {
     }
 
     @Test
+    fun pinned_repositories_come_first_in_their_own_section() {
+        val pinned = repo.copy(id = RepoId("octocat", "linguist"), description = "Language detection")
+        setContent(base.copy(pinned = listOf(pinned)))
+
+        composeRule.onNodeWithTag(PINNED_TAG).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Language detection").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("All repositories").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun without_pins_there_is_no_pinned_section() {
+        setContent(base)
+
+        composeRule.onNodeWithTag(PINNED_TAG).assertDoesNotExist()
+        composeRule.onNodeWithText("All repositories").assertDoesNotExist()
+    }
+
+    @Test
     fun the_gear_opens_the_settings_only_where_they_are_offered() {
         setContent(base.copy(offersSettings = true))
 

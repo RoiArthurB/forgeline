@@ -545,6 +545,10 @@ class FakeUserApi : UserApi {
     override suspend fun starredPage(token: String?, login: String, page: Int): ForgeResult<fr.arthurbrugiere.forgeline.core.model.RepoPage> =
         starredPages[login to page] ?: super.starredPage(token, login, page)
 
+    val pinned = mutableMapOf<String, List<RepoSummary>>()
+
+    override suspend fun pinnedRepos(token: String?, login: String) = answer(token) { pinned[login] ?: emptyList() }
+
     var lists: List<fr.arthurbrugiere.forgeline.core.model.StarList> = emptyList()
 
     override suspend fun starLists(token: String) = answer(token) { lists }

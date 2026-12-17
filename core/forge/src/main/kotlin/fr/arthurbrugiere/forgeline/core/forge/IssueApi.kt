@@ -208,6 +208,8 @@ interface UserApi {
     suspend fun starredPage(token: String?, login: String, page: Int): ForgeResult<RepoPage> =
         if (page == 1) starred(token, login).map { RepoPage(it, nextPage = null) } else ForgeResult.Success(RepoPage(emptyList(), nextPage = null))
 
+    suspend fun pinnedRepos(token: String?, login: String): ForgeResult<List<RepoSummary>> = ForgeResult.Success(emptyList())
+
     suspend fun starLists(token: String): ForgeResult<List<fr.arthurbrugiere.forgeline.core.model.StarList>> = ForgeResult.Failure(ForgeError.Unsupported)
 
     suspend fun contributions(token: String?, login: String): ForgeResult<fr.arthurbrugiere.forgeline.core.model.Contributions> =
