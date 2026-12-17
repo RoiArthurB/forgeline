@@ -58,9 +58,7 @@ class ForgejoFeedApi(
     }
 
     private suspend fun followedActivity(token: String): List<Activity> {
-        val following = httpClient.forgejoApi(forge, token, "user", "following", query = mapOf("limit" to "50"))
-        if (following.status != HttpStatusCode.OK) return emptyList()
-        val people = following.body<List<User>>().map { it.name }
+        val people = followedPeople(token)
             .sortedBy { lastRead[it] ?: 0L }
             .take(FOLLOWED_PER_REFRESH)
         val gate = Semaphore(CONCURRENCY)
@@ -78,6 +76,18 @@ class ForgejoFeedApi(
                 }
             }.awaitAll().flatten()
         }
+    }
+
+    private suspend fun followedPeople(token: String): List<String> {
+        val people = mutableListOf<String>()
+        for (page in 1..MAX_FOLLOWING_PAGES) {
+            val response = httpClient.forgejoApi(forge, token, "user", "following", query = mapOf("limit" to "$FOLLOWING_PAGE_SIZE", "page" to page.toString()))
+            if (response.status != HttpStatusCode.OK) break
+            val found = response.body<List<User>>()
+            people += found.map { it.name }
+            if (found.size < FOLLOWING_PAGE_SIZE) break
+        }
+        return people.distinct()
     }
 
     override suspend fun starredActivity(token: String, since: Instant): ForgeResult<List<FeedEvent>> = forgeCall {
@@ -157,6 +167,8 @@ class ForgejoFeedApi(
         const val PER_PERSON = 20
         const val FOLLOWED_PER_REFRESH = 20
         const val STARRED_PAGE_SIZE = 50
+        const val FOLLOWING_PAGE_SIZE = 50
+        const val MAX_FOLLOWING_PAGES = 20
 
         const val MAX_STARRED_PAGES = 10
 

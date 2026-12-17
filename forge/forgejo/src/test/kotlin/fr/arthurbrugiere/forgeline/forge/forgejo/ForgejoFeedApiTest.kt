@@ -120,6 +120,37 @@ class ForgejoFeedApiTest {
         assertThat(oneWave.receivedEvents("t", "earl-warren", page = 1)).isInstanceOf(ForgeResult.Success::class.java)
     }
 
+    @Test
+    fun people_followed_past_the_first_page_take_their_turn_in_the_feed() = runTest {
+        val everyone = (1..120).map { "person$it" }
+        val asked = mutableListOf<String>()
+        val many = with(codeberg) {
+            ForgejoFeedApi(
+                client { request ->
+                    when {
+                        request.url.encodedPath == "/api/v1/user/following" -> {
+                            val page = request.url.parameters["page"]!!.toInt()
+                            val limit = request.url.parameters["limit"]!!.toInt()
+                            json(everyone.drop((page - 1) * limit).take(limit).joinToString(",", "[", "]") { """{"login":"$it"}""" })
+                        }
+                        request.url.parameters["only-performed-by"] == "true" -> {
+                            synchronized(asked) { asked += request.url.encodedPath.split('/')[4] }
+                            json("[]")
+                        }
+                        else -> json(fixture("activities.json"))
+                    }
+                },
+                ForgeInstance.Codeberg,
+            )
+        }
+
+        repeat(6) { many.receivedEvents("t", "earl-warren", page = 1) }
+
+        assertThat(asked.toSet()).containsExactlyElementsIn(everyone)
+        assertThat(codeberg.requests.filter { it.url.encodedPath == "/api/v1/user/following" }.map { it.url.parameters["page"] }.distinct())
+            .containsExactly("1", "2", "3")
+    }
+
     private val since = java.time.Instant.parse("2026-09-01T00:00:00Z")
 
     private fun repo(owner: String, name: String, releases: Int? = 3, updatedAt: String = "2026-09-20T10:00:00Z", archived: Boolean = false) =
