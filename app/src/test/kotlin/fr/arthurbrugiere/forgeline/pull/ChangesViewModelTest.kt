@@ -3,6 +3,7 @@ package fr.arthurbrugiere.forgeline.pull
 import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.core.data.pull.DefaultPullRequestRepository
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
+import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.CommitDetails
 import fr.arthurbrugiere.forgeline.core.model.DiffLineKind
 import fr.arthurbrugiere.forgeline.core.model.FileChange
@@ -15,6 +16,7 @@ import fr.arthurbrugiere.forgeline.core.model.ReviewVerdict
 import fr.arthurbrugiere.forgeline.core.testing.FakeAccountRepository
 import fr.arthurbrugiere.forgeline.core.testing.FakeForgeClients
 import fr.arthurbrugiere.forgeline.core.testing.FakePullRequestApi
+import fr.arthurbrugiere.forgeline.core.testing.FakeRepoRepository
 import fr.arthurbrugiere.forgeline.core.testing.MainDispatcherRule
 import fr.arthurbrugiere.forgeline.core.testing.changedFile
 import fr.arthurbrugiere.forgeline.core.testing.commit
@@ -37,10 +39,11 @@ class ChangesViewModelTest {
     private val tools = RepoId("octo", "tools")
     private val pull = IssueRef(tools, 88, isPullRequest = true)
     private val drafts = fr.arthurbrugiere.forgeline.core.data.draft.InMemoryDraftStore()
+    private val repos = FakeRepoRepository()
 
     private fun test(block: suspend TestScope.() -> Unit) = runTest(mainDispatcherRule.testDispatcher) { block() }
 
-    private fun viewModel(target: ChangesTarget = ChangesTarget.Pull(pull)) = ChangesViewModel(target, repository, accounts, drafts)
+    private fun viewModel(target: ChangesTarget = ChangesTarget.Pull(pull)) = ChangesViewModel(target, repository, accounts, drafts, repos)
 
     private suspend fun signIn() = accounts.signIn(ForgeInstance.GitHub, ForgeUser("me", null, null), "tok")
 
@@ -364,5 +367,75 @@ class ChangesViewModelTest {
 
         assertThat(viewModel.state.value.comments).isEmpty()
         assertThat(viewModel.state.value.verdicts).containsExactlyElementsIn(ReviewVerdict.entries)
+    }
+
+    private val spread = "@@ -3,2 +3,2 @@\n line 3\n-old 4\n+line 4\n@@ -8,1 +8,1 @@\n-old 8\n+line 8"
+
+    private val source = (1..10).joinToString("\n", postfix = "\n") { "line $it" }
+
+    @Test
+    fun hidden_lines_of_a_pull_request_are_read_at_its_last_commit() = test {
+        api.files = listOf(listOf(changedFile("a.kt", patch = spread)))
+        api.commits = listOf(commit("first"), commit("last"))
+        repos.files["a.kt"] = ForgeResult.Success(source)
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        val diff = viewModel.state.value.files!!.single()
+        assertThat(diff.gaps.map { it?.count }).containsExactly(2, 3, null).inOrder()
+
+        viewModel.reveal("a.kt", 1)
+        assertThat(viewModel.state.value.revealing).containsExactly(GapKey("a.kt", 1))
+        advanceUntilIdle()
+
+        assertThat(repos.calls).contains("file:octo/tools:a.kt@last")
+        assertThat(viewModel.state.value.revealing).isEmpty()
+        assertThat(viewModel.state.value.revealedLines(diff, 1)!!.map { it.text }).containsExactly("line 5", "line 6", "line 7").inOrder()
+        assertThat(viewModel.state.value.revealedLines(diff, 1)!!.map { it.oldNumber to it.newNumber }).containsExactly(5 to 5, 6 to 6, 7 to 7).inOrder()
+        assertThat(viewModel.state.value.revealedLines(diff, 0)).isNull()
+
+        viewModel.reveal("a.kt", 2)
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.revealedLines(diff, 2)!!.map { it.text }).containsExactly("line 9", "line 10").inOrder()
+        assertThat(repos.calls.count { it.startsWith("file:") }).isEqualTo(1)
+    }
+
+    @Test
+    fun hidden_lines_of_a_commit_are_read_at_that_commit() = test {
+        api.commitDetails["abc"] = CommitDetails(commit("abc"), listOf(changedFile("a.kt", patch = spread)))
+        repos.files["a.kt"] = ForgeResult.Success(source)
+        val viewModel = viewModel(ChangesTarget.OfCommit(tools, "abc"))
+        advanceUntilIdle()
+
+        viewModel.reveal("a.kt", 0)
+        advanceUntilIdle()
+
+        assertThat(repos.calls).contains("file:octo/tools:a.kt@abc")
+        assertThat(viewModel.state.value.revealedLines(viewModel.state.value.files!!.single(), 0)!!.map { it.text }).containsExactly("line 1", "line 2").inOrder()
+    }
+
+    @Test
+    fun hidden_lines_that_can_t_be_read_say_so() = test {
+        api.files = listOf(listOf(changedFile("a.kt", patch = spread)))
+        api.commits = listOf(commit("last"))
+        repos.files["a.kt"] = ForgeResult.Failure(ForgeError.Http(404, "Not Found"))
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.reveal("a.kt", 0)
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.revealFailed).isTrue()
+        assertThat(viewModel.state.value.revealed).isEmpty()
+        viewModel.revealFailedShown()
+        assertThat(viewModel.state.value.revealFailed).isFalse()
+    }
+
+    @Test
+    fun changed_words_are_found_once_per_file() = test {
+        api.files = listOf(listOf(changedFile("a.kt", patch = "@@ -1,1 +1,1 @@\n-val b = 2\n+val b = 3")))
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.files!!.single().wordMarks.single()).containsExactly(0, listOf(8..8), 1, listOf(8..8))
     }
 }
