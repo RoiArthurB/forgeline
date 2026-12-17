@@ -182,6 +182,8 @@ data class Release(
     val isLatest: Boolean = false,
 )
 
+data class ReleasePage(val releases: List<Release>, val nextPage: Int?)
+
 data class ReleaseAsset(val name: String, val sizeBytes: Long, val downloads: Int?, val url: String)
 
 fun List<Release>.withLatest(): List<Release> {

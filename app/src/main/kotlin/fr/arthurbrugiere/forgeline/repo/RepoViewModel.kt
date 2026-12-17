@@ -98,6 +98,7 @@ data class RepoUiState(
     val discussions: Loadable<List<DiscussionSummary>> = Loadable.Idle,
     val discussionPaging: ListPaging = ListPaging(),
     val releases: Loadable<List<Release>> = Loadable.Idle,
+    val releasePaging: ListPaging = ListPaging(),
     val runs: Loadable<List<WorkflowRun>> = Loadable.Idle,
     val ref: String? = null,
     val refs: Loadable<GitRefs> = Loadable.Idle,
@@ -392,6 +393,7 @@ class RepoViewModel @AssistedInject constructor(
     fun loadMore() {
         val tab = local.value.tab
         if (tab == RepoTab.DISCUSSIONS) return loadMoreDiscussions()
+        if (tab == RepoTab.RELEASES) return loadMoreReleases()
         val query = query(tab) ?: return
         val paging = paging(tab)
         val page = paging.next ?: return
@@ -411,6 +413,31 @@ class RepoViewModel @AssistedInject constructor(
                         if (tab == RepoTab.ISSUES) state.copy(issues = state.issues.plus(result.value)) else state.copy(pulls = state.pulls.plus(result.value))
                     }
                     setPaging(tab) { ListPaging(next = (page + 1).takeIf { result.value.size >= IssueQuery.PAGE_SIZE }) }
+                }
+            }
+        }
+    }
+
+    private var releasesNext: Int? = null
+
+    private fun loadMoreReleases() {
+        val page = releasesNext ?: return
+        if (local.value.releasePaging.isLoading) return
+        local.update { it.copy(releasePaging = it.releasePaging.copy(isLoading = true, failed = false)) }
+        viewModelScope.launch {
+            val result = repos.releasePage(canonicalId(), page)
+            if (releasesNext != page) return@launch
+            when (result) {
+                is ForgeResult.Failure -> local.update { it.copy(releasePaging = it.releasePaging.copy(isLoading = false, failed = true)) }
+                is ForgeResult.Success -> {
+                    releasesNext = result.value.nextPage
+                    local.update { state ->
+                        val listed = (state.releases as? Loadable.Loaded)?.value.orEmpty()
+                        state.copy(
+                            releases = Loadable.Loaded((listed + result.value.releases).distinctBy { it.tag }),
+                            releasePaging = ListPaging(next = result.value.nextPage),
+                        )
+                    }
                 }
             }
         }
@@ -483,7 +510,10 @@ class RepoViewModel @AssistedInject constructor(
                     is ForgeResult.Failure -> page
                     is ForgeResult.Success -> ForgeResult.Success(page.value.items).also { discussionsAfter = page.value.next }
                 }
-                RepoTab.RELEASES -> repos.releases(id)
+                RepoTab.RELEASES -> when (val page = repos.releasePage(id, 1)) {
+                    is ForgeResult.Failure -> page
+                    is ForgeResult.Success -> ForgeResult.Success(page.value.releases).also { releasesNext = page.value.nextPage }
+                }
                 RepoTab.ACTIONS -> repos.workflowRuns(id)
                 RepoTab.README -> return@launch
             }
@@ -510,7 +540,10 @@ class RepoViewModel @AssistedInject constructor(
                 discussions = value as Loadable<List<DiscussionSummary>>,
                 discussionPaging = ListPaging(next = 2.takeIf { value is Loadable.Loaded<*> && discussionsAfter != null }),
             )
-            RepoTab.RELEASES -> state.copy(releases = value as Loadable<List<Release>>)
+            RepoTab.RELEASES -> state.copy(
+                releases = value as Loadable<List<Release>>,
+                releasePaging = ListPaging(next = releasesNext.takeIf { value is Loadable.Loaded<*> }),
+            )
             RepoTab.ACTIONS -> state.copy(runs = value as Loadable<List<WorkflowRun>>)
             RepoTab.README -> state
         }

@@ -7,6 +7,7 @@ import fr.arthurbrugiere.forgeline.core.data.trending.RefreshResult
 import fr.arthurbrugiere.forgeline.core.forge.ForgeClients
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
+import fr.arthurbrugiere.forgeline.core.forge.map
 import fr.arthurbrugiere.forgeline.core.model.ConversationFilter
 import fr.arthurbrugiere.forgeline.core.model.Discussion
 import fr.arthurbrugiere.forgeline.core.model.DiscussionCategory
@@ -24,6 +25,7 @@ import fr.arthurbrugiere.forgeline.core.model.Reaction
 import fr.arthurbrugiere.forgeline.core.model.Readme
 import fr.arthurbrugiere.forgeline.core.model.Release
 import fr.arthurbrugiere.forgeline.core.model.ReleaseDraft
+import fr.arthurbrugiere.forgeline.core.model.ReleasePage
 import fr.arthurbrugiere.forgeline.core.model.RepoDetails
 import fr.arthurbrugiere.forgeline.core.model.RepoFile
 import fr.arthurbrugiere.forgeline.core.model.RepoId
@@ -73,6 +75,8 @@ interface RepoRepository {
     suspend fun pinnedIssues(id: RepoId): ForgeResult<List<IssueSummary>>
 
     suspend fun releases(id: RepoId): ForgeResult<List<Release>>
+
+    suspend fun releasePage(id: RepoId, page: Int): ForgeResult<ReleasePage>
 
     suspend fun languages(id: RepoId): ForgeResult<List<RepoLanguage>>
 
@@ -272,9 +276,14 @@ class DefaultRepoRepository @Inject constructor(
 
     override suspend fun forks(id: RepoId, page: Int) = clients.repos(id.forge).forks(token(id), id, page)
 
-    override suspend fun releases(id: RepoId) = clients.repos(id.forge).releases(token(id), id).also { result ->
-        if (result is ForgeResult.Success) result.value.forEach { seenReleases[id to it.tag] = it }
-    }.remember(listKeyNow(id, "releases"))
+    override suspend fun releases(id: RepoId) = releasePage(id, page = 1).map { it.releases }
+
+    override suspend fun releasePage(id: RepoId, page: Int): ForgeResult<ReleasePage> = clients.repos(id.forge).releasePage(token(id), id, page).also { result ->
+        if (result is ForgeResult.Success) {
+            result.value.releases.forEach { seenReleases[id to it.tag] = it }
+            if (page == 1) synchronized(lists) { lists[listKeyNow(id, "releases")] = result.value.releases }
+        }
+    }
 
     override fun cachedRelease(id: RepoId, tag: String): Release? = seenReleases[id to tag]
 

@@ -14,6 +14,7 @@ import fr.arthurbrugiere.forgeline.core.model.IssueSummary
 import fr.arthurbrugiere.forgeline.core.model.Readme
 import fr.arthurbrugiere.forgeline.core.model.Release
 import fr.arthurbrugiere.forgeline.core.model.ReleaseDraft
+import fr.arthurbrugiere.forgeline.core.model.ReleasePage
 import fr.arthurbrugiere.forgeline.core.model.RepoDetails
 import fr.arthurbrugiere.forgeline.core.model.RepoFile
 import fr.arthurbrugiere.forgeline.core.model.RepoFileType
@@ -163,9 +164,16 @@ class ForgejoRepoApi(private val httpClient: HttpClient, private val forge: Forg
         }
     }
 
-    override suspend fun releases(token: String?, id: RepoId): ForgeResult<List<Release>> = forgeCall {
-        get(token, id, "releases", query = mapOf("limit" to "30"))
-            .toResult { body<List<ApiRelease>>().filterNot { it.isDraft }.map { it.toModel() }.withLatest() }
+    override suspend fun releases(token: String?, id: RepoId): ForgeResult<List<Release>> = releasePage(token, id, page = 1).map { it.releases }
+
+    override suspend fun releasePage(token: String?, id: RepoId, page: Int): ForgeResult<ReleasePage> = forgeCall {
+        get(token, id, "releases", query = mapOf("limit" to "$RELEASES_PER_PAGE", "page" to "$page"))
+            .toResult {
+                val all = body<List<ApiRelease>>()
+                val listed = all.filterNot { it.isDraft }.map { it.toModel() }
+                val more = nextPage()?.takeIf { it > page } ?: (page + 1).takeIf { all.size == RELEASES_PER_PAGE }
+                ReleasePage(if (page == 1) listed.withLatest() else listed, more)
+            }
     }
 
     override suspend fun release(token: String?, id: RepoId, tag: String): ForgeResult<Release> = forgeCall {
@@ -233,3 +241,5 @@ class ForgejoRepoApi(private val httpClient: HttpClient, private val forge: Forg
 }
 
 private const val FORKS_PER_PAGE = 30
+
+internal const val RELEASES_PER_PAGE = 30

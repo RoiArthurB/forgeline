@@ -533,6 +533,7 @@ fun RepoScreen(
                                 }
                                 loadable(state.releases, R.string.repo_no_releases, onRetryTab) { releases ->
                                     items(releases, key = { "release-${it.tag}" }) { ReleaseRow(it, nowMillis, onClick = { onOpenRelease(it.tag) }) }
+                                    more(state.releasePaging, onLoadMore)
                                 }
                             }
                             RepoTab.ACTIONS -> {

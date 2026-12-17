@@ -91,6 +91,21 @@ class ForgejoRepoApiTest {
     }
 
     @Test
+    fun releases_come_a_page_at_a_time() = runTest {
+        val api = with(codeberg) {
+            api { json(fixture("releases.json"), headers = mapOf("Link" to "<https://codeberg.org/api/v1/repos/forgejo/forgejo/releases?limit=30&page=3>; rel=\"next\"")) }
+        }
+
+        val page = api.releasePage(null, forgejo, 2).value()
+
+        assertThat(page.releases).isNotEmpty()
+        assertThat(page.releases.none { it.isLatest }).isTrue()
+        assertThat(page.nextPage).isEqualTo(3)
+        assertThat(codeberg.requests.single().url.parameters["page"]).isEqualTo("2")
+        assertThat(codeberg.requests.single().url.parameters["limit"]).isEqualTo("30")
+    }
+
+    @Test
     fun signed_out_no_rights_are_read() = runTest {
         assertThat(with(codeberg) { api { json(fixture("repo.json")) } }.repoAndRights(null, forgejo).value().second).isNull()
     }

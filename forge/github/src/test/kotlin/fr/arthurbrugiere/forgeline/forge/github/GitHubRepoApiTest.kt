@@ -78,6 +78,33 @@ class GitHubRepoApiTest {
     }
 
     @Test
+    fun releases_past_the_first_page_come_a_page_at_a_time_without_a_latest_mark() = runTest {
+        val api = api {
+            respond(
+                fixture("releases.json"),
+                HttpStatusCode.OK,
+                headersOf(HttpHeaders.ContentType to listOf("application/json"), HttpHeaders.Link to listOf("<https://api.github.com/repositories/1/releases?page=3>; rel=\"next\"")),
+            )
+        }
+
+        val page = api.releasePage(null, paperclip, 2).value()
+
+        assertThat(page.releases).isNotEmpty()
+        assertThat(page.releases.none { it.isLatest }).isTrue()
+        assertThat(page.nextPage).isEqualTo(3)
+        assertThat(requests.single().url.parameters["page"]).isEqualTo("2")
+        assertThat(requests.single().url.parameters["per_page"]).isEqualTo("30")
+    }
+
+    @Test
+    fun the_last_page_of_releases_has_no_next_one() = runTest {
+        val page = api { json(fixture("releases.json")) }.releasePage(null, paperclip, 1).value()
+
+        assertThat(page.nextPage).isNull()
+        assertThat(page.releases.count { it.isLatest }).isEqualTo(1)
+    }
+
+    @Test
     fun parses_repository_details() = runTest {
         val repo = api { json(fixture("repo.json")) }.repo(null, paperclip).value()
 

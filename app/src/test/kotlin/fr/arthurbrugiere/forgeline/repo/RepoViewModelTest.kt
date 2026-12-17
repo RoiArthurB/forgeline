@@ -1032,6 +1032,49 @@ class RepoViewModelTest {
     }
 
     @Test
+    fun releases_past_the_first_page_load_as_the_list_ends() = test {
+        cache()
+        fun release(tag: String) = fr.arthurbrugiere.forgeline.core.model.Release(tag, null, "Notes", null, false, null)
+        repos.releases = ForgeResult.Success(listOf(release("v3"), release("v2")))
+        repos.releasesNextPage = 2
+        repos.laterReleases[2] = ForgeResult.Success(fr.arthurbrugiere.forgeline.core.model.ReleasePage(listOf(release("v2"), release("v1")), nextPage = null))
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        viewModel.selectTab(RepoTab.RELEASES)
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.releasePaging).isEqualTo(ListPaging(next = 2))
+
+        viewModel.loadMore()
+        viewModel.loadMore()
+        advanceUntilIdle()
+
+        assertThat((viewModel.state.value.releases as Loadable.Loaded).value.map { it.tag }).containsExactly("v3", "v2", "v1").inOrder()
+        assertThat(viewModel.state.value.releasePaging.next).isNull()
+        assertThat(repos.calls.count { it == "releases:octo/repo page 2" }).isEqualTo(1)
+    }
+
+    @Test
+    fun releases_that_couldn_t_load_further_say_so_and_can_be_asked_again() = test {
+        cache()
+        repos.releases = ForgeResult.Success(listOf(fr.arthurbrugiere.forgeline.core.model.Release("v2", null, "Notes", null, false, null)))
+        repos.releasesNextPage = 2
+        repos.laterReleases[2] = ForgeResult.Failure(ForgeError.Network)
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        viewModel.selectTab(RepoTab.RELEASES)
+        advanceUntilIdle()
+
+        viewModel.loadMore()
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.releasePaging).isEqualTo(ListPaging(next = 2, failed = true))
+        repos.laterReleases[2] = ForgeResult.Success(fr.arthurbrugiere.forgeline.core.model.ReleasePage(emptyList(), nextPage = null))
+        viewModel.loadMore()
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.releasePaging.next).isNull()
+    }
+
+    @Test
     fun a_page_is_asked_for_once_however_often_the_end_is_reached() = test {
         cache()
         repos.issues = ForgeResult.Success(page(1))
