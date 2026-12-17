@@ -3,6 +3,7 @@ package fr.arthurbrugiere.forgeline.inbox
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.text.TextLayoutResult
 import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.PHONE
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
@@ -108,6 +110,44 @@ class InboxScreenTest {
 
         composeRule.onNode(hasText("Everything else") and hasContentDescription("1 unread")).assertIsDisplayed()
         composeRule.onNode(hasText("Needs you") and hasContentDescription("2 unread")).assertIsDisplayed()
+    }
+
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun a_long_repository_that_needs_you_drops_its_owner_and_keeps_its_number() {
+        val long = notificationThread("3988", repo = "gama-platform-community/gama-headless", title = "Fix socket binding", reason = NotificationReason.REVIEW_REQUESTED)
+        setContent(grouped.copy(groups = listOf(SectionGroup(InboxSection.NEEDS_YOU, listOf(long)))))
+
+        val shown = composeRule.onNodeWithText("Review requested", substring = true, useUnmergedTree = true).fetchSemanticsNode()
+        val layouts = mutableListOf<TextLayoutResult>()
+        shown.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        assertThat(layouts.single().layoutInput.text.text).isEqualTo("Review requested · gama-headless #3988")
+        assertThat(layouts.single().hasVisualOverflow).isFalse()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-xhdpi", fontScale = 2f)
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun with_large_fonts_a_repository_that_would_break_mid_word_drops_its_owner() {
+        val assigned = notificationThread("108", repo = "gitlab-org/gitlab-runner", title = "Honour custom CA bundle", reason = NotificationReason.ASSIGN)
+        setContent(grouped.copy(groups = listOf(SectionGroup(InboxSection.NEEDS_YOU, listOf(assigned)))))
+
+        composeRule.onNodeWithText("Assigned · gitlab-runner #108", substring = true, useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = PHONE, fontScale = 2f)
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun with_large_fonts_a_title_is_never_cut() {
+        val title = "Fix headless socket binding on container startup when the port is taken"
+        val long = notificationThread("3988", repo = "gama-platform/gama", title = title, reason = NotificationReason.REVIEW_REQUESTED)
+        setContent(grouped.copy(groups = listOf(SectionGroup(InboxSection.NEEDS_YOU, listOf(long)))))
+
+        val node = composeRule.onNodeWithText(title, useUnmergedTree = true).fetchSemanticsNode()
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        assertThat(layouts.single().lineCount).isGreaterThan(2)
+        assertThat(layouts.single().hasVisualOverflow).isFalse()
     }
 
     @Test

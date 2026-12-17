@@ -411,19 +411,23 @@ private fun ThreadRow(
             Column(Modifier.weight(1f)) {
                 val large = LocalDensity.current.fontScale > 1.3f
                 val time = relative(thread.updatedAt, nowMillis, abbreviated = true)
-                val source = buildAnnotatedString {
+                val reason = stringResource(thread.reason.label)
+                var dropOwner by remember(thread.key, large) { mutableStateOf(false) }
+                val kind = thread.kindLabel()
+                fun source(owner: Boolean) = buildAnnotatedString {
                     if (needsYou) {
-                        withStyle(SpanStyle(color = colors.accent, fontWeight = FontWeight.SemiBold)) { append(stringResource(thread.reason.label)) }
+                        withStyle(SpanStyle(color = colors.accent, fontWeight = FontWeight.SemiBold)) { append(reason) }
                         append(" · ")
-                        append((thread.repo.fullName + (thread.number?.let { " #$it" } ?: "")).unbreakable())
+                        append(((if (owner) thread.repo.fullName else thread.repo.name) + (thread.number?.let { " #$it" } ?: "")).unbreakable())
                     } else {
-                        append(thread.kindLabel())
+                        append(kind)
                         thread.number?.let { append(" #$it") }
                         append(" · ")
-                        append(stringResource(thread.reason.label))
+                        append(reason)
                     }
                     if (large) append(" · ${time.replace(' ', '\u00A0')}")
                 }
+                val source = source(owner = !dropOwner)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         source,
@@ -431,6 +435,14 @@ private fun ThreadRow(
                         color = colors.inkMuted,
                         maxLines = if (large) 3 else 1,
                         overflow = TextOverflow.Ellipsis,
+                        onTextLayout = { layout ->
+                            if (needsYou && !dropOwner) {
+                                val repoStart = reason.length + 3
+                                val repoEnd = repoStart + thread.repo.fullName.unbreakable().length - 1
+                                val split = repoEnd <= layout.layoutInput.text.length && layout.getLineForOffset(repoStart) != layout.getLineForOffset(repoEnd)
+                                if (layout.hasVisualOverflow || split) dropOwner = true
+                            }
+                        },
                         modifier = Modifier.weight(1f),
                     )
                     if (!large) {
@@ -441,7 +453,7 @@ private fun ThreadRow(
                     thread.title,
                     style = Soft.type.rowTitle.copy(fontWeight = if (thread.unread) FontWeight.SemiBold else FontWeight.Normal),
                     color = titleColor,
-                    maxLines = 2,
+                    maxLines = if (large) Int.MAX_VALUE else 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 1.dp),
                 )
