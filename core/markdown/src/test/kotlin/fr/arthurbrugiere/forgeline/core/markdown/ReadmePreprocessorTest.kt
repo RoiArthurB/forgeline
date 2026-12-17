@@ -225,6 +225,20 @@ class ReadmePreprocessorTest {
     }
 
     @Test
+    fun html_attributes_are_read_as_html_reads_them() {
+        assertThat(prepare("""<img data-src="https://example.com/lazy.png" src='https://example.com/real.png' alt="Tom &amp; Jerry">"""))
+            .isEqualTo("![Tom & Jerry](https://example.com/real.png)")
+        assertThat(prepare("""<a title="src=no" href=docs/guide.md>Guide</a>"""))
+            .isEqualTo("[Guide](https://github.com/octo/repo/blob/main/docs/guide.md)")
+    }
+
+    @Test
+    fun any_named_html_entity_is_written_as_its_character() {
+        assertThat(prepare("I &hearts; it &check; &euro;5 &frac12;")).isEqualTo("I ♥ it ✓ €5 ½")
+        assertThat(prepare("&notanentity;")).isEqualTo("&notanentity;")
+    }
+
+    @Test
     fun videos_become_links_since_they_cannot_play_inline() {
         assertThat(prepare("""<video src="https://github.com/user-attachments/assets/abc" width="600" controls></video>""").trim())
             .isEqualTo("[▶ Watch video](https://github.com/user-attachments/assets/abc)")
