@@ -157,26 +157,16 @@ fun Modifier.softPressable(
     onLongClick: (() -> Unit)? = null,
     onLongClickLabel: String? = null,
     onClick: () -> Unit,
-): Modifier = composed {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val focused by interaction.collectIsFocusedAsState()
-    background(if (pressed || focused) Soft.colors.surface else Color.Transparent)
-        .combinedClickable(
-            interactionSource = interaction, indication = null, role = role,
-            onLongClick = onLongClick, onLongClickLabel = onLongClickLabel, onClick = onClick,
-        )
-}
+): Modifier = combinedClickable(
+    interactionSource = null,
+    indication = RowPress,
+    role = role,
+    onLongClickLabel = onLongClickLabel,
+    onLongClick = onLongClick,
+    onClick = onClick,
+)
 
-fun Modifier.rowHairline(start: Dp = 0.dp): Modifier = composed {
-    val color = Soft.colors.hairline
-    drawBehind {
-        val inset = start.toPx()
-        val y = size.height - 0.5f
-        val (from, to) = if (layoutDirection == LayoutDirection.Ltr) inset to size.width else 0f to size.width - inset
-        drawLine(color, Offset(from, y), Offset(to, y), strokeWidth = 1f)
-    }
-}
+fun Modifier.rowHairline(start: Dp = 0.dp): Modifier = this then RowHairlineElement(start)
 
 @Composable
 fun SoftHairline(modifier: Modifier = Modifier, color: Color = Soft.colors.hairline) {
