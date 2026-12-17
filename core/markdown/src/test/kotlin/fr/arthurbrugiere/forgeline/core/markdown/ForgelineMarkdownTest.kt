@@ -13,6 +13,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.dp
 import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.core.ui.theme.ForgelineTheme
 import kotlinx.coroutines.runBlocking
@@ -39,6 +41,37 @@ class ForgelineMarkdownTest {
         composeRule.onNodeWithText("guide", substring = true).performClick()
 
         assertThat(clicked).containsExactly("https://example.com/guide")
+    }
+
+    @Test
+    fun a_long_table_cell_wraps_onto_more_lines_instead_of_being_cut() {
+        val long = "This option keeps every downloaded artifact on disk until the next full cleanup runs"
+        val state = parseForgeMarkdown("| Option | What it does |\n| --- | --- |\n| `keep` | $long |\n")
+        composeRule.setContent {
+            ForgelineTheme {
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.width(320.dp)) {
+                    ForgelineMarkdown(state, onLinkClick = {})
+                }
+            }
+        }
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        composeRule.onNodeWithText(long, substring = true)
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
+
+        val layout = layouts.single()
+        assertThat(layout.lineCount).isGreaterThan(1)
+        assertThat(layout.isLineEllipsized(layout.lineCount - 1)).isFalse()
+        assertThat(layout.hasVisualOverflow).isFalse()
+        composeRule.onNodeWithTag(MARKDOWN_TABLE_TAG).assertIsDisplayed()
+    }
+
+    @Test
+    fun a_table_column_takes_the_room_its_words_need_up_to_a_cap() {
+        assertThat(tableColumnWidths(intArrayOf(50, 900), intArrayOf(40, 120), cap = 280, available = 600).toList()).isEqualTo(listOf(50, 550))
+        assertThat(tableColumnWidths(intArrayOf(50, 900), intArrayOf(40, 120), cap = 280, available = 1000).toList()).isEqualTo(listOf(52, 948))
+        assertThat(tableColumnWidths(intArrayOf(50, 100), intArrayOf(10, 10), cap = 280, available = 600).toList()).isEqualTo(listOf(200, 400))
+        assertThat(tableColumnWidths(intArrayOf(500, 900), intArrayOf(40, 120), cap = 280, available = 400).toList()).isEqualTo(listOf(280, 280))
+        assertThat(tableColumnWidths(intArrayOf(500, 900), intArrayOf(40, 360), cap = 280, available = 400).toList()).isEqualTo(listOf(280, 360))
     }
 
     @Test

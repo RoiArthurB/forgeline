@@ -221,6 +221,7 @@ private fun Rendered(state: State, modifier: Modifier) {
             setextHeading2 = { AnchoredHeading(it, it.typography.h2, MarkdownTokenTypes.SETEXT_CONTENT) },
             image = { BlockPicture(it) },
             inlineImage = { InlinePicture(it) },
+            table = { ForgelineTable(it.content, it.node, it.typography.table) },
         ),
     )
 }
