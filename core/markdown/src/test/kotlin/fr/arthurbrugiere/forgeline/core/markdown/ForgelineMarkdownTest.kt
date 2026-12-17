@@ -44,6 +44,7 @@ class ForgelineMarkdownTest {
     }
 
     @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     fun a_long_table_cell_wraps_onto_more_lines_instead_of_being_cut() {
         val long = "This option keeps every downloaded artifact on disk until the next full cleanup runs"
         val state = parseForgeMarkdown("| Option | What it does |\n| --- | --- |\n| `keep` | $long |\n")
