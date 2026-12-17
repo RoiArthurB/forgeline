@@ -7,7 +7,6 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -15,6 +14,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -340,11 +340,11 @@ class ChangesScreenTest {
         setContent(ChangesUiState(pull, files = files, isLoading = false, viewed = setOf("src/File2.kt")))
 
         composeRule.onNodeWithContentDescription("All files").performClick()
-        composeRule.onNodeWithText("2 of 30 viewed").assertIsDisplayed()
-        composeRule.onNode(hasScrollAction() and hasAnyDescendant(hasText("File1.kt"))).performScrollToNode(hasText("File25.kt"))
+        composeRule.onNodeWithText("1 of 30 viewed").assertIsDisplayed()
+        composeRule.onNodeWithTag(FILES_LIST_TAG).performScrollToNode(hasText("File25.kt"))
         composeRule.onNodeWithText("File25.kt").performClick()
 
-        composeRule.onNodeWithText("2 of 30 viewed").assertDoesNotExist()
+        composeRule.onNodeWithText("1 of 30 viewed").assertDoesNotExist()
         composeRule.onNodeWithText("src/File25.kt").assertIsDisplayed()
     }
 

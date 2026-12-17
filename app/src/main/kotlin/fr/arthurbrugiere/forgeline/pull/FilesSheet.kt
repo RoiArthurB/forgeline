@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -33,6 +34,8 @@ import fr.arthurbrugiere.forgeline.R
 import fr.arthurbrugiere.forgeline.core.ui.soft.Soft
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTag
 import fr.arthurbrugiere.forgeline.core.ui.soft.rememberFullHeightSheetState
+
+internal const val FILES_LIST_TAG = "changes-files"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,7 +53,7 @@ internal fun FilesSheet(files: List<FileDiff>, viewed: Set<String>, onPick: (Str
             if (seen > 0) {
                 Text(stringResource(R.string.changes_files_viewed, seen, files.size), style = Soft.type.meta, color = colors.inkMuted, modifier = Modifier.padding(horizontal = 20.dp))
             }
-            LazyColumn(Modifier.padding(top = 8.dp)) {
+            LazyColumn(Modifier.padding(top = 8.dp).testTag(FILES_LIST_TAG)) {
                 items(files, key = { it.file.path }) { diff ->
                     FileChoice(diff, diff.file.path in viewed, onClick = { onPick(diff.file.path) })
                 }
