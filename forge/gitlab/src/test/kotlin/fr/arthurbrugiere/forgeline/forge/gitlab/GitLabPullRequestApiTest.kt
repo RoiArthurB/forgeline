@@ -54,6 +54,14 @@ class GitLabPullRequestApiTest {
         "head_pipeline":{"id":2932580967,"status":"running","web_url":"https://gitlab.com/gitlab-org/gitlab-runner/-/pipelines/2932580967"},"user":{"can_merge":true}}"""
 
     @Test
+    fun a_merge_request_s_head_is_its_sha() = runTest {
+        val sha = api { json(captured("merge_request.json")) }.headSha(null, mr).value()
+
+        assertThat(sha).isEqualTo("21ace5991b15405df8c93076345de80774625f5c")
+        assertThat(requests.single().url.encodedPath).isEqualTo("$base/merge_requests/7606")
+    }
+
+    @Test
     fun the_files_of_a_merge_request_are_counted_from_their_changes() = runTest {
         val files = api {
             json(

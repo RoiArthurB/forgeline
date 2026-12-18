@@ -83,6 +83,12 @@ class GitHubPullRequestApi(
         response.toResult { ChangedFiles(body<List<PrFileJson>>().map { it.toModel() }, nextPage()) }
     }
 
+    override suspend fun headSha(token: String?, ref: IssueRef): ForgeResult<String> = forgeCall {
+        val pull = pull(token, ref)
+        if (pull.status != HttpStatusCode.OK) return@forgeCall pull.failure()
+        pull.body<PrPullJson>().head.sha.ifEmpty { null }?.let { ForgeResult.Success(it) } ?: ForgeResult.Failure(ForgeError.Http(404, "No head commit"))
+    }
+
     override suspend fun commits(token: String?, ref: IssueRef): ForgeResult<List<Commit>> = forgeCall {
         val first = pull(token, ref, "commits", query = mapOf("per_page" to "100"))
         if (first.status != HttpStatusCode.OK) return@forgeCall first.failure()

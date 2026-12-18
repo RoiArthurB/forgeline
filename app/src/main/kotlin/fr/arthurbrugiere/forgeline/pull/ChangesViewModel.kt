@@ -338,7 +338,7 @@ class ChangesViewModel @AssistedInject constructor(
     private suspend fun headCommit(): String? {
         head?.let { return it }
         if (target !is ChangesTarget.Pull) return null
-        return (repository.commits(target.ref) as? ForgeResult.Success)?.value?.lastOrNull()?.sha?.also { head = it }
+        return (repository.headSha(target.ref) as? ForgeResult.Success)?.value?.also { head = it }
     }
 
     private fun read(file: ChangedFile) = FileDiff(file, file.patch?.let(::parsePatch).orEmpty())

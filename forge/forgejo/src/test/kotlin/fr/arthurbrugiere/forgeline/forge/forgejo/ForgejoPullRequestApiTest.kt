@@ -83,6 +83,14 @@ class ForgejoPullRequestApiTest {
     ]"""
 
     @Test
+    fun a_pull_request_s_head_is_read_from_the_pull_request() = runTest {
+        val sha = with(codeberg) { api { json(fixture("pull.json")) } }.headSha(null, pull).value()
+
+        assertThat(sha).isEqualTo("6456bff2319d65a6af33113380675966bf6478a9")
+        assertThat(codeberg.requests.single().url.encodedPath).isEqualTo("$base/pulls/14792")
+    }
+
+    @Test
     fun the_commits_of_a_pull_request_are_asked_for_without_what_slows_them() = runTest {
         val commits = with(codeberg) { api { json(commitsJson) } }.commits(null, pull).value()
 

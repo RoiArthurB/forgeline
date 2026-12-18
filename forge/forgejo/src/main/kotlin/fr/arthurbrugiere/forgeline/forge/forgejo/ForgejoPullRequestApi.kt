@@ -62,6 +62,12 @@ class ForgejoPullRequestApi(private val httpClient: HttpClient, private val forg
         diff(token, ref.repo, "pulls", "${ref.number}.diff").map { ChangedFiles(parseUnifiedDiff(it), null) }
     }
 
+    override suspend fun headSha(token: String?, ref: IssueRef): ForgeResult<String> = forgeCall {
+        val pull = repo(token, ref.repo, "pulls", ref.number.toString())
+        if (pull.status != HttpStatusCode.OK) return@forgeCall pull.failure()
+        pull.body<PullRequest>().head?.sha?.ifEmpty { null }?.let { ForgeResult.Success(it) } ?: ForgeResult.Failure(ForgeError.Http(404, "No head commit"))
+    }
+
     override suspend fun commits(token: String?, ref: IssueRef): ForgeResult<List<Commit>> = forgeCall {
         val commits = mutableListOf<ApiCommit>()
         var page: Int? = 1

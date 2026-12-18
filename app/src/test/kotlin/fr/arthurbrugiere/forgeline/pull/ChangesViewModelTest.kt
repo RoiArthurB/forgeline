@@ -400,6 +400,22 @@ class ChangesViewModelTest {
     }
 
     @Test
+    fun hidden_lines_are_read_at_the_pull_request_s_head_even_past_its_listed_commits() = test {
+        api.files = listOf(listOf(changedFile("a.kt", patch = spread)))
+        api.commits = listOf(commit("first"), commit("250th"))
+        api.headSha = "tip"
+        repos.files["a.kt"] = ForgeResult.Success(source)
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.reveal("a.kt", 0)
+        advanceUntilIdle()
+
+        assertThat(repos.calls).contains("file:octo/tools:a.kt@tip")
+        assertThat(repos.calls.none { it.endsWith("@250th") }).isTrue()
+    }
+
+    @Test
     fun hidden_lines_of_a_commit_are_read_at_that_commit() = test {
         api.commitDetails["abc"] = CommitDetails(commit("abc"), listOf(changedFile("a.kt", patch = spread)))
         repos.files["a.kt"] = ForgeResult.Success(source)

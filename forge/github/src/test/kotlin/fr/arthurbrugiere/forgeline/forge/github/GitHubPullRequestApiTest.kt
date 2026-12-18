@@ -96,6 +96,14 @@ class GitHubPullRequestApiTest {
     }
 
     @Test
+    fun a_pull_request_s_head_is_read_from_the_pull_request_however_many_commits_it_has() = runTest {
+        val sha = api { json("""{"head":{"sha":"abc123"},"commits":400}""") }.headSha("tok", pull).value()
+
+        assertThat(sha).isEqualTo("abc123")
+        assertThat(requests.single().path).isEqualTo("/repos/octo/tools/pulls/88")
+    }
+
+    @Test
     fun checks_gather_check_runs_and_statuses_of_the_latest_commit() = runTest {
         val checks = api { request ->
             when {

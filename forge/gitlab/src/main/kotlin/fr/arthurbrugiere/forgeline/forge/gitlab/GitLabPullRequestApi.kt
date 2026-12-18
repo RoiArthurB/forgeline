@@ -49,6 +49,12 @@ class GitLabPullRequestApi(private val httpClient: HttpClient, private val forge
         response.toResult { ChangedFiles(body<List<MrDiffJson>>().map { it.toModel() }, nextPage()) }
     }
 
+    override suspend fun headSha(token: String?, ref: IssueRef): ForgeResult<String> = forgeCall {
+        val mr = mergeRequest(token, ref)
+        if (mr.status != HttpStatusCode.OK) return@forgeCall mr.failure()
+        mr.body<MrJson>().sha?.ifEmpty { null }?.let { ForgeResult.Success(it) } ?: ForgeResult.Failure(ForgeError.Http(404, "No head commit"))
+    }
+
     override suspend fun commits(token: String?, ref: IssueRef): ForgeResult<List<Commit>> = forgeCall {
         val commits = mutableListOf<MrCommitJson>()
         var page: Int? = 1

@@ -29,6 +29,11 @@ interface PullRequestApi {
 
     suspend fun commits(token: String?, ref: IssueRef): ForgeResult<List<Commit>>
 
+    suspend fun headSha(token: String?, ref: IssueRef): ForgeResult<String> = when (val listed = commits(token, ref)) {
+        is ForgeResult.Failure -> listed
+        is ForgeResult.Success -> listed.value.lastOrNull()?.sha?.let { ForgeResult.Success(it) } ?: ForgeResult.Failure(ForgeError.Http(404, "No commits"))
+    }
+
     suspend fun checks(token: String?, ref: IssueRef): ForgeResult<List<Check>>
 
     suspend fun commitChecks(token: String?, ref: IssueRef): ForgeResult<Map<String, CheckState>> = ForgeResult.Failure(ForgeError.Unsupported)

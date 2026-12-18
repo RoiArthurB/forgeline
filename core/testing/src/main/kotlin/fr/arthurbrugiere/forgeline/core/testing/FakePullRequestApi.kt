@@ -46,6 +46,8 @@ class FakePullRequestApi(
 
     var files: List<List<ChangedFile>> = emptyList()
     var commits: List<Commit> = emptyList()
+
+    var headSha: String? = null
     var checks: List<Check> = emptyList()
 
     var commitChecks: Map<String, CheckState>? = null
@@ -74,6 +76,9 @@ class FakePullRequestApi(
         calls += call
         return writeFailure?.let { ForgeResult.Failure(it) } ?: ForgeResult.Success(value())
     }
+
+    override suspend fun headSha(token: String?, ref: IssueRef): ForgeResult<String> =
+        headSha?.let { sha -> read("head:${ref.name()}") { sha } } ?: super.headSha(token, ref)
 
     override suspend fun files(token: String?, ref: IssueRef, page: Int) =
         read("files:${ref.name()}:$page") { ChangedFiles(files.getOrElse(page - 1) { emptyList() }, (page + 1).takeIf { it <= files.size }) }

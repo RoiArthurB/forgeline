@@ -39,6 +39,8 @@ interface PullRequestRepository {
 
     suspend fun commits(ref: IssueRef): ForgeResult<List<Commit>>
 
+    suspend fun headSha(ref: IssueRef): ForgeResult<String>
+
     suspend fun checks(ref: IssueRef): ForgeResult<List<Check>>
 
     suspend fun commitChecks(ref: IssueRef): ForgeResult<Map<String, CheckState>>
@@ -136,6 +138,8 @@ class DefaultPullRequestRepository @Inject constructor(
     override suspend fun files(ref: IssueRef, page: Int) = read(ref.repo.forge) { files(it, ref, page) }
 
     override suspend fun commits(ref: IssueRef) = read(ref.repo.forge) { commits(it, ref) }
+
+    override suspend fun headSha(ref: IssueRef) = read(ref.repo.forge) { headSha(it, ref) }
 
     override suspend fun checks(ref: IssueRef) = read(ref.repo.forge) { checks(it, ref) }
 
