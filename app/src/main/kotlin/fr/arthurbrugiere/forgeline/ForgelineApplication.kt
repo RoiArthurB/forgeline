@@ -65,8 +65,7 @@ class ForgelineApplication : Application(), Configuration.Provider, SingletonIma
     override fun onCreate() {
         super.onCreate()
         forgeHosts.load()
-        background.launch { KnownForges.readKept() }
-        background.launch { Emoji.warm() }
+        startupWarmUps.forEach { warm -> background.launch { warm() } }
         inboxSyncScheduler.start(background)
         trendingMeasureScheduler.start(background)
         feedSyncScheduler.start(background)
@@ -75,3 +74,5 @@ class ForgelineApplication : Application(), Configuration.Provider, SingletonIma
         collectionsBackup.start(background)
     }
 }
+
+internal val startupWarmUps: List<() -> Any?> = listOf(KnownForges::readKept, Emoji::warm)
