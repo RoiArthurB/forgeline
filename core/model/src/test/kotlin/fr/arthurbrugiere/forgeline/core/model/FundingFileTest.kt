@@ -62,12 +62,23 @@ class FundingFileTest {
             patreon: null
             ko_fi: "two words"
             custom: [javascript:alert(1), "ftp://files.example.org", https://ok.example.org, HTTPS://OK.example.org]
-            github: [ada, ada]
+            polar: [ada, ada]
+            buy_me_a_coffee:
+              github: hidden
             nested:
               github: hidden
         """.trimIndent()
 
-        assertThat(urls(yaml)).containsExactly("https://ok.example.org", "https://github.com/sponsors/ada").inOrder()
+        assertThat(urls(yaml)).containsExactly("https://ok.example.org", "https://polar.sh/ada").inOrder()
+    }
+
+    @Test
+    fun any_yaml_github_accepts_reads_the_same() {
+        val yaml = "{github: ada, liberapay: [\"bob\"]}\n"
+        val anchored = "people: &people [ada]\ngithub: *people\npatreon: >-\n  octo\n"
+
+        assertThat(urls(yaml)).containsExactly("https://github.com/sponsors/ada", "https://liberapay.com/bob").inOrder()
+        assertThat(urls(anchored)).containsExactly("https://github.com/sponsors/ada", "https://www.patreon.com/octo").inOrder()
     }
 
     @Test
@@ -81,7 +92,8 @@ class FundingFileTest {
     @Test
     fun nothing_or_not_yaml_gives_no_links() {
         assertThat(FundingFile.parse("")).isEmpty()
-        assertThat(FundingFile.parse("{\"github\": \"ada\"}")).isEmpty()
+        assertThat(FundingFile.parse("github: [ada")).isEmpty()
+        assertThat(FundingFile.parse("- github")).isEmpty()
         assertThat(FundingFile.ofKeyCheck()).isTrue()
     }
 

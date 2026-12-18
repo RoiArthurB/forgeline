@@ -1,5 +1,9 @@
 package fr.arthurbrugiere.forgeline.core.model
 
+import org.snakeyaml.engine.v2.api.Load
+import org.snakeyaml.engine.v2.api.LoadSettings
+import org.snakeyaml.engine.v2.schema.CoreSchema
+
 enum class FundingPlatform(val key: String, val displayName: String, private val address: (String) -> String) {
     GITHUB("github", "GitHub Sponsors", { "https://github.com/sponsors/$it" }),
     PATREON("patreon", "Patreon", { "https://www.patreon.com/$it" }),
@@ -37,55 +41,22 @@ data class FundingLink(val platform: FundingPlatform, val url: String) {
 object FundingFile {
     val paths = listOf(".github/FUNDING.yml", "FUNDING.yml", "docs/FUNDING.yml")
 
-    private val entry = Regex("""^([A-Za-z_]+)\s*:\s*(.*)$""")
-    private val item = Regex("""^-\s*(.*)$""")
     private val safeUrl = Regex("""^https?://[^\s"'<>]+$""", RegexOption.IGNORE_CASE)
 
     fun parse(yaml: String): List<FundingLink> {
-        val links = mutableListOf<FundingLink>()
-        var listing: FundingPlatform? = null
-        for (raw in yaml.lines()) {
-            val line = raw.substringBeforeComment().trimEnd()
-            if (line.isBlank()) continue
-            val indented = line.first().isWhitespace()
-            val trimmed = line.trim()
-            val listed = item.find(trimmed)
-            if (listed != null && listing != null) {
-                links += link(listing, listed.groupValues[1])
-                continue
-            }
-            if (indented) continue
-            val match = entry.find(trimmed)
-            listing = null
-            if (match == null) continue
-            val platform = FundingPlatform.ofKey(match.groupValues[1]) ?: continue
-            val value = match.groupValues[2].trim()
-            when {
-                value.isEmpty() -> listing = platform
-                value.startsWith("[") -> value.removePrefix("[").substringBeforeLast("]").split(',').forEach { links += link(platform, it) }
-                else -> links += link(platform, value)
-            }
-        }
-        return links.distinctBy { it.url.lowercase() }
+        val document = runCatching { Load(LoadSettings.builder().setSchema(CoreSchema()).build()).loadFromString(yaml) }.getOrNull() as? Map<*, *> ?: return emptyList()
+        return document.flatMap { (key, value) ->
+            val platform = (key as? String)?.let(FundingPlatform::ofKey) ?: return@flatMap emptyList()
+            if (value is List<*>) value.flatMap { link(platform, it) } else link(platform, value)
+        }.distinctBy { it.url.lowercase() }
     }
 
-    private fun link(platform: FundingPlatform, value: String): List<FundingLink> {
-        val handle = value.trim().removeSurrounding("\"").removeSurrounding("'").trim()
-        if (handle.isEmpty() || handle == "~" || handle.equals("null", ignoreCase = true)) return emptyList()
+    private fun link(platform: FundingPlatform, value: Any?): List<FundingLink> {
+        if (value == null || value is Map<*, *> || value is List<*>) return emptyList()
+        val handle = value.toString().trim()
+        if (handle.isEmpty()) return emptyList()
         if (platform != FundingPlatform.CUSTOM && handle.any { it.isWhitespace() || it in "<>\"'" }) return emptyList()
         val url = platform.urlFor(handle)
         return if (safeUrl.matches(url)) listOf(FundingLink(platform, url)) else emptyList()
-    }
-
-    private fun String.substringBeforeComment(): String {
-        var quote: Char? = null
-        forEachIndexed { index, char ->
-            when {
-                quote != null -> if (char == quote) quote = null
-                char == '"' || char == '\'' -> quote = char
-                char == '#' && (index == 0 || this[index - 1].isWhitespace()) -> return substring(0, index)
-            }
-        }
-        return this
     }
 }
