@@ -1150,6 +1150,12 @@
     <string name="search_error_title">Search failed</string>
     <string name="choice_sort">Sort</string>
     <string name="search_sort_best_match">Best match</string>
+    <string name="repo_order_recent">Latest activity</string>
+    <string name="repo_order_least_recent">Oldest activity</string>
+    <string name="repo_order_name">Name, A to Z</string>
+    <string name="repo_order_name_desc">Name, Z to A</string>
+    <string name="repo_order_most_stars">Most stars</string>
+    <string name="repo_order_fewest_stars">Fewest stars</string>
     <string name="search_sort_stars">Most stars</string>
     <string name="search_sort_updated">Recently updated</string>
     <string name="search_sort_newest">Newest</string>

@@ -82,6 +82,33 @@ data class RepoDetails(
 
 data class RepoPage(val repos: List<RepoSummary>, val nextPage: Int?)
 
+enum class RepoOrder(val descending: Boolean) {
+    RECENT(true),
+    LEAST_RECENT(false),
+    NAME(false),
+    NAME_DESC(true),
+    MOST_STARS(true),
+    FEWEST_STARS(false),
+    ;
+
+    val byStars: Boolean get() = this == MOST_STARS || this == FEWEST_STARS
+
+    val byName: Boolean get() = this == NAME || this == NAME_DESC
+
+    companion object {
+        val withoutStars = listOf(RECENT, LEAST_RECENT, NAME, NAME_DESC)
+    }
+}
+
+fun List<RepoSummary>.ordered(order: RepoOrder): List<RepoSummary> {
+    val comparator: Comparator<RepoSummary> = when {
+        order.byName -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.id.name }
+        order.byStars -> compareBy { it.stars }
+        else -> compareBy(nullsFirst()) { it.pushedAt ?: it.updatedAt }
+    }
+    return sortedWith(if (order.descending) comparator.reversed() else comparator)
+}
+
 data class Readme(val path: String, val markdown: String)
 
 data class RepoLanguage(val name: String, val share: Double)

@@ -15,6 +15,8 @@ import fr.arthurbrugiere.forgeline.core.model.ProfileReadme
 import fr.arthurbrugiere.forgeline.core.model.Readme
 import fr.arthurbrugiere.forgeline.core.model.Relation
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.core.model.RepoOrder
+import fr.arthurbrugiere.forgeline.core.model.RepoPage
 import fr.arthurbrugiere.forgeline.core.model.RepoSummary
 import fr.arthurbrugiere.forgeline.core.model.UserProfile
 import kotlinx.coroutines.flow.first
@@ -29,6 +31,12 @@ interface UserRepository {
     suspend fun repos(forge: ForgeInstance, login: String): ForgeResult<List<RepoSummary>>
 
     suspend fun starred(forge: ForgeInstance, login: String): ForgeResult<List<RepoSummary>>
+
+    fun repoOrders(forge: ForgeInstance): List<RepoOrder>
+
+    suspend fun repoPage(forge: ForgeInstance, login: String, order: RepoOrder, page: Int): ForgeResult<RepoPage>
+
+    suspend fun starredPage(forge: ForgeInstance, login: String, page: Int): ForgeResult<RepoPage>
 
     suspend fun contributions(forge: ForgeInstance, login: String): ForgeResult<fr.arthurbrugiere.forgeline.core.model.Contributions>
 
@@ -80,6 +88,16 @@ class DefaultUserRepository @Inject constructor(
     }
 
     override suspend fun starred(forge: ForgeInstance, login: String) = clients.users(forge).starred(accounts.tokenOn(forge), login)
+
+    override fun repoOrders(forge: ForgeInstance): List<RepoOrder> = clients.users(forge).repoOrders
+
+    override suspend fun repoPage(forge: ForgeInstance, login: String, order: RepoOrder, page: Int): ForgeResult<RepoPage> {
+        val mine = accounts.accountOn(forge)?.user?.login.equals(login, ignoreCase = true)
+        val organization = cachedUser(forge, login)?.isOrganization == true
+        return clients.users(forge).repoPage(accounts.tokenOn(forge), login, mine, organization, order, page)
+    }
+
+    override suspend fun starredPage(forge: ForgeInstance, login: String, page: Int) = clients.users(forge).starredPage(accounts.tokenOn(forge), login, page)
 
     override suspend fun contributions(forge: ForgeInstance, login: String) = clients.users(forge).contributions(accounts.tokenOn(forge), login)
 

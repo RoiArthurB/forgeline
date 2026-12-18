@@ -43,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -60,6 +61,7 @@ import fr.arthurbrugiere.forgeline.core.model.IssueRef
 import fr.arthurbrugiere.forgeline.core.model.LinkKind
 import fr.arthurbrugiere.forgeline.core.model.Relation
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.core.model.RepoOrder
 import fr.arthurbrugiere.forgeline.core.model.UserProfile
 import fr.arthurbrugiere.forgeline.core.model.blobBaseUrl
 import fr.arthurbrugiere.forgeline.core.model.rawBaseUrl
@@ -68,6 +70,7 @@ import fr.arthurbrugiere.forgeline.core.ui.format.iconRes
 import fr.arthurbrugiere.forgeline.core.ui.soft.Soft
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftButton
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftChipTabs
+import fr.arthurbrugiere.forgeline.core.ui.soft.SoftChoicePill
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftHeader
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftIconButton
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftLoadingRows
@@ -81,6 +84,7 @@ import fr.arthurbrugiere.forgeline.gist.GistRow
 import fr.arthurbrugiere.forgeline.navigation.UserRoute
 import fr.arthurbrugiere.forgeline.navigation.openForgeLink
 import fr.arthurbrugiere.forgeline.repo.ReadmeBody
+import fr.arthurbrugiere.forgeline.repo.more
 import fr.arthurbrugiere.forgeline.session.SessionState
 import fr.arthurbrugiere.forgeline.session.signedInOn
 import fr.arthurbrugiere.forgeline.ui.Avatar
@@ -137,7 +141,9 @@ fun UserRoute(
         onOpenSettings = { onOpenSettings(state.profile?.isOrganization == true) },
         onOpenPeople = onOpenPeople,
         onOpenGist = { id -> openGist?.invoke(route.forge, id) },
-        onLoadMoreGists = viewModel::loadMoreGists,
+        onLoadMoreGists = viewModel::loadMore,
+        onLoadMore = viewModel::loadMore,
+        onSelectOrder = viewModel::selectOrder,
         onLinkClick = { url ->
             openForgeLink(
                 url, route.forge, onOpenRepo, onOpenIssue, onOpenUser, openUrl, onOpenRelease = openRelease, onOpenDiscussion = openDiscussion,
@@ -166,6 +172,8 @@ fun UserScreen(
     onOpenPeople: ((Relation) -> Unit)? = null,
     onOpenGist: (String) -> Unit = {},
     onLoadMoreGists: () -> Unit = {},
+    onLoadMore: () -> Unit = {},
+    onSelectOrder: (RepoOrder) -> Unit = {},
 ) {
     val profile = state.profile
     val snackbar = remember { SnackbarHostState() }
@@ -282,10 +290,24 @@ fun UserScreen(
                         UserTab.STARRED -> state.starred to R.string.user_no_starred
                         else -> state.repos to R.string.user_no_repos
                     }
+                    if (state.tab == UserTab.REPOS && state.repoOrders.size > 1) {
+                        item(key = "repo-order") {
+                            Box(Modifier.widthIn(max = SoftTokens.MaxReadingWidth).fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), contentAlignment = Alignment.CenterEnd) {
+                                SoftChoicePill(
+                                    name = stringResource(R.string.choice_sort),
+                                    options = state.repoOrders.map { stringResource(it.label) },
+                                    selected = state.repoOrders.indexOf(state.repoOrder).coerceAtLeast(0),
+                                    onSelect = { onSelectOrder(state.repoOrders[it]) },
+                                    modifier = Modifier.testTag(REPO_ORDER_TAG),
+                                )
+                            }
+                        }
+                    }
                     loadable(list, empty, onRetry) { repos ->
                         items(repos, key = { "repo-${it.id.fullName}" }) {
                             RepoSummaryRow(it, onOpenRepo, showOwner = state.tab == UserTab.STARRED)
                         }
+                        more(if (state.tab == UserTab.STARRED) state.starredPaging else state.reposPaging, onLoadMore)
                     }
                 }
             }
@@ -404,3 +426,15 @@ private fun Detail(icon: Painter, text: String, modifier: Modifier = Modifier, l
         Text(text, style = Soft.type.secondary, color = if (link) colors.accent else colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
+
+internal const val REPO_ORDER_TAG = "repo_order"
+
+internal val RepoOrder.label: Int
+    get() = when (this) {
+        RepoOrder.RECENT -> R.string.repo_order_recent
+        RepoOrder.LEAST_RECENT -> R.string.repo_order_least_recent
+        RepoOrder.NAME -> R.string.repo_order_name
+        RepoOrder.NAME_DESC -> R.string.repo_order_name_desc
+        RepoOrder.MOST_STARS -> R.string.repo_order_most_stars
+        RepoOrder.FEWEST_STARS -> R.string.repo_order_fewest_stars
+    }

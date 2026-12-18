@@ -140,6 +140,56 @@ class UserViewModelTest {
     }
 
     @Test
+    fun a_profile_s_repositories_load_a_page_at_a_time_as_the_list_ends() = test {
+        api.users["octocat"] = userProfile("octocat")
+        val second = repo.copy(id = RepoId("octocat", "Spoon-Knife"))
+        api.repoPages["octocat RECENT" to 1] = fr.arthurbrugiere.forgeline.core.forge.ForgeResult.Success(fr.arthurbrugiere.forgeline.core.model.RepoPage(listOf(repo), nextPage = 2))
+        api.repoPages["octocat RECENT" to 2] = fr.arthurbrugiere.forgeline.core.forge.ForgeResult.Success(fr.arthurbrugiere.forgeline.core.model.RepoPage(listOf(second, repo), nextPage = null))
+        val viewModel = UserViewModel(ForgeInstance.GitHub, "octocat", repository, ownerSettings)
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.reposPaging).isEqualTo(fr.arthurbrugiere.forgeline.repo.ListPaging(next = 2))
+
+        viewModel.loadMore()
+        viewModel.loadMore()
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.repos).isEqualTo(Loadable.Loaded(listOf(repo, second)))
+        assertThat(viewModel.state.value.reposPaging.next).isNull()
+        assertThat(api.repoPagesAsked).containsExactly("octocat RECENT 1", "octocat RECENT 2").inOrder()
+    }
+
+    @Test
+    fun another_order_reloads_the_repositories_from_their_first_page() = test {
+        api.users["octocat"] = userProfile("octocat")
+        api.orders = fr.arthurbrugiere.forgeline.core.model.RepoOrder.entries
+        val starred = repo.copy(id = RepoId("octocat", "linguist"), stars = 900)
+        api.repoPages["octocat MOST_STARS" to 1] = fr.arthurbrugiere.forgeline.core.forge.ForgeResult.Success(fr.arthurbrugiere.forgeline.core.model.RepoPage(listOf(starred), nextPage = null))
+        val viewModel = UserViewModel(ForgeInstance.GitHub, "octocat", repository, ownerSettings)
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.repoOrders).containsExactlyElementsIn(fr.arthurbrugiere.forgeline.core.model.RepoOrder.entries)
+
+        viewModel.selectOrder(fr.arthurbrugiere.forgeline.core.model.RepoOrder.MOST_STARS)
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.repoOrder).isEqualTo(fr.arthurbrugiere.forgeline.core.model.RepoOrder.MOST_STARS)
+        assertThat(viewModel.state.value.repos).isEqualTo(Loadable.Loaded(listOf(starred)))
+        assertThat(api.repoPagesAsked.last()).isEqualTo("octocat MOST_STARS 1")
+    }
+
+    @Test
+    fun an_order_the_forge_can_t_give_is_not_asked_for() = test {
+        api.users["octocat"] = userProfile("octocat")
+        val viewModel = UserViewModel(ForgeInstance.GitHub, "octocat", repository, ownerSettings)
+        advanceUntilIdle()
+
+        viewModel.selectOrder(fr.arthurbrugiere.forgeline.core.model.RepoOrder.MOST_STARS)
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.repoOrder).isEqualTo(fr.arthurbrugiere.forgeline.core.model.RepoOrder.RECENT)
+        assertThat(api.repoPagesAsked.none { "MOST_STARS" in it }).isTrue()
+    }
+
+    @Test
     fun following_is_instant_and_adjusts_the_follower_count() = test {
         signIn()
         api.users["octocat"] = userProfile("octocat")

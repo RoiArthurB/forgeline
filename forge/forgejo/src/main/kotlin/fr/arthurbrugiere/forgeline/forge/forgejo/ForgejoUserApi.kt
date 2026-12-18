@@ -16,6 +16,8 @@ import fr.arthurbrugiere.forgeline.core.model.ProfileLink
 import fr.arthurbrugiere.forgeline.core.model.Relation
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.RepoLicense
+import fr.arthurbrugiere.forgeline.core.model.RepoOrder
+import fr.arthurbrugiere.forgeline.core.model.RepoPage
 import fr.arthurbrugiere.forgeline.core.model.RepoSummary
 import fr.arthurbrugiere.forgeline.core.model.SearchPage
 import fr.arthurbrugiere.forgeline.core.model.SearchScope
@@ -90,6 +92,41 @@ class ForgejoUserApi(
     override suspend fun repos(token: String?, login: String, mine: Boolean, organization: Boolean): ForgeResult<List<RepoSummary>> = forgeCall {
         httpClient.forgejoApi(forge, token, "users", login, "repos", query = mapOf("limit" to "30"))
             .toResult { body<List<Repository>>().map { it.toSummary(forge) }.sortedByDescending { it.updatedAt } }
+    }
+
+    override val repoOrders: List<RepoOrder> = RepoOrder.entries
+
+    private val ids = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    override suspend fun repoPage(token: String?, login: String, mine: Boolean, organization: Boolean, order: RepoOrder, page: Int): ForgeResult<RepoPage> = forgeCall {
+        val id = ids[login.lowercase()] ?: run {
+            val response = httpClient.forgejoApi(forge, token, "users", login)
+            if (response.status != HttpStatusCode.OK) return@forgeCall response.failure()
+            (response.body<User>().id ?: return@forgeCall ForgeResult.Failure(ForgeError.Http(404, "No id for $login"))).also { ids[login.lowercase()] = it }
+        }
+        val query = mapOf(
+            "uid" to "$id",
+            "exclusive" to "true",
+            "sort" to when {
+                order.byName -> "alpha"
+                order.byStars -> "stars"
+                else -> "updated"
+            },
+            "order" to if (order.descending) "desc" else "asc",
+            "limit" to "$REPOS_PER_PAGE",
+            "page" to "$page",
+        )
+        httpClient.forgejoApi(forge, token, "repos", "search", query = query).toResult {
+            val repos = body<SearchResults>().`data`.orEmpty()
+            RepoPage(repos.map { it.toSummary(forge) }, nextPage()?.takeIf { it > page } ?: (page + 1).takeIf { repos.size == REPOS_PER_PAGE && totalCount() == null })
+        }
+    }
+
+    override suspend fun starredPage(token: String?, login: String, page: Int): ForgeResult<RepoPage> = forgeCall {
+        httpClient.forgejoApi(forge, token, "users", login, "starred", query = mapOf("limit" to "$REPOS_PER_PAGE", "page" to "$page")).toResult {
+            val repos = body<List<Repository>>()
+            RepoPage(repos.map { it.toSummary(forge) }, nextPage()?.takeIf { it > page } ?: (page + 1).takeIf { repos.size == REPOS_PER_PAGE && totalCount() == null })
+        }
     }
 
     override suspend fun reachableRepos(token: String): ForgeResult<List<RepoSummary>> = forgeCall {
@@ -284,6 +321,8 @@ class ForgejoSearchApi(private val httpClient: HttpClient, private val forge: Fo
 }
 
 private const val PAGE = 50
+
+private const val REPOS_PER_PAGE = 30
 private const val PEOPLE_PER_PAGE = 50
 private const val MAX_PAGES = 20
 

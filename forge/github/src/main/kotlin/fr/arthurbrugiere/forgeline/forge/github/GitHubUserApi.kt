@@ -15,6 +15,8 @@ import fr.arthurbrugiere.forgeline.core.model.PeoplePage
 import fr.arthurbrugiere.forgeline.core.model.ProfileLink
 import fr.arthurbrugiere.forgeline.core.model.Relation
 import fr.arthurbrugiere.forgeline.core.model.RepoId
+import fr.arthurbrugiere.forgeline.core.model.RepoOrder
+import fr.arthurbrugiere.forgeline.core.model.RepoPage
 import fr.arthurbrugiere.forgeline.core.model.RepoSummary
 import fr.arthurbrugiere.forgeline.core.model.StarList
 import fr.arthurbrugiere.forgeline.core.model.UserProfile
@@ -122,6 +124,33 @@ class GitHubUserApi(
             else -> httpClient.gitHubApi(apiBaseUrl, token, "users", login, "repos", query = query)
         }
         response.toResult { body<List<RepoJson>>().map { it.toModel() } }
+    }
+
+    override val repoOrders: List<RepoOrder> = RepoOrder.entries
+
+    override suspend fun repoPage(token: String?, login: String, mine: Boolean, organization: Boolean, order: RepoOrder, page: Int): ForgeResult<RepoPage> = forgeCall {
+        val paging = mapOf("per_page" to "$REPOS_PER_PAGE", "page" to "$page")
+        if (order.byStars) {
+            val owner = if (organization) "org:$login" else "user:$login"
+            val query = paging + mapOf("q" to "$owner fork:true", "sort" to "stars", "order" to if (order.descending) "desc" else "asc")
+            return@forgeCall httpClient.gitHubApi(apiBaseUrl, token, "search", "repositories", query = query)
+                .toResult { RepoPage(body<RepoSearchJson>().items.map { it.toModel() }, nextPage()?.takeIf { it > page }) }
+        }
+        val query = paging + mapOf(
+            "sort" to if (order.byName) "full_name" else "pushed",
+            "direction" to if (order.descending) "desc" else "asc",
+        )
+        val response = when {
+            mine && token != null -> httpClient.gitHubApi(apiBaseUrl, token, "user", "repos", query = query + ("affiliation" to "owner"))
+            organization -> httpClient.gitHubApi(apiBaseUrl, token, "orgs", login, "repos", query = query + ("type" to "all"))
+            else -> httpClient.gitHubApi(apiBaseUrl, token, "users", login, "repos", query = query)
+        }
+        response.toResult { RepoPage(body<List<RepoJson>>().map { it.toModel() }, nextPage()?.takeIf { it > page }) }
+    }
+
+    override suspend fun starredPage(token: String?, login: String, page: Int): ForgeResult<RepoPage> = forgeCall {
+        httpClient.gitHubApi(apiBaseUrl, token, "users", login, "starred", query = mapOf("per_page" to "$REPOS_PER_PAGE", "page" to "$page"))
+            .toResult { RepoPage(body<List<RepoJson>>().map { it.toModel() }, nextPage()?.takeIf { it > page }) }
     }
 
     override suspend fun reachableRepos(token: String): ForgeResult<List<RepoSummary>> = forgeCall {
@@ -319,6 +348,11 @@ internal data class RepoJson(
 }
 
 private const val MAX_LIST_PAGES = 10
+
+private const val REPOS_PER_PAGE = 30
+
+@Serializable
+private data class RepoSearchJson(val items: List<RepoJson> = emptyList())
 
 private fun ListItems.repos(): List<RepoSummary> = nodes.orEmpty().mapNotNull { it?.onRepository }.mapNotNull { repo ->
     val (owner, name) = repo.nameWithOwner.split('/').takeIf { it.size == 2 } ?: return@mapNotNull null

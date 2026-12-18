@@ -5,6 +5,7 @@ import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.LinkKind
 import fr.arthurbrugiere.forgeline.core.model.Relation
+import fr.arthurbrugiere.forgeline.core.model.RepoOrder
 import fr.arthurbrugiere.forgeline.core.model.UserSummary
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -54,6 +55,63 @@ class GitHubUserApiTest {
         assertThat(contributors.people).containsExactly(UserSummary("bob", null, isOrganization = false, contributions = 42))
         assertThat(contributors.nextPage).isNull()
         assertThat(requests.map { it.url.encodedPath }).containsExactly("/repos/octo/rocket/stargazers", "/repos/octo/rocket/contributors").inOrder()
+    }
+
+    @Test
+    fun a_profile_s_repositories_come_a_page_at_a_time_in_the_order_asked() = runTest {
+        val api = api {
+            respond(
+                """[{"full_name":"octocat/Hello-World","stargazers_count":3,"pushed_at":"2026-12-01T10:00:00Z"}]""",
+                HttpStatusCode.OK,
+                headersOf(HttpHeaders.ContentType to listOf("application/json"), HttpHeaders.Link to listOf("<https://api.github.com/user/583231/repos?page=3>; rel=\"next\"")),
+            )
+        }
+
+        val recent = api.repoPage(null, "octocat", mine = false, organization = false, order = RepoOrder.RECENT, page = 2).value()
+        api.repoPage(null, "github", mine = false, organization = true, order = RepoOrder.NAME_DESC, page = 1)
+
+        assertThat(recent.repos.map { it.id.fullName }).containsExactly("octocat/Hello-World")
+        assertThat(recent.nextPage).isEqualTo(3)
+        assertThat(requests[0].url.encodedPath).isEqualTo("/users/octocat/repos")
+        assertThat(requests[0].url.parameters["sort"]).isEqualTo("pushed")
+        assertThat(requests[0].url.parameters["direction"]).isEqualTo("desc")
+        assertThat(requests[0].url.parameters["page"]).isEqualTo("2")
+        assertThat(requests[1].url.encodedPath).isEqualTo("/orgs/github/repos")
+        assertThat(requests[1].url.parameters["sort"]).isEqualTo("full_name")
+        assertThat(requests[1].url.parameters["direction"]).isEqualTo("desc")
+        assertThat(api.repoOrders).containsExactlyElementsIn(RepoOrder.entries)
+    }
+
+    @Test
+    fun a_profile_s_repositories_by_stars_are_searched_with_its_forks() = runTest {
+        val api = api { json("""{"total_count":1,"items":[{"full_name":"github/docs","stargazers_count":17000}]}""") }
+
+        val page = api.repoPage(null, "github", mine = false, organization = true, order = RepoOrder.FEWEST_STARS, page = 1).value()
+
+        assertThat(page.repos.map { it.stars }).containsExactly(17000)
+        assertThat(page.nextPage).isNull()
+        val request = requests.single()
+        assertThat(request.url.encodedPath).isEqualTo("/search/repositories")
+        assertThat(request.url.parameters["q"]).isEqualTo("org:github fork:true")
+        assertThat(request.url.parameters["sort"]).isEqualTo("stars")
+        assertThat(request.url.parameters["order"]).isEqualTo("asc")
+    }
+
+    @Test
+    fun starred_repositories_come_a_page_at_a_time() = runTest {
+        val api = api {
+            respond(
+                """[{"full_name":"JetBrains/kotlin"}]""",
+                HttpStatusCode.OK,
+                headersOf(HttpHeaders.ContentType to listOf("application/json"), HttpHeaders.Link to listOf("<https://api.github.com/user/1/starred?page=2>; rel=\"next\"")),
+            )
+        }
+
+        val page = api.starredPage(null, "octocat", 1).value()
+
+        assertThat(page.repos.map { it.id.fullName }).containsExactly("JetBrains/kotlin")
+        assertThat(page.nextPage).isEqualTo(2)
+        assertThat(requests.single().url.encodedPath).isEqualTo("/users/octocat/starred")
     }
 
     @Test
