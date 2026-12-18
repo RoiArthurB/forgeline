@@ -3,17 +3,22 @@ package fr.arthurbrugiere.forgeline.file
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import coil3.asImage
@@ -84,6 +89,62 @@ class FileScreenTest {
 
         composeRule.onNodeWithText("Show JSON").performClick()
         assertThat(events).contains("source")
+    }
+
+    @Test
+    fun a_markdown_file_offers_its_source() {
+        val markdown = "# Guide\n\n| a | b |\n| - | - |\n| 1 | 2 |\n"
+        setContent(state("docs/GUIDE.md", Loadable.Loaded(FileContent.Text(markdown))))
+        composeRule.onNodeWithText("Show source").performClick()
+        assertThat(events).contains("source")
+    }
+
+    @Test
+    fun a_markdown_file_s_source_reads_as_written() {
+        setContent(state("docs/GUIDE.md", Loadable.Loaded(FileContent.Text("# Guide\n\n| a | b |\n"))).copy(showSource = true))
+
+        composeRule.onNodeWithText("# Guide", substring = true).assertExists()
+        composeRule.onNodeWithText("| a | b |", substring = true).assertExists()
+        composeRule.onNodeWithText("Show rendered").assertIsDisplayed()
+    }
+
+    @Test
+    fun find_counts_matches_and_steps_between_them() {
+        setContent(state("src/main.kt", Loadable.Loaded(FileContent.Text("val apple = 1\nval pear = 2\nprintln(apple + Apple)\n"))))
+
+        composeRule.onNodeWithContentDescription("Find in file").performClick()
+        composeRule.onNode(hasSetTextAction()).performTextInput("apple")
+        composeRule.onNodeWithTag(FIND_COUNT_TAG).assertTextEquals("1 of 3")
+        composeRule.onNodeWithContentDescription("Next match").performClick()
+        composeRule.onNodeWithTag(FIND_COUNT_TAG).assertTextEquals("2 of 3")
+        composeRule.onNodeWithContentDescription("Previous match").performClick()
+        composeRule.onNodeWithContentDescription("Previous match").performClick()
+        composeRule.onNodeWithTag(FIND_COUNT_TAG).assertTextEquals("3 of 3")
+
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("kiwi")
+        composeRule.onNodeWithTag(FIND_COUNT_TAG).assertTextEquals("No match")
+        composeRule.onNodeWithContentDescription("Close find").performClick()
+        composeRule.onNodeWithTag(FIND_FIELD_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun finding_in_a_markdown_file_searches_its_source() {
+        setContent(state("README.md", Loadable.Loaded(FileContent.Text("# Title\n\nSome **bold** words.\n"))))
+
+        composeRule.onNodeWithContentDescription("Find in file").performClick()
+        composeRule.onNode(hasSetTextAction()).performTextInput("**bold**")
+
+        composeRule.onNodeWithTag(FIND_COUNT_TAG).assertTextEquals("1 of 1")
+        composeRule.onNodeWithText("Some **bold** words.", substring = true).assertExists()
+    }
+
+    @Test
+    fun matches_are_found_on_every_line_whatever_their_case() {
+        val found = findMatches(listOf("Apple apple", "pear", "APPLE"), "apple")
+
+        assertThat(found).containsExactly(FindMatch(0, 0..4), FindMatch(0, 6..10), FindMatch(2, 0..4)).inOrder()
+        assertThat(findMatches(listOf("aaa"), "aa")).containsExactly(FindMatch(0, 0..1))
+        assertThat(findMatches(listOf("text"), "")).isEmpty()
     }
 
     @Test
