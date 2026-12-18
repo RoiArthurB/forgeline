@@ -113,6 +113,7 @@ class TangledUserApi internal constructor(
                     isOrganization = record.isOrganization,
                     createdAt = null,
                     links = links.drop(1).mapNotNull { ProfileLink.of(it) },
+                    pronouns = record.pronouns?.takeIf { it.isNotBlank() },
                 ),
             )
         }

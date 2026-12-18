@@ -342,8 +342,12 @@ private fun Header(
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 profile.name?.let { Text(it, style = Soft.type.hero, color = colors.ink, modifier = Modifier.semantics { heading() }) }
                 Text(fr.arthurbrugiere.forgeline.ui.handleOf(profile.login), style = Soft.type.secondary, color = colors.inkMuted, modifier = if (profile.name == null) Modifier.semantics { heading() } else Modifier)
+                profile.pronouns?.let { Text(it, style = Soft.type.meta, color = colors.inkMuted, modifier = Modifier.testTag(PRONOUNS_TAG)) }
                 if (profile.isOrganization) SoftTag(stringResource(R.string.user_organization), background = colors.surface)
             }
+        }
+        profile.status?.let { fr.arthurbrugiere.forgeline.owner.statusSummary(it) }?.let {
+            Text(it, style = Soft.type.secondary, color = colors.ink, modifier = Modifier.testTag(STATUS_TAG))
         }
         profile.bio?.let { Text(it, style = Soft.type.lead, color = colors.ink, modifier = Modifier.widthIn(max = SoftTokens.MaxMeasure)) }
         profile.company?.let { Detail(Icons.Outlined.Business, it) }
@@ -446,3 +450,7 @@ internal val RepoOrder.label: Int
         RepoOrder.MOST_STARS -> R.string.repo_order_most_stars
         RepoOrder.FEWEST_STARS -> R.string.repo_order_fewest_stars
     }
+
+internal const val PRONOUNS_TAG = "profile_pronouns"
+
+internal const val STATUS_TAG = "profile_status"

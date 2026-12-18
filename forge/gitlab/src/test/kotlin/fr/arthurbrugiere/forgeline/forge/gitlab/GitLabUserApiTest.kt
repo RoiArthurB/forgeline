@@ -157,6 +157,40 @@ class GitLabUserApiTest {
     }
 
     @Test
+    fun a_person_s_pronouns_and_status_are_read_with_their_profile() = runTest {
+        val api = userApi { req ->
+            when {
+                req.url.encodedPath.endsWith("/projects") -> respond("[]", HttpStatusCode.OK, headersOf("X-Total" to listOf("0")))
+                req.url.encodedPath == "/api/v4/users/123/status" -> json("""{"emoji":"coffee","message":"On a break","availability":"busy","clear_status_at":null}""")
+                req.url.encodedPath == "/api/v4/users/123" -> json("""{"id":123,"username":"tanuki","pronouns":"they/them"}""")
+                else -> json("""[{"id":123,"username":"tanuki"}]""")
+            }
+        }
+
+        val profile = api.user(null, "tanuki").value()
+
+        assertThat(profile.pronouns).isEqualTo("they/them")
+        assertThat(profile.status).isEqualTo(fr.arthurbrugiere.forgeline.core.model.OwnerStatus(":coffee:", "On a break", busy = true))
+    }
+
+    @Test
+    fun an_empty_status_is_no_status() = runTest {
+        val api = userApi { req ->
+            when {
+                req.url.encodedPath.endsWith("/projects") -> respond("[]", HttpStatusCode.OK, headersOf("X-Total" to listOf("0")))
+                req.url.encodedPath == "/api/v4/users/123/status" -> json("""{"emoji":null,"message":"","availability":"not_set"}""")
+                req.url.encodedPath == "/api/v4/users/123" -> json("""{"id":123,"username":"tanuki","pronouns":""}""")
+                else -> json("""[{"id":123,"username":"tanuki"}]""")
+            }
+        }
+
+        val profile = api.user(null, "tanuki").value()
+
+        assertThat(profile.pronouns).isNull()
+        assertThat(profile.status).isNull()
+    }
+
+    @Test
     fun a_person_s_full_profile_and_links_come_from_their_id() = runTest {
         val api = userApi { req ->
             when {

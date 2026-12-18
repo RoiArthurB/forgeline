@@ -15,6 +15,7 @@ import fr.arthurbrugiere.forgeline.core.model.Milestone
 import fr.arthurbrugiere.forgeline.core.model.MilestoneDetails
 import fr.arthurbrugiere.forgeline.core.model.MilestoneDraft
 import fr.arthurbrugiere.forgeline.core.model.MilestoneState
+import fr.arthurbrugiere.forgeline.core.model.OwnerStatus
 import fr.arthurbrugiere.forgeline.core.model.ProfileLink
 import fr.arthurbrugiere.forgeline.core.model.PullRequestInfo
 import fr.arthurbrugiere.forgeline.core.model.Reaction
@@ -494,6 +495,7 @@ internal data class GitLabUserJson(
     val twitter: String? = null,
     val discord: String? = null,
     val github: String? = null,
+    val pronouns: String? = null,
 ) {
     fun links(): List<ProfileLink> = listOfNotNull(
         ProfileLink.email(publicEmail),
@@ -528,6 +530,7 @@ internal data class GitLabUserJson(
         isOrganization = false,
         createdAt = gitlabInstant(createdAt),
         links = links(),
+        pronouns = pronouns?.ifBlank { null },
     )
 
     fun toSummary(forge: ForgeInstance = ForgeInstance.GitLab): UserSummary = UserSummary(
@@ -764,3 +767,16 @@ internal data class GitLabTimeStatsJson(
     @SerialName("time_estimate") val timeEstimate: Long = 0,
     @SerialName("total_time_spent") val totalTimeSpent: Long = 0,
 )
+
+@Serializable
+internal data class GitLabUserStatusJson(
+    val emoji: String? = null,
+    val message: String? = null,
+    val availability: String? = null,
+) {
+    fun toStatus(): OwnerStatus? = OwnerStatus(
+        emoji = emoji?.trim()?.trim(':')?.takeIf { it.isNotEmpty() }?.let { ":$it:" }.orEmpty(),
+        message = message?.trim().orEmpty(),
+        busy = availability == "busy",
+    ).takeUnless { it.isEmpty }
+}

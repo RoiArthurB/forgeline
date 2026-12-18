@@ -2,6 +2,7 @@ package fr.arthurbrugiere.forgeline.user
 
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -97,6 +98,22 @@ class UserScreenTest {
 
         composeRule.onNodeWithTag(PINNED_TAG).assertDoesNotExist()
         composeRule.onNodeWithText("All repositories").assertDoesNotExist()
+    }
+
+    @Test
+    fun pronouns_and_status_show_under_the_name() {
+        setContent(base.copy(profile = base.profile!!.copy(pronouns = "they/them", status = fr.arthurbrugiere.forgeline.core.model.OwnerStatus(":coffee:", "On a break", busy = true))))
+
+        composeRule.onNodeWithTag(PRONOUNS_TAG).assertTextEquals("they/them")
+        composeRule.onNodeWithTag(STATUS_TAG).assertTextEquals("☕ On a break · Busy")
+    }
+
+    @Test
+    fun without_pronouns_or_status_neither_shows() {
+        setContent(base)
+
+        composeRule.onNodeWithTag(PRONOUNS_TAG).assertDoesNotExist()
+        composeRule.onNodeWithTag(STATUS_TAG).assertDoesNotExist()
     }
 
     @Test

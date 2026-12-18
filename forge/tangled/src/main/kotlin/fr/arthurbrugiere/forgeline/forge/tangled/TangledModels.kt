@@ -47,6 +47,7 @@ internal data class ProfileRecordJson(
     val isOrganization: Boolean = false,
     val avatar: BlobJson? = null,
     val pinnedRepositories: List<String> = emptyList(),
+    val pronouns: String? = null,
 )
 
 @Serializable
