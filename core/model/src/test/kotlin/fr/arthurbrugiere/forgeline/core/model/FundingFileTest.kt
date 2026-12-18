@@ -73,6 +73,13 @@ class FundingFileTest {
     }
 
     @Test
+    fun a_platform_written_twice_keeps_the_other_links() {
+        val yaml = "github: ~\nliberapay: ada\ngithub: [ada]\n"
+
+        assertThat(urls(yaml)).containsExactly("https://github.com/sponsors/ada", "https://liberapay.com/ada")
+    }
+
+    @Test
     fun any_yaml_github_accepts_reads_the_same() {
         val yaml = "{github: ada, liberapay: [\"bob\"]}\n"
         val anchored = "people: &people [ada]\ngithub: *people\npatreon: >-\n  octo\n"

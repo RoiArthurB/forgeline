@@ -44,7 +44,7 @@ object FundingFile {
     private val safeUrl = Regex("""^https?://[^\s"'<>]+$""", RegexOption.IGNORE_CASE)
 
     fun parse(yaml: String): List<FundingLink> {
-        val document = runCatching { Load(LoadSettings.builder().setSchema(CoreSchema()).build()).loadFromString(yaml) }.getOrNull() as? Map<*, *> ?: return emptyList()
+        val document = runCatching { Load(LoadSettings.builder().setSchema(CoreSchema()).setAllowDuplicateKeys(true).build()).loadFromString(yaml) }.getOrNull() as? Map<*, *> ?: return emptyList()
         return document.flatMap { (key, value) ->
             val platform = (key as? String)?.let(FundingPlatform::ofKey) ?: return@flatMap emptyList()
             if (value is List<*>) value.flatMap { link(platform, it) } else link(platform, value)
