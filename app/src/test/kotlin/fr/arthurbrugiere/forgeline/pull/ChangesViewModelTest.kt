@@ -416,6 +416,22 @@ class ChangesViewModelTest {
     }
 
     @Test
+    fun hidden_lines_of_a_pull_request_whose_head_can_t_be_found_say_so_without_reading_the_file() = test {
+        api.files = listOf(listOf(changedFile("a.kt", patch = spread)))
+        api.commits = emptyList()
+        repos.files["a.kt"] = ForgeResult.Success(source)
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.reveal("a.kt", 0)
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.revealFailed).isTrue()
+        assertThat(viewModel.state.value.revealing).isEmpty()
+        assertThat(repos.calls.none { it.startsWith("file:") }).isTrue()
+    }
+
+    @Test
     fun hidden_lines_of_a_commit_are_read_at_that_commit() = test {
         api.commitDetails["abc"] = CommitDetails(commit("abc"), listOf(changedFile("a.kt", patch = spread)))
         repos.files["a.kt"] = ForgeResult.Success(source)

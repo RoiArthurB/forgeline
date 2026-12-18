@@ -62,6 +62,12 @@ class GitLabPullRequestApiTest {
     }
 
     @Test
+    fun a_merge_request_without_a_sha_or_out_of_reach_has_no_head_sha() = runTest {
+        assertThat(api { json("""{"iid":7606,"sha":null}""") }.headSha(null, mr)).isInstanceOf(ForgeResult.Failure::class.java)
+        assertThat(api { json("""{"message":"404 Not found"}""", HttpStatusCode.NotFound) }.headSha(null, mr)).isInstanceOf(ForgeResult.Failure::class.java)
+    }
+
+    @Test
     fun the_files_of_a_merge_request_are_counted_from_their_changes() = runTest {
         val files = api {
             json(

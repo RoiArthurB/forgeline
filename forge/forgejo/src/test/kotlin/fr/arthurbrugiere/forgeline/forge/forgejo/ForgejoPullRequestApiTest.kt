@@ -91,6 +91,12 @@ class ForgejoPullRequestApiTest {
     }
 
     @Test
+    fun a_pull_request_without_a_head_or_out_of_reach_has_no_head_sha() = runTest {
+        assertThat(with(codeberg) { api { json("""{"number":14792,"head":null}""") } }.headSha(null, pull)).isInstanceOf(ForgeResult.Failure::class.java)
+        assertThat(with(codeberg) { api { json("""{"message":"not found"}""", HttpStatusCode.NotFound) } }.headSha(null, pull)).isInstanceOf(ForgeResult.Failure::class.java)
+    }
+
+    @Test
     fun the_commits_of_a_pull_request_are_asked_for_without_what_slows_them() = runTest {
         val commits = with(codeberg) { api { json(commitsJson) } }.commits(null, pull).value()
 

@@ -104,6 +104,13 @@ class GitHubPullRequestApiTest {
     }
 
     @Test
+    fun a_pull_request_without_a_head_or_out_of_reach_has_no_head_sha() = runTest {
+        assertThat(api { json("""{"head":{"sha":""}}""") }.headSha("tok", pull)).isInstanceOf(ForgeResult.Failure::class.java)
+        assertThat(api { json("""{"message":"Not Found"}""", HttpStatusCode.NotFound) }.headSha("tok", pull))
+            .isEqualTo(ForgeResult.Failure(ForgeError.Http(404, "Not Found")))
+    }
+
+    @Test
     fun checks_gather_check_runs_and_statuses_of_the_latest_commit() = runTest {
         val checks = api { request ->
             when {
