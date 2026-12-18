@@ -140,6 +140,24 @@ class GitLabRepoApiTest {
     }
 
     @Test
+    fun releases_come_a_page_at_a_time() = runTest {
+        val api = api {
+            respond(
+                """[{"tag_name":"v17.0.0","name":"GitLab 17.0","released_at":"2026-05-16T00:00:00Z"}]""",
+                HttpStatusCode.OK,
+                headersOf(HttpHeaders.ContentType to listOf("application/json"), "X-Next-Page" to listOf("3")),
+            )
+        }
+
+        val page = api.releasePage(null, repo, 2).value()
+
+        assertThat(page.releases.map { it.tag }).containsExactly("v17.0.0")
+        assertThat(page.nextPage).isEqualTo(3)
+        assertThat(requests.single().url.parameters["page"]).isEqualTo("2")
+        assertThat(requests.single().url.parameters["per_page"]).isEqualTo("50")
+    }
+
+    @Test
     fun forks_are_listed_most_starred_first_a_page_at_a_time() = runTest {
         val api = api {
             respond(

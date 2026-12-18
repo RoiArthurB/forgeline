@@ -4,6 +4,7 @@ import fr.arthurbrugiere.forgeline.core.data.repo.RepoRepository
 import fr.arthurbrugiere.forgeline.core.data.repo.RepoSnapshot
 import fr.arthurbrugiere.forgeline.core.data.trending.RefreshResult
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
+import fr.arthurbrugiere.forgeline.core.forge.map
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.GitRefs
 import fr.arthurbrugiere.forgeline.core.model.IssueQuery
@@ -243,6 +244,19 @@ class FakeRepoRepository : RepoRepository {
     override suspend fun pinnedIssues(id: RepoId) = pinned.also { calls += "pinned:${id.fullName}" }
 
     override suspend fun releases(id: RepoId) = releases.also { calls += "releases:${id.fullName}" }
+
+    var releasesNextPage: Int? = null
+
+    val laterReleases = mutableMapOf<Int, ForgeResult<fr.arthurbrugiere.forgeline.core.model.ReleasePage>>()
+
+    override suspend fun releasePage(id: RepoId, page: Int): ForgeResult<fr.arthurbrugiere.forgeline.core.model.ReleasePage> {
+        calls += if (page == 1) "releases:${id.fullName}" else "releases:${id.fullName} page $page"
+        return if (page == 1) {
+            releases.map { fr.arthurbrugiere.forgeline.core.model.ReleasePage(it, releasesNextPage) }
+        } else {
+            laterReleases[page] ?: ForgeResult.Success(fr.arthurbrugiere.forgeline.core.model.ReleasePage(emptyList(), nextPage = null))
+        }
+    }
 
     var languages: ForgeResult<List<fr.arthurbrugiere.forgeline.core.model.RepoLanguage>> = ForgeResult.Success(emptyList())
 

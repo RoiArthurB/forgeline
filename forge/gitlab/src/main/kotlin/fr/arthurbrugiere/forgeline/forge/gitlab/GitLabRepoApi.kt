@@ -15,6 +15,7 @@ import fr.arthurbrugiere.forgeline.core.model.IssueSummary
 import fr.arthurbrugiere.forgeline.core.model.Readme
 import fr.arthurbrugiere.forgeline.core.model.Release
 import fr.arthurbrugiere.forgeline.core.model.ReleaseDraft
+import fr.arthurbrugiere.forgeline.core.model.ReleasePage
 import fr.arthurbrugiere.forgeline.core.model.RepoDetails
 import fr.arthurbrugiere.forgeline.core.model.RepoFile
 import fr.arthurbrugiere.forgeline.core.model.RepoFileType
@@ -198,9 +199,11 @@ class GitLabRepoApi(
         }
     }
 
-    override suspend fun releases(token: String?, id: RepoId): ForgeResult<List<Release>> = forgeCall {
-        httpClient.gitlabApi(id.forge, token, "projects", id.fullName, "releases", query = mapOf("per_page" to "50"))
-            .toResult { body<List<GitLabReleaseJson>>().map { it.toModel() } }
+    override suspend fun releases(token: String?, id: RepoId): ForgeResult<List<Release>> = releasePage(token, id, page = 1).map { it.releases }
+
+    override suspend fun releasePage(token: String?, id: RepoId, page: Int): ForgeResult<ReleasePage> = forgeCall {
+        httpClient.gitlabApi(id.forge, token, "projects", id.fullName, "releases", query = mapOf("per_page" to "$RELEASES_PER_PAGE", "page" to "$page"))
+            .toResult { ReleasePage(body<List<GitLabReleaseJson>>().map { it.toModel() }, nextPage()?.takeIf { it > page }) }
     }
 
     override suspend fun release(token: String?, id: RepoId, tag: String): ForgeResult<Release> = forgeCall {
@@ -247,3 +250,5 @@ class GitLabRepoApi(
 private data class GitLabWikiPageJson(val slug: String, val title: String, val content: String? = null)
 
 private const val FORKS_PER_PAGE = 30
+
+internal const val RELEASES_PER_PAGE = 50

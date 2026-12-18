@@ -14,6 +14,7 @@ import fr.arthurbrugiere.forgeline.core.model.Reaction
 import fr.arthurbrugiere.forgeline.core.model.Readme
 import fr.arthurbrugiere.forgeline.core.model.Release
 import fr.arthurbrugiere.forgeline.core.model.ReleaseDraft
+import fr.arthurbrugiere.forgeline.core.model.ReleasePage
 import fr.arthurbrugiere.forgeline.core.model.RepoDetails
 import fr.arthurbrugiere.forgeline.core.model.RepoFile
 import fr.arthurbrugiere.forgeline.core.model.RepoId
@@ -47,6 +48,9 @@ interface RepoApi {
     suspend fun pinnedIssues(token: String?, id: RepoId): ForgeResult<List<IssueSummary>> = ForgeResult.Success(emptyList())
 
     suspend fun releases(token: String?, id: RepoId): ForgeResult<List<Release>>
+
+    suspend fun releasePage(token: String?, id: RepoId, page: Int): ForgeResult<ReleasePage> =
+        if (page == 1) releases(token, id).map { ReleasePage(it, nextPage = null) } else ForgeResult.Success(ReleasePage(emptyList(), nextPage = null))
 
     suspend fun languages(token: String?, id: RepoId): ForgeResult<List<RepoLanguage>> = ForgeResult.Success(emptyList())
 
