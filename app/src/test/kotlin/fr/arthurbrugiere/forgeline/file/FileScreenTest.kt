@@ -139,6 +139,23 @@ class FileScreenTest {
     }
 
     @Test
+    fun a_match_is_marked_on_the_line_shown_even_after_an_old_mac_line_ending() {
+        setContent(state("legacy.txt", Loadable.Loaded(FileContent.Text("x\ry\nlong long line\nzz"))))
+
+        composeRule.onNodeWithContentDescription("Find in file").performClick()
+        composeRule.onNode(hasSetTextAction()).performTextInput("long")
+        composeRule.waitForIdle()
+
+        fun marks(text: String) = composeRule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsProperties.Text].single().spanStyles
+            .filter { it.item.background != androidx.compose.ui.graphics.Color.Unspecified }
+            .map { it.start until it.end }
+        composeRule.onNodeWithTag(FIND_COUNT_TAG).assertTextEquals("1 of 2")
+        assertThat(marks("long long line")).containsExactly(0 until 4, 5 until 9)
+        assertThat(marks("zz")).isEmpty()
+    }
+
+    @Test
     fun matches_are_found_on_every_line_whatever_their_case() {
         val found = findMatches(listOf("Apple apple", "pear", "APPLE"), "apple")
 

@@ -217,7 +217,8 @@ fun FileScreen(
             }
         }
         val text = ((content as? Loadable.Loaded)?.value as? FileContent.Text)?.text
-        val matches = remember(text, findQuery, finding) { if (finding && text != null) findMatches(text.lines(), findQuery) else emptyList() }
+        val shownLines = remember(text) { text?.let { CodeHighlighter.lines(AnnotatedString(it)) }.orEmpty() }
+        val matches = remember(shownLines, findQuery, finding) { if (finding) findMatches(shownLines, findQuery) else emptyList() }
         val current = matches.getOrNull(findCurrent.coerceIn(0, (matches.size - 1).coerceAtLeast(0)))
         if (finding && text != null) {
             FindBar(
