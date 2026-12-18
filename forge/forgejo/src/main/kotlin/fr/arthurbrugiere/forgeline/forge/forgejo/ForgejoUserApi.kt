@@ -25,6 +25,7 @@ import fr.arthurbrugiere.forgeline.core.model.SearchSort
 import fr.arthurbrugiere.forgeline.core.model.UserProfile
 import fr.arthurbrugiere.forgeline.core.model.UserSummary
 import fr.arthurbrugiere.forgeline.core.model.WorkKind
+import fr.arthurbrugiere.forgeline.core.model.ordered
 import fr.arthurbrugiere.forgeline.forge.common.everyPage
 import fr.arthurbrugiere.forgeline.forge.common.forgeCall
 import fr.arthurbrugiere.forgeline.forge.forgejo.api.Issue
@@ -117,10 +118,24 @@ class ForgejoUserApi(
             "limit" to "$REPOS_PER_PAGE",
             "page" to "$page",
         )
-        httpClient.forgejoApi(forge, token, "repos", "search", query = query).toResult {
+        val search = httpClient.forgejoApi(forge, token, "repos", "search", query = query)
+        if (search.status.value in SEARCH_REFUSED) {
+            return@forgeCall if (page == 1) everyRepo(token, login).map { RepoPage(it.ordered(order), nextPage = null) } else ForgeResult.Success(RepoPage(emptyList(), nextPage = null))
+        }
+        search.toResult {
             val repos = body<SearchResults>().`data`.orEmpty()
             RepoPage(repos.map { it.toSummary(forge) }, nextPage()?.takeIf { it > page } ?: (page + 1).takeIf { repos.size == REPOS_PER_PAGE && totalCount() == null })
         }
+    }
+
+    private suspend fun everyRepo(token: String?, login: String): ForgeResult<List<RepoSummary>> {
+        val first = httpClient.forgejoApi(forge, token, "users", login, "repos", query = mapOf("limit" to "$PAGE", "page" to "1"))
+        if (first.status != HttpStatusCode.OK) return first.failure()
+        val pages = ((first.totalCount() ?: 0) + PAGE - 1) / PAGE
+        val firstRepos = first.body<List<Repository>>()
+        return everyPage(2..pages.coerceAtMost(MAX_PAGES)) { page ->
+            httpClient.forgejoApi(forge, token, "users", login, "repos", query = mapOf("limit" to "$PAGE", "page" to "$page")).toResult { body<List<Repository>>() }
+        }.map { rest -> (firstRepos + rest).map { it.toSummary(forge) }.distinctBy { it.id } }
     }
 
     override suspend fun starredPage(token: String?, login: String, page: Int): ForgeResult<RepoPage> = forgeCall {
@@ -326,6 +341,8 @@ private const val PAGE = 50
 private const val REPOS_PER_PAGE = 30
 private const val PEOPLE_PER_PAGE = 50
 private const val MAX_PAGES = 20
+
+private val SEARCH_REFUSED = setOf(401, 403, 429)
 
 private fun RepositoryMeta.repoId(forge: ForgeInstance): RepoId? {
     val owner = owner ?: return null

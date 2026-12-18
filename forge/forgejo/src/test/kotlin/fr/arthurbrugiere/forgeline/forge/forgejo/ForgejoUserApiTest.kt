@@ -55,6 +55,35 @@ class ForgejoUserApiTest {
     }
 
     @Test
+    fun a_profile_s_repositories_are_listed_whole_and_ordered_on_the_phone_when_the_search_is_refused() = runTest {
+        fun repo(name: String, stars: Int) = codeberg.fixture("repo.json")
+            .replace("\"full_name\":\"forgejo/forgejo\"", "\"full_name\":\"forgejo/$name\"")
+            .replace("\"name\":\"forgejo\",", "\"name\":\"$name\",")
+            .replace("\"stars_count\":5558", "\"stars_count\":$stars")
+        val api = with(codeberg) {
+            ForgejoUserApi(
+                client { request ->
+                    when (request.url.encodedPath) {
+                        "/api/v1/users/forgejo" -> json("""{"id":42,"login":"forgejo"}""")
+                        "/api/v1/repos/search" -> json("""{"message":"Search and filtering is seeing a high influx of requests"}""", HttpStatusCode.TooManyRequests)
+                        else -> json(
+                            if (request.url.parameters["page"] == "1") "[${repo("docs", 72)},${repo("forgejo", 5948)}]" else "[${repo("runner", 900)}]",
+                            headers = mapOf("X-Total-Count" to "51"),
+                        )
+                    }
+                },
+                ForgeInstance.Codeberg,
+            )
+        }
+
+        val page = api.repoPage(null, "forgejo", mine = false, organization = true, order = RepoOrder.MOST_STARS, page = 1).value()
+
+        assertThat(page.repos.map { it.id.name }).containsExactly("forgejo", "runner", "docs").inOrder()
+        assertThat(page.nextPage).isNull()
+        assertThat(codeberg.requests.filter { it.url.encodedPath == "/api/v1/users/forgejo/repos" }.map { it.url.parameters["page"] }).containsExactly("1", "2")
+    }
+
+    @Test
     fun a_repository_s_stargazers_are_read_a_page_at_a_time() = runTest {
         val api = with(codeberg) {
             ForgejoUserApi(
