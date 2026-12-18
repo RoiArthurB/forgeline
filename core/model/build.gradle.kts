@@ -4,4 +4,5 @@ plugins {
 
 dependencies {
     implementation(libs.snakeyaml.engine)
+    implementation(libs.java.diff.utils)
 }

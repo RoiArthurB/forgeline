@@ -1,5 +1,6 @@
 package fr.arthurbrugiere.forgeline.pull
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
@@ -13,10 +14,13 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.SpanStyle
 import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.PHONE
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
@@ -61,6 +65,7 @@ class ChangesScreenTest {
                 onLoadMore = { events += "more" },
                 onErrorShown = { events += "error-shown" },
                 onToggle = { events += "toggle:$it" },
+                onReveal = { path, gap -> events += "reveal:$path:$gap" },
                 review = ReviewActions(
                     onStartComment = { path, line -> events += "remark:$path:${line.number}" },
                     onCancelComment = { events += "remark-cancel" },
@@ -327,5 +332,70 @@ class ChangesScreenTest {
         composeRule.onNodeWithContentDescription("src/Other.kt viewed").assertExists()
 
         assertThat(events).containsExactly("viewed:src/Upload.kt")
+    }
+
+    @Test
+    fun the_file_list_shows_each_file_s_counts_and_jumps_to_it() {
+        val files = (1..30).map { diff("src/File$it.kt") }
+        setContent(ChangesUiState(pull, files = files, isLoading = false, viewed = setOf("src/File2.kt")))
+
+        composeRule.onNodeWithContentDescription("All files").performClick()
+        composeRule.onNodeWithText("1 of 30 viewed").assertIsDisplayed()
+        composeRule.onNodeWithTag(FILES_LIST_TAG).performScrollToNode(hasText("File25.kt"))
+        composeRule.onNodeWithText("File25.kt").performClick()
+
+        composeRule.onNodeWithText("1 of 30 viewed").assertDoesNotExist()
+        composeRule.onNodeWithText("src/File25.kt").assertIsDisplayed()
+    }
+
+    @Test
+    fun a_single_file_has_no_file_list() {
+        setContent(ChangesUiState(pull, files = listOf(upload), isLoading = false))
+
+        composeRule.onNodeWithContentDescription("All files").assertDoesNotExist()
+    }
+
+    @Test
+    fun hidden_lines_between_changes_can_be_shown() {
+        val spread = diff("src/Spread.kt", patch = "@@ -3,1 +3,1 @@\n-old 3\n+line 3\n@@ -9,1 +9,1 @@\n-old 9\n+line 9")
+        setContent(ChangesUiState(pull, files = listOf(spread), isLoading = false))
+
+        composeRule.onNodeWithText("Show 2 hidden lines").performClick()
+        composeRule.onNodeWithText("Show 5 hidden lines").assertIsDisplayed()
+        composeRule.onNodeWithText("Show the rest of the file").performScrollTo().performClick()
+
+        assertThat(events).containsAtLeast("reveal:src/Spread.kt:0", "reveal:src/Spread.kt:2").inOrder()
+    }
+
+    @Test
+    fun shown_lines_take_the_place_of_their_button() {
+        val spread = diff("src/Spread.kt", patch = "@@ -3,1 +3,1 @@\n-old 3\n+line 3")
+        val state = ChangesUiState(
+            pull,
+            files = listOf(spread),
+            isLoading = false,
+            sources = mapOf("src/Spread.kt" to listOf("line 1", "line 2", "line 3")),
+            revealed = setOf(GapKey("src/Spread.kt", 0)),
+            revealing = setOf(GapKey("src/Spread.kt", 1)),
+        )
+        setContent(state)
+
+        composeRule.onNodeWithContentDescription("Line 1: line 1").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Line 2: line 2").assertIsDisplayed()
+        composeRule.onNodeWithText("Show 2 hidden lines").assertDoesNotExist()
+        composeRule.onNodeWithText("Loading lines…").assertIsDisplayed().assertIsNotEnabled()
+    }
+
+    @Test
+    fun changed_lines_are_colored_by_language_with_their_changed_words_marked() {
+        val mark = SpanStyle(background = Color.Yellow)
+        val lines = upload.hunks.single().lines
+
+        val colored = colorHunk(lines, upload.wordMarks.single(), "src/Upload.kt", darkTheme = false, mark = mark)
+
+        assertThat(colored.map { it.text }).containsExactly("val tries = 1", "send(file)", "retry { send(file) }").inOrder()
+        assertThat(colored[0].spanStyles.map { it.item.color }.toSet().size).isGreaterThan(1)
+        assertThat(colored[2].spanStyles.filter { it.item == mark }.map { it.start until it.end }).containsExactly(0 until 8, 18 until 20)
+        assertThat(colored[1].spanStyles.filter { it.item == mark }).isEmpty()
     }
 }

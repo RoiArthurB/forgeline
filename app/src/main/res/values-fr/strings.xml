@@ -1430,6 +1430,16 @@
     <string name="changes_more_failed">Impossible de charger la suite</string>
     <string name="changes_summary_more">%1$s · la suite plus bas</string>
     <string name="changes_not_shown">Non affiché : un fichier qui n’est pas du texte, ou une modification trop grande pour que la forge l’envoie.</string>
+    <string name="changes_files_list">Tous les fichiers</string>
+    <string name="changes_files_viewed">%1$d sur %2$d vus</string>
+    <string name="changes_gap_rest">Afficher la suite du fichier</string>
+    <string name="changes_gap_loading">Chargement des lignes…</string>
+    <string name="changes_gap_failed">Impossible de charger plus de lignes</string>
+    <plurals name="changes_gap_show">
+        <item quantity="one">Afficher %d ligne masquée</item>
+        <item quantity="many">Afficher %d lignes masquées</item>
+        <item quantity="other">Afficher %d lignes masquées</item>
+    </plurals>
     <string name="changes_file_shown">Affiché</string>
     <string name="changes_file_folded">Replié</string>
     <string name="changes_file_added">Ajouté</string>

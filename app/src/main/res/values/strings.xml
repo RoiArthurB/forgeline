@@ -1424,6 +1424,15 @@
     <string name="changes_summary" translatable="false">%1$s · +%2$d −%3$d</string>
     <string name="changes_summary_more">%1$s · more below</string>
     <string name="changes_not_shown">Not shown: a file that isn\'t text, or a change too large for the forge to send.</string>
+    <string name="changes_files_list">All files</string>
+    <string name="changes_files_viewed">%1$d of %2$d viewed</string>
+    <string name="changes_gap_rest">Show the rest of the file</string>
+    <string name="changes_gap_loading">Loading lines…</string>
+    <string name="changes_gap_failed">Couldn\'t load more lines</string>
+    <plurals name="changes_gap_show">
+        <item quantity="one">Show %d hidden line</item>
+        <item quantity="other">Show %d hidden lines</item>
+    </plurals>
     <string name="changes_file_shown">Shown</string>
     <string name="changes_file_folded">Folded</string>
     <string name="changes_file_added">Added</string>

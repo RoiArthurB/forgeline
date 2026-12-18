@@ -11,10 +11,12 @@ import fr.arthurbrugiere.forgeline.core.data.draft.Draft
 import fr.arthurbrugiere.forgeline.core.data.draft.DraftStore
 import fr.arthurbrugiere.forgeline.core.data.draft.reviewDraftKey
 import fr.arthurbrugiere.forgeline.core.data.pull.PullRequestRepository
+import fr.arthurbrugiere.forgeline.core.data.repo.RepoRepository
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.ChangedFile
 import fr.arthurbrugiere.forgeline.core.model.Commit
+import fr.arthurbrugiere.forgeline.core.model.DiffGap
 import fr.arthurbrugiere.forgeline.core.model.DiffHunk
 import fr.arthurbrugiere.forgeline.core.model.DiffLine
 import fr.arthurbrugiere.forgeline.core.model.DiffLineKind
@@ -23,7 +25,9 @@ import fr.arthurbrugiere.forgeline.core.model.LineComment
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.ReviewThread
 import fr.arthurbrugiere.forgeline.core.model.ReviewVerdict
+import fr.arthurbrugiere.forgeline.core.model.diffGaps
 import fr.arthurbrugiere.forgeline.core.model.parsePatch
+import fr.arthurbrugiere.forgeline.core.model.wordChanges
 import fr.arthurbrugiere.forgeline.issue.MentionPeople
 import fr.arthurbrugiere.forgeline.issue.MentionTyping
 import kotlinx.coroutines.async
@@ -51,12 +55,18 @@ sealed interface ChangesTarget {
 data class FileDiff(val file: ChangedFile, val hunks: List<DiffHunk>) {
     val lines: Int get() = hunks.sumOf { it.lines.size }
 
+    val gaps: List<DiffGap?> by lazy { diffGaps(hunks, file.change) }
+
+    val wordMarks: List<Map<Int, List<IntRange>>> by lazy { hunks.map { wordChanges(it.lines) } }
+
     val isLarge: Boolean get() = lines > LARGE_LINES
 
     companion object {
         const val LARGE_LINES = 300
     }
 }
+
+data class GapKey(val path: String, val gap: Int)
 
 data class LineTarget(
     val path: String,
@@ -90,7 +100,17 @@ data class ChangesUiState(
     val isSending: Boolean = false,
     val reviewError: ForgeError? = null,
     val reviewSent: Boolean = false,
+    val sources: Map<String, List<String>> = emptyMap(),
+    val revealed: Set<GapKey> = emptySet(),
+    val revealing: Set<GapKey> = emptySet(),
+    val revealFailed: Boolean = false,
 ) {
+    fun revealedLines(diff: FileDiff, gap: Int): List<DiffLine>? {
+        if (GapKey(diff.file.path, gap) !in revealed) return null
+        val source = sources[diff.file.path] ?: return null
+        return diff.gaps.getOrNull(gap)?.lines(source)
+    }
+
     fun isExpanded(diff: FileDiff): Boolean = (diff.isLarge || diff.file.path in viewed) == (diff.file.path in toggled)
 }
 
@@ -100,6 +120,7 @@ class ChangesViewModel @AssistedInject constructor(
     private val repository: PullRequestRepository,
     private val accounts: AccountRepository,
     private val drafts: DraftStore,
+    private val repos: RepoRepository,
     mentionPeople: MentionPeople = MentionPeople(),
 ) : ViewModel() {
     @AssistedFactory
@@ -281,6 +302,44 @@ class ChangesViewModel @AssistedInject constructor(
     }
 
     fun reviewSentShown() = _state.update { it.copy(reviewSent = false) }
+
+    private var head: String? = when (target) {
+        is ChangesTarget.Pull -> null
+        is ChangesTarget.OfCommit -> target.sha
+        is ChangesTarget.Compared -> target.head
+    }
+
+    fun reveal(path: String, gap: Int) {
+        val key = GapKey(path, gap)
+        val current = _state.value
+        if (key in current.revealed || key in current.revealing) return
+        if (path in current.sources) {
+            _state.update { it.copy(revealed = it.revealed + key) }
+            return
+        }
+        _state.update { it.copy(revealing = it.revealing + key) }
+        viewModelScope.launch {
+            val text = headCommit()?.let { ref -> repos.fileText(target.repo, path, ref) }
+            _state.update {
+                when (text) {
+                    is ForgeResult.Success -> it.copy(
+                        sources = it.sources + (path to text.value.removeSuffix("\n").lines()),
+                        revealed = it.revealed + key,
+                        revealing = it.revealing - key,
+                    )
+                    else -> it.copy(revealing = it.revealing - key, revealFailed = true)
+                }
+            }
+        }
+    }
+
+    fun revealFailedShown() = _state.update { it.copy(revealFailed = false) }
+
+    private suspend fun headCommit(): String? {
+        head?.let { return it }
+        if (target !is ChangesTarget.Pull) return null
+        return (repository.commits(target.ref) as? ForgeResult.Success)?.value?.lastOrNull()?.sha?.also { head = it }
+    }
 
     private fun read(file: ChangedFile) = FileDiff(file, file.patch?.let(::parsePatch).orEmpty())
 }
