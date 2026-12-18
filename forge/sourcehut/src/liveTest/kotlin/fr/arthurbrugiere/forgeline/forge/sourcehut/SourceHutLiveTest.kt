@@ -126,6 +126,11 @@ class SourceHutLiveTest {
     }
 
     @Test
+    fun a_person_s_pronouns_read_from_meta_sr_ht() = runBlocking<Unit> {
+        assertThat(SourceHutUserApi(http).user(token, "~sircmpwn").value().pronouns).isNotEmpty()
+    }
+
+    @Test
     fun the_profile_reads_from_meta_sr_ht() = runBlocking<Unit> {
         val profile = SourceHutOwnerSettingsApi(http).settings(token, fr.arthurbrugiere.forgeline.core.model.Owner.Me)
         assumeTrue("SOURCEHUT_LIVE_TOKEN doesn't reach meta.sr.ht: $profile", profile is ForgeResult.Success)

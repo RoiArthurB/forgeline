@@ -74,6 +74,19 @@ class TangledLiveTest {
         assertThat(trending.count { it.ownerAvatarUrl != null }).isGreaterThan(0)
     }
 
+    @Test
+    fun a_profile_record_tells_pronouns_and_pinned_repositories() = runBlocking<Unit> {
+        val users = TangledUserApi(xrpc, identity)
+        val handles = listOf("oppi.li", "anirudh.fi", "tangled.org", "boltless.me")
+
+        val pronouns = handles.map { users.user(null, it).value().pronouns }
+        assertWithMessage("%s", "pronouns: $pronouns").that(pronouns.count { !it.isNullOrBlank() }).isAtLeast(1)
+
+        val pinned = handles.associateWith { users.pinnedRepos(null, it).value() }
+        assertWithMessage("%s", "pinned: $pinned").that(pinned.values.count { it.isNotEmpty() }).isAtLeast(1)
+        assertThat(pinned.values.flatten().all { it.id.forge == ForgeInstance.Tangled && it.id.name.isNotBlank() }).isTrue()
+    }
+
     private val apis = TangledApis(http)
 
     @Test
