@@ -37,12 +37,9 @@ class ReadmePreprocessorTest {
     }
 
     @Test
-    fun a_github_alert_is_titled_on_its_own_line() {
-        assertThat(prepare("> [!WARNING]\n> **This is a nightly build.**\n\nMore."))
-            .isEqualTo("> **⚠️ Warning**  \n> **This is a nightly build.**\n\nMore.")
-        assertThat(prepare(">[!note]\n>Read this.")).isEqualTo(">**ℹ️ Note**  \n>Read this.")
-        assertThat(prepare("> [!TIP]\n> a\n\n> [!IMPORTANT]\n> b\n\n> [!CAUTION]\n> c"))
-            .isEqualTo("> **💡 Tip**  \n> a\n\n> **❗ Important**  \n> b\n\n> **🛑 Caution**  \n> c")
+    fun a_github_alert_is_left_for_the_renderer_to_draw() {
+        val markdown = "> [!WARNING]\n> **This is a nightly build.**\n\nMore."
+        assertThat(prepare(markdown)).isEqualTo(markdown)
     }
 
     @Test
@@ -52,10 +49,10 @@ class ReadmePreprocessorTest {
     }
 
     @Test
-    fun an_alert_in_a_conversation_keeps_its_title_apart() {
-        val prepared = ReadmePreprocessor.prepare("> [!NOTE]\n> Read this.", context.copy(lineBreaks = true), darkTheme = false)
+    fun an_alert_marker_in_a_conversation_gets_no_line_break() {
+        val prepared = ReadmePreprocessor.prepare("> [!NOTE]\n> Read this.\n> And this.", context.copy(lineBreaks = true), darkTheme = false)
 
-        assertThat(prepared).isEqualTo("> **ℹ️ Note**  \n> Read this.")
+        assertThat(prepared).isEqualTo("> [!NOTE]\n> Read this.  \n> And this.")
     }
 
     @Test

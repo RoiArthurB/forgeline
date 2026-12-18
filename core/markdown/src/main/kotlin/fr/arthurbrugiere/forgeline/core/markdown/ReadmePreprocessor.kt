@@ -109,23 +109,10 @@ object ReadmePreprocessor {
 
     private fun prepareFlat(markdown: String, context: ReadmeContext, darkTheme: Boolean): String =
         splitCode(markdown).joinToString("") { segment ->
-            if (segment.isCode) segment.text else convertProse(titleAlerts(segment.text).withEmoji(), context, darkTheme)
+            if (segment.isCode) segment.text else convertProse(segment.text.withEmoji(), context, darkTheme)
         }.let { if (context.lineBreaks) breakLines(it) else it }
 
-    private val alert = Regex("""(?im)^( {0,3}>[ \t]*)\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)][ \t]*$""")
-
-    private val alertTitles = mapOf(
-        "NOTE" to "ℹ️ Note",
-        "TIP" to "💡 Tip",
-        "IMPORTANT" to "❗ Important",
-        "WARNING" to "⚠️ Warning",
-        "CAUTION" to "🛑 Caution",
-    )
-
-    private fun titleAlerts(text: String): String {
-        if ("[!" !in text) return text
-        return text.replace(alert) { match -> "${match.groupValues[1]}**${alertTitles.getValue(match.groupValues[2].uppercase())}**  " }
-    }
+    private val alertMarker = Regex("""(?i)^ {0,3}>[ \t]*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)][ \t]*$""")
 
     private fun breakLines(markdown: String): String {
         if ('\n' !in markdown) return markdown
@@ -136,7 +123,7 @@ object ReadmePreprocessor {
             val prose = inFence == null && marker == null
             if (inFence == null && marker != null) inFence = marker else if (inFence != null && marker == inFence) inFence = null
             val next = lines.getOrNull(i + 1)
-            val breaks = prose && line.isNotBlank() && !next.isNullOrBlank() && fence.find(next) == null && !line.endsWith("  ") && !line.endsWith("\\")
+            val breaks = prose && line.isNotBlank() && !next.isNullOrBlank() && fence.find(next) == null && !line.endsWith("  ") && !line.endsWith("\\") && !alertMarker.matches(line)
             if (breaks) "$line  " else line
         }.joinToString("\n")
     }

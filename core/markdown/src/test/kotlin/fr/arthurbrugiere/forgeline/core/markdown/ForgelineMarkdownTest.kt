@@ -6,6 +6,7 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -63,6 +64,18 @@ class ForgelineMarkdownTest {
         assertThat(layout.lineCount).isGreaterThan(1)
         assertThat(layout.isLineEllipsized(layout.lineCount - 1)).isFalse()
         assertThat(layout.hasVisualOverflow).isFalse()
+    }
+
+    @Test
+    fun a_github_alert_is_drawn_under_its_title_without_its_marker() {
+        val state = parseForgeMarkdown(ReadmePreprocessor.prepare("> [!WARNING]\n> Nightly build.", ReadmeContext("https://raw.example/", "https://example/blob/"), darkTheme = false))
+        composeRule.setContent {
+            ForgelineTheme { ForgelineMarkdown(state, onLinkClick = {}) }
+        }
+
+        composeRule.onNodeWithText("Warning").assertIsDisplayed()
+        composeRule.onNodeWithText("Nightly build.", substring = true).assertIsDisplayed()
+        composeRule.onAllNodesWithText("[!WARNING]", substring = true).assertCountEquals(0)
     }
 
     @Test
