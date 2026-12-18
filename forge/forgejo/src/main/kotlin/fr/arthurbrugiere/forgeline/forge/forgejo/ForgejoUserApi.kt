@@ -124,7 +124,7 @@ class ForgejoUserApi(
         }
         search.toResult {
             val repos = body<SearchResults>().`data`.orEmpty()
-            RepoPage(repos.map { it.toSummary(forge) }, nextPage()?.takeIf { it > page } ?: (page + 1).takeIf { repos.size == REPOS_PER_PAGE && totalCount() == null })
+            RepoPage(repos.map { it.toSummary(forge) }, pageAfter(page, repos.size, REPOS_PER_PAGE))
         }
     }
 
@@ -141,7 +141,7 @@ class ForgejoUserApi(
     override suspend fun starredPage(token: String?, login: String, page: Int): ForgeResult<RepoPage> = forgeCall {
         httpClient.forgejoApi(forge, token, "users", login, "starred", query = mapOf("limit" to "$REPOS_PER_PAGE", "page" to "$page")).toResult {
             val repos = body<List<Repository>>()
-            RepoPage(repos.map { it.toSummary(forge) }, nextPage()?.takeIf { it > page } ?: (page + 1).takeIf { repos.size == REPOS_PER_PAGE && totalCount() == null })
+            RepoPage(repos.map { it.toSummary(forge) }, pageAfter(page, repos.size, REPOS_PER_PAGE))
         }
     }
 

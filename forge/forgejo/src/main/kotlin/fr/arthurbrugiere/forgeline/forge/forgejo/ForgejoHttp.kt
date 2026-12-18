@@ -127,3 +127,6 @@ internal fun instant(value: String?): Instant? = value?.let { runCatching { Offs
 internal fun HttpResponse.nextPage(): Int? = nextLinkedPage()
 
 internal fun HttpResponse.totalCount(): Int? = headers["X-Total-Count"]?.toIntOrNull()
+
+internal fun HttpResponse.pageAfter(page: Int, size: Int, perPage: Int): Int? =
+    nextPage()?.takeIf { it > page } ?: (page + 1).takeIf { totalCount()?.let { page * perPage < it } ?: (size == perPage) }

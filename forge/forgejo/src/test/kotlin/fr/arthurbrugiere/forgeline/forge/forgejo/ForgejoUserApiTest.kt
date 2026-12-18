@@ -84,6 +84,42 @@ class ForgejoUserApiTest {
     }
 
     @Test
+    fun starred_repositories_page_on_by_their_total_when_codeberg_sends_no_next_link() = runTest {
+        fun repos(count: Int, from: Int) = (from until from + count).joinToString(",", "[", "]") { """{"name":"r$it","owner":{"login":"ana"}}""" }
+        val api = with(codeberg) {
+            ForgejoUserApi(
+                client { request ->
+                    when (request.url.parameters["page"]) {
+                        "1" -> json(repos(30, 0), headers = mapOf("X-Total-Count" to "163"))
+                        "5" -> json(repos(30, 120), headers = mapOf("X-Total-Count" to "150"))
+                        else -> json(repos(13, 150), headers = mapOf("X-Total-Count" to "163"))
+                    }
+                },
+                ForgeInstance.Codeberg,
+            )
+        }
+
+        assertThat(api.starredPage(null, "fnetx", 1).value().nextPage).isEqualTo(2)
+        assertThat(api.starredPage(null, "fnetx", 5).value().nextPage).isNull()
+        assertThat(api.starredPage(null, "fnetx", 6).value().nextPage).isNull()
+    }
+
+    @Test
+    fun a_profile_s_repositories_page_on_by_their_total_when_codeberg_sends_no_next_link() = runTest {
+        val repos = (0 until 30).joinToString(",", "[", "]") { """{"name":"r$it","owner":{"login":"forgejo"}}""" }
+        val api = with(codeberg) {
+            ForgejoUserApi(
+                client { request ->
+                    if (request.url.encodedPath == "/api/v1/users/forgejo") json("""{"id":42,"login":"forgejo"}""") else json("""{"ok":true,"data":$repos}""", headers = mapOf("X-Total-Count" to "41"))
+                },
+                ForgeInstance.Codeberg,
+            )
+        }
+
+        assertThat(api.repoPage(null, "forgejo", mine = false, organization = true, order = RepoOrder.NAME, page = 1).value().nextPage).isEqualTo(2)
+    }
+
+    @Test
     fun a_repository_s_stargazers_are_read_a_page_at_a_time() = runTest {
         val api = with(codeberg) {
             ForgejoUserApi(
