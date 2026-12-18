@@ -2,11 +2,11 @@
 
 - setup: Android SDK (API 37) in `local.properties` (`sdk.dir=...`); Gradle fetches its own JDK 21
 - build: `./gradlew assembleDebug`
-- test all (what CI runs): `./gradlew spotlessCheck testDebugUnitTest lintDebug assembleDebug --continue`
+- test all (CI's format, unit, lint and build checks; CI also runs the emulator tests below): `./gradlew spotlessCheck testDebugUnitTest lintDebug assembleDebug --continue`
 - test one module: `./gradlew :core:data:testDebugUnitTest` (or `:app:`, `:core:ui:`, ...); the `forge/*` modules are plain JVM ones: `./gradlew :forge:github:test`
 - test one class or case: `./gradlew :app:testDebugUnitTest --tests "fr.arthurbrugiere.forgeline.feed.FeedViewModelTest"` (append `.methodName` for one case)
 - emulator tests: `./gradlew :app:connectedDebugAndroidTest :core:data:connectedDebugAndroidTest`
-- live contract tests (real forges): `./gradlew :forge:github:liveTest :forge:forgejo:liveTest :forge:gitlab:liveTest --continue`, with `LIVE_TEST_PAT`, `CODEBERG_LIVE_TOKEN`, `GITLAB_LIVE_TOKEN` in the environment; checks without a token are skipped
+- live contract tests (real forges): `./gradlew :forge:github:liveTest :forge:forgejo:liveTest :forge:gitlab:liveTest :forge:tangled:liveTest :forge:sourcehut:liveTest --continue`, with `LIVE_TEST_PAT`, `CODEBERG_LIVE_TOKEN`, `GITLAB_LIVE_TOKEN`, `SOURCEHUT_LIVE_TOKEN`, `TANGLED_LIVE_HANDLE` and `TANGLED_LIVE_APP_PASSWORD` in the environment; checks without a token are skipped
 - screenshots: `./gradlew :app:recordRoborazziDebug` renders `app/src/test/screenshots/` (git-ignored, not compared in CI)
 - lint: `./gradlew lintDebug`
 - format: `./gradlew spotlessApply` (CI runs `spotlessCheck`; rules in `.editorconfig`)
@@ -18,6 +18,8 @@
 - `core/model`, `core/data` (Room cache, repositories), `core/forge` (the forge interface), `core/ui`, `core/markdown`, `core/testing` (fakes)
 - `forge/common`, `forge/github`, `forge/gitlab`, `forge/forgejo` (Codeberg, self-hosted Forgejo, and Gitea: gitea.com and self-hosted, see `docs/GITEA.md`), `forge/tangled` (Tangled: read from its index, stars and follows written to the person's AT Protocol server, see `docs/TANGLED.md`), `forge/sourcehut` (git.sr.ht, see `docs/SOURCEHUT.md`): one client per forge
 - `baselineprofile`: profile generation and benchmarks
+- `config-checks`: tests over the repository itself (workflows, store listing, test conventions, the no-comments rule), run with the unit tests
+- `tools/trending`: builds the daily Trending snapshot the `trending.yml` workflow publishes
 - `site`: the landing page; `fastlane/metadata`: store listings; `docs`: per-forge notes, release notes, releasing
 
 ## Conventions
