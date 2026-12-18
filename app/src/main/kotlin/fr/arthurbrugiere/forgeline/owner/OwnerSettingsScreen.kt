@@ -74,6 +74,7 @@ import fr.arthurbrugiere.forgeline.core.model.OwnerText
 import fr.arthurbrugiere.forgeline.core.model.RepoDeletion
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.StatusDuration
+import fr.arthurbrugiere.forgeline.core.model.withEmoji
 import fr.arthurbrugiere.forgeline.core.ui.soft.Soft
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftButton
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftCheckRow
@@ -605,7 +606,7 @@ private const val UNDO_MILLIS = 5_000L
 private fun statusSummary(status: OwnerStatus): String? {
     if (status.isEmpty) return null
     val busy = stringResource(R.string.owner_settings_status_busy)
-    return listOfNotNull(listOf(status.emoji, status.message).filter { it.isNotBlank() }.joinToString(" ").ifBlank { null }, busy.takeIf { status.busy }).joinToString(" · ")
+    return listOfNotNull(listOf(status.emoji.withEmoji(), status.message).filter { it.isNotBlank() }.joinToString(" ").ifBlank { null }, busy.takeIf { status.busy }).joinToString(" · ")
 }
 
 @Composable

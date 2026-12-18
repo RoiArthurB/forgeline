@@ -77,6 +77,7 @@ import fr.arthurbrugiere.forgeline.core.model.DescriptionLength
 import fr.arthurbrugiere.forgeline.core.model.ForgeInstance
 import fr.arthurbrugiere.forgeline.core.model.RepoId
 import fr.arthurbrugiere.forgeline.core.model.TrendingPeriod
+import fr.arthurbrugiere.forgeline.core.model.withEmoji
 import fr.arthurbrugiere.forgeline.core.ui.format.ForgeIcon
 import fr.arthurbrugiere.forgeline.core.ui.format.ForgeMark
 import fr.arthurbrugiere.forgeline.core.ui.format.compactCount
@@ -470,7 +471,7 @@ private fun RepoRow(rank: Int, item: TrendingItem, period: TrendingPeriod, onTog
             Text(repo.id.name, style = type.name, color = colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 1.dp))
             repo.description?.let {
                 Text(
-                    it,
+                    remember(it) { it.withEmoji() },
                     style = type.secondary,
                     color = colors.ink,
                     maxLines = descriptionMaxLines(LocalDensity.current.fontScale, LocalDescriptions.current),

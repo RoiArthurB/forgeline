@@ -59,6 +59,12 @@ class ReadmePreprocessorTest {
     }
 
     @Test
+    fun shortcodes_in_prose_become_emoji_but_code_keeps_them() {
+        assertThat(prepare("Released :tada:\n\n`:tada:` and\n\n```\n:tada:\n```"))
+            .isEqualTo("Released 🎉\n\n`:tada:` and\n\n```\n:tada:\n```")
+    }
+
+    @Test
     fun a_file_joins_its_lines_as_markdown_does() {
         assertThat(prepare("one\ntwo")).isEqualTo("one\ntwo")
     }

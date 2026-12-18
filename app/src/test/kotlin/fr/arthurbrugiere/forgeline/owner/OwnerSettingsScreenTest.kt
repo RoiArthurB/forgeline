@@ -157,7 +157,7 @@ class OwnerSettingsScreenTest {
     fun a_status_is_said_and_rewritten_in_its_sheet() {
         setContent(profile(ownerSettings().copy(status = busy)))
 
-        composeRule.onNodeWithText(":coffee: Writing · Busy").performClick()
+        composeRule.onNodeWithText("☕ Writing · Busy").performClick()
         composeRule.onNodeWithText("Writing").performTextReplacement("Reading")
         composeRule.onNodeWithText("Save").performClick()
 
