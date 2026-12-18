@@ -27,10 +27,12 @@ import fr.arthurbrugiere.forgeline.forge.common.everyPage
 import fr.arthurbrugiere.forgeline.forge.common.forgeCall
 import fr.arthurbrugiere.forgeline.forge.common.orNull
 import fr.arthurbrugiere.forgeline.forge.github.graphql.ContributionsQuery
+import fr.arthurbrugiere.forgeline.forge.github.graphql.PinnedReposQuery
 import fr.arthurbrugiere.forgeline.forge.github.graphql.SponsorableQuery
 import fr.arthurbrugiere.forgeline.forge.github.graphql.StarListItemsQuery
 import fr.arthurbrugiere.forgeline.forge.github.graphql.StarListsQuery
 import fr.arthurbrugiere.forgeline.forge.github.graphql.fragment.ListItems
+import fr.arthurbrugiere.forgeline.forge.github.graphql.fragment.PinnedRepoItems
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.http.HttpMethod
@@ -54,6 +56,14 @@ class GitHubUserApi(
     private val httpClient: HttpClient,
     private val apiBaseUrl: String = "https://api.github.com",
 ) : UserApi {
+    override suspend fun pinnedRepos(token: String?, login: String): ForgeResult<List<RepoSummary>> = forgeCall {
+        if (token == null) return@forgeCall ForgeResult.Success(emptyList())
+        httpClient.gitHubOperation(apiBaseUrl, token, PinnedReposQuery(login)).map { data ->
+            val owner = data.repositoryOwner
+            (owner?.onUser?.pinnedItems?.pinnedRepoItems ?: owner?.onOrganization?.pinnedItems?.pinnedRepoItems)?.repos().orEmpty()
+        }
+    }
+
     override suspend fun starLists(token: String): ForgeResult<List<StarList>> = forgeCall {
         readStarLists(token).map { lists ->
             if (lists.none { EMOJI_CODE.containsMatchIn(it.name) }) return@map lists
@@ -353,6 +363,15 @@ private const val REPOS_PER_PAGE = 30
 
 @Serializable
 private data class RepoSearchJson(val items: List<RepoJson> = emptyList())
+
+private fun PinnedRepoItems.repos(): List<RepoSummary> = nodes.orEmpty().mapNotNull { it?.onRepository }.mapNotNull { repo ->
+    val (owner, name) = repo.nameWithOwner.split('/').takeIf { it.size == 2 } ?: return@mapNotNull null
+    val pushed = repo.pushedAt?.let(Instant::parse)
+    RepoSummary(
+        RepoId(owner, name, ForgeInstance.GitHub), repo.description, repo.primaryLanguage?.name, repo.stargazerCount, repo.forkCount, repo.isFork, pushed,
+        repo.owner.avatarUrl, repo.isPrivate, pushed,
+    )
+}
 
 private fun ListItems.repos(): List<RepoSummary> = nodes.orEmpty().mapNotNull { it?.onRepository }.mapNotNull { repo ->
     val (owner, name) = repo.nameWithOwner.split('/').takeIf { it.size == 2 } ?: return@mapNotNull null

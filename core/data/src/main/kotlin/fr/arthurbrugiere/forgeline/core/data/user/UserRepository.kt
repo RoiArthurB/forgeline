@@ -38,6 +38,8 @@ interface UserRepository {
 
     suspend fun starredPage(forge: ForgeInstance, login: String, page: Int): ForgeResult<RepoPage>
 
+    suspend fun pinnedRepos(forge: ForgeInstance, login: String): List<RepoSummary> = emptyList()
+
     suspend fun contributions(forge: ForgeInstance, login: String): ForgeResult<fr.arthurbrugiere.forgeline.core.model.Contributions>
 
     suspend fun profileReadme(forge: ForgeInstance, login: String, organization: Boolean): ProfileReadme?
@@ -98,6 +100,9 @@ class DefaultUserRepository @Inject constructor(
     }
 
     override suspend fun starredPage(forge: ForgeInstance, login: String, page: Int) = clients.users(forge).starredPage(accounts.tokenOn(forge), login, page)
+
+    override suspend fun pinnedRepos(forge: ForgeInstance, login: String): List<RepoSummary> =
+        (clients.users(forge).pinnedRepos(accounts.tokenOn(forge), login) as? ForgeResult.Success)?.value.orEmpty()
 
     override suspend fun contributions(forge: ForgeInstance, login: String) = clients.users(forge).contributions(accounts.tokenOn(forge), login)
 

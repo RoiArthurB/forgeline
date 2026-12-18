@@ -355,6 +355,33 @@ class GitHubUserApiTest {
     }
 
     @Test
+    fun a_person_s_or_organisation_s_pinned_repositories_are_read_in_their_order() = runTest {
+        val person = """{"data": {"repositoryOwner": {"__typename": "User", "pinnedItems": {"__typename": "PinnableItemConnection", "nodes": [
+            {"__typename": "Repository", "nameWithOwner": "octocat/hello", "description": "Hi", "stargazerCount": 3, "forkCount": 1, "isFork": false, "isPrivate": false, "pushedAt": "2026-12-01T10:00:00Z", "primaryLanguage": {"name": "Kotlin"}, "owner": {"avatarUrl": "https://a/o"}},
+            {"__typename": "Gist"},
+            {"__typename": "Repository", "nameWithOwner": "other/fork", "description": null, "stargazerCount": 0, "forkCount": 0, "isFork": true, "isPrivate": false, "pushedAt": null, "primaryLanguage": null, "owner": {"avatarUrl": "https://a/x"}}
+        ]}}}}"""
+        val org = """{"data": {"repositoryOwner": {"__typename": "Organization", "pinnedItems": {"__typename": "PinnableItemConnection", "nodes": [
+            {"__typename": "Repository", "nameWithOwner": "github/docs", "description": null, "stargazerCount": 9, "forkCount": 2, "isFork": false, "isPrivate": false, "pushedAt": null, "primaryLanguage": null, "owner": {"avatarUrl": "https://a/g"}}
+        ]}}}}"""
+
+        val pinned = api { json(person) }.pinnedRepos("tok", "octocat").value()
+        val orgPinned = api { json(org) }.pinnedRepos("tok", "github").value()
+
+        assertThat(pinned.map { it.id.fullName }).containsExactly("octocat/hello", "other/fork").inOrder()
+        assertThat(pinned.first().language).isEqualTo("Kotlin")
+        assertThat(pinned.first().pushedAt).isEqualTo(java.time.Instant.parse("2026-12-01T10:00:00Z"))
+        assertThat(orgPinned.map { it.id.fullName }).containsExactly("github/docs")
+        assertThat((requests.first().body as io.ktor.http.content.TextContent).text).contains(""""operationName":"PinnedRepos","variables":{"login":"octocat"}""")
+    }
+
+    @Test
+    fun signed_out_github_shows_no_pinned_repositories_without_asking() = runTest {
+        assertThat(api { json("{}") }.pinnedRepos(null, "octocat").value()).isEmpty()
+        assertThat(requests).isEmpty()
+    }
+
+    @Test
     fun star_lists_read_with_their_repositories_and_a_long_one_is_read_on() = runTest {
         val first = """{"data": {"viewer": {"lists": {"nodes": [
             {"id": "UL_1", "name": "⛓️ Matrix tools", "description": "", "items": {"__typename": "UserListItemsConnection", "totalCount": 2, "nodes": [

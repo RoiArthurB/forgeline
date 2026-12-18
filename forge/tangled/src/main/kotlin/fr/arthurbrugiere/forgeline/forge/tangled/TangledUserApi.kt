@@ -54,6 +54,15 @@ class TangledUserApi internal constructor(
         ForgeResult.Success(repos.filterNotNull())
     }
 
+    override suspend fun pinnedRepos(token: String?, login: String): ForgeResult<List<RepoSummary>> = forgeCall {
+        val did = when (val result = identity.did(login).then(::asDid)) {
+            is ForgeResult.Failure -> return@forgeCall result
+            is ForgeResult.Success -> result.value
+        }
+        val pins = (identity.profile(did.did) as? ForgeResult.Success)?.value?.pinnedRepositories.orEmpty().distinct()
+        ForgeResult.Success(coroutineScope { pins.map { async { repoByDid(it) } }.awaitAll() }.filterNotNull())
+    }
+
     internal suspend fun repoByDid(repoDid: String): RepoSummary? {
         val (uri, record) = (
             forgeCall {

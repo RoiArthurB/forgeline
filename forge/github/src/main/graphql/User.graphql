@@ -74,3 +74,40 @@ query Sponsorable($login: String!) {
     }
   }
 }
+
+fragment PinnedRepoItems on PinnableItemConnection {
+  nodes {
+    __typename
+    ... on Repository {
+      nameWithOwner
+      description
+      stargazerCount
+      forkCount
+      isFork
+      isPrivate
+      pushedAt
+      primaryLanguage {
+        name
+      }
+      owner {
+        avatarUrl
+      }
+    }
+  }
+}
+
+query PinnedRepos($login: String!) {
+  repositoryOwner(login: $login) {
+    __typename
+    ... on User {
+      pinnedItems(first: 6, types: [REPOSITORY]) {
+        ...PinnedRepoItems
+      }
+    }
+    ... on Organization {
+      pinnedItems(first: 6, types: [REPOSITORY]) {
+        ...PinnedRepoItems
+      }
+    }
+  }
+}

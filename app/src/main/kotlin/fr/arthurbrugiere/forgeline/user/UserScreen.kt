@@ -75,6 +75,7 @@ import fr.arthurbrugiere.forgeline.core.ui.soft.SoftHeader
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftIconButton
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftLoadingRows
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftNotice
+import fr.arthurbrugiere.forgeline.core.ui.soft.SoftSectionTitle
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftSnackbarHost
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftStatusBarScrim
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTag
@@ -290,6 +291,11 @@ fun UserScreen(
                         UserTab.STARRED -> state.starred to R.string.user_no_starred
                         else -> state.repos to R.string.user_no_repos
                     }
+                    if (state.tab == UserTab.REPOS && state.pinned.isNotEmpty()) {
+                        item(key = "pinned-title") { SoftSectionTitle(stringResource(R.string.user_pinned), Modifier.testTag(PINNED_TAG)) }
+                        items(state.pinned, key = { "pinned-${it.id.fullName}" }) { RepoSummaryRow(it, onOpenRepo, showOwner = !it.id.owner.equals(state.login, ignoreCase = true)) }
+                        item(key = "all-repos-title") { SoftSectionTitle(stringResource(R.string.user_all_repos)) }
+                    }
                     if (state.tab == UserTab.REPOS && state.repoOrders.size > 1) {
                         item(key = "repo-order") {
                             Box(Modifier.widthIn(max = SoftTokens.MaxReadingWidth).fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), contentAlignment = Alignment.CenterEnd) {
@@ -428,6 +434,8 @@ private fun Detail(icon: Painter, text: String, modifier: Modifier = Modifier, l
 }
 
 internal const val REPO_ORDER_TAG = "repo_order"
+
+internal const val PINNED_TAG = "pinned_repos"
 
 internal val RepoOrder.label: Int
     get() = when (this) {
