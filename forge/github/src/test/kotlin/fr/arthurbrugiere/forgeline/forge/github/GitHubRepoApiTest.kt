@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import fr.arthurbrugiere.forgeline.core.forge.ForgeError
 import fr.arthurbrugiere.forgeline.core.forge.ForgeResult
 import fr.arthurbrugiere.forgeline.core.model.ConversationFilter
+import fr.arthurbrugiere.forgeline.core.model.ConversationSort
 import fr.arthurbrugiere.forgeline.core.model.DiscussionCategory
 import fr.arthurbrugiere.forgeline.core.model.DiscussionCommentPage
 import fr.arthurbrugiere.forgeline.core.model.DiscussionReactions
@@ -451,6 +452,22 @@ class GitHubRepoApiTest {
         api.pullRequests(null, paperclip, IssueQuery(open = false, label = "bug"))
         assertThat(requests.last().url.encodedPath).isEqualTo("/search/issues")
         assertThat(q).isEqualTo("repo:paperclipai/paperclip is:pr is:closed label:bug")
+    }
+
+    @Test
+    fun issues_and_pull_requests_are_sorted_through_search() = runTest {
+        val api = api { json(fixture("search_issues.json")) }
+        assertThat(api.conversationSorts).containsExactlyElementsIn(ConversationSort.entries).inOrder()
+
+        api.issues(null, paperclip, IssueQuery(sort = ConversationSort.OLDEST))
+        assertThat(requests.last().url.parameters["sort"] to requests.last().url.parameters["order"]).isEqualTo("created" to "asc")
+
+        api.pullRequests(null, paperclip, IssueQuery(sort = ConversationSort.MOST_COMMENTED))
+        assertThat(requests.last().url.encodedPath).isEqualTo("/search/issues")
+        assertThat(requests.last().url.parameters["sort"] to requests.last().url.parameters["order"]).isEqualTo("comments" to "desc")
+
+        api.issues(null, paperclip, IssueQuery(text = "crash", sort = ConversationSort.RECENTLY_UPDATED))
+        assertThat(requests.last().url.parameters["sort"]).isEqualTo("updated")
     }
 
     @Test

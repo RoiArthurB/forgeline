@@ -25,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
@@ -32,15 +33,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.arthurbrugiere.forgeline.R
 import fr.arthurbrugiere.forgeline.core.model.ConversationFilter
+import fr.arthurbrugiere.forgeline.core.model.ConversationSort
 import fr.arthurbrugiere.forgeline.core.model.IssueQuery
 import fr.arthurbrugiere.forgeline.core.ui.soft.Soft
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftButton
+import fr.arthurbrugiere.forgeline.core.ui.soft.SoftChoicePill
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftChoiceRow
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftSheet
 import fr.arthurbrugiere.forgeline.core.ui.soft.SoftTextField
 import fr.arthurbrugiere.forgeline.core.ui.soft.softPressable
 
 const val FILTER_CHIP_TAG = "conversation-filter"
+
+const val CONVERSATION_SORT_TAG = "conversation-sort"
 
 data class FilterChoices(
     val filters: Set<ConversationFilter> = emptySet(),
@@ -50,7 +55,17 @@ data class FilterChoices(
     val onLoadLabels: () -> Unit = {},
     val onOpenMilestones: (() -> Unit)? = null,
     val onOpenLabels: (() -> Unit)? = null,
+    val sorts: List<ConversationSort> = emptyList(),
+    val onSort: (ConversationSort) -> Unit = {},
 )
+
+private val ConversationSort.label: Int
+    get() = when (this) {
+        ConversationSort.NEWEST -> R.string.conversation_sort_newest
+        ConversationSort.OLDEST -> R.string.conversation_sort_oldest
+        ConversationSort.RECENTLY_UPDATED -> R.string.conversation_sort_updated
+        ConversationSort.MOST_COMMENTED -> R.string.conversation_sort_comments
+    }
 
 @Composable
 private fun ConversationFilter.title(): String = stringResource(
@@ -64,7 +79,7 @@ private fun ConversationFilter.title(): String = stringResource(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FilterChips(query: IssueQuery, choices: FilterChoices) {
-    if (choices.filters.isEmpty() && choices.onOpenMilestones == null && choices.onOpenLabels == null) return
+    if (choices.filters.isEmpty() && choices.sorts.size < 2 && choices.onOpenMilestones == null && choices.onOpenLabels == null) return
     var picking by rememberSaveable { mutableStateOf<ConversationFilter?>(null) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         choices.onOpenMilestones?.let { LinkChip(stringResource(R.string.milestones_title), it) }
@@ -76,6 +91,15 @@ internal fun FilterChips(query: IssueQuery, choices: FilterChoices) {
                 value,
                 onPick = { picking = filter },
                 onClear = { choices.onFilter(filter, null) },
+            )
+        }
+        if (choices.sorts.size > 1) {
+            SoftChoicePill(
+                name = stringResource(R.string.choice_sort),
+                options = choices.sorts.map { stringResource(it.label) },
+                selected = choices.sorts.indexOf(query.sort).coerceAtLeast(0),
+                onSelect = { choices.onSort(choices.sorts[it]) },
+                modifier = Modifier.testTag(CONVERSATION_SORT_TAG),
             )
         }
     }

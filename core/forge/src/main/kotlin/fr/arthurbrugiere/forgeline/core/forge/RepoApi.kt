@@ -45,6 +45,8 @@ interface RepoApi {
 
     val conversationFilters: Set<fr.arthurbrugiere.forgeline.core.model.ConversationFilter> get() = emptySet()
 
+    val conversationSorts: List<fr.arthurbrugiere.forgeline.core.model.ConversationSort> get() = emptyList()
+
     suspend fun pinnedIssues(token: String?, id: RepoId): ForgeResult<List<IssueSummary>> = ForgeResult.Success(emptyList())
 
     suspend fun releases(token: String?, id: RepoId): ForgeResult<List<Release>>

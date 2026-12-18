@@ -421,6 +421,10 @@
     <string name="repo_list_closed">Fermés</string>
     <string name="repo_search_issues">Chercher dans les tickets</string>
     <string name="repo_search_pulls">Chercher dans les pull requests</string>
+    <string name="conversation_sort_newest">Plus récents</string>
+    <string name="conversation_sort_oldest">Plus anciens</string>
+    <string name="conversation_sort_updated">Mis à jour récemment</string>
+    <string name="conversation_sort_comments">Plus commentés</string>
     <string name="repo_filter_label">Étiquette</string>
     <string name="repo_filter_author">Auteur</string>
     <string name="repo_filter_assignee">Assigné</string>

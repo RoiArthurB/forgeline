@@ -187,6 +187,7 @@ fun RepoRoute(
         onShowOpen = viewModel::showOpen,
         onSearch = viewModel::search,
         onFilter = viewModel::filter,
+        onSort = viewModel::sort,
         onLoadLabels = viewModel::loadLabelNames,
         onOpenRelease = { tag -> state.details?.let { openRelease?.invoke(it.id, tag) } },
         onOpenRun = { runId -> state.details?.let { onOpenRun(it.id, runId) } },
@@ -239,6 +240,7 @@ fun RepoScreen(
     onShowOpen: (Boolean) -> Unit = {},
     onSearch: (String) -> Unit = {},
     onFilter: (ConversationFilter, String?) -> Unit = { _, _ -> },
+    onSort: (fr.arthurbrugiere.forgeline.core.model.ConversationSort) -> Unit = {},
     onLoadLabels: () -> Unit = {},
     onOpenHistory: () -> Unit = {},
     onOpenCompare: () -> Unit = {},
@@ -334,7 +336,7 @@ fun RepoScreen(
 
     val id = details?.id ?: state.requested
     val listState = rememberLazyListState()
-    val filterChoices = FilterChoices(state.filters, state.viewerLogin, state.labelNames, onFilter, onLoadLabels)
+    val filterChoices = FilterChoices(state.filters, state.viewerLogin, state.labelNames, onFilter, onLoadLabels, sorts = state.sorts, onSort = onSort)
     val planningLinks = LocalPlanningLinks.current
     val issueChoices = filterChoices.copy(
         onOpenMilestones = planningLinks?.takeIf { state.tracksMilestones && details != null }?.let { links -> { links.openMilestones(id) } },

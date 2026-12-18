@@ -242,6 +242,7 @@ internal data class GitLabMergeRequestJson(
     val description: String? = null,
     val state: String,
     @SerialName("created_at") val createdAt: String,
+    @SerialName("updated_at") val updatedAt: String? = null,
     @SerialName("merged_at") val mergedAt: String? = null,
     @SerialName("closed_at") val closedAt: String? = null,
     @SerialName("source_branch") val sourceBranch: String? = null,
@@ -279,6 +280,7 @@ internal data class GitLabMergeRequestJson(
         labels = labels.map { Label(it, null) },
         isPullRequest = true,
         isDraft = isDraft,
+        updatedAt = gitlabInstant(updatedAt),
     )
 
     fun toDetails(repo: RepoId, reactions: Map<Reaction, Int> = emptyMap()): IssueDetails = IssueDetails(
