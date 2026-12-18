@@ -1,6 +1,10 @@
 package fr.arthurbrugiere.forgeline.core.markdown
 
 import fr.arthurbrugiere.forgeline.core.model.withEmoji
+import org.jsoup.Jsoup
+import org.jsoup.nodes.Element
+import org.jsoup.nodes.Entities
+import org.jsoup.parser.Parser
 
 data class ReadmeContext(
     val rawBaseUrl: String,
@@ -176,7 +180,6 @@ object ReadmePreprocessor {
 
     private val comment = Regex("""<!--[\s\S]*?-->""")
     private val picture = Regex("""<picture\b[^>]*>([\s\S]*?)</picture>""", RegexOption.IGNORE_CASE)
-    private val source = Regex("""<source\b[^>]*>""", RegexOption.IGNORE_CASE)
     private val img = Regex("""<img\b[^>]*>""", RegexOption.IGNORE_CASE)
     private val video = Regex("""<video\b([^>]*)>([\s\S]*?)</video>|<video\b([^>]*)/>""", RegexOption.IGNORE_CASE)
     private val anchor = Regex("""<a\b([^>]*)>([\s\S]*?)</a>""", RegexOption.IGNORE_CASE)
@@ -191,14 +194,8 @@ object ReadmePreprocessor {
     private val anyTag = Regex("""</?[a-zA-Z][a-zA-Z0-9-]*(?:\s[^>]*)?/?>""")
     private val htmlLine = Regex("""(?m)^[ \t]+(?=<)""")
     private val blankLine = Regex("""(?m)^[ \t]+$""")
-    private val entity = Regex("""&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z]+);""")
+    private val entity = Regex("""&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z][a-zA-Z0-9]*);""")
 
-    private val namedEntities = mapOf(
-        "nbsp" to "\u00A0", "middot" to "·", "mdash" to "—", "ndash" to "–", "hellip" to "…",
-        "copy" to "©", "reg" to "®", "trade" to "™", "laquo" to "«", "raquo" to "»",
-        "rarr" to "→", "larr" to "←", "uarr" to "↑", "darr" to "↓", "bull" to "•", "quot" to "\"", "apos" to "'",
-        "lt" to "\\<", "gt" to "\\>", "amp" to "&",
-    )
     private val extraBlankLines = Regex("""\n{3,}""")
 
     private fun convertProse(text: String, context: ReadmeContext, darkTheme: Boolean): String {
@@ -212,7 +209,7 @@ object ReadmePreprocessor {
             out = out.replace(img) { imgToMarkdown(it.value, context) }
             out = out.replace(video) { videoToMarkdown(it.value, context) }
             out = out.replace(anchor) { match ->
-                val href = attribute(match.groupValues[1], "href")
+                val href = element("<a${match.groupValues[1]}></a>")?.present("href")
                 val inner = match.groupValues[2].trim()
                 if (href == null) inner else "[$inner](${resolveLink(href, context)})"
             }
@@ -255,44 +252,41 @@ object ReadmePreprocessor {
 
     private fun decodeTextEntity(match: MatchResult): String {
         val name = match.groupValues[1]
-        val codePoint = when {
-            name.startsWith("#x") || name.startsWith("#X") -> name.drop(2).toIntOrNull(16)
-            name.startsWith("#") -> name.drop(1).toIntOrNull()
-            else -> return namedEntities[name] ?: match.value
+        if (!name.startsWith("#") && !Entities.isNamedEntity(name)) return match.value
+        val decoded = Parser.unescapeEntities(match.value, false)
+        return when (decoded) {
+            match.value -> decoded
+            "<", ">" -> "\\$decoded"
+            else -> decoded
         }
-        if (codePoint == null || !Character.isValidCodePoint(codePoint)) return match.value
-        val decoded = String(Character.toChars(codePoint))
-        return if (decoded == "<" || decoded == ">") "\\$decoded" else decoded
     }
 
+    private fun element(html: String): Element? = Jsoup.parseBodyFragment(html).body().children().firstOrNull()
+
+    private fun Element.present(name: String): String? = attr(name).takeIf { hasAttr(name) && it.isNotEmpty() }
+
     private fun videoToMarkdown(tag: String, context: ReadmeContext): String {
-        val src = attribute(tag.substringBefore('>'), "src") ?: source.find(tag)?.let { attribute(it.value, "src") } ?: return ""
+        val video = element(tag) ?: return ""
+        val src = video.present("src") ?: video.selectFirst("source[src]")?.present("src") ?: return ""
         return "[▶ Watch video](${resolveLink(src, context)})"
     }
 
     private fun pictureToMarkdown(inner: String, darkTheme: Boolean, context: ReadmeContext): String {
-        val fallback = img.find(inner)?.value
+        val picture = Jsoup.parseBodyFragment(inner).body()
+        val fallback = picture.selectFirst("img")
         val wanted = if (darkTheme) "dark" else "light"
-        val themed = source.findAll(inner)
-            .firstOrNull { attribute(it.value, "media")?.contains(wanted, ignoreCase = true) == true }
-            ?.let { attribute(it.value, "srcset")?.substringBefore(' ') }
-        val alt = fallback?.let { attribute(it, "alt") }.orEmpty()
-        val src = themed ?: fallback?.let { attribute(it, "src") } ?: return ""
+        val themed = picture.select("source").firstOrNull { it.attr("media").contains(wanted, ignoreCase = true) }
+            ?.present("srcset")?.substringBefore(' ')
+        val alt = fallback?.attr("alt").orEmpty()
+        val src = themed ?: fallback?.present("src") ?: return ""
         return "![$alt](${resolveImage(src, context)})"
     }
 
     private fun imgToMarkdown(tag: String, context: ReadmeContext): String {
-        val src = attribute(tag, "src") ?: return ""
-        return "![${attribute(tag, "alt").orEmpty()}](${resolveImage(src, context)})"
+        val img = element(tag) ?: return ""
+        val src = img.present("src") ?: return ""
+        return "![${img.attr("alt")}](${resolveImage(src, context)})"
     }
-
-    private fun attribute(tag: String, name: String): String? =
-        Regex("""\b$name\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""", RegexOption.IGNORE_CASE).find(tag)
-            ?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }
-            ?.let(::decodeEntities)
-
-    private fun decodeEntities(value: String): String = value
-        .replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">")
 
     private val markdownImage = Regex("""!\[([^\]]*)]\(\s*([^)\s]+)(\s+"[^"]*")?\s*\)""")
 

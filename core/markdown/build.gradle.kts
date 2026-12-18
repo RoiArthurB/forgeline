@@ -17,6 +17,7 @@ dependencies {
     implementation(libs.sora.editor)
     implementation(libs.sora.oniguruma.native)
     implementation(libs.gson)
+    implementation(libs.jsoup)
 
     testImplementation(projects.core.testing)
     testImplementation(libs.robolectric)
