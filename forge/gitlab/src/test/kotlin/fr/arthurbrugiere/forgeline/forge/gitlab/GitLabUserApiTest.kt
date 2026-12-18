@@ -59,14 +59,14 @@ class GitLabUserApiTest {
     }
 
     @Test
-    fun a_group_s_projects_are_asked_of_the_group_alone_by_name() = runTest {
+    fun a_group_s_projects_are_asked_of_the_group_alone_by_the_path_shown() = runTest {
         val api = userApi { json("[]") }
 
         api.repoPage(null, "gitlab-org", mine = false, organization = true, order = RepoOrder.NAME, page = 3)
 
         val request = requests.single()
         assertThat(request.url.encodedPath).isEqualTo("/api/v4/groups/gitlab-org/projects")
-        assertThat(request.url.parameters["order_by"]).isEqualTo("name")
+        assertThat(request.url.parameters["order_by"]).isEqualTo("path")
         assertThat(request.url.parameters["sort"]).isEqualTo("asc")
         assertThat(request.url.parameters["page"]).isEqualTo("3")
     }

@@ -99,7 +99,7 @@ class GitLabUserApi(
     override suspend fun repoPage(token: String?, login: String, mine: Boolean, organization: Boolean, order: RepoOrder, page: Int): ForgeResult<RepoPage> = forgeCall {
         val query = mapOf(
             "order_by" to when {
-                order.byName -> "name"
+                order.byName -> "path"
                 order.byStars -> "star_count"
                 else -> "last_activity_at"
             },
