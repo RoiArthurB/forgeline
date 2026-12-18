@@ -22,6 +22,11 @@ class EmojiTest {
     }
 
     @Test
+    fun warming_reads_the_whole_table_ahead_of_its_first_use() {
+        assertThat(Emoji.warm()).isGreaterThan(1800)
+    }
+
+    @Test
     fun shortcodes_next_to_each_other_both_change() {
         assertThat(":tada::rocket:".withEmoji()).isEqualTo("🎉🚀")
     }

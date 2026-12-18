@@ -10,6 +10,8 @@ object Emoji {
         }
     }
 
+    fun warm(): Int = codes.size
+
     fun of(code: String): String? = codes[code.trim(':')]
 
     fun replaceIn(text: String): String {

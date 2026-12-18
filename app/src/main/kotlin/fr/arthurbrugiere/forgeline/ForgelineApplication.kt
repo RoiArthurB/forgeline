@@ -10,6 +10,7 @@ import dagger.hilt.android.HiltAndroidApp
 import fr.arthurbrugiere.forgeline.core.data.account.AccountDataCleaner
 import fr.arthurbrugiere.forgeline.core.data.collections.CollectionsBackup
 import fr.arthurbrugiere.forgeline.core.data.di.BackgroundScope
+import fr.arthurbrugiere.forgeline.core.model.Emoji
 import fr.arthurbrugiere.forgeline.core.model.KnownForges
 import fr.arthurbrugiere.forgeline.di.PictureAccess
 import fr.arthurbrugiere.forgeline.di.forgeImageLoader
@@ -65,6 +66,7 @@ class ForgelineApplication : Application(), Configuration.Provider, SingletonIma
         super.onCreate()
         forgeHosts.load()
         background.launch { KnownForges.readKept() }
+        background.launch { Emoji.warm() }
         inboxSyncScheduler.start(background)
         trendingMeasureScheduler.start(background)
         feedSyncScheduler.start(background)
