@@ -368,7 +368,8 @@ fun rememberReadmeState(markdown: String, context: ReadmeContext, darkTheme: Boo
     if (cached != null) return cached
     val state by produceState<State?>(initialValue = null, key) {
         val parsed = withContext(Dispatchers.Default) {
-            parseForgeMarkdown(ReadmePreprocessor.prepare(markdown, context, darkTheme))
+            val prepared = traced(TraceSections.README_PREPARE) { ReadmePreprocessor.prepare(markdown, context, darkTheme) }
+            traced(TraceSections.MARKDOWN_PARSE) { parseForgeMarkdown(prepared) }
         }
         MarkdownAstCache.put(key, parsed)
         value = parsed

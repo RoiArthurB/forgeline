@@ -11,6 +11,8 @@
 - lint: `./gradlew lintDebug`
 - format: `./gradlew spotlessApply` (CI runs `spotlessCheck`; rules in `.editorconfig`)
 - baseline profile: `./gradlew :app:generateBaselineProfile` on the managed `pixel6Api34` device
+- device benchmarks: `./gradlew :baselineprofile:pixel6Api34BenchmarkReleaseAndroidTest` (startup, scrolling, and `ScreenBenchmark`: long READMEs, big source files, a long issue, with frame, memory and `Forgeline.*` trace-section timings)
+- JVM benchmarks: `./gradlew :tools:benchmarks:jmh` (forge response parsing, diffs, CI logs, release notes, markdown; `-Pbenchmarks=TextBenchmark` runs one class)
 
 ## Layout
 
@@ -20,6 +22,7 @@
 - `baselineprofile`: profile generation and benchmarks
 - `config-checks`: tests over the repository itself (workflows, store listing, test conventions, the no-comments rule), run with the unit tests
 - `tools/trending`: builds the daily Trending snapshot the `trending.yml` workflow publishes
+- `tools/benchmarks`: JMH benchmarks over the pure-Kotlin modules, run by `performance.yml`
 - `site`: the landing page; `fastlane/metadata`: store listings; `docs`: per-forge notes, release notes, releasing
 
 ## Conventions

@@ -89,11 +89,12 @@ class RunReportsTest {
 
     @Test
     fun each_workflow_keeps_its_report_under_its_own_name() {
-        val names = mapOf("ci" to "test-report", "live" to "live-report", "trending" to "trending-report", "performance" to "benchmark-report")
+        val names = mapOf("ci" to "test-report", "live" to "live-report", "trending" to "trending-report")
         for ((workflow, name) in names) {
             assertWithMessage(workflow).that(Repo.text(".github/workflows/$workflow.yml")).containsMatch("""name: $name\n\s+path: report\.md""")
         }
         assertThat(Repo.text(".github/workflows/ci.yml")).containsMatch("""name: emulator-report-.*\n\s+path: report\.md""")
+        assertThat(Repo.text(".github/workflows/performance.yml")).containsMatch("""name: benchmark-report-.*\n\s+path: report\.md""")
     }
 
     @Test
