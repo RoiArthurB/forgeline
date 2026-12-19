@@ -44,6 +44,9 @@ truth = "1.4.5"
 robolectric = "4.18.1"
 roborazzi = "1.81.0"
 testRetry = "1.6.6"
+jmh = "1.37"
+jmhPlugin = "0.7.4"
+jetbrainsMarkdown = "0.7.17"
 
 [libraries]
 apollo-api = { module = "com.apollographql.apollo:apollo-api", version.ref = "apollo" }
@@ -104,6 +107,9 @@ gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 aboutlibraries-compose-m3 = { module = "com.mikepenz:aboutlibraries-compose-m3", version.ref = "aboutLibraries" }
 
 junit = { module = "junit:junit", version.ref = "junit" }
+jmh-core = { module = "org.openjdk.jmh:jmh-core", version.ref = "jmh" }
+jmh-generator = { module = "org.openjdk.jmh:jmh-generator-annprocess", version.ref = "jmh" }
+jetbrains-markdown = { module = "org.jetbrains:markdown", version.ref = "jetbrainsMarkdown" }
 turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
 truth = { module = "com.google.truth:truth", version.ref = "truth" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
@@ -142,6 +148,7 @@ test-retry = { id = "org.gradle.test-retry", version.ref = "testRetry" }
 ozone = { id = "sh.christian.ozone.generator", version.ref = "ozone" }
 openapi-generator = { id = "org.openapi.generator", version.ref = "openapi-generator" }
 apollo = { id = "com.apollographql.apollo", version.ref = "apollo" }
+jmh = { id = "me.champeau.jmh", version.ref = "jmhPlugin" }
 
 forgeline-android-application = { id = "forgeline.android.application" }
 forgeline-android-library = { id = "forgeline.android.library" }

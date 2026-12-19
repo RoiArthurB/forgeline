@@ -14,9 +14,10 @@ class BenchmarksTest {
             .toList()
 
         assertWithMessage("files launching the app by themselves").that(launching).containsExactly("Journeys.kt")
-        for (file in listOf("BaselineProfileGenerator", "ScrollBenchmark", "StartupBenchmark")) {
+        val sharedOpenings = mapOf("StartupBenchmark" to Regex("""private fun coldStart"""), "ScreenBenchmark" to Regex("""private fun measure"""))
+        for (file in listOf("BaselineProfileGenerator", "ScrollBenchmark", "StartupBenchmark", "ScreenBenchmark")) {
             val text = Repo.text("$dir/$file.kt")
-            val openings = if (file == "StartupBenchmark") Regex("""private fun coldStart""") else Regex("""@Test|@Before""")
+            val openings = sharedOpenings[file] ?: Regex("""@Test|@Before""")
             assertWithMessage("openings in %s", file).that(Regex("""openPastTour\(\)""").findAll(text).count()).isEqualTo(openings.findAll(text).count())
         }
     }

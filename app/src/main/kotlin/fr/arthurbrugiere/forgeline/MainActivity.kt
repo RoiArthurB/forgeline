@@ -10,12 +10,17 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
@@ -80,16 +85,18 @@ class MainActivity : ComponentActivity() {
                     LocalPictureAllowed provides pictureAllowed,
                 ) {
                     AppTextSize(settings.textSize) {
-                        ForgelineApp(
-                            session = session,
-                            onSignOut = sessionViewModel::signOut,
-                            onActAs = sessionViewModel::actAs,
-                            link = link,
-                            onLinkOpened = { link = null },
-                            startTab = (uiState as? MainUiState.Ready)?.settings?.startTab,
-                            welcome = !settings.welcomeSeen,
-                            onWelcomeSeen = viewModel::welcomeSeen,
-                        )
+                        Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
+                            ForgelineApp(
+                                session = session,
+                                onSignOut = sessionViewModel::signOut,
+                                onActAs = sessionViewModel::actAs,
+                                link = link,
+                                onLinkOpened = { link = null },
+                                startTab = (uiState as? MainUiState.Ready)?.settings?.startTab,
+                                welcome = !settings.welcomeSeen,
+                                onWelcomeSeen = viewModel::welcomeSeen,
+                            )
+                        }
                     }
                 }
             }

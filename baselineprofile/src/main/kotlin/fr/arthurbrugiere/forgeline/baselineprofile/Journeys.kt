@@ -115,3 +115,36 @@ fun MacrobenchmarkScope.discover() {
     flingList(Direction.UP, margin = device.displayWidth / 5)
     backToTabs()
 }
+
+private const val CONTENT_TIMEOUT_MS = 30_000L
+private const val READ_FLINGS = 3
+
+fun MacrobenchmarkScope.openAddress(address: String) {
+    device.executeShellCommand("am start -W -a android.intent.action.VIEW -d $address $PACKAGE_NAME")
+}
+
+fun MacrobenchmarkScope.read() {
+    repeat(READ_FLINGS) { flingList(Direction.DOWN) }
+    flingList(Direction.UP)
+}
+
+fun MacrobenchmarkScope.readReadme(address: String) {
+    openAddress(address)
+    check(device.wait(Until.hasObject(By.text("README")), CONTENT_TIMEOUT_MS)) { "No README for $address" }
+    device.wait(Until.hasObject(By.scrollable(true)), CONTENT_TIMEOUT_MS)
+    read()
+}
+
+fun MacrobenchmarkScope.readCode(address: String) {
+    openAddress(address)
+    check(device.wait(Until.hasObject(By.res("code-plain")), CONTENT_TIMEOUT_MS) || device.hasObject(By.res("code-highlighted"))) { "No file at $address" }
+    device.wait(Until.hasObject(By.res("code-highlighted")), CONTENT_TIMEOUT_MS)
+    read()
+}
+
+fun MacrobenchmarkScope.readConversation(address: String) {
+    openAddress(address)
+    check(device.wait(Until.hasObject(By.scrollable(true)), CONTENT_TIMEOUT_MS)) { "Nothing to read at $address" }
+    device.waitForIdle()
+    read()
+}

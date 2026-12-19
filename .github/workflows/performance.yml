@@ -45,6 +45,15 @@ jobs:
   startup-benchmark:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: startup-and-scroll
+            filter: -Pandroid.testInstrumentationRunnerArguments.notClass=fr.arthurbrugiere.forgeline.baselineprofile.ScreenBenchmark
+          - name: screens
+            filter: -Pandroid.testInstrumentationRunnerArguments.class=fr.arthurbrugiere.forgeline.baselineprofile.ScreenBenchmark
+    name: device-benchmark (${{ matrix.name }})
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -57,28 +66,58 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Measure cold start and frame timing
+      - name: Measure start, frames, memory and slow sections
+        env:
+          FILTER: ${{ matrix.filter }}
         run: >-
-          ./gradlew :baselineprofile:pixel6Api34BenchmarkReleaseAndroidTest $GMD_FLAGS
+          ./gradlew :baselineprofile:pixel6Api34BenchmarkReleaseAndroidTest $GMD_FLAGS $FILTER
           -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR
       - name: Summarize
         if: always()
         run: |
           find baselineprofile/build -name '*benchmarkData.json' -print0 | xargs -0 -r cat | \
             jq -r '.benchmarks[] | .name as $n
-              | ((.metrics // {}) | to_entries[] | "| \($n) | \(.key) | median \(.value.median) |"),
+              | ((.metrics // {}) | to_entries[] | "| \($n) | \(.key) | median \(.value.median) · max \(.value.maximum) |"),
                 ((.sampledMetrics // {}) | to_entries[] | "| \($n) | \(.key) | P50 \(.value.P50) · P90 \(.value.P90) · P99 \(.value.P99) |")' \
-            | { echo "# Performance"; echo; echo "| Benchmark | Metric | Value (ms) |"; echo "|---|---|---|"; cat; } > report.md || true
+            | { echo "# Performance"; echo; echo "| Benchmark | Metric | Value |"; echo "|---|---|---|"; cat; } > report.md || true
           grep -q ' median \| P50 ' report.md || echo "**No measurement.** The run stopped before its benchmarks did; the job's log says why." > report.md
+          cat report.md
           cat report.md >> "$GITHUB_STEP_SUMMARY"
       - name: Keep the report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: benchmark-report
+          name: benchmark-report-${{ matrix.name }}
           path: report.md
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: startup-benchmark
+          name: device-benchmark-${{ matrix.name }}
           path: baselineprofile/build/outputs/
+
+  jvm-benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: Measure parsing on the JVM
+        run: ./gradlew :tools:benchmarks:jmh
+      - name: Summarize
+        if: always()
+        run: |
+          jq -r '.[] | "| \(.benchmark | split(".") | .[-2:] | join(".")) | \(.primaryMetric.score * 1000 | round / 1000) ± \(.primaryMetric.scoreError * 1000 | round / 1000) \(.primaryMetric.scoreUnit) |"' \
+            tools/benchmarks/build/results/jmh/results.json \
+            | { echo "# JVM benchmarks"; echo; echo "| Benchmark | Average |"; echo "|---|---|"; cat; } > jvm-report.md || echo "**No measurement.**" > jvm-report.md
+          cat jvm-report.md
+          cat jvm-report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jvm-benchmark-report
+          path: jvm-report.md

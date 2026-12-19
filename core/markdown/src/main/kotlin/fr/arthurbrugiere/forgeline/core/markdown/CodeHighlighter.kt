@@ -52,7 +52,9 @@ object CodeHighlighter {
             }
         }
 
-        private fun tokenize(code: String, grammar: IGrammar): AnnotatedString = buildAnnotatedString {
+        private fun tokenize(code: String, grammar: IGrammar): AnnotatedString = traced(TraceSections.TOKENIZE) { tokenized(code, grammar) }
+
+        private fun tokenized(code: String, grammar: IGrammar): AnnotatedString = buildAnnotatedString {
             append(code)
             var state: IStateStack? = null
             var lineStart = 0
@@ -107,11 +109,13 @@ object CodeHighlighter {
 
     fun isBinary(text: String): Boolean = text.take(8_000).contains('\u0000')
 
-    fun highlight(code: String, path: String, darkTheme: Boolean): AnnotatedString =
+    fun highlight(code: String, path: String, darkTheme: Boolean): AnnotatedString = traced(TraceSections.HIGHLIGHT_FILE) {
         highlight(code, languages.forFile(path, code), darkTheme)
+    }
 
-    fun highlightFence(code: String, fenceLanguage: String?, darkTheme: Boolean): AnnotatedString =
+    fun highlightFence(code: String, fenceLanguage: String?, darkTheme: Boolean): AnnotatedString = traced(TraceSections.HIGHLIGHT_FENCE) {
         highlight(code, fenceLanguage?.let(languages::forFence), darkTheme)
+    }
 
     private fun highlight(code: String, language: TextMateLanguages.Language?, darkTheme: Boolean): AnnotatedString {
         if (language == null || code.length > MAX_HIGHLIGHT_LENGTH) return AnnotatedString(code)
@@ -121,7 +125,9 @@ object CodeHighlighter {
     internal fun grammarWorks(scopeName: String, code: String): Boolean =
         light.tryHighlight(code, scopeName) != null && dark.tryHighlight(code, scopeName) != null
 
-    fun lines(text: AnnotatedString): List<AnnotatedString> {
+    fun lines(text: AnnotatedString): List<AnnotatedString> = traced(TraceSections.SPLIT_LINES) { splitLines(text) }
+
+    private fun splitLines(text: AnnotatedString): List<AnnotatedString> {
         val result = mutableListOf<AnnotatedString>()
         var start = 0
         while (start <= text.length) {
