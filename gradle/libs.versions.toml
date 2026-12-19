@@ -46,7 +46,7 @@ roborazzi = "1.81.0"
 testRetry = "1.6.6"
 jmh = "1.37"
 jmhPlugin = "0.7.4"
-jetbrainsMarkdown = "0.7.17"
+jetbrainsMarkdown = "0.7.18"
 
 [libraries]
 apollo-api = { module = "com.apollographql.apollo:apollo-api", version.ref = "apollo" }
